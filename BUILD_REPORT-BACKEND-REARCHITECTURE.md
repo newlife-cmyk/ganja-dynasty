@@ -49,11 +49,13 @@ Commandes typées isolées :
 - consommation avec motif et transition terminale ;
 - installation du même ID dans un socket réel ;
 - réservation et libération avec contrôle d'autorisation ;
-- commit de recette, buffers distincts, intrants physiques, outils/durabilité, provenance, sorties/capacité et bilan matière.
+- `start-work-order` : réservation atomique des intrants et outils individuels, et de la capacité de sortie ;
+- `cancel-work-order` : annulation par le propriétaire ou un responsable autorisé, libération des réservations sans détruire les matières ;
+- `complete-recipe` : buffers distincts, intrants physiques, outils/durabilité, provenance, sorties/capacité et bilan matière.
 
-Les réservations propres au `jobId` peuvent être consommées par ce job ; celles des autres jobs restent protégées. Le commit vérifie un callback `canCommitWorkOrder` fourni par l'ordonnanceur pour éviter une fabrication instantanée ou une durée inventée. Les vérifications spatiales viennent de callbacks du runtime spatial autoritaire, pas du client.
+Le work order a un ID stable, un statut, un acteur, un poste, une recette, un nombre de lots, une échéance gameplay et les références aux réservations. L'échéance est `durationTicks × batchCount`, jamais liée aux frames. Un item réservé par un ordre actif ne peut pas être déplacé, déposé ou consommé par une commande générique ; un buffer de sortie ne peut pas voir sa capacité promise volée par un transfert manuel. La complétion relâche les réservations et convertit les intrants en sorties physiques de manière atomique. Les outils sont des instances uniques non-stackables pour que la durabilité s'applique à la bonne instance. Le callback `canCommitWorkOrder` demeure une validation métier additionnelle facultative ; l'échéance et le statut du work order sont déjà validés dans le noyau.
 
-`npm run check:physical-world-commands` : **84 assertions**. Ce check est inclus dans `npm run check:all`.
+`npm run check:physical-world-commands` : **142 assertions**. Ce check est inclus dans `npm run check:all`.
 
 ## Première verticale complète exigée
 
@@ -62,7 +64,7 @@ Ferraille de Basse-Rive → interaction pickup → sac ContainerEntity → rése
 ## Validations exécutées
 
 - `npm run check:physical-world-core` : **50 assertions**.
-- `npm run check:physical-world-commands` : **84 assertions**.
+- `npm run check:physical-world-commands` : **142 assertions**.
 - `npm run check:simulation-types` : TypeScript strict ciblé sur `src/simulation/*.ts` et `houseGeometry.ts`, passé.
 - `npm run check:skills` : **28 skills** valides.
 - `npm run check:docs` : **218 liens locaux sur 116 fichiers Markdown**, zéro lien cassé.

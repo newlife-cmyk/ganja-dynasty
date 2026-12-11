@@ -16,15 +16,17 @@ Le changement recherché n'est pas de remplacer toutes les simulations validées
 Deux modules TypeScript purs sont désormais disponibles, sans dépendance React, Zustand, Three/R3F ou PlayCanvas :
 
 - `src/simulation/physicalWorldCore.ts` : transfert complet/partiel d'items vers un conteneur, capacités, filtres, propriétaire, accès, portée/visibilité injectée, versions, reçus idempotents, événements et invariants.
-- `src/simulation/physicalWorldCommands.ts` : commandes `drop-item`, `consume-item`, `install-item`, `reserve-item`, `release-item-reservation` et `complete-recipe`. Elles vérifient placement et ligne de vue, les sockets, l'accès aux postes et buffers, la quantité disponible, les réservations concurrentes, les outils/durabilité, la capacité des sorties, le bilan matière et l'éligibilité temporelle du work order avant commit.
+- `src/simulation/physicalWorldCommands.ts` : commandes `drop-item`, `consume-item`, `install-item`, `reserve-item`, `release-item-reservation`, `start-work-order`, `cancel-work-order` et `complete-recipe`. Elles vérifient placement et ligne de vue, les sockets, l'accès aux postes et buffers, la quantité disponible, les réservations concurrentes, les outils/durabilité, la capacité réservée des sorties, le bilan matière et l'éligibilité temporelle du work order avant commit.
 
 Un transfert complet conserve l'ID ; un split crée une identité enfant déterministe avec parent/provenance. Une installation déplace le même ID dans le socket. Une consommation passe l'item (ou portion issue d'un split) dans un état terminal motivé. Les réservations restent dans leur conteneur et verrouillent une quantité ; une recette peut consommer celles de son propre `jobId`, sans toucher aux réservations d'autres jobs. Le commit de recette met à jour intrants, outil, sortie, buffers, réservations, event et reçu en une seule mutation de snapshot.
 
-La commande de recette exige un validateur `canCommitWorkOrder` fourni par l'ordonnanceur métier ; ce module ne simule pas encore le temps d'un job lui-même. Les callbacks spatiaux (`canPlaceItem`, line-of-sight, range) doivent provenir du monde/physique autoritaire, jamais d'un booléen transmis par le client.
+Le noyau possède désormais un premier ordonnanceur de production dans le snapshot `PhysicalWorldState` : démarrage atomique, réservation des intrants/outils et de la capacité de sortie, échéance en ticks déterministes (`durationTicks × batchCount`), annulation autorisée et complétion. Le transfert générique ne peut pas déplacer un item réservé par un work order, et aucun dépôt opportuniste ne peut consommer la capacité de sortie promise. La persistance réelle dans `SAVE_VERSION` reste à intégrer.
 
-Vérifications headless : `npm run check:physical-world-core` (**50 assertions**) et `npm run check:physical-world-commands` (**84 assertions**), plus `npm run check:simulation-types` en strict.
+Les callbacks spatiaux (`canPlaceItem`, line-of-sight, range) doivent provenir du monde/physique autoritaire, jamais d'un booléen transmis par le client.
 
-Ces modules restent **isolés** : non raccordés à Zustand, l'inventaire BUD, les interactions React/Three, les PNJ, les ateliers legacy, le ledger, les marchés ou les sauvegardes. Ils ne constituent pas encore un `CommandGateway` universel ni la verticale gameplay complète. `SAVE_VERSION=14` reste inchangé.
+Vérifications headless : `npm run check:physical-world-core` (**50 assertions**) et `npm run check:physical-world-commands` (**142 assertions**), plus `npm run check:simulation-types` en strict.
+
+Ces modules restent **isolés** : non raccordés à Zustand, l'inventaire BUD, les interactions React/Three, les PNJ, les ateliers legacy, le ledger, les marchés ou les sauvegardes. Les work orders sont testés en snapshots headless, mais ne sont pas encore créés par les vrais tableaux de travail, assignés aux résidents, animés dans le monde ni sauvegardés/rechargés. Ils ne constituent pas encore un `CommandGateway` universel ni la verticale gameplay complète. `SAVE_VERSION=14` reste inchangé.
 
 ## 2. Modèle d'exécution cible
 

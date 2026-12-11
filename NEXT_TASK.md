@@ -10,8 +10,8 @@ BUD découvre des pièces de ferraille dans Basse-Rive. Il les ramasse physiquem
 
 ### Ce qui est déjà codé (base isolée)
 
-- `src/simulation/physicalWorldCore.ts` : définitions d'items, entités, conteneurs, acteurs, transfert complet/partiel, reçu/événement, validation de portée/accès/capacité, split/ID et invariants (50 assertions).
-- `src/simulation/physicalWorldCommands.ts` : commandes isolées dépôt au sol, consommation, installation, réservations/libération et commit de recette avec outils, durée de work order, capacité, bilan matière, provenance et idempotence (84 assertions). Le check est `npm run check:physical-world-commands` et il est inclus dans `check:all`.
+- `src/simulation/physicalWorldCore.ts` : définitions d'items, entités, conteneurs, acteurs, transfert complet/partiel, reçu/événement, validation de portée/accès/capacité y compris la capacité sortie promise aux travaux, split/ID et invariants (50 assertions).
+- `src/simulation/physicalWorldCommands.ts` : commandes dépôt au sol, consommation, installation, réservations, work orders `start/cancel/complete`, outils/durabilité, échéance tick × batch, capacité de sortie réservée, bilan matière, provenance et idempotence (142 assertions). Un item verrouillé par un job ne peut pas être déplacé via une commande générique. Le check est `npm run check:physical-world-commands` et il est inclus dans `check:all`.
 - `npm run check:physical-world-core` : test headless autonome.
 - Ce noyau n'est pas branché au store, HUD, PNJ ni sauvegardes ; il doit être adapté/intégré dans la verticale ci-dessous sans inventaire parallèle.
 

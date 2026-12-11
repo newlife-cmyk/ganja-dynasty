@@ -140,7 +140,7 @@ Tranche de recherche, architecture, prompts et skills ; aucun code runtime ni `S
 ## Refonte backend et premier noyau items — vérification finale de la tranche
 
 - `npm run check:physical-world-core` : **50 assertions passées** (transferts complets/partiels, identité, provenance, portée, ligne de vue, droits source/destination, capacités masse/volume/slots, filtres tags, version attendue, retry, réutilisation de commandId avec payload différent, invariants parent/enfant).
-- `npm run check:physical-world-commands` : **84 assertions passées** (dépôt au sol partiel, placement/LOS, consommation avec motif, réservations own-job vs other-job, libération autorisée, commit recette avec outil/usure/provenance/bilan matière/capacité, durée de work order, installation socket, idempotence, stale version et payload commandId réutilisé). Ce check est inclus dans `check:all`.
+- `npm run check:physical-world-commands` : **142 assertions passées** (dépôt, consommation, installation, réservations concurrentes, démarrage/annulation/complétion d'un work order, outils non-stackables, durée proportionnelle au batch, buffers de sortie réservés, interdiction de détourner un item verrouillé, bilan matière, provenance, idempotence et versions). Ce check est inclus dans `check:all`.
 - Le vérificateur compile le module TypeScript vers un dossier temporaire avec `tsc`, puis exécute les scénarios headless ; il ne dépend pas du support expérimental de stripping TypeScript de Node.
 - `npm run check:simulation-types` : TypeScript strict ciblé sur `src/simulation/*.ts` et `houseGeometry.ts` passé.
 - `npm run check:skills` : **28 skills valides**.

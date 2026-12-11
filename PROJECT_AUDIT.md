@@ -75,4 +75,4 @@ Three/R3F reste le renderer principal; PlayCanvas est le candidat de migration. 
 
 ### Première tranche exécutable ajoutée
 
-`src/simulation/physicalWorldCore.ts` et `src/simulation/physicalWorldCommands.ts` forment les premiers modules purs testés. Le noyau couvre les transferts (50 assertions) ; les commandes couvrent dépôt au sol, consommation, installation, réservations/libération et commit de recette (84 assertions). Ils ne remplacent pas l’inventaire BUD, le ledger ou le store et ne sont pas encore visibles dans le runtime du jeu.
+`src/simulation/physicalWorldCore.ts` et `src/simulation/physicalWorldCommands.ts` forment les premiers modules purs testés. Le noyau couvre les transferts et la protection de capacité de sortie (50 assertions) ; les commandes couvrent dépôt/consommation/installation, réservations, démarrage/annulation/complétion des work orders, outillage/durabilité, bilan matière et provenance (142 assertions). Ils ne remplacent pas l’inventaire BUD, le ledger ou le store et ne sont pas encore visibles dans le runtime du jeu.

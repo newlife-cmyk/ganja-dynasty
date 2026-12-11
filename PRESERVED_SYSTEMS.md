@@ -26,4 +26,4 @@ Toute évolution qui modifie un contrat doit ajouter ou mettre à jour un test c
 
 ## Backend items preview.15 (prototype à préserver sans surdéclarer)
 
-`src/simulation/physicalWorldCore.ts` et `physicalWorldCommands.ts` sont des modules TypeScript purs isolés : transferts, dépôt au sol, consommation, installation, réservations et commit de recette. Les contrôles headless dédiés passent (50 + 84 assertions). Ils ne sont pas intégrés au store/save/PNJ/renderer ; ne pas les présenter comme une migration complète. La verticale doit les adapter en conservant les systèmes métiers vérifiés.
+`src/simulation/physicalWorldCore.ts` et `physicalWorldCommands.ts` sont des modules TypeScript purs isolés : transferts, dépôt au sol, consommation, installation, réservations, work orders `start/cancel/complete`, usure d'outils et capacité de sortie réservée. Les contrôles headless dédiés passent (50 + 142 assertions). Ils ne sont pas intégrés au store/save/PNJ/renderer ; ne pas les présenter comme une migration complète. La verticale doit les adapter en conservant les systèmes métiers vérifiés.

@@ -75,6 +75,12 @@ Pour une cargaison lourde, un ou plusieurs porteurs, animaux de bât ou charrett
 
 ## 6. Chaîne d'atelier
 
+### Prototype exécutable : `PhysicalWorkOrder`
+
+Le noyau `src/simulation/physicalWorldCommands.ts` implémente maintenant le premier cycle fermé d'un ordre : `start-work-order → running → (cancel-work-order | complete-recipe)`. Au démarrage, les intrants et outils sont réservés, ainsi que la capacité exacte du buffer de sortie. L'échéance est calculée sur le tick de simulation et la quantité de lots ; le renderer ne contrôle pas la fin. Un transfert manuel ne peut pas voler les items verrouillés ni les emplacements de sortie déjà promis. L'annulation libère les réservations ; la complétion crée les sorties avec bilan matière/provenance et libère les capacités.
+
+Ce prototype n'est pas encore lié au planner NPC, aux vrais JobOrder des bâtiments ni à la sauvegarde. Les étapes de collecte, portage, transport et livraison décrites ci-dessous restent les contrats cibles de l'automatisation globale.
+
 1. L'ordre est créé par un acteur : joueur, demande de marché, stock minimum ou plan de village.
 2. L'atelier vérifie recette/version, commande, personnel, machine et accès.
 3. Les intrants sont réservés par lot et emplacement.

@@ -241,7 +241,8 @@ export type PhysicalWorldErrorCode =
   | 'WORK_ORDER_NOT_READY'
   | 'RESERVATION_ID_CONFLICT'
   | 'WORK_ORDER_NOT_FOUND'
-  | 'WORK_ORDER_ID_CONFLICT';
+  | 'WORK_ORDER_ID_CONFLICT'
+  | 'WORK_ORDER_CLOSED';
 
 export interface PhysicalWorldFailure {
   commandId: string;
@@ -333,6 +334,22 @@ export function getContainerLoad(state: PhysicalWorldState, containerId: string)
   return { massKg, volumeLitres, slots };
 }
 
+/** Capacity already promised to running work orders; transfers may not steal it. */
+export function getReservedOutputCapacity(
+  state: PhysicalWorldState,
+  containerId: string,
+  exceptJobId?: string,
+): ContainerLoad {
+  return Object.values(state.workOrders ?? {}).reduce((total, job) => {
+    if (job.status !== 'running' || job.outputContainerId !== containerId || job.id === exceptJobId) return total;
+    return {
+      massKg: total.massKg + job.reservedOutputMassKg,
+      volumeLitres: total.volumeLitres + job.reservedOutputVolumeLitres,
+      slots: total.slots + job.reservedOutputSlots,
+    };
+  }, { massKg: 0, volumeLitres: 0, slots: 0 });
+}
+
 export function validatePhysicalWorldInvariants(state: PhysicalWorldState): string[] {
   const errors: string[] = [];
   const seenItemIds = new Set<string>();
@@ -369,9 +386,10 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     const load = getContainerLoad(state, containerId);
     if (!load) errors.push(`unresolvable container load: ${containerId}`);
     else {
-      if (load.massKg > container.capacityMassKg + EPSILON) errors.push(`mass capacity exceeded: ${containerId}`);
-      if (load.volumeLitres > container.capacityVolumeLitres + EPSILON) errors.push(`volume capacity exceeded: ${containerId}`);
-      if (load.slots > container.maxSlots) errors.push(`slot capacity exceeded: ${containerId}`);
+      const reserved = getReservedOutputCapacity(state, containerId);
+      if (load.massKg + reserved.massKg > container.capacityMassKg + EPSILON) errors.push(`mass capacity including work reservations exceeded: ${containerId}`);
+      if (load.volumeLitres + reserved.volumeLitres > container.capacityVolumeLitres + EPSILON) errors.push(`volume capacity including work reservations exceeded: ${containerId}`);
+      if (load.slots + reserved.slots > container.maxSlots) errors.push(`slot capacity including work reservations exceeded: ${containerId}`);
     }
   }
 
@@ -462,7 +480,7 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     if (event.itemId && !state.items[event.itemId]) errors.push(`event item missing: ${event.eventId}`);
     for (const entityId of event.entityIds ?? []) {
       if (!state.items[entityId] && !state.containers[entityId] && !state.actors[entityId]
-          && !state.workstations?.[entityId] && !state.installSockets?.[entityId]) errors.push(`event entity missing: ${event.eventId}/${entityId}`);
+          && !state.workstations?.[entityId] && !state.installSockets?.[entityId] && !state.workOrders?.[entityId]) errors.push(`event entity missing: ${event.eventId}/${entityId}`);
     }
   }
   for (const [commandId, receipt] of Object.entries(state.receipts)) {
@@ -505,21 +523,49 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     if (recipe.massBalance && recipe.massBalance.mode !== 'conserved' && !finiteNonNegative(recipe.massBalance.declaredMassKg ?? Number.NaN)) errors.push(`invalid recipe mass balance amount: ${recipeId}`);
   }
 
+  for (const [reservationId, reservation] of Object.entries(state.reservations ?? {})) {
+    if (!reservation.jobId) continue;
+    const job = state.workOrders?.[reservation.jobId];
+    if (!job) continue; // Other domain jobs, such as a shipment, may use generic reservations.
+    const ownsReference = job.inputReservationIds.includes(reservationId) || job.toolReservationIds.includes(reservationId);
+    if (job.status === 'running' && !ownsReference) errors.push(`work order does not own its extra reservation: ${reservationId}`);
+    if (job.status !== 'running') errors.push(`closed work order retains external reservation: ${reservationId}`);
+  }
+
+
   for (const [jobId, job] of Object.entries(state.workOrders ?? {})) {
     if (job.id !== jobId || !validId(jobId)) errors.push(`invalid work order id: ${jobId}`);
     if (!['running', 'completed', 'cancelled'].includes(job.status)) errors.push(`invalid work order status: ${jobId}`);
-    if (!state.actors[job.actorId] || !state.workstations?.[job.workstationId] || !state.recipes?.[job.recipeId]) errors.push(`work order reference missing: ${jobId}`);
+    const workstation = state.workstations?.[job.workstationId];
+    const recipe = state.recipes?.[job.recipeId];
+    if (!state.actors[job.actorId] || !workstation || !recipe) errors.push(`work order reference missing: ${jobId}`);
     if (!Number.isSafeInteger(job.batchCount) || job.batchCount < 1 || !Number.isSafeInteger(job.startedTick) || job.startedTick < 0
-        || !Number.isSafeInteger(job.dueTick) || job.dueTick < job.startedTick || !Number.isSafeInteger(job.version) || job.version < 0) errors.push(`invalid work order timing: ${jobId}`);
+        || job.startedTick > state.worldTick || !Number.isSafeInteger(job.dueTick) || job.dueTick < job.startedTick
+        || !Number.isSafeInteger(job.version) || job.version < 0) errors.push(`invalid work order timing: ${jobId}`);
+    if (recipe && Number.isSafeInteger(job.batchCount) && job.batchCount > 0
+        && job.dueTick !== job.startedTick + recipe.durationTicks * job.batchCount) errors.push(`work order duration does not match recipe: ${jobId}`);
     if (!state.containers[job.outputContainerId]) errors.push(`work order output container missing: ${jobId}`);
+    if (workstation && job.outputContainerId !== workstation.outputContainerId) errors.push(`work order output container no longer matches station: ${jobId}`);
     if (!finiteNonNegative(job.reservedOutputMassKg) || !finiteNonNegative(job.reservedOutputVolumeLitres)
         || !Number.isSafeInteger(job.reservedOutputSlots) || job.reservedOutputSlots < 0) errors.push(`invalid work order output reservation: ${jobId}`);
-    for (const reservationId of [...job.inputReservationIds, ...job.toolReservationIds]) {
+    const reservationIds = [...job.inputReservationIds, ...job.toolReservationIds];
+    if (new Set(reservationIds).size !== reservationIds.length) errors.push(`duplicate work order reservation reference: ${jobId}`);
+    const expectedInputContainer = workstation?.inputContainerId;
+    const expectedToolContainer = workstation?.toolContainerId ?? expectedInputContainer;
+    for (const reservationId of reservationIds) {
       const reservation = state.reservations?.[reservationId];
       if (job.status === 'running' && (!reservation || reservation.jobId !== jobId || reservation.actorId !== job.actorId)) errors.push(`work order reservation missing: ${jobId}/${reservationId}`);
       if (job.status !== 'running' && reservation) errors.push(`closed work order still holds reservation: ${jobId}/${reservationId}`);
+      if (job.status === 'running' && reservation) {
+        if (!validId(reservationId)) errors.push(`invalid work order reservation id: ${jobId}/${reservationId}`);
+        const item = state.items[reservation.itemId];
+        const expectedContainerId = job.inputReservationIds.includes(reservationId) ? expectedInputContainer : expectedToolContainer;
+        if (!item || item.location.kind !== 'container' || item.location.containerId !== expectedContainerId) errors.push(`work order reservation item left its assigned buffer: ${jobId}/${reservationId}`);
+      }
     }
-    if (job.status !== 'running' && (job.reservedOutputMassKg !== 0 || job.reservedOutputVolumeLitres !== 0 || job.reservedOutputSlots !== 0)) errors.push(`closed work order retains output capacity: ${jobId}`);
+    if (job.status !== 'running' && (job.inputReservationIds.length > 0 || job.toolReservationIds.length > 0
+        || job.reservedOutputMassKg !== 0 || job.reservedOutputVolumeLitres !== 0 || job.reservedOutputSlots !== 0)) errors.push(`closed work order retains reservations: ${jobId}`);
+    if (job.status === 'running' && job.reservedOutputSlots < 1) errors.push(`running work order has no reserved output slot: ${jobId}`);
   }
 
   return errors;
@@ -586,6 +632,9 @@ export function executeTransferItem(
     if (reservation.itemId !== item.id || reservation.actorId !== command.actorId || command.quantity > reservation.quantity) {
       return failure(state, command.commandId, 'RESERVATION_MISMATCH', 'La réservation ne correspond pas à cet acteur, cet item ou cette quantité.');
     }
+    if (reservation.jobId && state.workOrders?.[reservation.jobId]?.status === 'running') {
+      return failure(state, command.commandId, 'ITEM_RESERVED', 'Cet objet est verrouillé par un ordre de travail actif.');
+    }
   } else if (command.quantity > item.quantity - reservedTotal) {
     return failure(state, command.commandId, 'ITEM_RESERVED', 'Cette quantité est réservée à une autre tâche.');
   }
@@ -650,14 +699,15 @@ export function executeTransferItem(
   if (!destinationLoad) return failure(state, command.commandId, 'WORLD_INVARIANT_FAILED', 'Contenu de destination incohérent.');
   const movedMass = definition.unitMassKg * command.quantity;
   const movedVolume = definition.unitVolumeLitres * command.quantity;
-  if (destinationLoad.massKg + movedMass > destination.capacityMassKg + EPSILON) {
-    return failure(state, command.commandId, 'CAPACITY_MASS_EXCEEDED', 'La capacité de masse du conteneur est dépassée.');
+  const reservedOutput = getReservedOutputCapacity(state, destination.id);
+  if (destinationLoad.massKg + reservedOutput.massKg + movedMass > destination.capacityMassKg + EPSILON) {
+    return failure(state, command.commandId, 'CAPACITY_MASS_EXCEEDED', 'La capacité de masse restante est réservée à une production.');
   }
-  if (destinationLoad.volumeLitres + movedVolume > destination.capacityVolumeLitres + EPSILON) {
-    return failure(state, command.commandId, 'CAPACITY_VOLUME_EXCEEDED', 'La capacité de volume du conteneur est dépassée.');
+  if (destinationLoad.volumeLitres + reservedOutput.volumeLitres + movedVolume > destination.capacityVolumeLitres + EPSILON) {
+    return failure(state, command.commandId, 'CAPACITY_VOLUME_EXCEEDED', 'La capacité de volume restante est réservée à une production.');
   }
-  if (destinationLoad.slots + 1 > destination.maxSlots) {
-    return failure(state, command.commandId, 'CAPACITY_SLOTS_EXCEEDED', 'Le nombre d’emplacements du conteneur est dépassé.');
+  if (destinationLoad.slots + reservedOutput.slots + 1 > destination.maxSlots) {
+    return failure(state, command.commandId, 'CAPACITY_SLOTS_EXCEEDED', 'Les emplacements restants sont réservés à une production.');
   }
 
   const isSplit = command.quantity < item.quantity;

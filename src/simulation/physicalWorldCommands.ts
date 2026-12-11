@@ -1,6 +1,7 @@
 import {
   getContainerLoad,
   getReservedItemQuantity,
+  getReservedOutputCapacity,
   validatePhysicalWorldInvariants,
   type CommandReceipt,
   type ContainerEntity,
@@ -114,6 +115,7 @@ export interface PhysicalWorldDomainContext extends TransferValidationContext {
   hasLineOfSightToSocket: (actor: PhysicalActor, socket: PhysicalInstallSocket) => boolean;
   hasLineOfSightToWorkstation: (actor: PhysicalActor, workstation: PhysicalWorkstation) => boolean;
   canManageReservation?: (actor: PhysicalActor, reservation: ItemReservation) => boolean;
+  canManageWorkOrder?: (actor: PhysicalActor, workOrder: PhysicalWorkOrder) => boolean;
   /** Must verify the persisted job is running/ready and its recipe duration has elapsed. */
   canCommitWorkOrder?: (jobId: string, actor: PhysicalActor, workstation: PhysicalWorkstation, recipe: PhysicalRecipeDefinition, worldTick: number) => boolean;
   canTransferOwnedItem?: (actor: PhysicalActor, item: ItemEntity, source?: ContainerEntity) => boolean;
@@ -199,6 +201,9 @@ function validateAvailableQuantity(
     if (!reservation) return fail(state, command.commandId, 'RESERVATION_NOT_FOUND', 'Réservation introuvable.');
     if (reservation.itemId !== item.id || reservation.actorId !== command.actorId || command.quantity > reservation.quantity) {
       return fail(state, command.commandId, 'RESERVATION_MISMATCH', 'La réservation ne correspond pas à cet acteur, cet item ou cette quantité.');
+    }
+    if (reservation.jobId && state.workOrders?.[reservation.jobId]?.status === 'running') {
+      return fail(state, command.commandId, 'ITEM_RESERVED', 'Cet objet est verrouillé par un ordre de travail actif.');
     }
   } else if (command.quantity > item.quantity - reserved) {
     return fail(state, command.commandId, 'ITEM_RESERVED', 'Cette quantité est réservée à une autre tâche.');
@@ -466,6 +471,9 @@ export function executeReserveItem(
     return fail(state, command.commandId, 'INVALID_COMMAND', 'Commande de réservation invalide.');
   }
   if (state.reservations?.[command.reservationId]) return fail(state, command.commandId, 'RESERVATION_ID_CONFLICT', 'Cette réservation existe déjà.');
+  if (command.jobId && state.workOrders?.[command.jobId]?.status === 'running') {
+    return fail(state, command.commandId, 'ITEM_RESERVED', 'Les réservations d’un ordre actif sont gérées uniquement par son ordonnanceur.');
+  }
   const sourceResult = validateSourceContainer(state, command, context);
   if ('ok' in sourceResult) return sourceResult;
   const { item } = sourceResult;
@@ -499,6 +507,9 @@ export function executeReleaseItemReservation(
   if (!validId(command.reservationId)) return fail(state, command.commandId, 'INVALID_COMMAND', 'Identifiant de réservation invalide.');
   const reservation = state.reservations?.[command.reservationId];
   if (!reservation) return fail(state, command.commandId, 'RESERVATION_NOT_FOUND', 'Réservation introuvable.');
+  if (reservation.jobId && state.workOrders?.[reservation.jobId]?.status === 'running') {
+    return fail(state, command.commandId, 'ITEM_RESERVED', 'Cette réservation est détenue par un ordre de travail actif.');
+  }
   const actor = state.actors[command.actorId];
   if (reservation.actorId !== actor.id && !context.canManageReservation?.(actor, reservation)) {
     return fail(state, command.commandId, 'NO_ACCESS', 'Seul le propriétaire de la réservation ou un responsable autorisé peut la libérer.');
@@ -594,16 +605,6 @@ function calculateOutputReservation(
   return { massKg, volumeLitres, slots };
 }
 
-function reservedOutputCapacity(state: PhysicalWorldState, containerId: string, exceptJobId?: string) {
-  return Object.values(state.workOrders ?? {}).reduce((total, job) => {
-    if (job.status !== 'running' || job.outputContainerId !== containerId || job.id === exceptJobId) return total;
-    return {
-      massKg: total.massKg + job.reservedOutputMassKg,
-      volumeLitres: total.volumeLitres + job.reservedOutputVolumeLitres,
-      slots: total.slots + job.reservedOutputSlots,
-    };
-  }, { massKg: 0, volumeLitres: 0, slots: 0 });
-}
 
 /** Atomically reserves all required inputs, tools and output-buffer capacity before a job starts. */
 export function executeStartWorkOrder(
@@ -613,7 +614,7 @@ export function executeStartWorkOrder(
 ): PhysicalWorldDomainResult {
   const baseFailure = validateBase(state, command);
   if (baseFailure) return baseFailure;
-  if (!validId(command.workstationId) || !validId(command.recipeId) || !validId(command.jobId)
+  if (!validId(command.workstationId) || !validId(command.recipeId) || !validId(command.jobId) || command.jobId.length > 128
       || !Number.isSafeInteger(command.batchCount) || command.batchCount < 1 || command.batchCount > 999) {
     return fail(state, command.commandId, 'INVALID_COMMAND', 'Ordre de travail invalide.');
   }
@@ -630,7 +631,11 @@ export function executeStartWorkOrder(
   if (distance(actor.position, workstation.position) > actor.interactionRangeMetres + EPSILON) return fail(state, command.commandId, 'OUT_OF_RANGE', 'L’atelier est hors de portée.');
   if (!context.hasLineOfSightToWorkstation(actor, workstation)) return fail(state, command.commandId, 'NO_LINE_OF_SIGHT', 'L’accès à l’atelier est bloqué.');
   if (!recipe.stationTags.every(tag => workstation.tags.includes(tag))) return fail(state, command.commandId, 'WORKSTATION_UNAVAILABLE', 'Cet atelier ne possède pas la station requise.');
-  if (!Number.isSafeInteger(recipe.durationTicks) || recipe.durationTicks < 1) return fail(state, command.commandId, 'INVALID_COMMAND', 'Durée de recette invalide.');
+  if (!Number.isSafeInteger(recipe.durationTicks) || recipe.durationTicks < 1
+      || !Number.isSafeInteger(recipe.durationTicks * command.batchCount)
+      || !Number.isSafeInteger(state.worldTick + recipe.durationTicks * command.batchCount)) {
+    return fail(state, command.commandId, 'INVALID_COMMAND', 'Durée ou échéance de recette invalide.');
+  }
 
   const inputContainer = state.containers[workstation.inputContainerId];
   const outputContainer = state.containers[workstation.outputContainerId];
@@ -638,6 +643,8 @@ export function executeStartWorkOrder(
   if (!canAccess(actor.id, inputContainer) || !canAccess(actor.id, outputContainer)) return fail(state, command.commandId, 'NO_ACCESS', 'Accès refusé aux buffers de l’atelier.');
   if (inputContainer.position && (distance(actor.position, inputContainer.position) > actor.interactionRangeMetres + EPSILON
       || !context.hasLineOfSightToContainer(actor, inputContainer))) return fail(state, command.commandId, 'OUT_OF_RANGE', 'Le buffer d’entrée est hors de portée ou masqué.');
+  if (outputContainer.position && (distance(actor.position, outputContainer.position) > actor.interactionRangeMetres + EPSILON
+      || !context.hasLineOfSightToContainer(actor, outputContainer))) return fail(state, command.commandId, 'OUT_OF_RANGE', 'Le buffer de sortie est hors de portée ou masqué.');
 
   const allocation = allocateRecipeInputs(state, inputContainer, recipe, command.batchCount, command.jobId);
   if (allocation.error) return fail(state, command.commandId, 'MISSING_INPUTS', allocation.error);
@@ -650,9 +657,11 @@ export function executeStartWorkOrder(
 
   const reservations: Record<string, ItemReservation> = { ...(state.reservations ?? {}) };
   const inputReservationIds: string[] = [];
+  if (allocation.allocations.some((_, index) => !!reservations[`${command.jobId}::input::${index}`])) {
+    return fail(state, command.commandId, 'RESERVATION_ID_CONFLICT', 'Une réservation d’intrant existe déjà pour cet ordre.');
+  }
   allocation.allocations.forEach((planned, index) => {
     const id = `${command.jobId}::input::${index}`;
-    if (reservations[id]) return;
     reservations[id] = { id, itemId: planned.sourceItemId, quantity: planned.quantity, actorId: actor.id,
       purpose: `work-order:${command.recipeId}:input`, createdTick: state.worldTick, jobId: command.jobId };
     inputReservationIds.push(id);
@@ -667,16 +676,18 @@ export function executeStartWorkOrder(
     if (toolContainer.position && (distance(actor.position, toolContainer.position) > actor.interactionRangeMetres + EPSILON
         || !context.hasLineOfSightToContainer(actor, toolContainer))) return fail(state, command.commandId, 'OUT_OF_RANGE', 'Le coffre à outils est hors de portée ou masqué.');
     for (const tag of recipe.requiredToolTags) {
+      const reservationView: PhysicalWorldState = { ...state, reservations };
       const candidate = toolContainer.itemIds.map(id => state.items[id]).filter((item): item is ItemEntity => !!item && !selectedTools.has(item.id)
-        && item.condition > 0 && getReservedItemQuantity(state, item.id) < item.quantity)
+        && item.quantity === 1 && item.condition > 0 && getReservedItemQuantity(reservationView, item.id) < item.quantity)
         .map(item => ({ item, definition: state.definitions[item.definitionId] }))
-        .find(entry => !!entry.definition?.tags.includes(tag));
+        .find(entry => !!entry.definition && entry.definition.maxStack === 1 && entry.definition.tags.includes(tag));
       if (!candidate) return fail(state, command.commandId, 'MISSING_TOOL', `Outil requis indisponible: ${tag}.`);
       const wear = (recipe.toolWearPerBatch ?? 0) * command.batchCount;
       if (wear > candidate.item.condition + EPSILON) return fail(state, command.commandId, 'MISSING_TOOL', `L’outil ${candidate.item.id} est trop usé.`);
       if (candidate.item.ownerId && candidate.item.ownerId !== actor.id && !context.canTransferOwnedItem?.(actor, candidate.item, toolContainer)) return fail(state, command.commandId, 'NO_ACCESS', `Outil non autorisé: ${candidate.item.id}.`);
       selectedTools.add(candidate.item.id);
       const id = `${command.jobId}::tool::${toolReservationIds.length}`;
+      if (reservations[id]) return fail(state, command.commandId, 'RESERVATION_ID_CONFLICT', 'Une réservation d’outil existe déjà pour cet ordre.');
       reservations[id] = { id, itemId: candidate.item.id, quantity: 1, actorId: actor.id,
         purpose: `work-order:${command.recipeId}:tool`, createdTick: state.worldTick, jobId: command.jobId };
       toolReservationIds.push(id);
@@ -685,9 +696,13 @@ export function executeStartWorkOrder(
 
   const outputReservation = calculateOutputReservation(state, recipe, command.batchCount);
   if (!outputReservation) return fail(state, command.commandId, 'INVALID_COMMAND', 'Plan de sortie invalide.');
+  if (outputContainer.allowedTags?.length && recipe.outputs.some(output =>
+    !state.definitions[output.definitionId]?.tags.some(tag => outputContainer.allowedTags?.includes(tag)))) {
+    return fail(state, command.commandId, 'TAG_NOT_ACCEPTED', 'Le buffer de sortie refuse un ou plusieurs produits de cette recette.');
+  }
   const outputLoad = getContainerLoad(state, outputContainer.id);
   if (!outputLoad) return fail(state, command.commandId, 'WORLD_INVARIANT_FAILED', 'Buffer de sortie incohérent.');
-  const alreadyReserved = reservedOutputCapacity(state, outputContainer.id);
+  const alreadyReserved = getReservedOutputCapacity(state, outputContainer.id);
   if (outputLoad.massKg + alreadyReserved.massKg + outputReservation.massKg > outputContainer.capacityMassKg + EPSILON
       || outputLoad.volumeLitres + alreadyReserved.volumeLitres + outputReservation.volumeLitres > outputContainer.capacityVolumeLitres + EPSILON
       || outputLoad.slots + alreadyReserved.slots + outputReservation.slots > outputContainer.maxSlots) {
@@ -696,7 +711,7 @@ export function executeStartWorkOrder(
 
   const job: PhysicalWorkOrder = {
     id: command.jobId, status: 'running', actorId: actor.id, workstationId: workstation.id, recipeId: recipe.id,
-    batchCount: command.batchCount, startedTick: state.worldTick, dueTick: state.worldTick + recipe.durationTicks,
+    batchCount: command.batchCount, startedTick: state.worldTick, dueTick: state.worldTick + recipe.durationTicks * command.batchCount,
     inputReservationIds, toolReservationIds, outputContainerId: outputContainer.id,
     reservedOutputMassKg: outputReservation.massKg, reservedOutputVolumeLitres: outputReservation.volumeLitres,
     reservedOutputSlots: outputReservation.slots, version: 0,
@@ -716,10 +731,11 @@ export function executeCancelWorkOrder(
   if (!validId(command.jobId)) return fail(state, command.commandId, 'INVALID_COMMAND', 'Identifiant de travail invalide.');
   const job = state.workOrders?.[command.jobId];
   if (!job) return fail(state, command.commandId, 'WORK_ORDER_NOT_FOUND', 'Ordre de travail introuvable.');
+  if (job.status !== 'running') return fail(state, command.commandId, 'WORK_ORDER_CLOSED', 'Cet ordre de travail est déjà fermé.');
   const actor = state.actors[command.actorId];
-  if (job.actorId !== actor.id && !context.canManageReservation?.(actor, {
-    id: job.id, itemId: '', quantity: 1, actorId: job.actorId, purpose: 'work-order-owner', createdTick: job.startedTick, jobId: job.id,
-  })) return fail(state, command.commandId, 'NO_ACCESS', 'Seul le propriétaire ou un responsable peut annuler ce travail.');
+  if (job.actorId !== actor.id && !context.canManageWorkOrder?.(actor, job)) {
+    return fail(state, command.commandId, 'NO_ACCESS', 'Seul le propriétaire ou un responsable peut annuler ce travail.');
+  }
   const reservations = { ...(state.reservations ?? {}) };
   for (const id of [...job.inputReservationIds, ...job.toolReservationIds]) delete reservations[id];
   const workOrders = { ...(state.workOrders ?? {}), [job.id]: { ...job, status: 'cancelled' as const,
@@ -744,6 +760,12 @@ export function executeCompleteRecipe(
   if (!workstation) return fail(state, command.commandId, 'WORKSTATION_NOT_FOUND', 'Atelier introuvable.');
   const recipe = state.recipes?.[command.recipeId];
   if (!recipe) return fail(state, command.commandId, 'RECIPE_NOT_FOUND', 'Recette introuvable.');
+  const workOrder = state.workOrders?.[command.jobId];
+  if (!workOrder || workOrder.status !== 'running' || workOrder.actorId !== actor.id
+      || workOrder.workstationId !== workstation.id || workOrder.recipeId !== recipe.id
+      || workOrder.batchCount !== command.batchCount || state.worldTick < workOrder.dueTick) {
+    return fail(state, command.commandId, 'WORK_ORDER_NOT_READY', 'Ordre absent, incohérent ou pas encore arrivé à échéance.');
+  }
   if (!workstation.active || workstation.condition <= 0) return fail(state, command.commandId, 'WORKSTATION_UNAVAILABLE', 'L’atelier est inactif ou hors service.');
   if (!canAccess(actor.id, { id: workstation.id, kind: 'generic', itemIds: [], capacityMassKg: 0, capacityVolumeLitres: 0, maxSlots: 0, access: workstation.access, version: workstation.version })) {
     return fail(state, command.commandId, 'NO_ACCESS', 'Accès refusé à cet atelier.');
@@ -757,7 +779,7 @@ export function executeCompleteRecipe(
   if (!Number.isSafeInteger(recipe.durationTicks) || recipe.durationTicks < 1) {
     return fail(state, command.commandId, 'INVALID_COMMAND', 'La durée de production doit être un nombre entier de ticks positif.');
   }
-  if (!context.canCommitWorkOrder || !context.canCommitWorkOrder(command.jobId, actor, workstation, recipe, state.worldTick)) {
+  if (context.canCommitWorkOrder && !context.canCommitWorkOrder(command.jobId, actor, workstation, recipe, state.worldTick)) {
     return fail(state, command.commandId, 'WORK_ORDER_NOT_READY', 'La tâche de production n’est pas arrivée à son terme ou ne correspond plus à cet atelier.');
   }
   if (!recipe.stationTags.every(tag => workstation.tags.includes(tag))) {
@@ -806,7 +828,10 @@ export function executeCompleteRecipe(
     }
     const tools = toolContainer.itemIds
       .map(id => state.items[id])
-      .filter((item): item is ItemEntity => !!item && item.condition > 0 && getReservedItemQuantity(state, item.id) < item.quantity)
+      .filter((item): item is ItemEntity => !!item && item.condition > 0 && (
+        getReservedItemQuantity(state, item.id) < item.quantity
+        || Object.values(state.reservations ?? {}).some(reservation => reservation.jobId === command.jobId && reservation.itemId === item.id)
+      ))
       .map(item => ({ item, definition: state.definitions[item.definitionId] }))
       .filter((entry): entry is { item: ItemEntity; definition: NonNullable<typeof entry.definition> } => !!entry.definition)
       .sort((a, b) => a.item.id.localeCompare(b.item.id));
@@ -881,9 +906,10 @@ export function executeCompleteRecipe(
   }
   const outputLoad = getContainerLoad(state, outputContainer.id);
   if (!outputLoad) return fail(state, command.commandId, 'WORLD_INVARIANT_FAILED', 'Buffer de sortie incohérent.');
-  if (outputLoad.massKg + outputMassKg > outputContainer.capacityMassKg + EPSILON
-      || outputLoad.volumeLitres + outputVolumeLitres > outputContainer.capacityVolumeLitres + EPSILON
-      || outputLoad.slots + outputSlots > outputContainer.maxSlots) {
+  const otherOutputReservations = getReservedOutputCapacity(state, outputContainer.id, command.jobId);
+  if (outputLoad.massKg + otherOutputReservations.massKg + outputMassKg > outputContainer.capacityMassKg + EPSILON
+      || outputLoad.volumeLitres + otherOutputReservations.volumeLitres + outputVolumeLitres > outputContainer.capacityVolumeLitres + EPSILON
+      || outputLoad.slots + otherOutputReservations.slots + outputSlots > outputContainer.maxSlots) {
     return fail(state, command.commandId, 'OUTPUT_CAPACITY_EXCEEDED', 'Le buffer de sortie n’a pas la capacité nécessaire.');
   }
 
@@ -960,10 +986,15 @@ export function executeCompleteRecipe(
     ...(state.workstations ?? {}),
     [workstation.id]: { ...workstation, version: workstation.version + 1 },
   };
+  for (const reservationId of workOrder.toolReservationIds) delete reservations[reservationId];
+  for (const reservationId of workOrder.inputReservationIds) delete reservations[reservationId];
+  const completedJob: PhysicalWorkOrder = { ...workOrder, status: 'completed', inputReservationIds: [], toolReservationIds: [],
+    reservedOutputMassKg: 0, reservedOutputVolumeLitres: 0, reservedOutputSlots: 0, version: workOrder.version + 1 };
+  const workOrders = { ...(state.workOrders ?? {}), [workOrder.id]: completedJob };
   return commit(state, command, {
     type: 'RecipeCompleted', recipeId: recipe.id, jobId: command.jobId, batchCount: command.batchCount,
-    entityIds: [...consumedIds, ...outputIds, ...toolWearByItem.keys(), workstation.id, inputContainer.id, outputContainer.id],
-  }, { items, containers, workstations, reservations }, { affectedEntityIds: [...consumedIds, ...outputIds, ...toolWearByItem.keys()] });
+    entityIds: [...consumedIds, ...outputIds, ...toolWearByItem.keys(), workstation.id, inputContainer.id, outputContainer.id, workOrder.id],
+  }, { items, containers, workstations, reservations, workOrders }, { affectedEntityIds: [...consumedIds, ...outputIds, ...toolWearByItem.keys(), workOrder.id] });
 }
 
 export function executePhysicalWorldDomainCommand(
@@ -971,7 +1002,7 @@ export function executePhysicalWorldDomainCommand(
   command: PhysicalWorldDomainCommand,
   context: PhysicalWorldDomainContext,
 ): PhysicalWorldDomainResult {
-  if (!command || !['drop-item', 'consume-item', 'install-item', 'reserve-item', 'release-item-reservation', 'complete-recipe'].includes((command as { type?: string }).type ?? '')) {
+  if (!command || !['drop-item', 'consume-item', 'install-item', 'reserve-item', 'release-item-reservation', 'start-work-order', 'cancel-work-order', 'complete-recipe'].includes((command as { type?: string }).type ?? '')) {
     const candidate = command as { commandId?: string } | undefined;
     return fail(state, candidate?.commandId ?? 'invalid-command', 'INVALID_COMMAND', 'Type de commande de monde inconnu.');
   }
@@ -981,6 +1012,8 @@ export function executePhysicalWorldDomainCommand(
     case 'install-item': return executeInstallItem(state, command, context);
     case 'reserve-item': return executeReserveItem(state, command, context);
     case 'release-item-reservation': return executeReleaseItemReservation(state, command, context);
+    case 'start-work-order': return executeStartWorkOrder(state, command, context);
+    case 'cancel-work-order': return executeCancelWorkOrder(state, command, context);
     case 'complete-recipe': return executeCompleteRecipe(state, command, context);
   }
 }

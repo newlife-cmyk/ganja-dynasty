@@ -12,7 +12,7 @@
 - Contrats détaillés de backend, objets physiques, interactions, jobs, recettes, bâtiments et intégrité des catalogues.
 - Trois skills backend obligatoires et extension des skills existants et des 13 prompts agents ; 28 skills canoniques au total.
 - `physicalWorldCore.ts` : transferts complets/partiels, IDs, provenance, permissions, portée/visibilité, capacités, version attendue, reçu idempotent, events et invariants (**50 assertions**).
-- `physicalWorldCommands.ts` : dépôt, consommation, installation, réservation/libération et commit recette ; vérifie les réservations du bon job, outils/durabilité, temps de work order, buffers, capacité, bilan matière et événements (**84 assertions**).
+- `physicalWorldCommands.ts` : dépôt, consommation, installation, réservation/libération, démarrage/annulation/complétion work order ; garantit les réservations d'intrants/outils et la capacité de sortie, échéance tick × batch, durabilité, bilan matière et événements (**142 assertions**).
 - `check:physical-world-commands` ajouté à `check:all`.
 
 ## Invariants

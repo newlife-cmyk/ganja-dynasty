@@ -109,13 +109,19 @@ Chaque opération utilise un `commandId`, un acteur, source, destination, quanti
 - `Move` : transfère le même item/stack ; ne copie jamais.
 - `Split` : crée un nouvel ID pour une portion ; origine/lot/qualité sont conservés et les quantités s'additionnent exactement.
 - `Merge` : seulement si définition, lot/provenance, qualité, état, propriétaire et contraintes de stack sont compatibles.
-- `Reserve` : bloque une quantité pour une tâche, sans la retirer du conteneur.
+- `Reserve` : bloque une quantité pour une tâche, sans la retirer du conteneur. Une réservation liée à un ordre de travail actif ne peut être déplacée, déposée, consommée ou libérée par les commandes génériques ; seul le workflow du job peut la dépenser ou l'annuler.
 - `Consume` : supprime la quantité après validation de la tâche ; journalise le consommateur.
 - `Transform` : crée des sorties reliées aux lots parents, aux quantités consommées, aux pertes et aux coproduits.
 - `Equip` / `Install` : change le parent vers un slot/socket, sans duplication.
 - `Drop` : déplace du conteneur vers un transform monde ; raycast/collider et interaction sont activés.
 
 Une transaction multi-objets est préparée, vérifiée, puis commise en une seule mutation. Si une seule précondition échoue, tout est annulé. Une même commande rejouée retourne son reçu antérieur sans répéter la mutation.
+
+### Contrat de production déjà exécutable dans le noyau isolé
+
+`start-work-order` crée un `PhysicalWorkOrder` dans le snapshot et réserve atomiquement chaque stack d'intrant, chaque outil individuel non-stackable et la masse/volume/slots de sortie attendus. La durée cible est exprimée en ticks de simulation (`durationTicks × batchCount`). Les transferts de conteneurs tiennent compte de la capacité déjà réservée ; ils ne peuvent pas remplir un buffer et bloquer une machine déjà engagée. `cancel-work-order` libère les verrous sans consommer les matières. `complete-recipe` n'est autorisée qu'à l'échéance, consomme les réservations de son propre job, use l'outil et crée les sorties/lot/provenance atomiquement.
+
+Ce workflow est vérifié en TypeScript pur/headless. Il n'est pas encore branché à l'UI, aux agents PNJ ou à `saveGame`; ne pas afficher une barre de progression métier avant que l'ordonnanceur runtime soit raccordé.
 
 ## 6. Interaction universelle
 
