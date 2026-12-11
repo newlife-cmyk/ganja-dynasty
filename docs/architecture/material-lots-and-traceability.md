@@ -1,7 +1,7 @@
 # Contrat cible — Lots, traçabilité et bilan matière
 
-**Statut courant :** prototype de domaine isolé dans `src/simulation/materialLots.ts`; non raccordé à l'ensemble du runtime, aux recettes ni à la sauvegarde version 14.  
-**Priorité :** cible d'intégration ultérieure; ne pas compter le prototype comme stock actif.  
+**Statut courant :** prototype de domaine isolé dans `src/simulation/materialLots.ts`; non raccordé à l'ensemble du runtime, aux recettes ni à la sauvegarde version 14.
+**Priorité :** cible d'intégration ultérieure; ne pas compter le prototype comme stock actif.
 **Socle réutilisable :** `materialLedger.ts`, `workshopLedgerBridge.ts`, `workshopProduction.ts`, `regionalExports.ts`.
 
 ## 1. Pourquoi cette extension
@@ -162,7 +162,7 @@ Une quantité ne peut exister que dans un lot et un emplacement logiques à la f
 - Le coût est alloué selon une règle stable (masse, quantité, valeur ou coût direct), définie par recette.
 - Les contrôles de destination réglementaire s'appliquent au lot résultant et à tous les parents pertinents.
 
-## 7. Compatibilité avec le registre courant v0.12.3-preview.12
+## 7. Compatibilité avec le registre courant v0.12.3-preview.14
 
 Le registre actuel garde `locations`, `reservations` et `transactionReceipts`. La trajectoire recommandée :
 

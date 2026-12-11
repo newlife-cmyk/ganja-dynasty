@@ -1,13 +1,13 @@
-# ADR 0001 — Conserver le stack navigateur actuel
+# ADR 0001 — Conserver initialement le stack navigateur historique
 
-- **Statut :** accepté
+- **Statut :** supersédé par [ADR 0004 — Migration du runtime 3D vers PlayCanvas](0004-playcanvas-renderer-migration.md)
 - **Date :** 2026-12-11
 
-## Décision
-Continuer avec React 19, TypeScript, Vite, Three.js, React Three Fiber/Drei, Rapier et Zustand. Ne pas migrer vers Babylon, PlayCanvas ou un autre moteur durant les prochaines tranches.
+## Décision historique
+Continuer provisoirement avec React 19, TypeScript, Vite, Three.js, React Three Fiber/Drei, Rapier et Zustand, le temps de consolider les systèmes de jeu existants.
 
-## Motifs
-Le projet a déjà joueur, UI, monde R3F, physique Rapier, économie, emplois, ateliers, navigation, diagnostics, sauvegarde et tests bâtis sur ce stack. Changer de renderer déclencherait une réécriture sans répondre directement aux manques d'autonomie, de simulation et de pipeline de contenu.
+## Motifs historiques
+Le projet possédait déjà joueur, UI, monde R3F, physique Rapier, économie, emplois, ateliers, navigation, diagnostics, sauvegarde et tests bâtis sur ce stack. Changer de renderer sans benchmark aurait déclenché une réécriture non justifiée.
 
-## Conséquences
-Optimiser instancing/batching, cycle de vie assets, simulation hors écran et navigation dans l'architecture existante. Réexaminer seulement si un benchmark reproduisible montre que le stack ne peut pas satisfaire le budget navigateur.
+## État
+Cette décision n'est plus l'orientation cible. Elle reste l'historique expliquant pourquoi la simulation et les outils de jeu ont été développés indépendamment du nouveau moteur graphique.

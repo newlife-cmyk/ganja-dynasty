@@ -1,3 +1,4 @@
+import { GAME_VERSION } from '../version';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useGameStore } from '../core/store';
 import { quests } from '../data/quests';
@@ -68,7 +69,7 @@ export function HUD({ onSave, onLoad, onTravel, saved }: { onSave:()=>void; onLo
  <header className="topbar">
   <div className="brand">
    <img className="brand-mark" src="/brand/ganja-dynasty-mark.svg" alt="" />
-   <div><b>GANJA DYNASTY</b><small>THE LIVING HEMP REALM <i>·</i> BUILD 0.12.3-preview.12</small></div>
+   <div><b>GANJA DYNASTY</b><small>THE LIVING HEMP REALM <i>·</i> BUILD {GAME_VERSION}</small></div>
   </div>
   <div className="topbar-world-state">
    <div className="location"><i className="location-beacon" />{zone==='serre7'?'SERRE 7 · VAL-MORNE':'TERRITOIRES · TROIS VILLAGES'}</div>

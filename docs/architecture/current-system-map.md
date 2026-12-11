@@ -1,48 +1,52 @@
 # Cartographie système — état courant
 
-**Version :** `0.12.3-preview.12` (candidat source, build non vérifié). Les descriptions indiquent le code présent, pas la cible à terme.
+**Version :** `0.12.3-preview.14` — laboratoire PlayCanvas en migration progressive; runtime Three/R3F toujours par défaut. Les descriptions indiquent le code présent, pas la cible à terme.
 
 ## Arbre des responsabilités
 
 | Dossier | Responsabilité | Fichiers d'entrée |
 |---|---|---|
 | `src/core/` | modèle d'état et types globaux | `store.ts`, `types.ts` |
-| `src/data/` | données de dialogues/quêtes | `dialogues.ts`, `quests.ts` |
+| `src/data/` | dialogues/quêtes | `dialogues.ts`, `quests.ts` |
 | `src/entities/` | joueur, Bud, PNJ, rigs et mouvements | `Player.tsx`, `Botanist.tsx`, `Scavenger.tsx`, `VillagerAvatar.tsx` |
 | `src/simulation/` | économie, emploi, routes, ordres, ledger et logistique | `villageEmployment.ts`, `npcRoutines.ts`, `workshopOrders.ts`, `materialLedger.ts`, `roadRouting.ts` |
-| `src/systems/assets/` | manifeste, chargement, matériaux et préchargement | `worldAssetManifest.ts`, `startupPreloader.ts` |
-| `src/systems/rendering/` | qualité adaptive, LOD, animation et renderer | `AdaptiveGraphicsController.tsx`, `NpcAnimationSystem.tsx` |
+| `src/systems/assets/` | manifeste, chargement, matériaux et préchargement historique | `worldAssetManifest.ts`, `startupPreloader.ts` |
+| `src/systems/rendering/` | qualité adaptive, LOD, animation et renderer historique | `AdaptiveGraphicsController.tsx`, `NpcAnimationSystem.tsx` |
 | `src/systems/diagnostics/` | F3/F8, rapport, audit géométrique et WebGL | `PerformanceProbe.tsx`, `gameDiagnostics.ts` |
 | `src/systems/save/` | persistance locale et migrations | `saveGame.ts` |
 | `src/world/` | zones, routes, champs, végétation et bâtiments | `Greenhouse.tsx`, `GreenDistrict.tsx`, `RegionalVillages.tsx` |
+| `src/engine/playcanvas/` | laboratoire moteur, scène PBR et cycle de vie GPU | `PlayCanvasWorldRuntime.ts`, `PlayCanvasMigrationPreview.tsx` |
 | `src/ui/` | application, HUD, loading, boards et diagnostics | `App.tsx`, `AssetLoadingScreen.tsx`, `HUD.tsx` |
 
 ## Zones et flux
 - `serre7` : première zone, serre/transition d'introduction.
-- `zone_verte` : Basse-Rive et environnement régional ; points et villages accessibles par le réseau de caravanes/arrivées.
-- Le joueur reste dans un `Canvas` R3F ; les interfaces HTML sont superposées.
-- Les transitions changent de zone via un gate différant la mutation hors du pas physique.
+- `zone_verte` : Basse-Rive et environnement régional; points et villages accessibles par le réseau de caravanes/arrivées.
+- Le jeu historique utilise Canvas R3F; React HTML est superposé.
+- `?renderer=playcanvas-preview` ouvre le laboratoire isolé; il ne possède ni simulation ni colliders/navmesh de jeu.
+- Les transitions historiques changent de zone via un gate différant la mutation hors du pas physique.
 
 ## Préchargement avant jeu
-`main.tsx` appelle `preloadGameSession()` avant le montage de React. Le sas observe les modules code, les assets Three/Drei et les assets DOM. Le manifeste comprend cinq groupes (24 textures externes) et le GLB de cottage, dont le GLB embarque 24 images. Les modules des deux zones et les composants lazy joueur/PNJ/caméra sont importés avant le Canvas. Le logo SVG est décodé et les polices sont attendues avec délai borné. À l'état ready, le Canvas compile les shaders avec `compileAsync` puis attend quatre frames.
 
-Le cache Drei est mémoire de page. Les fichiers peuvent aussi être dans le cache HTTP navigateur, mais aucune stratégie CacheStorage/service worker n'est déclarée. L'upload GPU est distinct du téléchargement/décodage et se produit avec le renderer.
+### Runtime historique
+`main.tsx` appelle `preloadGameSession()` avant le montage de React. Les deux zones et les composants lazy, les assets Three/Drei et les assets DOM sont préparés avant le canvas. Le préchargeur historique couvre les textures et le GLB répertoriés dans `worldAssetManifest.ts`, le logo et les polices; il échauffe les shaders avec `compileAsync` puis attend plusieurs images.
+
+### Laboratoire PlayCanvas preview.14
+Le runtime charge 36 PNG PBR (12 surfaces × albedo/normal/roughness) + 4 containers GLB avant `app.start()`. DynamicSkyEffect génère l'IBL; CameraFrame utilise AGX/TAA/SSAO/bloom selon profil; 45 événements `frameend` d'échauffement précèdent `ready`. Les diagnostics distinguent DPR réel/cible et backend WebGPU/WebGL2. Le plafond DPR est appliqué après `AppBase.init`; ratio réel mesuré depuis le backbuffer. Le cache reste mémoire de page; aucun cache offline/service worker n'est inclus.
 
 ## Navigation
 - Routage régional par graphe routier.
 - A* piéton local à 8 directions avec solides, entrée, cache et lissage.
-- Tests existants valident les chemins de 40 résidents et les segments de route.
-- Navmesh et crowd avoidance Recast/Detour ne sont pas encore intégrés.
+- Contrôles existants valident les chemins de résidents, les segments et la géométrie des routes.
+- Navmesh et crowd avoidance Recast/Detour ne sont pas encore intégrés dans le renderer candidat.
 
-## Résident et production
+## Résidents et production
 Les systèmes emploi/routine/commande/production/logistique sont présents et validés par scripts spécialisés. La généralisation de tous les bâtiments en producteurs de tâches, tous les matériaux en lots physiques et la simulation d'économie lointaine à faible fréquence restent des chantiers.
 
 ## Filière chanvre
 Les sources actuelles représentent déjà les fibres, textiles, papier, matériaux, graines/huiles et certains produits artisanaux. Le ledger physique est partiel : certaines sorties fibre/fil/toile sont autoritaires. La traçabilité universelle, la chaîne CBD/laboratoire et la conformité territoriale restent à concevoir.
 
 ## Diagnostic et performance
-F3 échantillonne les compteurs renderer (`calls`, triangles, géométries, textures), frames et DPR réel. `controllerMs` ne mesure que le callback enregistré du contrôleur physique ; pas le coût JS total ni GPU. Le rapport preview.10 montre ~49.9 FPS moyens et DPR 1.3 persistant avec tier low : voir `../../MEMORY.md`.
+F3 échantillonne les compteurs renderer (`calls`, triangles, géométries, textures), frames et DPR réel; `controllerMs` ne mesure que le callback du contrôleur physique, pas le coût JS total ni GPU. Preview.10 a mesuré ~49.9 FPS moyens dans une scène/résolution déterminée, avec DPR 1.3 persistant en tier low. Ce n'est pas une comparaison identique avec la capture preview.8.
 
-## Préchargement de session — preview.11
-
-`main.tsx` déclenche le préchargement avant `createRoot`. Les deux zones jouables et leurs chunks lazy, les 24 textures PBR externes, le cottage GLB et ses textures intégrées, le logo SVG, Manrope et DM Mono sont préparés avant le Canvas. Le démarrage attend `compileAsync` et quatre frames avant les contrôles. Les détails et limites figurent dans `MEMORY.md` et `docs/adr/0002-preload-entire-playable-session.md`.
+## Non-régression
+La sauvegarde demeure `SAVE_VERSION=14`. Les systèmes gameplay doivent rester identiques pendant la migration visuelle. Un rendu ou un mesh ne crée jamais de stock, emploi ou transaction. Une bascule renderer exige TSC/Vite/Vitest, tests navigateur, WebGPU/WebGL2, physique, navigation et comparaison de captures identiques.

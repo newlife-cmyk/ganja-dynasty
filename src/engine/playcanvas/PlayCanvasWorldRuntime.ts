@@ -1,0 +1,799 @@
+import type {
+  AppBase,
+  Entity as PlayCanvasEntity,
+  StandardMaterial as PcStandardMaterial,
+  Texture as PcTexture,
+} from 'playcanvas';
+
+export type RenderQuality = 'low' | 'balanced' | 'high';
+export type RendererStatus = {
+  phase: 'starting' | 'device-ready' | 'loading-world' | 'warming-up' | 'ready' | 'error';
+  message: string;
+  backend?: string;
+  gpu?: string;
+  fps?: number;
+  quality?: RenderQuality;
+  pixelRatio?: number;
+  targetPixelRatio?: number;
+  drawCalls?: number;
+  primitiveCount?: number;
+  frameP95Ms?: number;
+  cpuRenderMs?: number;
+  gpuFrameMs?: number;
+  gpuMemoryMb?: number;
+  gpuTextureMemoryMb?: number;
+  loadedAssets?: number;
+  totalAssets?: number;
+};
+
+export type PlayCanvasWorldHandle = {
+  app: AppBase;
+  setQuality: (quality: RenderQuality) => void;
+  destroy: () => void;
+};
+
+const QUALITY = {
+  low: {
+    pixelRatio: 1,
+    shadowResolution: 1024,
+    cascades: 1,
+    shadowType: 'pcf1',
+    shadowDistance: 86,
+    renderScale: 0.82,
+    ssao: false,
+    ssaoSamples: 4,
+    ssaoIntensity: 0.22,
+    taa: true,
+    bloom: 0.002,
+    volumetricClouds: false,
+  },
+  balanced: {
+    pixelRatio: 1.15,
+    shadowResolution: 2048,
+    cascades: 2,
+    shadowType: 'pcf3',
+    shadowDistance: 132,
+    renderScale: 0.94,
+    ssao: true,
+    ssaoSamples: 8,
+    ssaoIntensity: 0.3,
+    taa: true,
+    bloom: 0.006,
+    volumetricClouds: false,
+  },
+  high: {
+    pixelRatio: 1.5,
+    shadowResolution: 2048,
+    cascades: 4,
+    shadowType: 'pcf5',
+    shadowDistance: 178,
+    renderScale: 1,
+    ssao: true,
+    ssaoSamples: 16,
+    ssaoIntensity: 0.38,
+    taa: true,
+    bloom: 0.01,
+    volumetricClouds: true,
+  },
+} as const;
+
+const WORLD = {
+  groundSize: 360,
+  cottageScale: 1,
+  cottagePositions: [
+    [-12, -8, 0.08], [-4.5, -12, -0.12], [4.5, -10, 0.22], [13, -5, -0.18],
+    [-15, 3, 0.14], [-5, 6, -0.08], [8, 8, 0.12], [17, 7, -0.2],
+  ] as const,
+  treePositions: [
+    [-34, -25, 0.92], [-27, -34, 1.03], [-17, -36, 0.86], [-5, -34, 0.95],
+    [9, -36, 1.02], [23, -32, 0.91], [35, -24, 1.08], [41, -9, 0.9],
+    [-40, -8, 1.02], [-38, 9, 0.88], [-34, 25, 0.96], [-22, 33, 1.04],
+    [-8, 37, 0.9], [9, 35, 1.02], [25, 33, 0.94], [38, 23, 1.04],
+  ] as const,
+};
+
+type RuntimePc = typeof import('playcanvas');
+type DynamicSkyRuntime = {
+  light: unknown;
+  azimuth: number;
+  elevation: number;
+  sunIntensity: number;
+  cloudType: string;
+  cloudCoverage: number;
+  cloudQuality: number;
+  atlasSize: number;
+  cloudHeight: number;
+  cloudThickness: number;
+  cloudResolution: number;
+  haze: boolean;
+  hazeDensity: number;
+  hazeHeight: number;
+  hazeBaseHeight: number;
+  lighting: boolean;
+  lightingInterpolation: boolean;
+  lightingResolution: number;
+  destroy: () => void;
+};
+type RenderContainer = {
+  instantiateRenderEntity: (options?: { castShadows?: boolean; receiveShadows?: boolean }) => PlayCanvasEntity;
+};
+
+type SurfaceMaps = {
+  packedEarthColor: PcTexture;
+  packedEarthNormal: PcTexture;
+  packedEarthRoughness: PcTexture;
+  cobbleColor: PcTexture;
+  cobbleNormal: PcTexture;
+  cobbleRoughness: PcTexture;
+  gravelColor: PcTexture;
+  gravelNormal: PcTexture;
+  gravelRoughness: PcTexture;
+  stoneColor: PcTexture;
+  stoneNormal: PcTexture;
+  stoneRoughness: PcTexture;
+  timberColor: PcTexture;
+  timberNormal: PcTexture;
+  timberRoughness: PcTexture;
+  thatchColor: PcTexture;
+  thatchNormal: PcTexture;
+  hempPlasterColor: PcTexture;
+  hempPlasterNormal: PcTexture;
+  hempPlasterRoughness: PcTexture;
+  darkWoodColor: PcTexture;
+  darkWoodNormal: PcTexture;
+  darkWoodRoughness: PcTexture;
+  glassColor: PcTexture;
+  glassNormal: PcTexture;
+  glassRoughness: PcTexture;
+  ironColor: PcTexture;
+  ironNormal: PcTexture;
+  ironRoughness: PcTexture;
+  linenClayColor: PcTexture;
+  linenClayNormal: PcTexture;
+  linenClayRoughness: PcTexture;
+  serviceTrackColor: PcTexture;
+  serviceTrackNormal: PcTexture;
+  serviceTrackRoughness: PcTexture;
+};
+
+function colour(pc: RuntimePc, hex: string) {
+  const value = Number.parseInt(hex.replace('#', ''), 16);
+  return new pc.Color(((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255);
+}
+
+function makeMaterial(pc: RuntimePc, hex: string, gloss = 0.08): PcStandardMaterial {
+  const material = new pc.StandardMaterial();
+  material.diffuse = colour(pc, hex);
+  material.gloss = gloss;
+  material.update();
+  return material;
+}
+
+function makeMappedMaterial(
+  pc: RuntimePc,
+  hex: string,
+  diffuseMap: PcTexture,
+  normalMap: PcTexture,
+  roughnessMap: PcTexture,
+  tiling: [number, number],
+  metalness = 0,
+): PcStandardMaterial {
+  const material = makeMaterial(pc, hex, 1);
+  material.useMetalness = true;
+  material.metalness = metalness;
+  material.diffuseMap = diffuseMap;
+  material.normalMap = normalMap;
+  material.glossMap = roughnessMap;
+  material.glossInvert = true;
+  material.diffuseMapTiling = new pc.Vec2(tiling[0], tiling[1]);
+  material.normalMapTiling = new pc.Vec2(tiling[0], tiling[1]);
+  material.glossMapTiling = new pc.Vec2(tiling[0], tiling[1]);
+  material.bumpiness = 0.62;
+  material.update();
+  return material;
+}
+
+function loadTexture(
+  pc: RuntimePc,
+  app: AppBase,
+  name: string,
+  url: string,
+  srgb: boolean,
+): Promise<PcTexture> {
+  return new Promise((resolve, reject) => {
+    const asset = new pc.Asset(name, 'texture', { url }, { srgb, mipmaps: true });
+    app.assets.add(asset);
+    asset.once('load', () => {
+      const texture = asset.resource as PcTexture | null;
+      if (!texture) {
+        reject(new Error(`Texture ${name} chargée sans ressource GPU.`));
+        return;
+      }
+      texture.name = name;
+      texture.addressU = pc.ADDRESS_REPEAT;
+      texture.addressV = pc.ADDRESS_REPEAT;
+      texture.anisotropy = 4;
+      resolve(texture);
+    });
+    asset.once('error', (error: unknown) => reject(error instanceof Error ? error : new Error(`Impossible de charger ${url}`)));
+    app.assets.load(asset);
+  });
+}
+
+async function loadSurfaceMaps(pc: RuntimePc, app: AppBase, onProgress: (loaded: number, total: number) => void): Promise<SurfaceMaps> {
+  // Complete PBR manifest: base color (sRGB), normal and roughness (linear).
+  // Roughness maps are fed through PlayCanvas glossInvert rather than being
+  // mistaken for gloss maps. Every source map is decoded before the scene starts.
+  const manifest = [
+    ['packedEarthColor', 'Packed earth · color', '/textures/village/roads/packed-earth-color.png', true],
+    ['packedEarthNormal', 'Packed earth · normal', '/textures/village/roads/packed-earth-normal.png', false],
+    ['packedEarthRoughness', 'Packed earth · roughness', '/textures/village/roads/packed-earth-roughness.png', false],
+    ['cobbleColor', 'Cobble · color', '/textures/village/roads/cobble-color.png', true],
+    ['cobbleNormal', 'Cobble · normal', '/textures/village/roads/cobble-normal.png', false],
+    ['cobbleRoughness', 'Cobble · roughness', '/textures/village/roads/cobble-roughness.png', false],
+    ['gravelColor', 'Gravel · color', '/textures/village/roads/gravel-color.png', true],
+    ['gravelNormal', 'Gravel · normal', '/textures/village/roads/gravel-normal.png', false],
+    ['gravelRoughness', 'Gravel · roughness', '/textures/village/roads/gravel-roughness.png', false],
+    ['serviceTrackColor', 'Service track · color', '/textures/village/roads/service-track-color.png', true],
+    ['serviceTrackNormal', 'Service track · normal', '/textures/village/roads/service-track-normal.png', false],
+    ['serviceTrackRoughness', 'Service track · roughness', '/textures/village/roads/service-track-roughness.png', false],
+    ['stoneColor', 'Stone · color', '/textures/village/stone.png', true],
+    ['stoneNormal', 'Stone · normal', '/textures/village/stone-normal.png', false],
+    ['stoneRoughness', 'Stone · roughness', '/textures/village/stone-roughness.png', false],
+    ['timberColor', 'Weathered timber · color', '/textures/village/weathered-wood.png', true],
+    ['timberNormal', 'Weathered timber · normal', '/textures/village/weathered-wood-normal.png', false],
+    ['timberRoughness', 'Weathered timber · roughness', '/textures/village/weathered-wood-roughness.png', false],
+    ['darkWoodColor', 'Dark wood · color', '/textures/village/dark-wood.png', true],
+    ['darkWoodNormal', 'Dark wood · normal', '/textures/village/dark-wood-normal.png', false],
+    ['darkWoodRoughness', 'Dark wood · roughness', '/textures/village/dark-wood-roughness.png', false],
+    ['thatchColor', 'Thatch · color', '/textures/village/thatch.png', true],
+    ['thatchNormal', 'Thatch · normal', '/textures/village/thatch-normal.png', false],
+    ['thatchRoughness', 'Thatch · roughness', '/textures/village/thatch-roughness.png', false],
+    ['hempPlasterColor', 'Hemp plaster · color', '/textures/village/hemp-plaster.png', true],
+    ['hempPlasterNormal', 'Hemp plaster · normal', '/textures/village/hemp-plaster-normal.png', false],
+    ['hempPlasterRoughness', 'Hemp plaster · roughness', '/textures/village/hemp-plaster-roughness.png', false],
+    ['ironColor', 'Iron · color', '/textures/village/iron.png', true],
+    ['ironNormal', 'Iron · normal', '/textures/village/iron-normal.png', false],
+    ['ironRoughness', 'Iron · roughness', '/textures/village/iron-roughness.png', false],
+    ['linenClayColor', 'Linen and clay · color', '/textures/village/linen-clay.png', true],
+    ['linenClayNormal', 'Linen and clay · normal', '/textures/village/linen-clay-normal.png', false],
+    ['linenClayRoughness', 'Linen and clay · roughness', '/textures/village/linen-clay-roughness.png', false],
+    ['glassColor', 'Window glass · color', '/textures/village/glass.png', true],
+    ['glassNormal', 'Window glass · normal', '/textures/village/glass-normal.png', false],
+    ['glassRoughness', 'Window glass · roughness', '/textures/village/glass-roughness.png', false],
+  ] as const;
+
+  let loaded = 0;
+  const values = await Promise.all(manifest.map(async ([key, name, url, srgb]) => {
+    const texture = await loadTexture(pc, app, name, url, srgb);
+    loaded += 1;
+    onProgress(loaded, manifest.length);
+    return [key, texture] as const;
+  }));
+  return Object.fromEntries(values) as SurfaceMaps;
+}
+
+function loadContainer(pc: RuntimePc, app: AppBase, url: string, name: string): Promise<RenderContainer> {
+  return new Promise((resolve, reject) => {
+    app.assets.loadFromUrlAndFilename(url, name, 'container', (error, asset) => {
+      if (error || !asset?.resource) {
+        reject(error ?? new Error(`Le modèle ${name} ne possède pas de ressource.`));
+        return;
+      }
+      resolve(asset.resource as RenderContainer);
+    });
+  });
+}
+
+function addPrimitive(
+  pc: RuntimePc,
+  app: AppBase,
+  name: string,
+  type: 'box' | 'plane' | 'sphere' | 'cylinder' | 'cone' | 'torus',
+  position: [number, number, number],
+  scale: [number, number, number],
+  material: PcStandardMaterial,
+  shadows: { cast?: boolean; receive?: boolean } = {},
+  batchGroupId?: number,
+): PlayCanvasEntity {
+  const entity = new pc.Entity(name);
+  entity.addComponent('render', {
+    type,
+    material,
+    castShadows: shadows.cast ?? false,
+    receiveShadows: shadows.receive ?? true,
+  });
+  if (batchGroupId !== undefined && entity.render) entity.render.batchGroupId = batchGroupId;
+  entity.setLocalPosition(position[0], position[1], position[2]);
+  entity.setLocalScale(scale[0], scale[1], scale[2]);
+  app.root.addChild(entity);
+  return entity;
+}
+
+function createCamera(pc: RuntimePc, app: AppBase) {
+  const camera = new pc.Entity('Main Camera');
+  camera.addComponent('camera', {
+    clearColor: new pc.Color(0.55, 0.68, 0.72),
+    farClip: 420,
+    nearClip: 0.08,
+    fov: 56,
+    frustumCulling: true,
+  });
+  app.root.addChild(camera);
+  return camera;
+}
+
+function createSun(pc: RuntimePc, app: AppBase) {
+  const sun = new pc.Entity('Sun · directional key light');
+  sun.addComponent('light', {
+    type: 'directional',
+    color: new pc.Color(1, 0.88, 0.72),
+    intensity: 1.55,
+    castShadows: true,
+    shadowResolution: 2048,
+    shadowType: pc.SHADOW_PCF3_32F,
+    numCascades: 2,
+    cascadeDistribution: 0.42,
+    shadowDistance: 145,
+    normalOffsetBias: 0.035,
+    bias: 0.00035,
+  });
+  sun.setLocalEulerAngles(48, 28, -24);
+  app.root.addChild(sun);
+  return sun;
+}
+
+function addSettlementProps(pc: RuntimePc, app: AppBase, maps: SurfaceMaps, staticBatchGroupId: number) {
+  const stone = makeMappedMaterial(pc, '#b7b2a1', maps.stoneColor, maps.stoneNormal, maps.stoneRoughness, [2.4, 2.4]);
+  const timber = makeMappedMaterial(pc, '#d4c0a1', maps.timberColor, maps.timberNormal, maps.timberRoughness, [2.2, 1.5]);
+  const darkTimber = makeMappedMaterial(pc, '#9a7954', maps.darkWoodColor, maps.darkWoodNormal, maps.darkWoodRoughness, [2.2, 1.5]);
+  const hempcrete = makeMappedMaterial(pc, '#ded0ae', maps.hempPlasterColor, maps.hempPlasterNormal, maps.hempPlasterRoughness, [2.8, 2]);
+  const thatch = makeMappedMaterial(pc, '#c6a96d', maps.thatchColor, maps.thatchNormal, maps.thatchRoughness, [2.1, 2]);
+  const soil = makeMappedMaterial(pc, '#9b8662', maps.packedEarthColor, maps.packedEarthNormal, maps.packedEarthRoughness, [18, 18]);
+  const road = makeMappedMaterial(pc, '#b6a58a', maps.packedEarthColor, maps.packedEarthNormal, maps.packedEarthRoughness, [2.8, 18]);
+  const cobble = makeMappedMaterial(pc, '#d0c8b7', maps.cobbleColor, maps.cobbleNormal, maps.cobbleRoughness, [5, 4]);
+  const gravel = makeMappedMaterial(pc, '#b8aa90', maps.gravelColor, maps.gravelNormal, maps.gravelRoughness, [3, 2]);
+  const serviceTrack = makeMappedMaterial(pc, '#a08a6b', maps.serviceTrackColor, maps.serviceTrackNormal, maps.serviceTrackRoughness, [3, 16]);
+  const iron = makeMappedMaterial(pc, '#77766e', maps.ironColor, maps.ironNormal, maps.ironRoughness, [1.2, 1.2], 0.82);
+  const linenClay = makeMappedMaterial(pc, '#c6b28e', maps.linenClayColor, maps.linenClayNormal, maps.linenClayRoughness, [1.4, 1.4]);
+  const glass = makeMappedMaterial(pc, '#88a4a8', maps.glassColor, maps.glassNormal, maps.glassRoughness, [1, 1]);
+  const grass = makeMaterial(pc, '#536d42', 0.035);
+  const meadow = makeMaterial(pc, '#647a52', 0.03);
+  const darkStone = makeMaterial(pc, '#555a50', 0.04);
+
+  // Rolling ground is staged as a large receiver; the real regional heightfield
+  // will replace this preview plane once the terrain tile exporter is connected.
+  addPrimitive(pc, app, 'Regional terrain', 'plane', [0, -0.08, 0], [WORLD.groundSize, 1, WORLD.groundSize], grass, { receive: true }, staticBatchGroupId);
+  addPrimitive(pc, app, 'Village green · soil detail', 'plane', [0, -0.035, 0], [95, 1, 95], soil, { receive: true }, staticBatchGroupId);
+  addPrimitive(pc, app, 'Village meadow overlay', 'plane', [0, -0.026, 0], [76, 1, 76], grass, { receive: true }, staticBatchGroupId);
+
+  // Physically textured roads and market apron.
+  addPrimitive(pc, app, 'Main village road', 'plane', [0, 0.004, -1.5], [6.8, 1, 88], road, { receive: true }, staticBatchGroupId);
+  addPrimitive(pc, app, 'Cross village road', 'plane', [2, 0.006, -2], [62, 1, 5.2], road, { receive: true }, staticBatchGroupId);
+  addPrimitive(pc, app, 'Market square', 'plane', [-1.5, 0.009, -1.5], [19, 1, 16], cobble, { receive: true }, staticBatchGroupId);
+  addPrimitive(pc, app, 'Workshop loading apron', 'plane', [21, 0.016, -2], [13, 1, 5.2], gravel, { receive: true }, staticBatchGroupId);
+  addPrimitive(pc, app, 'Hemp field service track', 'plane', [31, 0.018, 6.6], [6.8, 1, 18], serviceTrack, { receive: true }, staticBatchGroupId);
+  addPrimitive(pc, app, 'West road verge', 'plane', [-4.1, 0.012, -1.5], [0.22, 1, 86], darkStone, {}, staticBatchGroupId);
+  addPrimitive(pc, app, 'East road verge', 'plane', [4.1, 0.012, -1.5], [0.22, 1, 86], darkStone, {}, staticBatchGroupId);
+
+  // A timber-and-hemp service workshop. Each face uses the shared PBR material
+  // set; collision is intentionally not created by this render-only prototype.
+  addPrimitive(pc, app, 'Workshop stone footing', 'box', [21, 0.22, -9], [9.6, 0.44, 7.8], stone, { cast: true, receive: true }, staticBatchGroupId);
+  addPrimitive(pc, app, 'Workshop body', 'box', [21, 2.1, -9], [8.8, 3.35, 7.1], hempcrete, { cast: true, receive: true }, staticBatchGroupId);
+  addPrimitive(pc, app, 'Workshop timber beam', 'box', [21, 3.9, -9], [9.3, 0.25, 7.5], timber, { cast: true }, staticBatchGroupId);
+  addPrimitive(pc, app, 'Workshop roof', 'box', [21, 4.3, -9], [9.8, 0.35, 8], thatch, { cast: true }, staticBatchGroupId);
+  for (const x of [17.2, 24.8]) addPrimitive(pc, app, 'Loading bay post', 'box', [x, 1.75, -5.35], [0.24, 3.5, 0.24], timber, { cast: true }, staticBatchGroupId);
+  addPrimitive(pc, app, 'Loading bay header', 'box', [21, 3.45, -5.35], [7.9, 0.28, 0.28], timber, { cast: true }, staticBatchGroupId);
+
+  // Fence the field edge; the 3D hemp model itself is loaded as one material batch.
+  for (const x of [20.8, 41.2]) {
+    addPrimitive(pc, app, 'Field fence post', 'box', [x, 0.62, 8.6], [0.18, 1.24, 0.18], timber, { cast: true }, staticBatchGroupId);
+    addPrimitive(pc, app, 'Field fence post', 'box', [x, 0.62, 23.4], [0.18, 1.24, 0.18], timber, { cast: true }, staticBatchGroupId);
+  }
+  for (const z of [8.6, 23.4]) addPrimitive(pc, app, 'Field fence rail', 'box', [31, 0.8, z], [20.4, 0.12, 0.12], timber, { cast: true }, staticBatchGroupId);
+
+  // Low-cost set dressing to give the imported assets scale and contact context.
+  for (const [x, z, size] of [[-21, 8, 1.1], [27, -18, 0.8], [-30, -10, 0.95], [42, 16, 1.15]] as const) {
+    const boulder = addPrimitive(pc, app, 'Weathered field boulder', 'sphere', [x, size * 0.48, z], [size * 1.3, size * 0.9, size], stone, { cast: true, receive: true }, staticBatchGroupId);
+    boulder.setLocalEulerAngles(14, (x * 9 + z * 3) % 360, 12);
+  }
+  for (let i = 0; i < 7; i += 1) {
+    const hill = addPrimitive(pc, app, 'Distant wooded ridge', 'sphere', [-70 + i * 22, 3 + (i % 3) * 2, -78 - (i % 2) * 11], [30, 11 + (i % 2) * 5, 19], meadow, { cast: false }, staticBatchGroupId);
+    hill.setLocalEulerAngles(0, i * 19, 0);
+  }
+  // Reuse a single iron material as a small visual accent; no per-prop material
+  // clones are made in the preview scene.
+  addPrimitive(pc, app, 'Market sign iron base', 'box', [-8.7, 0.8, -5], [0.16, 1.6, 0.16], iron, { cast: true }, staticBatchGroupId);
+}
+
+function instantiateContainer(
+  container: RenderContainer,
+  app: AppBase,
+  name: string,
+  position: [number, number, number],
+  scale = 1,
+  yawDegrees = 0,
+  batchGroupId?: number,
+): PlayCanvasEntity {
+  const entity = container.instantiateRenderEntity({ castShadows: true, receiveShadows: true });
+  if (batchGroupId !== undefined) {
+    for (const render of entity.findComponents('render')) render.batchGroupId = batchGroupId;
+  }
+  entity.name = name;
+  entity.setLocalPosition(position[0], position[1], position[2]);
+  entity.setLocalEulerAngles(0, yawDegrees, 0);
+  entity.setLocalScale(scale, scale, scale);
+  app.root.addChild(entity);
+  return entity;
+}
+
+function updateCameraOrbit(camera: PlayCanvasEntity, yaw: number, pitch: number, distance: number) {
+  const targetX = 0;
+  const targetY = 1.2;
+  const targetZ = 0;
+  const horizontal = Math.cos(pitch) * distance;
+  camera.setLocalPosition(
+    targetX + Math.sin(yaw) * horizontal,
+    targetY + Math.sin(pitch) * distance,
+    targetZ + Math.cos(yaw) * horizontal,
+  );
+  camera.lookAt(targetX, targetY, targetZ);
+}
+
+export async function createPlayCanvasWorld(
+  canvas: HTMLCanvasElement,
+  onStatus: (status: RendererStatus) => void,
+): Promise<PlayCanvasWorldHandle> {
+  const pc = await import('playcanvas');
+  onStatus({ phase: 'starting', message: 'Initialisation du périphérique graphique WebGPU / WebGL2…' });
+
+  const deviceOptions = {
+    // CameraFrame TAA is the primary anti-aliasing path. Avoid a second MSAA
+    // attachment on the canvas; the HUD is DOM and does not need stencil.
+    antialias: false,
+    alpha: false,
+    stencil: false,
+    powerPreference: 'high-performance' as const,
+  };
+  // Ask the engine for WebGPU first. When WebGPU is unavailable or creation
+  // fails, PlayCanvas appends/uses WebGL2 on the SAME canvas itself. Do not
+  // perform a second createGraphicsDevice call here: a failed getContext('webgpu')
+  // can lock the canvas context type, making a manual WebGL retry unsafe.
+  const device = await pc.createGraphicsDevice(canvas, {
+    ...deviceOptions,
+    deviceTypes: [pc.DEVICETYPE_WEBGPU],
+  });
+  const backend: 'WebGPU' | 'WebGL 2' = device.deviceType === pc.DEVICETYPE_WEBGPU ? 'WebGPU' : 'WebGL 2';
+  const gpu = device.unmaskedRenderer || 'GPU non exposé par le navigateur';
+  // Enable asynchronous GPU frame timings when the backend exposes a timer
+  // profiler (WebGL timer-query / WebGPU timestamp-query). Unsupported devices
+  // simply keep gpuFrameTime undefined; CPU and draw-call counters still work.
+  if (device.gpuProfiler) device.gpuProfiler.enabled = true;
+  const lowTierGpu = /GTX\s*9\d\d|GTX\s*10\d\d|Intel\(R\).*HD|UHD Graphics/i.test(gpu);
+  let quality: RenderQuality = lowTierGpu ? 'low' : 'balanced';
+
+  const options = new pc.AppOptions();
+  options.graphicsDevice = device;
+  options.componentSystems = [pc.RenderComponentSystem, pc.CameraComponentSystem, pc.LightComponentSystem];
+  options.resourceHandlers = [pc.TextureHandler, pc.ContainerHandler];
+
+  const app = new pc.AppBase(canvas);
+  app.init(options);
+  // AppBase initialization applies its own default canvas settings. Set the
+  // adaptive DPR only after init, then resize the back buffer so the first
+  // rendered frame cannot inherit the browser's uncapped devicePixelRatio.
+  device.maxPixelRatio = Math.min(window.devicePixelRatio || 1, QUALITY[quality].pixelRatio);
+  // Static batching is split spatially (128 m cells) and by material/shadow
+  // state. This keeps the static settlement cheap without merging the whole
+  // region into one uncullable megamesh.
+  const staticBatchGroup = app.batcher.addGroup('Ganja Dynasty · static regional chunks', false, 128);
+  app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
+  app.setCanvasResolution(pc.RESOLUTION_AUTO);
+  // Outdoor PBR is lit by a physically coherent sky + one sun. Keep the
+  // ambient fill restrained; a flat ambient tint would wash out the materials.
+  app.scene.ambientLight = new pc.Color(0.16, 0.19, 0.23);
+  app.scene.exposure = 1.0;
+  app.scene.fog.type = pc.FOG_NONE; // DynamicSkyEffect provides height-aware aerial haze.
+
+  const totalAssets = 40; // 36 PBR texture maps + 4 GLB containers.
+  onStatus({ phase: 'device-ready', message: 'Périphérique prêt. Préchargement du quartier et des matériaux PBR…', backend, gpu, quality, pixelRatio: device.maxPixelRatio, loadedAssets: 0, totalAssets });
+  onStatus({ phase: 'loading-world', message: 'Préchargement des 36 cartes PBR et des 4 modèles GLB…', backend, gpu, quality, pixelRatio: device.maxPixelRatio, loadedAssets: 0, totalAssets });
+
+  let loadedAssets = 0;
+  const reportAsset = () => {
+    loadedAssets += 1;
+    onStatus({
+      phase: 'loading-world',
+      message: `Préchargement du monde régional : ${loadedAssets}/${totalAssets} ressources GPU.`,
+      backend,
+      gpu,
+      quality,
+      pixelRatio: device.maxPixelRatio,
+      loadedAssets,
+      totalAssets,
+    });
+  };
+
+  const cleanupListeners: Array<() => void> = [];
+  let cameraFrame: InstanceType<typeof pc.CameraFrame> | null = null;
+  let dynamicSky: DynamicSkyRuntime | null = null;
+  try {
+    // All regional source assets are decoded before the scene is started. The
+    // previous Three.js renderer remains the production fallback until this
+    // PlayCanvas scene passes the browser and gameplay migration gates.
+    const texturePromise = loadSurfaceMaps(pc, app, () => {
+      // Report every decoded source map; progress is not a single opaque stage.
+      reportAsset();
+    });
+    const modelUrls = [
+      ['/models/hemp-village-cottage.glb', 'hemp-village-cottage.glb'],
+      ['/models/engine-preview/oak-tree.glb', 'oak-tree.glb'],
+      ['/models/engine-preview/hemp-field.glb', 'hemp-field.glb'],
+      ['/models/engine-preview/medieval-cart.glb', 'medieval-cart.glb'],
+    ] as const;
+    const modelPromises = modelUrls.map(async ([url, name]) => {
+      const model = await loadContainer(pc, app, url, name);
+      reportAsset();
+      return model;
+    });
+    const [maps, [cottageModel, treeModel, hempFieldModel, cartModel]] = await Promise.all([
+      texturePromise,
+      Promise.all(modelPromises),
+    ]);
+
+    const camera = createCamera(pc, app);
+    const sun = createSun(pc, app);
+    addSettlementProps(pc, app, maps, staticBatchGroup.id);
+
+    for (const [index, [x, z, yaw]] of WORLD.cottagePositions.entries()) {
+      instantiateContainer(cottageModel, app, `Hemp cottage ${index + 1}`, [x, 0, z], WORLD.cottageScale, yaw * 180 / Math.PI, staticBatchGroup.id);
+    }
+    for (const [index, [x, z, scale]] of WORLD.treePositions.entries()) {
+      instantiateContainer(treeModel, app, `Oak tree ${index + 1}`, [x, 0, z], scale, (index * 37) % 360, staticBatchGroup.id);
+    }
+    instantiateContainer(hempFieldModel, app, 'Industrial hemp cultivation plot', [31, 0.02, 16], 1, 0, staticBatchGroup.id);
+    instantiateContainer(cartModel, app, 'Regional freight cart', [9.5, 0, 5.8], 0.78, -8);
+    app.batcher.generate([staticBatchGroup.id]);
+
+    camera.camera!.gammaCorrection = pc.GAMMA_SRGB;
+    cameraFrame = new pc.CameraFrame(app, camera.camera!);
+    cameraFrame.rendering.toneMapping = pc.TONEMAP_AGX;
+    const qualityLight = sun.light!;
+
+    // DynamicSkyEffect supplies the physically based sky gradient, sun/sky
+    // balance, IBL atlas and aerial perspective. Keep volumetric cloud raymarch
+    // for the ultra profile; low/balanced use the cheaper flat cloud layer.
+    const SkyEffectCtor = (pc as RuntimePc & { DynamicSkyEffect?: new (device: typeof device) => DynamicSkyRuntime }).DynamicSkyEffect;
+    if (!SkyEffectCtor) {
+      throw new Error('DynamicSkyEffect absent du package PlayCanvas 2.24.4 : impossible de garantir le ciel atmosphérique et l’IBL.');
+    }
+    dynamicSky = new SkyEffectCtor(device);
+    dynamicSky.light = qualityLight;
+    dynamicSky.azimuth = 132;
+    dynamicSky.elevation = 28;
+    dynamicSky.sunIntensity = 1.65;
+    dynamicSky.cloudCoverage = 0.43;
+    dynamicSky.cloudHeight = 1850;
+    dynamicSky.cloudThickness = 1250;
+    dynamicSky.cloudQuality = 0.42;
+    dynamicSky.haze = true;
+    dynamicSky.hazeDensity = 0.00022;
+    dynamicSky.hazeHeight = 240;
+    dynamicSky.hazeBaseHeight = 0;
+    dynamicSky.lighting = true;
+    dynamicSky.lightingInterpolation = false;
+    cameraFrame.addEffect(dynamicSky as never);
+
+    const applyQuality = (next: RenderQuality) => {
+      quality = next;
+      const preset = QUALITY[next];
+      device.maxPixelRatio = Math.min(window.devicePixelRatio || 1, preset.pixelRatio);
+      app.setCanvasResolution(pc.RESOLUTION_AUTO);
+      app.resizeCanvas();
+      qualityLight.castShadows = true;
+      qualityLight.shadowResolution = preset.shadowResolution;
+      qualityLight.shadowDistance = preset.shadowDistance;
+      qualityLight.numCascades = preset.cascades;
+      qualityLight.shadowType = preset.shadowType === 'pcf1' ? pc.SHADOW_PCF1_32F : preset.shadowType === 'pcf5' ? pc.SHADOW_PCF5_32F : pc.SHADOW_PCF3_32F;
+      if (dynamicSky) {
+        dynamicSky.cloudType = preset.volumetricClouds ? pc.CLOUDTYPE_VOLUMETRIC : pc.CLOUDTYPE_FLAT;
+        dynamicSky.cloudResolution = preset.volumetricClouds ? 0.45 : 0.25;
+        dynamicSky.cloudQuality = next === 'high' ? 0.62 : next === 'balanced' ? 0.42 : 0.28;
+        dynamicSky.atlasSize = next === 'high' ? 512 : next === 'balanced' ? 384 : 256;
+        // PlayCanvas recommends generating sky lighting well above atlas size.
+        dynamicSky.lightingResolution = next === 'high' ? 1024 : next === 'balanced' ? 768 : 512;
+      }
+      cameraFrame!.rendering.renderTargetScale = preset.renderScale;
+      cameraFrame!.rendering.samples = 1;
+      cameraFrame!.rendering.sharpness = next === 'low' ? 0.22 : 0.12;
+      cameraFrame!.taa.enabled = preset.taa;
+      // SsaoEffect is controlled by its type, not an `enabled` boolean.
+      // COMBINE applies AO to the linear HDR scene before tone mapping.
+      cameraFrame!.ssao.type = preset.ssao ? pc.SSAOTYPE_COMBINE : pc.SSAOTYPE_NONE;
+      cameraFrame!.ssao.blurEnabled = true;
+      cameraFrame!.ssao.samples = preset.ssaoSamples;
+      cameraFrame!.ssao.intensity = preset.ssaoIntensity;
+      cameraFrame!.ssao.radius = next === 'high' ? 22 : 14;
+      cameraFrame!.bloom.intensity = preset.bloom;
+      cameraFrame!.bloom.threshold = 1.2;
+      cameraFrame!.vignette.intensity = next === 'low' ? 0.025 : 0.045;
+      cameraFrame!.update();
+      onStatus({
+        phase: 'warming-up',
+        message: `Profil ${next.toUpperCase()} appliqué · DPR cible ${preset.pixelRatio.toFixed(2)} · ombres solaires conservées.`,
+        backend,
+        gpu,
+        quality: next,
+        pixelRatio: canvas.clientWidth > 0 ? device.width / canvas.clientWidth : device.maxPixelRatio,
+        targetPixelRatio: device.maxPixelRatio,
+        loadedAssets,
+        totalAssets,
+      });
+    };
+    applyQuality(quality);
+
+    // Compile/allocate the engine only once all map and model resources exist.
+    app.start();
+    app.resizeCanvas();
+    const resize = () => app.resizeCanvas();
+    window.addEventListener('resize', resize);
+    cleanupListeners.push(() => window.removeEventListener('resize', resize));
+
+    let fps = 0;
+    let frameP95Ms: number | undefined;
+    let frameWindowStart = performance.now();
+    let renderedFramesInWindow = 0;
+    const frameSamplesMs: number[] = [];
+    let warmupFrames = 0;
+    let warmupComplete = false;
+    // frameend is emitted after the application has completed its render.
+    // Counting update() callbacks would unlock the game even if the canvas had
+    // not produced a single visible frame (e.g. background tab / lost context).
+    const onFrameEnd = () => {
+      warmupFrames += 1;
+      renderedFramesInWindow += 1;
+      const now = performance.now();
+      const observedFrameMs = app.stats.frameTime;
+      if (Number.isFinite(observedFrameMs) && observedFrameMs > 0 && observedFrameMs < 1000) {
+        frameSamplesMs.push(observedFrameMs);
+        if (frameSamplesMs.length > 180) frameSamplesMs.shift();
+      }
+      if (now - frameWindowStart < 1000) return;
+      fps = Math.round(renderedFramesInWindow * 1000 / Math.max(1, now - frameWindowStart));
+      if (frameSamplesMs.length) {
+        const ordered = [...frameSamplesMs].sort((a, b) => a - b);
+        frameP95Ms = ordered[Math.min(ordered.length - 1, Math.ceil(ordered.length * 0.95) - 1)];
+      }
+      frameSamplesMs.length = 0;
+      renderedFramesInWindow = 0;
+      frameWindowStart = now;
+      warmupComplete = warmupFrames >= 45;
+      const actualPixelRatio = canvas.clientWidth > 0 ? device.width / canvas.clientWidth : device.maxPixelRatio;
+      const stats = app.stats;
+      const gpuFrameMs = stats.gpuFrameTime;
+      onStatus({
+        phase: warmupComplete ? 'ready' : 'warming-up',
+        message: warmupComplete
+          ? `Monde prêt · ${loadedAssets}/${totalAssets} ressources · ${stats.drawCallCount} draw calls · ciel IBL PBR et ombres actives.`
+          : `Préchauffage GPU · ${warmupFrames}/45 images réellement terminées.`,
+        backend,
+        gpu,
+        fps,
+        quality,
+        pixelRatio: actualPixelRatio,
+        targetPixelRatio: device.maxPixelRatio,
+        drawCalls: stats.drawCallCount,
+        primitiveCount: typeof stats.primitiveCount === 'number' ? stats.primitiveCount : undefined,
+        frameP95Ms,
+        cpuRenderMs: stats.cpuRenderTime,
+        gpuFrameMs: typeof gpuFrameMs === 'number' ? gpuFrameMs : undefined,
+        gpuMemoryMb: stats.vramTotalBytes / (1024 * 1024),
+        gpuTextureMemoryMb: stats.vramTextureBytes / (1024 * 1024),
+        loadedAssets,
+        totalAssets,
+      });
+    };
+    app.on('frameend', onFrameEnd);
+    cleanupListeners.push(() => app.off('frameend', onFrameEnd));
+
+    const onDeviceLost = () => {
+      warmupFrames = 0;
+      warmupComplete = false;
+      onStatus({ phase: 'error', message: 'Périphérique GPU perdu. Le moteur tente sa restauration ; ne ferme pas la session.', backend, gpu, quality, loadedAssets, totalAssets });
+    };
+    const onDeviceRestored = () => {
+      warmupFrames = 0;
+      warmupComplete = false;
+      frameSamplesMs.length = 0;
+      frameP95Ms = undefined;
+      frameWindowStart = performance.now();
+      renderedFramesInWindow = 0;
+      onStatus({ phase: 'warming-up', message: 'Périphérique GPU restauré. Recompilation des shaders et réchauffement du rendu…', backend, gpu, quality, loadedAssets, totalAssets });
+    };
+    const onDeviceRestoreFailed = (error: Error) => {
+      onStatus({ phase: 'error', message: `Le navigateur n’a pas pu restaurer le périphérique GPU : ${error.message}`, backend, gpu, quality, loadedAssets, totalAssets });
+    };
+    device.on('devicelost', onDeviceLost);
+    device.on('devicerestored', onDeviceRestored);
+    device.on('devicerestorefailed', onDeviceRestoreFailed);
+    cleanupListeners.push(() => device.off('devicelost', onDeviceLost));
+    cleanupListeners.push(() => device.off('devicerestored', onDeviceRestored));
+    cleanupListeners.push(() => device.off('devicerestorefailed', onDeviceRestoreFailed));
+
+    let yaw = Math.atan2(33, 39);
+    let pitch = 0.48;
+    let distance = 55;
+    let dragging = false;
+    let lastX = 0;
+    let lastY = 0;
+    const updateCamera = () => updateCameraOrbit(camera, yaw, pitch, distance);
+    const pointerDown = (event: PointerEvent) => {
+      if (event.button !== 0) return;
+      dragging = true;
+      lastX = event.clientX;
+      lastY = event.clientY;
+      canvas.setPointerCapture?.(event.pointerId);
+    };
+    const pointerMove = (event: PointerEvent) => {
+      if (!dragging) return;
+      yaw -= (event.clientX - lastX) * 0.004;
+      pitch = Math.max(0.12, Math.min(1.05, pitch + (event.clientY - lastY) * 0.003));
+      lastX = event.clientX;
+      lastY = event.clientY;
+      updateCamera();
+    };
+    const pointerUp = () => { dragging = false; };
+    const wheel = (event: WheelEvent) => {
+      distance = Math.max(18, Math.min(105, distance + event.deltaY * 0.035));
+      updateCamera();
+    };
+    canvas.addEventListener('pointerdown', pointerDown);
+    canvas.addEventListener('pointermove', pointerMove);
+    window.addEventListener('pointerup', pointerUp);
+    canvas.addEventListener('wheel', wheel, { passive: true });
+    cleanupListeners.push(() => canvas.removeEventListener('pointerdown', pointerDown));
+    cleanupListeners.push(() => canvas.removeEventListener('pointermove', pointerMove));
+    cleanupListeners.push(() => window.removeEventListener('pointerup', pointerUp));
+    cleanupListeners.push(() => canvas.removeEventListener('wheel', wheel));
+
+    updateCamera();
+    onStatus({
+      phase: 'warming-up',
+      message: `Ressources prêtes (${loadedAssets}/${totalAssets}) · préchauffage des shaders et des passes GPU…`,
+      backend,
+      gpu,
+      fps,
+      quality,
+      pixelRatio: canvas.clientWidth > 0 ? device.width / canvas.clientWidth : device.maxPixelRatio,
+      targetPixelRatio: device.maxPixelRatio,
+      loadedAssets,
+      totalAssets,
+    });
+
+    return {
+      app,
+      setQuality: applyQuality,
+      destroy: () => {
+        cleanupListeners.forEach(remove => remove());
+        cameraFrame?.destroy();
+        dynamicSky?.destroy();
+        app.destroy();
+        // PlayCanvas documents that AppBase.destroy() leaves a WebGL context
+        // alive until the canvas is garbage-collected. Release it explicitly:
+        // this preview route can be entered/exited repeatedly alongside R3F.
+        if (backend === 'WebGL 2') {
+          canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
+        }
+      },
+    };
+  } catch (error) {
+    cleanupListeners.forEach(remove => remove());
+    cameraFrame?.destroy();
+    dynamicSky?.destroy();
+    app.destroy();
+    if (backend === 'WebGL 2') {
+      canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
+    }
+    throw error;
+  }
+}

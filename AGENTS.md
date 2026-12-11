@@ -4,32 +4,41 @@
 1. `MEMORY.md`
 2. `NEXT_TASK.md`
 3. `npm run context` et `git status --short`
-4. Skill `skills/project-onboarding/SKILL.md`, puis au plus un autre skill nécessaire
-5. Les modules/tests concernés seulement
+4. Charger `skills/project-onboarding/SKILL.md`, puis au plus deux skills réellement nécessaires.
+5. Lire uniquement les modules et tests concernés.
 
-Ne pas relire les documents sous `docs/archive/`, ni tout le dépôt, sans besoin précis. Git est la source du delta. Le code est l'autorité sur ce qui fonctionne réellement.
+## Règles moteur / rendu
+- `?renderer=playcanvas-preview` est le laboratoire PlayCanvas; le runtime Three/R3F demeure le jeu par défaut.
+- Pour PlayCanvas, lire obligatoirement `skills/playcanvas-engine-migration/SKILL.md` et l'ADR 0004.
+- React possède le HUD; simulation/Zustand possèdent état, transactions, emplois, tâches et sauvegardes; le renderer ne possède que la représentation visuelle.
+- Aucun callback de rendu ne décide d'une production, d'un inventaire, d'un paiement, d'une affectation de travail ou d'un trajet métier.
+- Unité 1 = 1 mètre, Y up. Colliders, points d'accès, pivots de roue et nav doivent être définis indépendamment des meshes de rendu.
+- Les ombres solaires restent activées dans les profils compatibles. Ajuster résolution/cascades/casters avant de les supprimer.
+- Les textures albedo sont sRGB; normal/roughness/AO sont data linéaires. Pour PlayCanvas, les roughness maps utilisent `glossMap` et `glossInvert=true`.
+- Assets partagés : owner explicite, aucun dispose prématuré, warm-up GPU mesuré, échec/timeout avec récupération.
 
 ## Contrats non négociables
-- Préserver les systèmes existants et la sauvegarde `SAVE_VERSION=14` ; toute évolution de format requiert migration et tests.
-- Simulation/économie/IA indépendantes du framerate et du renderer. Le pathfinding ne doit jamais tourner dans un callback de rendu ni le pas physique.
-- Aucun système « automatique » ne doit créer des stocks ou productions physiques fictifs : réservation, transfert, transformation, sortie et stockage doivent être transactionnels.
-- Une entité de bâtiment doit réserver ses accès/piétons et garder une liaison accessible à la route ; ne jamais corriger les routes en faisant disparaître des bâtiments sans demande.
-- Cache assets : même URL/clé de loader que le composant consommateur ; gérer échec, timeout, fallback et cycle de vie GPU.
-- Ne pas précharger des ressources futures non jouables ; précharger l'ensemble des actifs du manifeste de session avant le Canvas.
-- Pas de nouvelle bibliothèque de moteur/navigation/PWA sans benchmark, compatibilité Vite/Netlify, licence, maintenance et décision ADR.
-- Tout claim de vérification doit nommer la commande réellement exécutée. Ne jamais confondre syntaxe, tests ciblés, tests complets, bundle et runtime navigateur.
+- Préserver `SAVE_VERSION=14`; migration de sauvegarde seulement avec tests dédiés.
+- Simulation/économie/IA indépendantes du framerate et du moteur.
+- Aucun système automatique ne fabrique des stocks : réservations, transferts, transformation, sortie et stockage restent transactionnels.
+- Les bâtiments réservent leurs accès et restent reliés au réseau; les routes ne sont pas corrigées en supprimant des bâtiments.
+- A* actuel reste oracle/fallback tant que le navmesh/crowd n'est pas validé.
+- Ne pas retirer Three/R3F/Rapier avant que la migration graphique et gameplay entière soit validée; la route PlayCanvas doit rester bundle-isolée.
 
 ## Discipline par build
-1. Consulter le delta Git et les critères de `NEXT_TASK.md`.
-2. Écrire un plan court pour les travaux multi-fichiers.
-3. Modifier une tranche cohérente ; éviter la refonte simultanée de simulation, renderer et données.
-4. Lancer validations ciblées et tests associés ; contrôler liens Markdown et Agent Skills si docs modifiées.
-5. Mettre à jour `MEMORY.md`, `NEXT_TASK.md`, `BUILD_REPORT-*` et notes de version.
-6. Relire le diff, vérifier les secrets/artefacts, commit avec message explicite.
+1. Inspecter le delta Git et critères `NEXT_TASK.md`.
+2. Écrire un plan court pour les tâches multi-fichiers.
+3. Modifier une tranche cohérente; ne pas réécrire rendu, simulation et persistance en une fois.
+4. Exécuter validateurs ciblés, tests associés, liens docs et skills.
+5. Mettre à jour `MEMORY.md`, `NEXT_TASK.md`, rapport et notes de version.
+6. Relire le diff, vérifier les secrets/artefacts, commit explicite.
 
-## Gestion de la mémoire
-- `MEMORY.md` est le tampon concis et vivant, pas un journal brut.
-- `NEXT_TASK.md` ne contient que la prochaine tranche.
-- `docs/archive/` reçoit les journaux historiques, anciens rapports et prompts obsolètes.
-- `npm run context` affiche le commit/delta sans re-scanner les archives.
-- Chaque changement livré = un commit ; chaque version testée = tag seulement après validation requise.
+## Gestion mémoire / Git
+- `MEMORY.md` : tampon concis de l'état réel et des preuves, pas un journal brut.
+- `NEXT_TASK.md` : uniquement la prochaine tranche.
+- `docs/archive/` : anciens rapports, prompts, journaux et vérifications; les garder pour historique mais ne pas les relire systématiquement.
+- `npm run context` : aperçu branche/commit/delta. Git donne le diff et l'historique.
+- Ne taguer une version que lorsque les gates de release correspondantes sont vraiment passées.
+
+## Honnêteté des tests
+Toujours différencier assertions statiques, validation asset, tests unitaires, build de production, déploiement et runtime navigateur. Ne pas annoncer un FPS sans capture comparable et ne pas annoncer un build réussi sans commande complète réussie.

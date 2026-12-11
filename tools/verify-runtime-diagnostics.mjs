@@ -10,6 +10,7 @@ const check = (condition, message) => { assert.ok(condition, message); assertion
 
 const logger = read('src/systems/diagnostics/gameDiagnostics.ts');
 const main = read('src/main.tsx');
+const versionSource = read('src/version.ts');
 const boundary = read('src/ui/WorldSceneBoundary.tsx');
 const monitor = read('src/systems/diagnostics/WebGLContextMonitor.tsx');
 const renderMonitor = read('src/systems/diagnostics/RenderIntegrityMonitor.tsx');
@@ -65,7 +66,7 @@ check(barn.includes('texture.needsUpdate = true'), 'cloned PBR texture transform
 check(barn.includes('COTTAGE_GEOMETRY.halfWidth') && barn.includes('COTTAGE_GEOMETRY.halfDepth') && barn.includes('frontSegmentCenterX'), 'barn walls preserve the cottage navigation/collision footprint');
 check(barn.includes('FarmBarnFallback') && hempHouse.includes('<Suspense fallback={fallback}>'), 'barn has a visible fallback if a PBR asset fails');
 check(overlay.includes('EXPORTER JSON') && overlay.includes('FERMER'), 'diagnostic console exposes export and close controls');
-check(pkg.version === '0.12.3-preview.12' && main.includes("initializeGameDiagnostics('0.12.3-preview.12')") && hud.includes('0.12.3-preview.12'), 'package, runtime log and HUD use the same build version');
+check(pkg.version === '0.12.3-preview.14' && versionSource.includes(`GAME_VERSION = '${pkg.version}'`) && main.includes("import { GAME_VERSION } from './version'") && hud.includes('{GAME_VERSION}'), 'package, runtime log and HUD use the shared build version');
 check(app.includes('dpr={adaptiveDpr}') && app.includes('<AdaptiveGraphicsController onPixelRatioChange={setAdaptiveDpr} />'), 'adaptive pixel ratio is wired to the Canvas prop as well as the renderer');
 check(vite.includes('manualChunks') && vite.includes('vendor-three') && vite.includes('vendor-physics') && vite.includes("sourcemap: command === 'serve' || mode !== 'production'"), 'production build uses vendor chunks and does not publish source maps');
 check(app.includes('transition.duplicate_ignored') && app.includes('transition.committed') && app.includes('totalMs'), 'zone transitions report duplicate requests and commit duration');

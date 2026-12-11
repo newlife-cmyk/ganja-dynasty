@@ -1,15 +1,18 @@
 # Vérifications et niveaux de preuve
 
 ## Règle de lecture
-- **Syntaxe** : parser TS/TSX, n'est pas un typecheck complet.
-- **Static audit** : script de recherche/contrat, ne lance pas tout le jeu.
+- **Syntaxe** : parser TS/TSX; n'est pas un typecheck complet.
+- **Static audit** : assertions de présence/contrat; ne lance pas tout le jeu.
 - **Unit tests** : Vitest ciblé, pas forcément suite complète.
 - **Build** : `tsc -b && vite build`, valide types et bundle.
-- **Runtime navigateur** : interaction réelle WebGL, transitions, performances. Ne peut être déduit d'un build.
+- **Runtime navigateur** : interaction réelle WebGPU/WebGL2, transitions, visuel et performances. Ne peut être déduit d'un build.
 
-## Démarrage/validation rapide
+## Validation rapide
+
 ```bash
 npm run context
+git status --short
+npm run check:playcanvas-preview
 npm run check:skills
 npm run check:docs
 npm run check:startup-preload
@@ -22,35 +25,41 @@ npm run check:autonomous-workforce
 npm run check:settlement-fixes
 ```
 
+## Renderer PlayCanvas preview.14
+
+`tools/verify-playcanvas-migration.mjs` contrôle statiquement : version PlayCanvas pin, route opt-in, maintien du moteur historique par défaut, séparation des imports, choix WebGPU/WebGL2, CameraFrame/AGX, DynamicSkyEffect, IBL/haze, ombres multi-cascades, roughness PBR, 36 cartes PBR, 4 GLB, DPR et warm-up.
+
+Ce script ne valide pas les signatures TypeScript, la création du device, les shaders, le rendu des ombres, la qualité visuelle, le FPS ou la mémoire GPU. Ces points exigent build et navigateur réels.
+
 ## Contrôle plus large
+
 ```bash
 npm run check:all
 ```
-Cette commande comprend de nombreux scripts spécifiques, `npm test` puis `npm run build`. À exécuter seulement avec les dépendances installées. En environnement de reprise sans `node_modules`, ne pas annoncer qu'elle a passé.
 
-## Préchargement
-- `tools/verify-startup-preload.mjs`: manifeste, fichiers présents, signature GLB, 24 images incorporées, deux zones, assets UI, barrières et warm-up.
-- `tools/verify-runtime-diagnostics.mjs`: instrumentation, préchargement, ressources partagées.
-- Audit utilisateur F8 : vérifier 42/42 chargements, aucune erreur loader, état `game.session_preload.completed`.
-- Audit navigateur : vérifier démarrage sans chargement tardif d'asset et commandes bloquées durant shader warm-up.
+Cette commande comprend de nombreux scripts spécifiques, `npm test` puis `npm run build`. À exécuter seulement avec les dépendances installées. En environnement sans `node_modules`, ne pas annoncer qu'elle a passé.
+
+## Préchargement / assets
+
+- Runtime historique : `tools/verify-startup-preload.mjs`, manifeste actuel, images GLB incorporées, zones et UI.
+- PlayCanvas : vérifier F8 avec 40/40 ressources (36 cartes PBR + 4 GLB), aucun chargement tardif, warm-up de 45 événements `frameend` et DPR cible/réel.
+- Le chargement CPU/HTTP n'est pas la même chose que l'upload GPU ni le warm-up des shaders.
+- GLB source cottage : comparer image embarquée, matériaux, UV, normales, unités et pivot. Asset procedural chêne/chanvre/chariot est un placeholder de test.
 
 ## Performance F3
-Toujours reproduire même zone, même position/caméra, route, durée, résolution, navigateur et nombre de PNJ. Capturer au moins 30 s après échauffement. Comparer FPS moyen/médiane/p95, frame intervals, draw calls, triangles, géométries, textures, tier adaptatif et DPR du renderer. GPU timer absent signifie pas de GPU time mesuré.
+
+Toujours reproduire même scène, caméra, route, durée, résolution, navigateur et nombre de PNJ. Capturer au moins 30 s après échauffement. Comparer FPS moyen/médiane/p95, frame intervals, draw calls, triangles, géométries, textures, tier, DPR réel/cible et backend. GPU timer absent signifie pas de GPU time mesuré. Les captures Serre 7 et Basse-Rive ne sont pas directement comparables.
 
 ## Tests mobilité / autonomies existants
+
 - `tools/verify-road-routing.mjs`
 - `tools/verify-road-geometry.mjs`
 - `tools/verify-pedestrian-pathfinding.mjs`
 - `tools/verify-resident-travel.mjs`
 - `tools/verify-autonomous-workforce.mjs`
 - `tools/verify-village-employment.mjs`
+- `tools/verify-settlement-cart-fixes.mjs`
 
-## Correctifs preview.12 — bâtiments, charrettes, PNJ, interface
-- `tools/verify-settlement-cart-fixes.mjs`: unicité du quartier, collisions, plan de contact du chariot, quatre pivots indépendants, géométries partagées et présence des nouveaux éléments du HUD.
-- `src/tests/cartVisual.test.ts`: contrat des dimensions, essieux, hauteur de contact et conversion de vitesse (Vitest; à exécuter avec les dépendances installées).
-- `tools/verify-resident-travel.mjs` et `tools/verify-netlify-build-fixes.mjs` pointent désormais vers `BasseRiveQuarter`, propriétaire réel du yaw, des colliders et de la couleur des toits.
+## Statut preview.14 — 11 décembre 2026
 
-## Statut de cette tranche
-Les validateurs ciblés preview.12 ont été exécutés individuellement : correction bâtiment/charrette/PNJ (12 assertions), routage (296), géométrie des routes (900), pathfinding piéton (29), trajet résidents (754), emploi autonome (78), preload (43), performance capture (21), rapport runtime (14), diagnostics (76), liens Markdown (79) et skills (16). Les assets du village passent aussi leur validation (GLB 2 418 triangles, 8 matériaux, 24 images décodées). Le check TypeScript isolé des modules de simulation passe.
-
-Aucun `npm ci`/`npm install` achevé dans cet environnement : `tsc -b` et Vite production build, Vitest complet et le navigateur WebGL n'ont pas pu être validés. La livraison reste une candidate preview.12 à déployer et à tester, pas une build de production certifiée.
+ le validateur PlayCanvas (42), le contrat version (5), les skills (17), les liens markdown (73/55 fichiers), le préchargement (43), diagnostics (76), sécurité graphique (11), adaptation (28), animation (13), routage (296), géométrie route (900), trajets résidents (754), emploi (110), workforce (78), correctifs colonie (12), audit F3 (21), audit runtime (14) et transpilation TS/TSX (2160 assertions / 155 fichiers) passent. Le GLB cottage passe également son audit d’images et matériaux. `npm test` n’a pas pu démarrer (`vitest: not found`); `npm run build` ne passe pas car les dépendances ne sont pas installées (`zustand` et autres modules absents). Aucun build Vite, test Vitest, déploiement Netlify ou runtime navigateur PlayCanvas ne doit être considéré validé.

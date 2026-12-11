@@ -2,16 +2,17 @@
 
 | Domaine | Source dominante | Contrat à préserver |
 |---|---|---|
-| Version / runtime | `package.json`, `src/main.tsx` | une seule version de release dans les fichiers runtime et les audits |
-| Sauvegarde | `src/systems/save/saveGame.ts` | migrations explicites, `SAVE_VERSION=14`, compatibilité anciennes données |
-| Simulation | `src/simulation/simulationClock.ts` | pas fixe/horloge de jeu distincts du rendu |
+| Version / runtime | `package.json`, `src/main.tsx`, `src/ui/App.tsx` | preview13; PlayCanvas uniquement route opt-in; legacy renderer par défaut jusqu'à acceptation |
+| Sauvegarde | `src/systems/save/saveGame.ts` | `SAVE_VERSION=14`; migration explicite, compatibilité anciennes données |
+| Simulation | `src/simulation/simulationClock.ts` | horloge/tick indépendant du rendu; pas de simulation dans RAF |
 | Navigation | `localPedestrianNavigation.ts`, `roadRouting.ts`, `worldNavigation.ts` | chemins dans obstacles, entrées libres, cache invalidé sur topologie |
-| Routes | `roadNetwork.ts`, `roadGeometry.ts`, `roadJunctionGeometry.ts` | 40 nœuds / 49 segments / connectivité et accès bâtiments |
+| Routes | `roadNetwork.ts`, `roadGeometry.ts`, `roadJunctionGeometry.ts` | connectivité et accès bâtiments, pas de collision invisible |
 | Emploi | `villageEmployment.ts`, `npcRoutines.ts` | capacité de poste, compétences, affectations, horaires, pauses, trajet et états de travail |
 | Production | `workshopOrders.ts`, `workshopProduction.ts`, `workshopLedgerBridge.ts` | réservations et ordres persistants, idempotence, pas de sortie physique fantôme |
 | Ledger | `materialLedger.ts`, `materialLots.ts` | ne pas confondre affichage agrégé et quantité physiquement disponible |
 | Expédition | `regionalExports.ts`, `shipmentMotion.ts`, `trade.ts` | réservation, charge, destination, livraison et transaction |
-| Assets | `worldAssetManifest.ts`, `preloadGameAssets.ts` | même URL et même clé Drei; ownership/disposal explicites |
-| Diagnostics | `gameDiagnostics.ts`, `PerformanceProbe.tsx` | logs exportables, distinguer temps JS mesuré et compteurs renderer |
+| Assets historiques | `worldAssetManifest.ts`, `preloadGameAssets.ts` | clé URL et cache Drei cohérents; ownership/disposal explicites |
+| Assets PlayCanvas | `src/engine/playcanvas/PlayCanvasWorldRuntime.ts` | 36 maps PBR + GLB; propriétaires/ressources GPU explicites; ne pas mélanger lifecycle Three et PlayCanvas |
+| Diagnostics | `gameDiagnostics.ts`, `PerformanceProbe.tsx` | distinguer temps JS mesuré, compteurs renderer et backend GPU |
 
-Toute évolution qui modifie un contrat doit ajouter ou mettre à jour un test ciblé et une note de migration.
+Toute évolution qui modifie un contrat doit ajouter ou mettre à jour un test ciblé et une note de migration. Le renderer ne crée jamais de stock, emploi ou transaction.

@@ -1,44 +1,51 @@
-# Backlog vivant
+# Backlog vivant — Ganja Dynasty
 
-## P0 — fiabilité et performance
-- [ ] Valider en navigateur la réconciliation `renderer.getPixelRatio()` ↔ `targetPixelRatio` ajoutée en preview.11 ; journaliser les écarts persistants.
-- [ ] Expliquer la croissance `renderer.info.memory.geometries` au chargement PNJ/bâtiments ; propriété et disposal des objets par zone.
-- [ ] Reproduire et traiter l'échec intermittent de création WebGL sur Firefox/Windows.
-- [ ] Comparer des parcours F3 identiques avant/après et conserver les captures brutes.
-- [ ] Ajouter un `package-lock.json` validé et passer les installations Netlify/locales à `npm ci`.
-- [ ] Benchmark InstancedMesh/BatchedMesh pour props répétitifs et habitants à distance.
+## P0 — valider le moteur cible
+- [ ] Installer les dépendances et créer/verrouiller `package-lock.json`; passer local/Netlify en `npm ci`.
+- [ ] TSC/Vite, Vitest ciblé/complet, build Netlify sur preview.14.
+- [ ] Firefox/Chrome : WebGPU, WebGL2 fallback, device refusé, perte/restauration de contexte, démontage/remontage.
+- [ ] Contrôle visuel du ciel, IBL, AGX, roughness, normal maps et ombres en Low/Balanced/High.
+- [ ] Benchmark identique Three/R3F vs PlayCanvas sur la GTX 980 et machine moderne, mêmes PNJ, scène, caméra, durée, viewport.
+- [ ] Confirmer DPR réel/cible, p50/p95, draw calls, triangles, géométries, textures et mémoire.
+
+## P0 — monde / fiabilité
+- [ ] Terrain heightfield/chunks de la vraie région, relief, chemins intégrés et LOD/HLOD.
+- [ ] Audit propriété/disposal GPU par quartier et retour stable après transitions aller-retour.
+- [ ] Adapter physique indépendant de R3F; comparer Rapier standalone et Ammo avant choix.
+- [ ] Intégrer routes, points d'accès, colliders, charrettes et navmesh sans régression.
+- [ ] Reproduire et traiter le refus intermittent de contexte WebGL/WebGPU.
 
 ## P1 — village autonome
-- [ ] Décrire chaque bâtiment par postes, capacités, recettes, intrants, sorties, horaires et points d'entrée.
-- [ ] Planificateur de tâches avec priorité, compétences, disponibilité, trajet, outils, besoin de manutention.
-- [ ] Réserver stock/intrants et places de sortie avant exécution ; débloquer proprement les réservations expirées.
-- [ ] Tests de longues journées simulées, interruptions, absence, maladies/pauses, bâtiments bloqués, route coupée.
-- [ ] Simuler hors écran par ticks économiques plus lents sans rendre les meshes.
+- [ ] Bâtiments décrits par postes, capacités, recettes, intrants/sorties, horaires et points d'accès.
+- [ ] Planificateur tâches par priorité, compétences, disponibilité, trajet, outils et manutention.
+- [ ] Réserver stock/intrants et places de sortie avant exécution; libérer les réservations expirées.
+- [ ] Tests longues journées, interruptions, absentéisme, congestion, bâtiments inaccessibles et routes coupées.
+- [ ] Simulation low-frequency hors écran sans rendre les meshes.
 
-## P1 — agriculture chanvre
-- [ ] Dessin de parcelles polygonales/splines et collisions/accessibilité.
-- [ ] Sol, drainage, pH abstrait, fertilité, météo, saisons et calendrier cultural.
-- [ ] Rotation par familles, repos, cultures associées, semences et qualité variétale fictive.
-- [ ] Travail du sol, semis, désherbage, irrigation, récolte et perte.
-- [ ] Compost, fumier, paillage et amendement bouclent les matières.
-- [ ] Travailleur agricole autonome, outils, stockage champ et chariot.
+## P1 — agriculture et chanvre
+- [ ] Parcelles polygonales/splines, rotations, semences, sol, fertilité, météo, saisons et calendrier cultural.
+- [ ] Labour, semis, désherbage, irrigation, récolte, qualité et pertes.
+- [ ] Compost, fumier, paillage et amendements en boucle matière.
+- [ ] Travailleur agricole autonome, outils, stockage champ, charrette et transport.
+- [ ] Chaînes fibre → traitement → fil → textile/corde; chènevotte → béton/isolation; graine → huile/alimentation; biomasse → compost/énergie.
+- [ ] Lots physiques : origine, quantité, grade, humidité fictive, profil qualité, dates, propriétaire et statut.
+- [ ] CBD fictif : analyses, étiquetage, traçabilité, licences et conformité variable par territoire. Ne pas présenter les données de jeu comme conseil légal/médical réel.
 
-## P1 — chaîne valeur chanvre/CBD
-- [ ] Lots physiques : origine, quantité, grade, humidité fictive, profil de qualité, dates, propriétaire et statut.
-- [ ] Flux tige → rouissage/traitement → fibre → fil → textile / corde ; chènevotte → béton/isolation ; graines → huile/alimentation ; biomasse → compost/énergie.
-- [ ] Produits CBD fictifs : contrôle de lot, analyse, étiquetage, traçabilité, certification et conformité par territoire.
-- [ ] Laboratoire/science avec coûts, recherche, compétences et délais, sans présenter les valeurs comme un conseil légal ou médical réel.
-- [ ] Sous-produits, pertes et déchets valorisables ; aucune quantité créée hors transaction.
+## P2 — art/immersion
+- [ ] Remplacer assets procéduraux de la preview par bâtiments et végétation haute fidélité créés/importés avec licences validées.
+- [ ] Rig commun habitants, cycles de locomotion et travail, vêtements/atlas, accessoires et LOD.
+- [ ] Variations saisonnières, météo, vent végétation, eau, VFX, particules, lumières intérieures.
+- [ ] Audio spatial : ambiances par zone, pas, outils, ateliers, météo, mixage et occlusion.
+- [ ] Terrain PBR, lightmaps/bakes statiques et intérieur sélectionné.
+- [ ] Animation de jour/nuit synchronisée avec l'horloge de simulation.
 
-## P2 — monde et mobilité
-- [ ] Bench Navcat vs Recast Navigation JS/Detour (navmesh, requêtes, foule, mémoire, build startup, sérialisation).
-- [ ] Adapter à l'A* existant avec fallback et versionning de navmesh.
-- [ ] Transport hippomobile/chariots et capacité route/stockage.
-- [ ] Streaming de chunks monde et états distants peu coûteux.
+## P2 — navigation et streaming
+- [ ] Benchmark Navcat vs Recast/Detour (navmesh, requêtes, foule, coût startup, mémoire, sérialisation).
+- [ ] Garder A* comme fallback et oracle; versionner les navmeshes.
+- [ ] Instancing de végétation/props, batching par chunk/matériau, culling spatial.
+- [ ] Cache hors-ligne CacheStorage/PWA versionné et activation update sans perte de save.
 
-## P2 — qualité de production
-- [ ] Compression GLB / meshopt / Draco / quantification sur copie et mesures visuelles.
-- [ ] Textures KTX2/Basis pour VRAM et poids de téléchargement ; garder sources PNG.
-- [ ] Système audio : ambiances zonées, pas, outils, ateliers, météo, musique originale, mixage/occlusion.
-- [ ] Service worker/CacheStorage offline et mise à jour proposée uniquement après sauvegarde.
-- [ ] Profiling navigateur CPU/GPU avec scénarios reproductibles.
+## P2 — production
+- [ ] Compression GLB / meshopt / Draco / quantification sur copies non destructives.
+- [ ] Textures KTX2/Basis pour VRAM et poids; préserver sources et comparer rendu.
+- [ ] Build/test Netlify reproductible, diagnostics F3/F8 et capture de benchmark normalisée.

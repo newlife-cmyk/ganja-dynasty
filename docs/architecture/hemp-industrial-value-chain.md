@@ -1,6 +1,6 @@
 # Contrat cible — Filière industrielle intégrale du chanvre
 
-**Statut :** extension de conception; le code courant v0.12.3-preview.12 en possède déjà un sous-ensemble artisanal, avec une couverture ledger partielle décrite dans `../../PROJECT_AUDIT.md`.
+**Statut :** extension de conception; le code courant v0.12.3-preview.14 en possède déjà un sous-ensemble artisanal, avec une couverture ledger partielle décrite dans `../../PROJECT_AUDIT.md`.
 **Dépendances :** lots et bilan matière, registre physique, contrats, logistique et sauvegarde.
 
 ## 1. Règle de découpage

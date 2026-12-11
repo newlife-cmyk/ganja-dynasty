@@ -1,6 +1,6 @@
 # Agent Skills — Ganja Dynasty
 
-Index des **16 skills canoniques**. Un agent commence par `../MEMORY.md`, `../NEXT_TASK.md`, `../AGENTS.md` et `npm run context`, puis charge un ou deux skills spécialisés au maximum.
+Index des **17 skills canoniques**. Un agent commence par `../MEMORY.md`, `../NEXT_TASK.md`, `../AGENTS.md` et `npm run context`, puis charge un ou deux skills spécialisés au maximum.
 
 | Skill | Quand le charger |
 |---|---|
@@ -20,6 +20,7 @@ Index des **16 skills canoniques**. Un agent commence par `../MEMORY.md`, `../NE
 | [recruitment-and-village-employment](recruitment-and-village-employment/SKILL.md) | recrutement, métiers, affectation |
 | [open-world-settlement-design](open-world-settlement-design/SKILL.md) | colonie, champs, bâtiments et logistique |
 | [browser-startup-cache-pipeline](browser-startup-cache-pipeline/SKILL.md) | préchargement, cache mémoire, warm-up, offline |
+| [playcanvas-engine-migration](playcanvas-engine-migration/SKILL.md) | moteur cible, WebGPU/WebGL2, PBR, ciel, ombres, migration |
 
 ## Références historiques
 Les anciens skills plats sont conservés dans `../docs/archive/legacy-skills/`. Ils ne constituent pas des instructions prioritaires. Le code courant et `MEMORY.md` priment toujours sur un prompt ancien.

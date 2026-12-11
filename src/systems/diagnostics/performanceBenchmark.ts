@@ -1,3 +1,4 @@
+import { GAME_VERSION } from '../../version';
 /**
  * In-memory, opt-in browser benchmark recorder.
  * Samples are diagnostic only: they are never persisted to game saves and
@@ -55,7 +56,7 @@ export interface PerformanceBenchmarkSummary {
 
 export interface PerformanceBenchmarkCapture {
   schema: 'ganja-dynasty-performance-v1';
-  build: '0.12.3-preview.12';
+  build: typeof GAME_VERSION;
   startedAt: string;
   endedAt: string;
   environment: PerformanceBenchmarkEnvironment;
@@ -204,7 +205,7 @@ export function finishPerformanceBenchmark(
   };
   return {
     schema: 'ganja-dynasty-performance-v1',
-    build: '0.12.3-preview.12',
+    build: GAME_VERSION,
     startedAt: new Date(capture.startedAtEpochMs).toISOString(),
     endedAt: new Date(nowEpochMs).toISOString(),
     environment: capture.environment,

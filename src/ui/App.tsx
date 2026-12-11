@@ -34,6 +34,10 @@ const GreenDistrict = lazy(() => import('../world/GreenDistrict').then(module =>
 const FollowCamera = lazy(() => import('../systems/camera/FollowCamera').then(module => ({ default: module.FollowCamera })));
 
 export default function App() {
+  return <LegacyGameApp />;
+}
+
+function LegacyGameApp() {
   const [startupStatus, setStartupStatus] = useState(() => getGameStartupState().status);
 
   useEffect(() => subscribeGameStartup(next => setStartupStatus(next.status)), []);

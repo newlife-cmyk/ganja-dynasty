@@ -19,6 +19,7 @@ export default defineConfig(({ command, mode }) => ({
           const normalized = id.replace(/\\/g, '/');
           if (!normalized.includes('/node_modules/')) return undefined;
           if (/\/node_modules\/(react|react-dom|scheduler)\//.test(normalized)) return 'vendor-react';
+          if (normalized.includes('/node_modules/playcanvas/')) return 'vendor-playcanvas';
           if (normalized.includes('/node_modules/three/')) return 'vendor-three';
           if (normalized.includes('/node_modules/@dimforge/') || normalized.includes('/node_modules/@react-three/rapier/')) return 'vendor-physics';
           if (normalized.includes('/node_modules/@react-three/') || normalized.includes('/node_modules/three-stdlib/') || normalized.includes('/node_modules/suspend-react/')) return 'vendor-r3f';

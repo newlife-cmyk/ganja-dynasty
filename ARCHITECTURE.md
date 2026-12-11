@@ -1,50 +1,50 @@
 # Architecture vivante — Ganja Dynasty
 
-**Version documentée :** `0.12.3-preview.12` (candidate source; build complet non validé). Source détaillée : `docs/architecture/current-system-map.md`.
+**Version documentée :** `0.12.3-preview.14` — laboratoire PlayCanvas expérimental, runtime historique encore par défaut.
 
 ## Stack
-- Application : React 19, TypeScript strict, Vite 7.
-- Monde 3D : Three.js 0.186, React Three Fiber 9.4, Drei 10.7.
-- Physique : Rapier 2.2 ; état/UI : Zustand 5.
-- Tests : Vitest 3 + scripts Node d'acceptation et d'audit.
+- Application/HUD : React 19, TypeScript strict, Vite 7.
+- Simulation / état : TypeScript pur et Zustand 5; sauvegarde `SAVE_VERSION=14`.
+- Renderer actuellement utilisé par défaut : Three.js 0.186, React Three Fiber 9.4, Drei 10.7.
+- Renderer candidat : PlayCanvas Engine 2.24.4 sous `?renderer=playcanvas-preview`.
+- Physique actuellement couplée à R3F : Rapier 2.2. Adapter indépendant à développer avant bascule PlayCanvas.
+- Tests : Vitest 3 + scripts Node/Python d'acceptation.
 
-## Couches
-1. **Core / UI :** `src/core`, `src/ui`. HUD, dialogues, commandes, boards, overlay F3/F8.
-2. **Entités :** `src/entities` ; joueur, Bud, PNJ, routines visuelles et animation.
-3. **Simulation pure :** `src/simulation` ; économie, emplois, routines, ateliers, ledger, commandes, routes, trajets, incidents.
-4. **Monde :** `src/world` ; Serre 7, Basse-Rive, villages régionaux, routes, végétation, architecture.
-5. **Systèmes :** `src/systems` ; assets, camera, diagnostics, input, inventory, rendering, save.
+## Frontières
+1. **UI** : `src/ui`; HUD, dialogues, boards, inventaire et diagnostics.
+2. **Simulation** : `src/simulation`; économie, emploi, routines, ateliers, ledger, commandes, routes et expéditions. Ne dépend pas du framerate ni du renderer.
+3. **Entités** : `src/entities`; joueur, Bud, PNJ, rig et animation.
+4. **Monde** : `src/world`; Serre 7, Basse-Rive, terrains, routes, végétation et bâtiments.
+5. **Systèmes** : `src/systems`; assets, caméra, diagnostics, input, persistance, rendu historique.
+6. **PlayCanvas** : `src/engine/playcanvas`; runtime de rendu expérimental isolé. Ne contient aucune logique métier.
 
-## Flux runtime
-- `main.tsx` initialise diagnostics puis précharge modules/assets/DOM avant de monter React.
-- `App.tsx` affiche le sas d'attente ; le Canvas n'est monté qu'après l'état ready, ou après choix explicite de secours.
-- `WorldSceneBoundary` isole les scènes ; transitions différées hors pas physique.
-- `Physics` utilise un pas fixe (`PHYSICS_STEP_SECONDS`). Les boucles d'économie et d'IA ne doivent pas dépendre du FPS.
-- `PerformanceProbe` mesure `renderer.info`, frames, DPR réel, tier et PNJ ; il ne mesure pas directement le temps GPU.
+## Entrées runtime
+- `src/main.tsx` choisit le moteur avant d'importer les modules : la route PlayCanvas est isolée et ne télécharge pas Three/R3F/Rapier.
+- `App.tsx` choisit PlayCanvas uniquement pour `?renderer=playcanvas-preview`; sinon `LegacyGameApp` reste le chemin de production.
+- Le runtime PlayCanvas tente WebGPU puis WebGL2 et rapporte le backend réel.
+- Les 36 PNG PBR + 4 containers GLB de démonstration sont préchargés avant `app.start()`; caméra et pipeline passent 45 événements `frameend` d'échauffement avant statut ready.
+- DynamicSkyEffect donne ciel atmosphérique, soleil/IBL/haze. `CameraFrame` utilise tonemapping AGX, TAA, SSAO adaptatif et bloom discret.
+- Ombres solaires : Low 1 cascade/1024, Balanced 2/2048, High 4/2048. Les profils peuvent être ajustés après benchmarks, mais le profil faible ne coupe pas aveuglément le soleil.
+- Le DPR réel et la cible sont rapportés séparément. La cible dépend du GPU détecté; le runtime navigateur doit vérifier le résultat.
 
-## Monde et navigation
-- Zones runtime `serre7` et `zone_verte`.
-- Réseau routier : 40 nœuds, 49 segments, 22 tabliers de jonction fusionnés (état validé par le contrôle géométrique actuel).
-- Déplacements piétons locaux : A* 8 directions, obstacles, prévention du corner-cutting, cache et lissage. Ce n'est pas encore un navmesh local Recast/Detour, ni un crowd solver complet.
-- A* reste le fallback jusqu'à benchmark comparatif et ADR de migration.
+## Zones et navigation
+- Zones historiques : `serre7` et `zone_verte` (Basse-Rive).
+- Graphe routier + A* piéton local 8 directions avec obstacles, prévention du corner-cutting, cache et lissage.
+- Les trajets de résidents, portes, charrettes et jonctions ont des contrôles spécifiques.
+- PlayCanvas ne contient pas encore le système physique, le navmesh ni le système de foule; A* reste oracle/fallback.
 
 ## Simulation / communauté
-- Emplois, profils métiers, bâtiments, recrutements, horaires et affectations ; test autonome couvre recommandation, emploi, trajets domicile-travail, tâche, manutention, attente et récupération.
-- Commandes d'atelier persistantes : 19 recettes référencées dans l'état audité.
-- Économie de plusieurs villages, commerce, caravanes/expéditions, incidents d'atelier.
-- Stock physique : ledger autoritaire pour un sous-ensemble des matières et recettes ; la généralisation des lots, réservations, pertes et coproducts reste une priorité.
+- Emplois, profils métiers, bâtiments, recrutements, horaires et affectations autonomes.
+- Commandes d'atelier persistantes, recettes, stocks, marchés, commerce, caravanes et incidents.
+- Ledger physique autoritaire pour un sous-ensemble des matières et recettes; lots, réservations, pertes et coproducts doivent être généralisés.
+- Filières chanvre fibre/textile/papier/matériaux/graines et huiles partielles; chaîne CBD/laboratoire/conformité territoriale à construire.
 
-## Assets et préchargement
-- Manifest unique `src/systems/assets/worldAssetManifest.ts` (24 textures externes, 5 groupes).
-- Cottage GLB unique courant avec 24 images incorporées.
-- Cache Drei/Three utilisé par les consommateurs et préchargeur.
-- Logo SVG décodé en mémoire ; Manrope et DM Mono demandées explicitement via `document.fonts.load()` puis attendues avec timeout.
-- Shader warm-up `compileAsync` puis quatre frames avant input.
-- Cache mémoire de session != cache hors-ligne. Service worker/CacheStorage pas ajouté.
-- Chaque zone sortante doit libérer les ressources qu'elle possède, mais ne jamais disposer les ressources partagées du cache global.
+## Assets et art direction cible
+- PBR : albedo en sRGB; normal/roughness en data; matériaux pierre, torchis chanvre, bois ancien, bois sombre, chaume, fer, verre, toile/argile, terre, gravier, service track et pavés.
+- GLB reste le format principal; les assets de preview proceduraux sont uniquement des placeholders de test, pas des assets finaux haute fidélité.
+- Art final requis : terrain heightfield découpé en chunks, végétation instanciée avec LOD, architecture modulaire, variantes, rigs/animations, atlas vêtements, interiors, VFX/audio et météo.
 
-## Persistance
-`SAVE_VERSION=14`. Sauvegarde et migration testées ; toute nouvelle donnée persistée exige version/migration explicite et tests d'anciens formats.
-
-## Limites d'implémentation
-Aucune preuve actuelle de : chaîne laboratoire cannabinoïdes complète, licences, conformité par territoire, navmesh foule final, économie régionale totalement déterministe hors écran, pipeline audio final, cache offline, profiling GPU timer.
+## Persistance / preuves
+- `SAVE_VERSION=14`; ne pas modifier sans migration.
+- Build TSC/Vite, Vitest complet, Netlify et navigateur PlayCanvas preview.14 ne sont pas encore validés.
+- Les scripts `check:playcanvas-preview`, skills, liens docs, asset validation et tests gameplay ciblés ne remplacent pas le build/runtime.

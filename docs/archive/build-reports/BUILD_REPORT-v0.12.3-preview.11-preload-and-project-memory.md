@@ -1,8 +1,8 @@
 # Build report — Ganja Dynasty v0.12.3-preview.11
 
-**Nature de la livraison :** candidat source / stabilisation du démarrage, audit technique, documentation et mémoire Git.  
-**Date :** 11 décembre 2026  
-**Build complet :** NON EXÉCUTÉ dans cet environnement (pas de `node_modules`; tentative d'installation précédente interrompue par timeout).  
+**Nature de la livraison :** candidat source / stabilisation du démarrage, audit technique, documentation et mémoire Git.
+**Date :** 11 décembre 2026
+**Build complet :** NON EXÉCUTÉ dans cet environnement (pas de `node_modules`; tentative d'installation précédente interrompue par timeout).
 **Runtime browser preview.11 :** NON TESTÉ. Les seules captures navigateur fournies sont celles de preview.8 et preview.10.
 
 ## 1. Résumé

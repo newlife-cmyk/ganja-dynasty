@@ -1,6 +1,6 @@
 # Export régional physique — contrat, origine v0.10.50.0
 
-**Statut courant v0.12.3-preview.12 :** implémentation active mais limitée à la toile de Basse-Rive. Ce document historique décrit le cas migré; il ne prouve pas une couverture multi-matières. Référence : `current-system-map.md` et `../../PROJECT_AUDIT.md`.
+**Statut courant v0.12.3-preview.14 :** implémentation active mais limitée à la toile de Basse-Rive. Ce document historique décrit le cas migré; il ne prouve pas une couverture multi-matières. Référence : `current-system-map.md` et `../../PROJECT_AUDIT.md`.
 
 ## Portée implémentée
 

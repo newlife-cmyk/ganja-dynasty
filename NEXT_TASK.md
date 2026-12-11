@@ -1,25 +1,39 @@
-# Prochaine tranche — valider preview.12 en navigateur puis construire la boucle agricole chanvre
+# NEXT TASK — preview.14 : valider PlayCanvas et commencer le portage réel du quartier
 
 ## Objectif
-Déployer preview.12 et valider dans le navigateur les corrections des maisons/colliders, des roues des charrettes, du rig PNJ mutualisé, du HUD et du sas de préchargement. Comparer les compteurs avant/après sur le même trajet et vérifier le DPR réellement appliqué. Ensuite démarrer une tranche verticale jouable d'agriculture chanvre + travailleur autonome.
 
-## Critères d'acceptation
-1. Les cinq cottages du quartier apparaissent chacun une seule fois ; portes, seuils et ateliers restent accessibles ; aucun collider fantôme ne bloque les passages.
-2. Les charrettes restent au contact de la route en terrain plat et aux raccords ; quatre roues tournent autour des essieux sans déplacement orbital ; aucune impulsion verticale ou oscillation artificielle.
-3. Après arrivée des 40 PNJ, les géométries partagées restent stables ; mesure des objets/ressources après transitions aller-retour.
-4. Le HUD reste lisible et utilisable en 1356x727 et en format mobile ; toutes les actions existantes fonctionnent.
-5. Les deux zones, les 24 textures PBR, le GLB et les éléments DOM sont prêts avant le Canvas ; vérifier 42/42 chargements.
-6. La progression n'active pas les commandes avant la fin réelle du warm-up GPU.
-7. Le DPR de `renderer.getPixelRatio()` correspond à la cible adaptative et au champ de diagnostic F3/F8.
-8. Les transitions Serre 7 ↔ Basse-Rive ne produisent pas d'erreurs d'assets ; comparer compteurs avant/après un parcours identique.
-9. Attribuer et stabiliser les géométries après transitions aller-retour et arrivée des 40 PNJ ; aucun disposal de géométrie partagée.
-10. Le refus initial de contexte WebGL reste un ticket séparé, avec reproduction Firefox et écran de récupération.
+Terminer la vérification du laboratoire PlayCanvas 2.24.4, puis préparer une première vraie tranche de portage avec le quartier de référence. Ne pas remplacer le renderer de jeu tant que l'acceptation n'est pas complète.
 
-## Suite de tests ciblés
-`npm run check:settlement-fixes`, `npm run check:startup-preload`, `npm run check:adaptive-graphics`, `npm run check:runtime-diagnostics`, `npm run check:render-integrity`, `npm run check:pedestrian-navigation`, `npm run check:residents`, `npm run check:autonomous-workforce`, `npm run check:simulation-types`.
+## Étape A — build et runtime
 
-## Ensuite
-- Audit de propriété/partage d'assets, InstancedMesh/BatchedMesh, culling PNJ et disposal par zone.
-- Navcat vs Recast JS/WASM sur une carte représentative ; garder le fallback A*.
-- Vertical slice agricole : parcelle polygonale, rotation, semences, sol/saison, récolte de fractions chanvre, un atelier, un PNJ autonome, un trajet et une transaction physique complète.
-- Créer un lockfile npm et basculer sur `npm ci` pour les builds reproductibles.
+1. Installer les dépendances de façon déterministe et générer un lockfile (`npm ci` après création/revue du lockfile); vérifier que Netlify utilise la même version Node.
+2. Exécuter `npm run check:playcanvas-preview`, `npm run build`, Vitest ciblé et complet.
+3. Ouvrir `?renderer=playcanvas-preview` sur Firefox/Chrome, WebGPU si disponible et fallback WebGL2.
+4. Vérifier création/refus/perte/restauration de device, 40/40 ressources, 45 événements frameend, DPR réel/cible (après `AppBase.init`), batching (draw calls) et absence de fuite après démontage/remontage.
+5. Vérifier la lumière du ciel, le soleil synchronisé, l'IBL PBR et les ombres sur cottage/arbres/charrette dans Low/Balanced/High.
+
+## Étape B — qualité d'image / performance
+
+Comparer sur la GTX 980 et une machine moderne avec même caméra, même viewport, même durée et mêmes objets : FPS moyen, p50/p95 frame, draw calls, CPU render, GPU frame time si disponible, triangles (si build profiler), géométries, textures, DPR, backend et mémoire estimée. Ne pas conclure sur un benchmark de grille ou sur des scènes différentes.
+
+## Étape C — portage de gameplay
+
+- Terrain réel heightfield/chunks et transition du terrain plat de la preview.
+- Quartier existant depuis données de zone, bâtiments GLB, points d'accès et colliders indépendants.
+- Adapter physique indépendant de R3F; comparer Rapier direct et Ammo.js avant choix.
+- A* piéton et routes gardés comme oracle; mesurer Recast/Detour/ crowd seulement dans une tâche séparée.
+- PNJ : rig commun, animations et LOD sans déplacer la simulation dans le renderer.
+- Conserver les événements, emplois, transactions, ledger et `SAVE_VERSION=14`.
+
+## Critères de sortie
+
+- TSC/Vite/Vitest/Netlify réussis.
+- WebGPU et WebGL2 réellement testés sur navigateurs cibles.
+- Pas de regression des colliders, roues, routes, trajets, métiers ni sauvegardes.
+- PBR et lumière visuellement validés; ombres solaires présentes sur tous les profils compatibles.
+- Benchmark équitable qui montre une qualité/performance au moins acceptable par rapport au runtime actuel.
+- Mémoire, README, ADR et version mis à jour; commit Git propre.
+
+## À ne pas faire
+
+Ne pas prétendre avoir atteint le niveau d'art Medieval Dynasty avec un moteur seul. Ne pas convertir tous les composants R3F d'un coup. Ne pas retirer Three/Rapier du package avant migration complète. Ne pas ajouter de contenus manquants à la scène en créant de faux stocks ou emplois.

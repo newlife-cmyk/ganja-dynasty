@@ -1,66 +1,54 @@
-# GANJA DYNASTY — MÉMOIRE DE TRAVAIL
+# MEMORY — tampon technique Ganja Dynasty
 
-> Fiche tampon compacte à lire en premier. Mise à jour à chaque build. Les preuves historiques sont dans `docs/archive/`; le code et Git restent l'autorité.
+> Contexte vivant et concis. Pour l'historique détaillé, utiliser Git et `docs/archive/`; ne pas recopier tous les anciens rapports ici.
 
-## État courant
-- **Version source :** `0.12.3-preview.12` (candidat; build complet non validé).
-- **Stack :** React 19 + TypeScript + Vite 7 + Three.js 0.186 + React Three Fiber 9.4 + Drei 10.7 + Rapier 2.2 + Zustand 5.
-- **Zones jouables :** `serre7`, `zone_verte` (Basse-Rive / monde régional). Préchargement du code des deux zones avant montage du Canvas.
-- **Actif de modèle actuel :** `public/models/hemp-village-cottage.glb` (3,704,304 octets, 24 images incorporées). 24 textures PBR externes et logo SVG listés dans les manifestes.
-- **Save schema :** version 14. Ne jamais modifier les migrations sans tests.
-- **Skills canoniques :** 16 répertoires `skills/*/SKILL.md`.
+## État de reprise
 
-## Systèmes réellement présents
-- Joueur Bud, HUD, dialogues, quêtes, inventaire, progression, sauvegardes versionnées.
-- Trois communautés (Val-Morne, Basse-Rive, Hautes-Tiges), économie régionale et caravanes.
-- 40 résidents permanents/itinérants référencés par les outils de validation ; routines, trajets, recrutement, logement et emploi autonomes en cours d'intégration.
-- Graphe routier audité : 40 nœuds, 49 segments, 22 tabliers de jonction fusionnés ; navigation piétonne locale A* 8 directions avec obstacles orientés, anti-coupe de coin, lissage et cache borné.
-- 19 recettes/ordres d'atelier persistants. Le ledger physique est autoritaire sur certaines sorties fibre/fil/toile ; les autres stocks et `materialLots.ts` restent partiellement agrégés/prototypés.
-- Filières chanvre déjà représentées : fibre, fil, toile, corde/produits textiles, papier, matériaux au chanvre, graines/huile et produits artisanaux. Pas encore de chaîne complète de laboratoires cannabinoïdes, licences et conformité réglementaire dans le runtime.
+- Version source : `0.12.3-preview.14`.
+- Branche : `feature/playcanvas-engine-migration-preview14`.
+- Base Git : `14185e3` (`preview.12`), socle PlayCanvas preview.14 en cours avant validation navigateur/build.
+- Sauvegarde : `SAVE_VERSION=14`, à préserver.
+- Renderer de production actuel : Three.js 0.186 + R3F 9.4 + Drei 10.7 + Rapier 2.2.
+- Candidat moteur : PlayCanvas Engine `2.24.4`, uniquement derrière `?renderer=playcanvas-preview`.
+- Le jeu historique reste le défaut. La migration n'est pas déclarée terminée.
 
-## Préchargement de session — introduit en preview.11, conservé en preview.12
-1. `main.tsx` lance le préchargement avant `createRoot`.
-2. Imports dynamiques des deux zones et modules joueur/PNJ/caméra.
-3. Drei `useTexture.preload` charge 5 groupes correspondant exactement aux appels consommateur ; `useGLTF.preload` charge le cottage et son image buffer.
-4. Logo SVG chargé/décodé ; `document.fonts.load()` demande explicitement Manrope et DM Mono, puis attend `document.fonts.ready` avec timeout.
-5. Canvas seulement après réussite des pistes ; sur échec, écran bloquant avec choix explicite de mode dégradé ou rechargement.
-6. `compileAsync(scene,camera)` puis quatre vraies frames avant déverrouillage des contrôles.
-- **Important :** c'est le cache mémoire de la session Drei/Three, pas encore un cache hors-ligne persistant CacheStorage. Le GPU n'est pas créé avant l'ouverture du Canvas. Le préchargement ne peut pas forcer Firefox/pilote à créer un contexte WebGL valide.
+## Objectif artistique
 
-## Correctifs preview.12 — état source actuel
-- Basse-Rive : `BasseRiveQuarter` est désormais l’unique propriétaire de ses maisons et coques Rapier ; `GreenDistrict` ne redessine plus une seconde série de cottages ni leurs colliders.
-- Charrettes : racine sur le plan de contact de la route (plus de décalage vertical -0,09 m ni bobbing artificiel) ; quatre roues sur pivots indépendants et vitesse invalide neutralisée ; layout/dimensions dans `src/simulation/cartVisual.ts`.
-- PNJ : 41 géométries primitives de détails sont mutualisées au niveau module au lieu d’en créer pour chaque avatar. L’économie, les professions, animations et trajets restent inchangés. Mesurer en navigateur l’effet réel sur les géométries GPU.
-- HUD : barre de territoire/horloge/actions, panneaux statut/carnet, thème forêt-laiton-parchemin et règles responsive ; actions et systèmes existants conservés.
-- Tests statiques ciblés bâtiments/charrettes/PNJ : 12 assertions ; routes 296 ; géométrie route 900 ; pathfinding 29 ; trajets résidents 754 ; emploi autonome 78 ; asset GLB 24 images PBR décodées, 8 matériaux, 2 418 triangles.
-- `npm install --ignore-scripts --no-audit --no-fund` a expiré après 180 s ; aucun lockfile ni build complet obtenu. `npm run build` ne peut pas résoudre React/Three/Zustand sans dépendances. Ne pas annoncer de build ou runtime validé.
+Monde médiéval rural dense et immersif, inspiré par la lisibilité et la richesse d'ASKA/Bellwright/Medieval Dynasty/Ostriv, mais avec identité originale chanvre/CBD/fibres/graines/matériaux. Priorités visuelles : terrain crédible, bâtiments modulaires avec ouvertures, PBR cohérent, soleil + ombres, ciel/IBL, végétation, météo, animation PNJ, charrettes, lumière intérieure et UI intégrée.
 
-## Dernier benchmark utilisateur (preview.10)
-- Scène Serre 7, Firefox 162, Windows, GTX 980 annoncée par ANGLE, viewport 1356×727.
-- Capture F3 : moyenne **49,90 FPS**, médiane **19 ms**, p95 **21 ms**, p95 appels de rendu **542,88**, p95 triangles **551 210**.
-- `adaptiveTier=low`, `worldLodScale=0.68`, mais `renderer.getPixelRatio()` observé **1.3** : preview.11 ajoute une réconciliation renderer↔cible et `targetPixelRatio` dans F3, mais le résultat n’est pas encore mesuré en navigateur.
-- 40 PNJ animés ; environ 486k–551k triangles lors des fenêtres chargées.
-- Géométries mesurées 127→967 pendant chargement/transition ; indice à investiguer (clones/instanciation/libération), pas preuve suffisante d'une fuite mémoire.
-- Le premier montage peut échouer avec `WebGL is currently disabled`, tandis qu'un second démarrage fonctionne. Défaut intermittent de création de contexte, indépendant du cache d'assets.
+## Architecture de migration
 
-## Règles de vérité
-- Un test statique n'est pas un build TypeScript complet ; un build n'est pas un test navigateur ; un rapport F3 isolé n'est pas une preuve comparative sans parcours identique.
-- Ne pas déclarer un système « complet » si seuls les types/UI sont présents ou si les sorties ne sont pas physiquement autoritaires.
-- Ne pas ajouter de dépendance de navigation, PWA, BVH ou ECS sans benchmark ciblé, revue licence/maintenance et plan de migration.
+- React reste propriétaire de l'interface; simulation/Zustand restent propriétaires des règles métier et sauvegardes.
+- PlayCanvas possède uniquement le canvas, la scène de rendu et les ressources GPU.
+- WebGPU est essayé avant WebGL2; afficher l'API réellement créée.
+- DynamicSkyEffect est requis pour la preview : ciel atmosphérique, direction/couleur du soleil, environnement IBL, haze. Pas de fallback silencieux qui annoncerait un ciel complet absent.
+- CameraFrame utilise AGX, TAA, SSAO conditionnel, bloom mesuré, vignette discrète.
+- Ombres solaires conservées dans les trois profils : Low 1 cascade/1024, Balanced 2/2048, High 4/2048. PNJ/lanternes ne doivent pas tous caster sur toute la région.
+- PBR custom utilise albedo sRGB + normal + roughness data; PlayCanvas `glossMap` avec `glossInvert=true` interprète la texture roughness comme rugosité.
+- Manifeste du prototype : 36 cartes PBR + 4 GLB (cottage existant + chêne, parcelle chanvre, charrette de présentation générés pour le test).
+- La scène de migration est un laboratoire graphique, pas encore le monde complet avec colliders, IA et navigation.
 
-## Workflow incrémental — ne pas relire toute l'archive
-1. Lire `MEMORY.md`, `NEXT_TASK.md`, `git status --short`, puis `npm run context`.
-2. `git log -5 --oneline` et `git diff --stat HEAD`; ouvrir uniquement les fichiers touchés plus les contrats/tests liés.
-3. Avant de coder : sélectionner au plus 2 skills canoniques pertinents.
-4. Un build = une tranche de changement cohérente, tests ciblés, mise à jour mémoire/notes, rapport de vérification, commit Git.
-5. Lancer `npm run check:all` seulement quand les dépendances sont installées ; sinon exécuter les validateurs ciblés disponibles et dire explicitement ce qui n'a pas été testé.
-6. `npm run context` produit l'état courant sans parcourir le dépôt entier. Les gros historiques restent archivés ; Git fournit le delta.
+## Systèmes gameplay à préserver
 
-## Priorités suivantes
-1. Corriger/mesurer le DPR : l'engine doit reporter exactement le ratio adaptatif réellement appliqué.
-2. Profiling GPU/CPU et audit des géométries à l'arrivée des 40 PNJ ; instancing/batching pour répétitions, partage de géométries/matériaux, disposal des zones sortantes.
-3. Audit WebGL contexte intermittent et écran de récupération sans crash React.
-4. Chaîne physique matières/qualités/lots/réservations/logistique pour toutes les filières chanvre.
-5. Agriculture spatiale : parcelles dessinables, rotations, sol, saison, météo, irrigation, récolte, compost/fumier.
-6. Bench comparatif Navcat vs Recast/Detour avant choix d'un navmesh/crowd ; conserver A* existant en fallback.
-7. Outils de conversion glTF/texture sur copies non destructives ; cache hors-ligne PWA dans une tranche distincte.
+Deux zones jouables (Serre 7 et Basse-Rive/zone verte); React HUD; sauvegardes; économie; ménages/marchés; bâtiments/ateliers; commandes/recettes; emploi et horaires PNJ; routes, A* piéton, transport/convois; filières partiellement présentes (fibres, textile, papier, matériaux, graines/huiles). Ledger physique et traçabilité restent partiels. Ne jamais fabriquer une production/transaction depuis l'animation.
+
+## Observations runtime historiques
+
+- Preview.10, Firefox 162 / Windows / GTX 980 ANGLE, viewport 1356x727 : capture 32 s, 49.90 FPS moyen, médiane 19 ms, p95 21 ms, 40 PNJ, DPR observé 1.3 malgré tier low. La scène/route diffère de la capture preview.8; ne pas en déduire un gain comparatif direct.
+- Création WebGL refusée au premier montage puis deuxième session réussie : problème de contexte distinct des performances.
+- Géométries Three observées augmenter à l'arrivée des 40 PNJ; preview.12 mutualise les géométries PNJ dans le renderer historique.
+- Aucun benchmark PlayCanvas en navigateur n'a été exécuté. La prévisualisation affiche draw calls, CPU render, GPU frame time quand disponible, VRAM estimée, DPR réel/cible et frame p95.
+
+## État des preuves
+
+- Le validateur PlayCanvas ciblé passe 42/42 assertions statiques : fallback WebGPU/WebGL2, découpage de bundles, DPR après AppBase.init, `frameend`, batching spatial, télémétrie et récupération device. Il ne prouve pas le comportement GPU.
+- Build TypeScript/Vite, Vitest complet, Netlify et runtime navigateur preview.14 non validés à ce stade. `npm test` échoue car `vitest` est absent; `npm run build` s’arrête car `zustand` et les autres dépendances ne sont pas installées.
+- Dépendances locales non installées; les essais d'installation npm précédents ont expiré / échoué EAI_AGAIN. Aucun `package-lock.json` validé, donc rendre les dépendances reproductibles reste un ticket.
+
+## Reprise minimale
+
+1. `git status --short` et `npm run context`.
+2. Lire `NEXT_TASK.md`.
+3. Pour le moteur : `skills/playcanvas-engine-migration/SKILL.md`, plus `asset-pipeline` ou `world-rendering-and-performance` selon la tâche.
+4. Lancer `node tools/verify-playcanvas-migration.mjs`, skills et liens docs.
+5. Ne pas remplacer le renderer historique tant que tests, assets, physique, UI, navigation, sauvegardes et mêmes parcours benchmark ne passent pas.
