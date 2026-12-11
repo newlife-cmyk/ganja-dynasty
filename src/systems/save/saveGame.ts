@@ -245,6 +245,7 @@ export function createSave(position: [number, number, number]): SaveData {
       y: position[1],
       z: position[2],
       stress: state.stress,
+      satiety: state.satiety,
       attributes: state.attributes,
     },
     inventory: state.inventory,
@@ -293,7 +294,7 @@ export function migrateSave(input: unknown): SaveData | null {
   if (data.physicalWorld !== undefined) {
     try {
       if (!isValidPhysicalWorldState(data.physicalWorld)) return null;
-      const courierReadyWorld = ensureBasseRiveCourierInfrastructure(data.physicalWorld);
+      const courierReadyWorld = ensureBasseRiveCourierInfrastructure(data.physicalWorld, Math.floor(clamp(data.currency, 0, 999_999, 8) * 100));
       const physicalErrors = validatePhysicalWorldInvariants(courierReadyWorld);
       if (physicalErrors.length > 0) return null;
       physicalWorld = courierReadyWorld;
@@ -319,6 +320,7 @@ export function migrateSave(input: unknown): SaveData | null {
       districtRelayRepaired: flags.district_relay_repaired === true,
       greenhouseCapsuleCollected: flags.capsule_collected === true,
       playerPosition: { x: player.x, y: player.y, z: player.z },
+      startingBudBalanceMinorUnits: Math.floor(clamp(data.currency, 0, 999_999, 8) * 100),
     });
     physicalWorld = migration.state;
     inventory = migration.remainingLegacyInventory;
@@ -335,6 +337,7 @@ export function migrateSave(input: unknown): SaveData | null {
       y: player.y,
       z: player.z,
       stress: clamp(player.stress, 0, 100, 12),
+      satiety: clamp(player.satiety, 0, 100, 70),
       attributes: normalizeAttributes(player.attributes),
     },
     inventory,
@@ -344,7 +347,9 @@ export function migrateSave(input: unknown): SaveData | null {
     })(),
     reputation: normalizeReputation(data.reputation),
     flags,
-    currency: Math.floor(clamp(data.currency, 0, 999_999, 8)),
+    currency: physicalWorld?.commerce?.walletsMinorUnits?.bud !== undefined
+      ? physicalWorld.commerce.walletsMinorUnits.bud / 100
+      : Math.floor(clamp(data.currency, 0, 999_999, 8)),
     economy,
     npcBonds: bonds,
     conquest: normalizeConquest(data.conquest),

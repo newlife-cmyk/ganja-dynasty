@@ -1,6 +1,6 @@
 import type { PhysicalWorldState, PhysicalHaulingJob, WorldVector3 } from './physicalWorldCore';
 import { executeTransferItem, type TransferValidationContext } from './physicalWorldCore';
-import { executePhysicalWorldDomainCommand, type PhysicalWorldDomainContext } from './physicalWorldCommands';
+import type { PhysicalWorldDomainContext } from './physicalWorldCommands';
 import { dispatchPhysicalHaulingRequests } from './physicalHaulingScheduler';
 import {
   BASSE_RIVE_LOGISTICS_DISPATCHER_ID,

@@ -31,7 +31,7 @@ const bud = factory.BUD_ACTOR_ID;
 const backpack = factory.BUD_BACKPACK_ID;
 
 assert.equal(core.validatePhysicalWorldInvariants(world).length, 0, 'fresh seed industry is a valid physical world'); assertions++;
-assert.equal(Object.keys(world.workstations).filter(id => id.startsWith('basse-rive-hemp-seed-')).length, 6, 'six real seed processing stations are registered'); assertions++;
+assert.equal(Object.keys(world.workstations).filter(id => id.startsWith('basse-rive-hemp-seed-')).length, 7, 'seven real seed/food processing stations are registered'); assertions++;
 assert.equal(industry.PHYSICAL_HEMP_SEED_RECIPE_IDS.every(id => !!world.recipes[id]), true, 'all seed processing recipes are persisted'); assertions++;
 assert.equal(world.workstations[industry.HEMP_SEED_DEHULLER_ID].autoSupply.sourceReserveByDefinitionId[agriculture.HEMP_CLEANED_SEED_DEFINITION_ID], 1, 'one cleaned seed remains protected for replanting'); assertions++;
 const migrated = factory.ensureBasseRiveCourierInfrastructure(world);
@@ -75,7 +75,7 @@ assert.equal(rawSeeds.moisturePercent, 24, 'fresh seed lot has its own moisture 
 assert.equal(freshStalks.location.kind, 'world', 'stalks remain a separate physical output stream'); assertions++;
 assert.ok(rawSeeds.lotId && rawSeeds.provenance.includes(`crop:${cropId}`) && rawSeeds.provenance.includes(`cultivar:${agriculture.HEMP_CULTIVAR_ID}`), 'seed lot carries cultivar and crop traceability'); assertions++;
 
-// The courier must fetch raw seeds from the field, then the six linked machines transform the same lineage.
+// The courier must fetch raw seeds from the field, then the linked seed-processing stations transform the same lineage.
 let oilProduced = false;
 let butterProduced = false;
 let proteinFlourProduced = false;

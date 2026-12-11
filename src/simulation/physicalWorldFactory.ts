@@ -10,6 +10,7 @@ import {
   HEMP_SEED_WORLD_ITEM_ID,
 } from './physicalAgriculture';
 import { ensurePhysicalHempIndustryInfrastructure } from './physicalHempIndustry';
+import { ensurePhysicalHempCommerceInfrastructure } from './physicalHempCommerce';
 // Keep this authored world position aligned with WORLD_SURFACE_Y in scaleContract.
 const WORLD_SURFACE_Y = -0.08;
 
@@ -49,6 +50,7 @@ export interface PhysicalWorldMigrationOptions {
   districtRelayRepaired?: boolean;
   greenhouseCapsuleCollected?: boolean;
   playerPosition?: WorldVector3;
+  startingBudBalanceMinorUnits?: number;
 }
 
 export interface PhysicalWorldMigrationResult {
@@ -85,7 +87,7 @@ function courierHomePosition(): WorldVector3 {
 }
 
 /** Additive migration for preview.15 saves created before physical courier jobs existed. */
-export function ensureBasseRiveCourierInfrastructure(source: PhysicalWorldState): PhysicalWorldState {
+export function ensureBasseRiveCourierInfrastructure(source: PhysicalWorldState, startingBudBalanceMinorUnits = 800): PhysicalWorldState {
   const hasActor = !!source.actors[BASSE_RIVE_COURIER_ACTOR_ID];
   const hasDispatcher = !!source.actors[BASSE_RIVE_LOGISTICS_DISPATCHER_ID];
   const hasBasket = !!source.containers[BASSE_RIVE_COURIER_BASKET_ID];
@@ -99,7 +101,7 @@ export function ensureBasseRiveCourierInfrastructure(source: PhysicalWorldState)
     && !!source.definitions[HEMP_FRESH_STALK_DEFINITION_ID]
     && source.agriculture.seedSourceItemId === HEMP_SEED_WORLD_ITEM_ID;
   if (hasActor && hasDispatcher && hasBasket && hasJobMap && hasSupplyPolicy && hasInputInteractionPoint && agricultureReady) {
-    return ensurePhysicalHempIndustryInfrastructure(ensurePhysicalAgricultureInfrastructure(source));
+    return ensurePhysicalHempCommerceInfrastructure(ensurePhysicalHempIndustryInfrastructure(ensurePhysicalAgricultureInfrastructure(source)), startingBudBalanceMinorUnits);
   }
   const actorPosition = source.actors[BASSE_RIVE_COURIER_ACTOR_ID]?.position ?? courierHomePosition();
   const nextContainers: Record<string, ContainerEntity> = {
@@ -150,7 +152,7 @@ export function ensureBasseRiveCourierInfrastructure(source: PhysicalWorldState)
       },
     } } } : {}),
   };
-  return ensurePhysicalHempIndustryInfrastructure(migrated);
+  return ensurePhysicalHempCommerceInfrastructure(ensurePhysicalHempIndustryInfrastructure(migrated), startingBudBalanceMinorUnits);
 }
 
 /**
@@ -319,7 +321,7 @@ export function createBasseRivePhysicalWorld(options: PhysicalWorldMigrationOpti
     agriculture: createDefaultPhysicalAgricultureState(),
   };
   const withAgriculture = ensurePhysicalAgricultureInfrastructure(state);
-  return { state: ensurePhysicalHempIndustryInfrastructure(withAgriculture), remainingLegacyInventory };
+  return { state: ensurePhysicalHempCommerceInfrastructure(ensurePhysicalHempIndustryInfrastructure(withAgriculture), options.startingBudBalanceMinorUnits ?? 800), remainingLegacyInventory };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -340,6 +342,11 @@ export function isValidPhysicalWorldState(value: unknown): value is PhysicalWorl
   if (value.agriculture !== undefined) {
     if (!isRecord(value.agriculture) || typeof value.agriculture.seedSourceItemId !== 'string'
         || !isRecord(value.agriculture.plots) || !isRecord(value.agriculture.crops)) return false;
+  }
+  if (value.commerce !== undefined) {
+    const commerce = value.commerce;
+    if (!isRecord(commerce) || !isRecord(commerce.walletsMinorUnits) || !isRecord(commerce.markets)
+        || !isRecord(commerce.listings) || !isRecord(commerce.transactions)) return false;
   }
   return true;
 }

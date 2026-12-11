@@ -64,6 +64,7 @@ Le raycast identifie une entité. La UI propose une action. Le Command Gateway v
 - alimenter machine : `container worker/cargo → input buffer` ;
 - produire : réserver, consommer selon le contrat, créer les lots de sortie/coproduits et pertes ;
 - sortie : `output buffer → worker/cart/storage/market` ;
+- vendre/acheter : transfert du même `ItemEntity` vers/de l'étal avec mise à jour atomique annonce + propriétaire + monnaie ; toute sortie market par achat ou transport réduit l'annonce dans le même commit ;
 - installer : `container → building/module socket` ;
 - consommer/détruire : transition terminale avec événement et motif.
 

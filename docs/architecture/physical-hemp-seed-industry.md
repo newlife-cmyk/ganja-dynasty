@@ -1,6 +1,6 @@
 # Industrie physique des graines de chanvre — pilote Basse-Rive
 
-**Runtime :** première chaîne opérationnelle dans `0.12.3-preview.16` (préparation du build de continuation). `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` ; migration additive uniquement.
+**Runtime :** première chaîne opérationnelle dans `0.12.3-preview.17` (préparation du build de continuation). `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` ; migration additive uniquement.
 
 ## Système de vérité
 
@@ -53,3 +53,8 @@ Les graines brutes au sol sont ramassables avec `E` ; BUD peut aussi interagir a
 `npm run check:physical-hemp-seed-chain` vérifie le champ → deux fractions → six machines → transports → cinq produits/coproduits → réserve → replantation → provenance/qualité → save/reload. `npm run check:physical-agriculture-store` vérifie les actions store et collecte de produit. Aucun build navigateur n'est prouvé par ces tests.
 
 Non encore raccordés : vente au marché, paiement, cuisine/restaurant, recettes aval d'huile (savon/baume), consommateur ménage, transport inter-région et bridge vers `MaterialLedger`. Ne pas afficher la filière comme « bout en bout jusqu'au commerce » avant cette migration.
+
+
+## Preview.17 — étal et cuisine
+
+La filière contient désormais sept postes avec la cuisine chanvrière. L étal coopératif et sa bourse utilisent le même registre ItemEntity : vente producteur, annonce de lot, achat client et pickup courier atomiquement lié. La cuisine transforme huile + farine protéinée + farine de coques en galette et résidus organiques ; elle est auto-ravitaillée depuis l étal par le dispatcher. BUD peut récupérer la galette et la consommer : objet terminal `consumed`, événement `FoodConsumed` et satiété persistée. Les ménages/clients PNJ, la péremption et la cuisine/restaurant multi-recettes restent à faire. Voir `physical-hemp-market-and-food.md`.

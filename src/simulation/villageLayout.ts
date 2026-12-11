@@ -137,6 +137,7 @@ const LOCAL_BASSE_RIVE_SOLID_OBSTACLES: readonly VillageSolidObstacle[] = [
   { id: 'br-repair-workbench', position: [2, 2], halfWidth: .9, halfDepth: .6, halfHeight: .5, centerYOffset: .50 },
   { id: 'br-workshop-barrel', position: [3.8, -5.6], halfWidth: .62, halfDepth: .62, halfHeight: .325, centerYOffset: .325 },
   { id: 'br-hemp-roll-rack', position: [10, 3.5], halfWidth: 1.2, halfDepth: .28, halfHeight: .26, centerYOffset: .26 },
+  { id: 'br-hemp-market-stall', position: [7.2, -22], halfWidth: .72, halfDepth: .48, halfHeight: .95, centerYOffset: .95 },
   { id: 'br-relay-post', position: [9, 0], halfWidth: .225, halfDepth: .225, halfHeight: 1.15, centerYOffset: 1.15 },
   ...HEMP_SEED_PROCESSING_LAYOUT.flatMap(station => [
     { id: `${station.id}-machine-solid`, position: station.position as RoadPoint, halfWidth: station.machineHalfWidth, halfDepth: station.machineHalfDepth, halfHeight: .42, centerYOffset: .42 },

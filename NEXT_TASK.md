@@ -1,63 +1,60 @@
-# NEXT TASK — compléter l'économie du chanvre avec des items physiques de bout en bout
+# NEXT TASK — terminer l'alimentation et étendre toute la filière des tiges
 
-**Build de continuation courant :** `0.12.3-preview.16` (branche de travail issue de la dernière preview.15).
+**Build de continuation courant :** `0.12.3-preview.17`.
 
-## Base de travail
+## Base exacte
 
-- Reprise exacte : `ganja-dynasty-v0.12.3-preview.15-workstation-supply-with-git.zip`.
-- Parent Git : `bca693eba172a868fa9ea1aea50589a6f92e521e`.
-- Branche : `feature/playcanvas-engine-migration-preview14`.
-- `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` ; changements de cette tranche additifs.
+- Archive parent : `ganja-dynasty-v0.12.3-preview.16-hemp-seed-industry-with-git.zip`.
+- Parent Git : reprendre la HEAD de la branche `feature/playcanvas-engine-migration-preview14` incluse dans l'archive.
+- `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` ; `PhysicalWorldState.commerce` est une extension optionnelle additive.
 
-## Verticale déjà codée dans la tranche courante
+## Verticale effectivement intégrée en preview.17
 
-- Une parcelle interactive plante une semence réelle, croît sur ticks logiques et peut dépérir avec la sécheresse.
-- La récolte crée deux ItemEntity distincts : tige fraîche et lot de graines brutes, avec provenance, qualité, humidité, quantité et positions.
-- Les graines brutes sont ramassables par BUD ou par le dispatcher ; nettoyage/séchage produit graines nettes + menue paille.
-- Réserve minimum d'une graine nettoyée protégée pour replantation ; les graines nettes gardent le cultivar dans leur provenance et peuvent être semées à nouveau.
-- Six stations et six recettes physiques : nettoyeur, décortiqueuse, presse à huile, broyeur beurre, moulin tourteau/protéines, moulin de coques.
-- Produits actuels : cœurs, coques, huile de graines, tourteau, beurre/purée de graines, farine protéinée, farine fibreuse, menue paille et fines. Les mêmes `ItemEntity` passent entre buffers et transports Mireille.
-- Qualité, humidité, lot, provenance parentale et bilan de masse sont propagés ; perte de séchage déclarée et événement journalisé.
-- Dispatch par priorité et rotation selon dernier tick de ravitaillement, anti-double demande sur ItemEntity source, détection des items en transport, et demandes différées quand aucun résident n'est libre. Les corps de machines et bacs sont partagés avec les obstacles A*/Rapier via `physicalHempIndustryLayout.ts`. BUD n'est pas un worker.
-- BUD peut ramasser les graines de récolte et récupérer les outputs des machines via `E` ; les proxies 3D exposent `entityId` des entités métier.
+- Étal coopératif physique Basse-Rive et conteneur market réel.
+- Bourses actor et trésorerie market en unités monétaires entières, transactions/fingerprints idempotents.
+- Vente producteur depuis la sacoche : transfert du même lot, split si nécessaire, changement de propriété, provenance conservée, paiement prélevé sur la trésorerie et création d'annonce.
+- Achat client : transfert du même lot vers son conteneur, transfert de propriété, débit/crédit et mise à jour de l'annonce.
+- Tout départ d'un lot du conteneur market, y compris un pickup de transporteur pour une recette, réduit/supprime l'annonce dans le commit du transfert.
+- Stand 3D, collision/navigation, affordance `trade`, interaction `E` et panneau HUD dédié affichant articles physiques/prix/bourse.
+- Sept stations graines, dont cuisine chanvrière : huile + farine protéinée + farine de coques → galette chanvre + résidus organiques, bilan masse/volume conservé.
+- Cuisine approvisionnée depuis le marché par le plan de supply, dispatcher et Mireille ; la machine produit automatiquement sur ticks. BUD peut ramasser la galette.
+- Skill canonique ajouté : `physical-hemp-food-and-market` (31 skills).
 
-## Vérifications ciblées à rejouer
+## Tests ciblés à exécuter
 
-- `npm run check:physical-hemp-seed-chain` — 30 assertions de la récolte duale à l'huile/beurre/farines et replantation.
-- `npm run check:physical-agriculture-store` — 25 assertions du store, ramassage graines/tiges et collecte d'un output.
-- `npm run check:physical-agriculture`, `check:physical-workstation-supply`, `check:physical-hauling-scheduler`, `check:physical-courier`, `check:physical-courier-store`, `check:physical-world-core`, `check:physical-world-commands`, `check:simulation-types`.
-- `npm run check:skills`, `npm run check:docs`, `npm run check:version`, puis build Vite/Netlify et tests navigateur si dépendances disponibles.
+- `npm run check:physical-hemp-market`
+- `npm run check:physical-hemp-seed-chain`
+- `npm run check:physical-agriculture-store`
+- `npm run check:physical-workstation-supply`
+- `npm run check:physical-hauling-scheduler`
+- `npm run check:physical-world-core`
+- `npm run check:physical-world-commands`
+- `npm run check:simulation-types`
+- `npm run check:skills`, `npm run check:docs`, `npm run check:version`
 
-## Priorité 1 — rendre l'huile et le beurre utilisables et vendables
+## Prochaine priorité A — services alimentaires réels
 
-1. Créer la première interaction de marché physique : étal avec backroom/stock ItemEntity, demande, prix, achat/vente, transfert de propriété, paiement débité/crédité et reçu idempotent.
-2. Vendre d'abord `huile_chanvre_physique` et `beurre_graines_chanvre` en conservant les IDs/lots ; aucun `stock.chanvre_graine`/`huile_chanvre` legacy ne doit être crédité silencieusement.
-3. Brancher une cuisine simple : huile + farine/cœurs/beurre → plat réel, service à un ménage/restaurant, consommation et déchets/compost. Chaque étape doit consommer les intrants et produire l'output dans un vrai conteneur.
-4. Migrer les usages savon/baume/soins de l'huile vers ces ItemEntity ou définir un pont transactionnel temporaire explicite ; ne pas faire coexister deux sources de vérité pour l'huile.
-5. Ajouter save/reload, achat concurrent, étal vide, article réservé, monnaie insuffisante, remboursement, qualité et périmption.
+1. Ajouter demandes et réserves de consommation par ménage/restaurant sans utiliser les vieux stocks agrégés comme source parallèle.
+2. Ajouter un transport du buffer cuisine vers réserve/étagère de foyer ou table de restaurant ; la livraison ne doit être validée qu'une fois le plat dans le vrai conteneur du ménage/restaurant.
+3. BUD peut déjà consommer une galette physique avec événement `FoodConsumed` et satiété persistée. Étendre maintenant le même contrat de consommation aux habitants et ménages, avec un besoin de faim propre par résident.
+4. Ajouter péremption/fraîcheur par tick ; les aliments expirés deviennent une matière organique avec filière compost ou rebut.
+5. Brancher les produits graines aux recettes aval réelles : boulangerie, plats, boissons, huiles alimentaires, savon/baume/soin (sans fausse allégation médicale) ; chaque branche garde une définition unique et un bilan matière.
+6. Ajouter une simulation de clientèle et prix dynamiques : demande, saisonnalité, qualité, pénurie, concurrence, contrats et export, sans marchandises téléportées.
 
-## Priorité 2 — transformer toute la tige
+## Prochaine priorité B — toute la tige
 
-` tige_chanvre_fraiche → séchoir/rouissage → tige_chanvre_seche → teillage → fibre_longue + fibre_courte + chènevotte + poussière/fines `.
+`tige_chanvre_fraiche → séchage/rouissage → tige_chanvre_seche → teillage → fibre_longue + fibre_courte + chènevotte + poussière/fines`.
 
-- Construire les machines et buffers physiques ; Mireille ou un autre résident transporte les vrais ballots.
-- Valoriser la fibre longue en fil/toile/corde/vêtement, la fibre courte en papier/non-tissé, la chènevotte en isolation/chaux-chanvre/panneaux/litière/substrat, les poussières en papier/compost/biomasse selon grade.
-- Préserver le bilan matière, qualité, humidité et généalogie de lot.
-- Auditer `hemp_breaking`, `materialLedger`, `circularCycle` et tous les consommateurs avant de retirer la sortie legacy fibre/chènevotte/poussière. Migrer les usages du compostage dans la même tranche.
-
-## Priorité 3 — plantes, récolte et industrie généralistes
-
-- Variétés distinctes (fibre, graine, mixte, botanique) avec profils/rendements différents ; rotation, saisons, météo, irrigation, fertilité, ravageurs, outils et compétences.
-- Récolte PNJ à la demande, horaires, capacité de travail, fatigue, animation, chariots multi-load, trajets et reprise après blocage.
-- Branches papier, textile, corde, construction, emballage, compost et biomasse ; toute fraction possède ses consommateurs et une règle de rejet/valorisation.
-- Filière fleurs/CBD abstraite et légalement versionnée par région, avec analyses, lots, certification, rappels et aucune allégation médicale.
+- Créer les ateliers, buffers, machines, recettes et colis physiques.
+- Recruter/affecter travailleurs via la même workforce autonome ; Mireille ou autre résident prend le même lot, marche, charge le chariot si utile, livre et revient.
+- Valoriser fibre longue en fil/toile/corde/vêtement ; fibre courte en papier/non-tissé ; chènevotte en isolation/chaux-chanvre/panneaux/litière/substrat ; fines en papier/compost/biomasse selon qualité.
+- Migrer compostage, paper mill, textile et construction sur les mêmes ItemEntity avant de retirer un stock legacy.
+- Préserver masse, humidité, qualité, lot parent, pertes déclarées et coproduits.
 
 ## Garde-fous
 
-- Aucun stock magique, aucun téléport, aucune mutation économique dans le renderer.
-- Une seule autorité par produit ; une transition de legacy vers ItemEntity se fait avec tous ses consommateurs et l'UI dans le même chantier.
-- Un item vivant a un ID et une seule localisation ; une transformation consomme ses intrants et produit des lots enfants/provenance.
-- Pas de recette sans bilan, outil/compétence, capacité, temps, machine et sortie réelle.
-- Les demandes sans worker libre sont différées ; le joueur BUD n'est pas un worker autonome.
-- Les niveaux LOD n'altèrent pas les résultats économiques, les identifiants ou les réservations.
-- Distinguer toujours tests headless, tests du store, build Vite, Netlify et test navigateur réel.
+- Pas de stock magique, de téléport, de double autorité ou de mutation économique dans le renderer.
+- Distinguer système conçu, code présent, test headless, test du store, build Vite/Netlify et test navigateur.
+- Toute commande sensible a un identifiant stable, un fingerprint, une mutation atomique et un retry sans effet secondaire.
+- Les workers ne prennent que des ressources accessibles, non réservées, physiquement localisées et compatibles avec la capacité/chemin.
+- Pas de refonte destructive du moteur ou du save format dans ce chantier ; préserver l'historique Git de la branche existante.

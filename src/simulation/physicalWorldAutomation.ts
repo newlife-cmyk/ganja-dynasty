@@ -137,6 +137,19 @@ export function advancePhysicalWorldWithAutomation(
   for (const [dispatcherId, requests] of [...byDispatcher.entries()].sort(([a], [b]) => a.localeCompare(b))) {
     const dispatched = dispatchPhysicalHaulingRequests(state, dispatcherId, requests, context);
     state = dispatched.state;
+    if (dispatched.assigned.length > 0) {
+      const destinationByRequestId = new Map(requests.map(request => [request.id, request.destinationContainerId]));
+      const assignedDestinationIds = new Set(dispatched.assigned
+        .map(assignment => destinationByRequestId.get(assignment.requestId)).filter((id): id is string => !!id));
+      const nextWorkstations = { ...(state.workstations ?? {}) };
+      let rotated = false;
+      for (const [workstationId, workstation] of Object.entries(nextWorkstations)) {
+        if (!assignedDestinationIds.has(workstation.inputContainerId)) continue;
+        nextWorkstations[workstationId] = { ...workstation, lastSupplyRequestedTick: state.worldTick, version: workstation.version + 1 };
+        rotated = true;
+      }
+      if (rotated) state = { ...state, worldVersion: state.worldVersion + 1, workstations: nextWorkstations };
+    }
     for (const assignment of dispatched.assigned) assignedHaulJobIds.push(assignment.jobId);
     for (const failure of dispatched.failures) {
       if (failure.code === 'NO_WORKER') deferredHaulRequestIds.push(failure.requestId);

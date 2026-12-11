@@ -4,9 +4,9 @@
 
 ## État de reprise
 
-- Version source : `0.12.3-preview.15`.
+- Version source : `0.12.3-preview.17`.
 - Branche de travail : `feature/playcanvas-engine-migration-preview14` (historique interne conservé; voir `git log`).
-- Dernier socle renderer : preview.14 / commit `6be6127`; la tranche preview.15 étend le ledger industriel physique.
+- Dernier socle renderer : preview.14 / commit `6be6127`; les tranches preview.15 à preview.17 étendent progressivement le backend physique, la logistique et la filière graines/marché/cuisine.
 - Sauvegarde : `SAVE_VERSION=14`, propriété additive `SaveData.physicalWorld` avec `schemaVersion=1`; ancien inventaire v14 migre les IDs ferraille/capsule/kit dans `bud-backpack`, autres matériaux restent legacy.
 - Renderer de production actuel : Three.js 0.186 + R3F 9.4 + Drei 10.7 + Rapier 2.2.
 - Candidat moteur : PlayCanvas Engine `2.24.4`, uniquement derrière `?renderer=playcanvas-preview`.
@@ -59,7 +59,7 @@ Deux zones jouables (Serre 7, Basse-Rive/zone verte); React HUD; sauvegardes; é
 - `docs/game-design/` : vision, piliers, progression, monde, économie chanvre/commerce global, catalogue, pédagogie et portes d'acceptation.
 - `ai/AGENT_WORKFLOW.md`, `ai/MEMORY_PROTOCOL.md` et `ai/plugins/` : coordination multi-agents, continuité mémoire et contrat des outils externes.
 - `docs/game-design/CONTENT_BLUEPRINT.md` : catalogue-cible des ressources, bâtiments, métiers, objets et récits; aucun contenu n’est considéré actif sans implémentation et test.
-- Skills canoniques : consulter `skills/README.md`; le pack ajoute des compétences quest/factions, survie, commerce global, narration Bud, audio, plugin tooling et worldbuilding.
+- Skills canoniques : consulter `skills/README.md`; 31 skills canoniques, incluant conception du fun, logistique physique et `physical-hemp-food-and-market`.
 - Ce pack est documentaire : il ne change pas `package.json`, `SAVE_VERSION=14` ni le renderer actif.
 
 ## Reprise minimale
@@ -170,3 +170,17 @@ Base reprise depuis l'archive `ganja-dynasty-v0.12.3-preview.15-physical-npc-cou
 - `physicalHempIndustryLayout.ts` est la source partagée des positions de station et d'aprons. `villageLayout` ajoute les obstacles machines/bacs au même catalogue consommé par A*/Rapier ; les points d'approche sont à l'extérieur des volumes. Le contexte ignore uniquement le collider de la cible pour LOS et garde l'exception historique du repair bench.
 - `PhysicalWorkstation.lastSupplyRequestedTick` persiste pour rotation équitable entre machines de même priorité ; la commande de dispatch met à jour l'horodatage lors de l'affectation. Huile et beurre utilisent la même priorité pour éviter starvation de produit.
 - Version application candidate `0.12.3-preview.16`; `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`. La partie marché/cuisine, le pont legacy et la chaîne de tiges restent explicitement incomplètes.
+
+
+## Preview.17 — comptoir, cuisine et première assiette (11 décembre 2026)
+
+- Base exacte reprise : archive `ganja-dynasty-v0.12.3-preview.16-hemp-seed-industry-with-git.zip`, parent `3d891046` sur `feature/playcanvas-engine-migration-preview14`.
+- Nouveau module `src/simulation/physicalHempCommerce.ts` : marché coopératif Basse-Rive, conteneur physique de stock, trésorerie, bourses actor en unités mineures entières, prix producteurs/retail, annonces et transactions avec fingerprint/idempotence. Vente et achat transfèrent les mêmes `ItemEntity`, split inclus, propriétaire/provenance et paiements synchronisés. Toute sortie du conteneur market par un pickup (achat ou courrier) réduit/supprime l’annonce dans la même transaction.
+- Rendu : `PhysicalHempMarketStall` apparaît dans `GreenDistrict`, ses piles sont des projections des itemIds du stock, le collider A*/physique partage le layout et `E` ouvre le panneau physique du HUD pour vendre depuis la sacoche ou acheter une unité sur l’étal.
+- Une septième station, `basse-rive-hemp-seed-kitchen`, transforme 1 huile + 1 farine protéinée + 1 farine de coques en galette chanvrière (115 g) + résidus organiques (10 g). Les entrées totales 125 g / 0,18 l et sorties 125 g / 0,18 l conservent masse/volume selon les définitions. Elle peut s'approvisionner sur l'étal via `physicalWorkstationSupply`, le dispatcher et Mireille.
+- BUD collecte la galette et peut la consommer avec `executeConsumeItem`; l'item passe à `consumed`, l'événement `FoodConsumed` est ajouté au journal, la satiété est sauvegardée (70 au démarrage, -1,25 par heure simulée, +28 pour une galette), et une satiété nulle augmente le stress. Les récompenses/trades legacy synchronisent la bourse BUD pour éviter les deux soldes divergents.
+- `PhysicalWorkstation.lastSupplyRequestedTick` est maintenant réellement mis à jour pour les postes qui reçoivent un job de supply ; cela assure une rotation équitable et empêche le beurre de monopoliser les cœurs face à la presse à huile. Ajout de la route kitchen apron côté est pour éviter de bloquer les flux existants.
+- Nouveau skill `skills/physical-hemp-food-and-market/SKILL.md`; total 31. Mise à jour de `NEXT_TASK.md`, docs d’architecture et scripts de validation.
+- Tests headless `check:physical-hemp-market` : 38 assertions, 4 jobs affectés et livrés (dont transports marché→cuisine), galette et coproduit créés, 4 transactions de marché, aucun échec logistique ; `check:physical-hemp-seed-chain` repasse avec sept stations après déplacement de la cuisine ; `check:simulation-types` passe en TypeScript strict ; `check:physical-agriculture-store`, `check:physical-hauling-scheduler`, `check:physical-workstation-supply`, `check:physical-world-core`, `check:physical-world-commands`, `check:physical-courier`, `check:physical-courier-store`, `check:basse-rive-physical-loop`, `check:skills`, `check:docs` et `check:version` passent.
+- `npm install` a encore expiré ; aucun `node_modules` créé. Vite/React UI complet, Vitest, Netlify et navigateur ne sont pas validés. Le tsc app isolé signale les modules React/JSX manquants ; les erreurs de typage des composants se propagent du fait de ces dépendances absentes, il ne constitue pas une validation UI.
+- Limitations : prix statiques d’amorçage ; pas encore de clientèle autonome, marché dynamique, contrat multi-région, demandes de foyer/restaurants, consommation PNJ, péremption, compostage des déchets de cuisine, savons/baumes ni conversion fibre/tiges. Le moteur renderer et `SAVE_VERSION=14` ne changent pas.

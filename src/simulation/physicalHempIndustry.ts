@@ -20,6 +20,7 @@ export const HEMP_SEED_OIL_PRESS_ID = 'basse-rive-hemp-seed-oil-press';
 export const HEMP_SEED_BUTTER_MILL_ID = 'basse-rive-hemp-seed-butter-mill';
 export const HEMP_SEED_PROTEIN_MILL_ID = 'basse-rive-hemp-seed-protein-mill';
 export const HEMP_SEED_HULL_MILL_ID = 'basse-rive-hemp-seed-hull-mill';
+export const HEMP_SEED_KITCHEN_ID = 'basse-rive-hemp-seed-kitchen';
 
 export const HEMP_SEED_CLEANER_INPUT_ID = `${HEMP_SEED_CLEANER_ID}-input`;
 export const HEMP_SEED_CLEANER_OUTPUT_ID = `${HEMP_SEED_CLEANER_ID}-output`;
@@ -33,6 +34,8 @@ export const HEMP_SEED_PROTEIN_MILL_INPUT_ID = `${HEMP_SEED_PROTEIN_MILL_ID}-inp
 export const HEMP_SEED_PROTEIN_MILL_OUTPUT_ID = `${HEMP_SEED_PROTEIN_MILL_ID}-output`;
 export const HEMP_SEED_HULL_MILL_INPUT_ID = `${HEMP_SEED_HULL_MILL_ID}-input`;
 export const HEMP_SEED_HULL_MILL_OUTPUT_ID = `${HEMP_SEED_HULL_MILL_ID}-output`;
+export const HEMP_SEED_KITCHEN_INPUT_ID = `${HEMP_SEED_KITCHEN_ID}-input`;
+export const HEMP_SEED_KITCHEN_OUTPUT_ID = `${HEMP_SEED_KITCHEN_ID}-output`;
 
 export const HEMP_SEED_CLEANING_RECIPE_ID = 'hemp-seed-cleaning-drying';
 export const HEMP_SEED_DEHULLING_RECIPE_ID = 'hemp-seed-dehulling';
@@ -40,6 +43,7 @@ export const HEMP_SEED_OIL_RECIPE_ID = 'hemp-seed-cold-press';
 export const HEMP_SEED_BUTTER_RECIPE_ID = 'hemp-seed-butter-grinding';
 export const HEMP_SEED_PROTEIN_FLOUR_RECIPE_ID = 'hemp-seed-cake-milling';
 export const HEMP_SEED_HULL_FLOUR_RECIPE_ID = 'hemp-seed-hull-milling';
+export const HEMP_SEED_KITCHEN_RECIPE_ID = 'hemp-seed-galette-cooking';
 
 export const HEMP_SEED_HEARTS_ID = 'coeur_graines_chanvre';
 export const HEMP_SEED_HULLS_ID = 'coques_graines_chanvre';
@@ -49,6 +53,8 @@ export const HEMP_SEED_BUTTER_ID = 'beurre_graines_chanvre';
 export const HEMP_SEED_PROTEIN_FLOUR_ID = 'farine_proteinee_chanvre';
 export const HEMP_SEED_HULL_FLOUR_ID = 'farine_fibres_chanvre';
 export const HEMP_SEED_PROCESSING_FINES_ID = 'fines_graines_chanvre';
+export const HEMP_SEED_GALETTE_ID = 'galette_chanvre';
+export const HEMP_SEED_KITCHEN_SCRAPS_ID = 'residus_cuisine_chanvre';
 
 export const HEMP_SEED_PROCESSING_POSITIONS: Readonly<Record<string, WorldVector3>> = Object.fromEntries(
   HEMP_SEED_PROCESSING_LAYOUT.map(entry => [entry.id, { x: entry.position[0], y: -0.08, z: entry.position[1] }]),
@@ -63,6 +69,8 @@ const productDefinitions: readonly ItemDefinition[] = [
   { id: HEMP_SEED_PROTEIN_FLOUR_ID, maxStack: 20, unitMassKg: 0.05, unitVolumeLitres: 0.07, tags: ['food', 'ingredient', 'bio', 'hemp', 'protein', 'flour'] },
   { id: HEMP_SEED_HULL_FLOUR_ID, maxStack: 20, unitMassKg: 0.04, unitVolumeLitres: 0.07, tags: ['food', 'ingredient', 'bio', 'hemp', 'fiber', 'flour'] },
   { id: HEMP_SEED_PROCESSING_FINES_ID, maxStack: 30, unitMassKg: 0.005, unitVolumeLitres: 0.01, tags: ['material', 'bio', 'hemp', 'byproduct', 'compost-input'] },
+  { id: HEMP_SEED_GALETTE_ID, maxStack: 12, unitMassKg: 0.115, unitVolumeLitres: 0.15, tags: ['food', 'meal', 'ingredient', 'hemp', 'hemp-food', 'perishable'] },
+  { id: HEMP_SEED_KITCHEN_SCRAPS_ID, maxStack: 30, unitMassKg: 0.01, unitVolumeLitres: 0.03, tags: ['material', 'organic-waste', 'byproduct', 'compost-input'] },
 ];
 
 const recipes: readonly PhysicalRecipeDefinition[] = [
@@ -102,6 +110,19 @@ const recipes: readonly PhysicalRecipeDefinition[] = [
     outputs: [{ definitionId: HEMP_SEED_HULL_FLOUR_ID, quantity: 1 }, { definitionId: HEMP_SEED_PROCESSING_FINES_ID, quantity: 1 }],
     durationTicks: 4, massBalance: { mode: 'conserved' }, outputQualityMode: 'weighted-average',
   },
+  {
+    id: HEMP_SEED_KITCHEN_RECIPE_ID, stationTags: ['hemp-food-kitchen'],
+    inputs: [
+      { definitionId: HEMP_SEED_OIL_ID, quantity: 1 },
+      { definitionId: HEMP_SEED_PROTEIN_FLOUR_ID, quantity: 1 },
+      { definitionId: HEMP_SEED_HULL_FLOUR_ID, quantity: 1 },
+    ],
+    outputs: [
+      { definitionId: HEMP_SEED_GALETTE_ID, quantity: 1 },
+      { definitionId: HEMP_SEED_KITCHEN_SCRAPS_ID, quantity: 1 },
+    ],
+    durationTicks: 6, massBalance: { mode: 'conserved' }, outputQualityMode: 'weighted-average',
+  },
 ];
 
 interface StationSpec { id: string; inputId: string; outputId: string; tags: readonly string[]; recipeId: string; priority: number; sourceReserve?: Readonly<Record<string, number>>; }
@@ -112,6 +133,7 @@ const specs: readonly StationSpec[] = [
   { id: HEMP_SEED_BUTTER_MILL_ID, inputId: HEMP_SEED_BUTTER_MILL_INPUT_ID, outputId: HEMP_SEED_BUTTER_MILL_OUTPUT_ID, tags: ['hemp-seed-food-mill'], recipeId: HEMP_SEED_BUTTER_RECIPE_ID, priority: 81 },
   { id: HEMP_SEED_PROTEIN_MILL_ID, inputId: HEMP_SEED_PROTEIN_MILL_INPUT_ID, outputId: HEMP_SEED_PROTEIN_MILL_OUTPUT_ID, tags: ['hemp-seed-protein-mill'], recipeId: HEMP_SEED_PROTEIN_FLOUR_RECIPE_ID, priority: 72 },
   { id: HEMP_SEED_HULL_MILL_ID, inputId: HEMP_SEED_HULL_MILL_INPUT_ID, outputId: HEMP_SEED_HULL_MILL_OUTPUT_ID, tags: ['hemp-seed-hull-mill'], recipeId: HEMP_SEED_HULL_FLOUR_RECIPE_ID, priority: 70 },
+  { id: HEMP_SEED_KITCHEN_ID, inputId: HEMP_SEED_KITCHEN_INPUT_ID, outputId: HEMP_SEED_KITCHEN_OUTPUT_ID, tags: ['hemp-food-kitchen'], recipeId: HEMP_SEED_KITCHEN_RECIPE_ID, priority: 64 },
 ];
 
 function makeBuffer(id: string, kind: ContainerEntity['kind'], position: WorldVector3, interactionPosition: WorldVector3): ContainerEntity {
@@ -152,7 +174,9 @@ export function ensurePhysicalHempIndustryInfrastructure(source: PhysicalWorldSt
       autoSupply: current?.autoSupply ?? {
         enabled: true, recipeId: spec.recipeId, targetBatches: 1, priority: spec.priority,
         dispatcherActorId: HEMP_LOGISTICS_DISPATCHER_ID,
-        sourceContainerKinds: ['chest', 'shelf', 'generic', 'cargo', 'workbench-output'],
+        sourceContainerKinds: spec.id === HEMP_SEED_KITCHEN_ID
+          ? ['chest', 'shelf', 'generic', 'cargo', 'market']
+          : ['chest', 'shelf', 'generic', 'cargo', 'workbench-output'],
         ...(spec.sourceReserve ? { sourceReserveByDefinitionId: spec.sourceReserve } : {}),
         autoStart: true,
       },

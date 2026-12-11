@@ -1,6 +1,6 @@
 # Architecture — Pont entre simulation et monde 3D
 
-**Statut courant :** contrat d'architecture conservé pour le projet v0.12.3-preview.16; ses principes sont à respecter, mais le fonctionnement complet n'est pas prouvé de bout en bout par le présent document.
+**Statut courant :** contrat d'architecture conservé pour le projet v0.12.3-preview.17; ses principes sont à respecter, mais le fonctionnement complet n'est pas prouvé de bout en bout par le présent document.
 **Origine historique :** première rédaction préparatoire v0.10.39.0–v0.10.40.0.
 **État runtime actuel :** consulter `current-system-map.md` et `../../PROJECT_AUDIT.md`.
 

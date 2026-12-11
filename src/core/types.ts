@@ -25,7 +25,7 @@ export interface SaveData {
   transactionReceipts: string[];
   savedAt: string;
   zone: ZoneId;
-  player: { x: number; y: number; z: number; stress: number; attributes: Attributes };
+  player: { x: number; y: number; z: number; stress: number; satiety: number; attributes: Attributes };
   inventory: { id: string; count: number }[];
   quests: Record<string, QuestStatus>;
   reputation: Record<Faction, number>;

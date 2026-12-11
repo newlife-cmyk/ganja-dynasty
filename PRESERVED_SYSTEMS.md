@@ -38,3 +38,12 @@ Toute évolution qui modifie un contrat doit ajouter ou mettre à jour un test c
 - La recette accepte la ferraille livrée dans le buffer et la capsule livrée par BUD. Le kit doit garder le même ID entre output, sac et socket.
 - Les autres 40 PNJ et tâches de production restent sur leur système historique. Aucune migration générale ne doit être supposée.
 - Voir [`physical-hauling-jobs.md`](docs/architecture/physical-hauling-jobs.md) et exécuter les deux tests `check:physical-courier*` avant de modifier ce flux.
+
+
+## Extensions preview.17 conservées
+
+- La chaîne graines possède un étal coopératif physique, une bourse BUD en unités mineures entières, ventes/achats d’ItemEntity avec transaction idempotente, et un panneau de commerce monde/HUD.
+- Le transport PNJ retire les annonces dès le pickup réel ; un article en transit n’est plus achetable.
+- Une cuisine chanvrière utilise huile + farine protéinée + farine de coques pour produire une galette et des résidus organiques, avec supply market→Mireille→buffer→machine.
+- BUD peut manger une galette physique ; l’objet devient consommé, un événement `FoodConsumed` est journalisé et une satiété persistée est mise à jour.
+- `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` sont inchangés ; migration additive du commerce et de la satiété.

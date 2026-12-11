@@ -128,11 +128,37 @@ try {
   equal(backpackCount(state, industry.HEMP_SEED_OIL_ID), 1, 'the press oil item moves into the backpack without creating a duplicate');
   equal(state.physicalWorld.items[oilItemId].location.containerId, factory.BUD_BACKPACK_ID, 'oil keeps its exact item ID through collection');
 
+  const galetteId = 'store-test:physical-hemp-galette';
+  const playerBag = state.physicalWorld.containers[factory.BUD_BACKPACK_ID];
+  state.physicalWorld.items[galetteId] = { id: galetteId, definitionId: industry.HEMP_SEED_GALETTE_ID, quantity: 1,
+    location: { kind: 'container', containerId: factory.BUD_BACKPACK_ID }, condition: 100, ownerId: factory.BUD_ACTOR_ID,
+    quality: 82, lotId: `store-test:galette:${cropId}`, provenance: [`crop:${cropId}`, 'recipe:hemp-seed-galette-cooking'], version: 0 };
+  playerBag.itemIds.push(galetteId);
+  useGameStore.setState({ physicalWorld: state.physicalWorld, satiety: 45 });
+  check(useGameStore.getState().eatPhysicalHempFood(galetteId), 'BUD can consume one real galette from the backpack');
+  state = useGameStore.getState();
+  equal(state.satiety, 73, 'galette gives a persisted +28 satiety effect');
+  equal(state.physicalWorld.items[galetteId].location.kind, 'consumed', 'eaten galette leaves the bag as a terminal consumed ItemEntity');
+  check(state.physicalWorld.events.some(event => event.type === 'FoodConsumed' && event.itemId === galetteId), 'the world journal records a FoodConsumed event');
+  useGameStore.getState().advanceWorldHour();
+  state = useGameStore.getState();
+  equal(state.satiety, 71.75, 'satiety decays with simulation hours rather than render frames');
+
+  const market = require(join(buildDir, 'simulation', 'physicalHempCommerce.js'));
+  check(state.sellPhysicalHempItem(oilItemId, 1, [market.BASSE_RIVE_HEMP_MARKET_INTERACTION.x, market.BASSE_RIVE_HEMP_MARKET_INTERACTION.y, market.BASSE_RIVE_HEMP_MARKET_INTERACTION.z]),
+    'BUD can sell the same press oil ItemEntity at the physical cooperative stand');
+  state = useGameStore.getState();
+  equal(state.physicalWorld.items[oilItemId].location.containerId, market.BASSE_RIVE_HEMP_MARKET_CONTAINER_ID, 'market sale moves the real oil lot into the stall stock');
+  equal(state.currency, state.physicalWorld.commerce.walletsMinorUnits[factory.BUD_ACTOR_ID] / 100, 'legacy display currency mirrors the authoritative physical purse');
+  check(Object.values(state.physicalWorld.commerce.listings).some(listing => listing.itemId === oilItemId), 'market sale creates an offer for the exact physical lot');
+
   const save = require(join(buildDir, 'systems', 'save', 'saveGame.js'));
   const saved = save.createSave([0, 0.65, 0]);
   const restored = save.migrateSave(JSON.parse(JSON.stringify(saved)));
   check(!!restored?.physicalWorld?.agriculture?.crops[cropId], 'crop and harvest survive the real save migration path');
   equal(restored.physicalWorld.items[harvested.id].location.containerId, factory.BUD_BACKPACK_ID, 'harvested lot stays in the bag after save/reload');
+  equal(restored.player.satiety, state.satiety, 'satiety survives a JSON save/load round-trip');
+  equal(restored.physicalWorld.commerce.walletsMinorUnits[factory.BUD_ACTOR_ID], state.physicalWorld.commerce.walletsMinorUnits[factory.BUD_ACTOR_ID], 'physical purse survives save/load without being reset to legacy defaults');
   console.log(`Physical agriculture store flow: ${assertions} assertions passed.`);
 } finally {
   await rm(buildDir, { recursive: true, force: true });

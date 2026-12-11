@@ -1,6 +1,6 @@
 # Contrat des batchs d'atelier physiques
 
-**Statut :** intégration partielle active en `0.12.3-preview.16`. Le ledger est autoritaire uniquement pour les matières explicitement migrées; les autres restent dans les stocks agrégés du village.
+**Statut :** intégration partielle active en `0.12.3-preview.17`. Le ledger est autoritaire uniquement pour les matières explicitement migrées; les autres restent dans les stocks agrégés du village.
 
 ## Chaîne textile physique
 

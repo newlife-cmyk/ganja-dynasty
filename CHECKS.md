@@ -266,3 +266,10 @@ Les autres IDs restent dans l'inventaire historique ; les PNJ ne prennent pas en
 - `npm run check:simulation-types` et tsc strict ciblé `store.ts` / `saveGame.ts` avec stub Zustand : passent.
 - Les commandes et régressions workspace ont été rejouées ; détails dans `BUILD_REPORT-PHYSICAL-COURIER.md`.
 - Limite : ces contrôles ne sont pas Vitest, ne produisent pas un bundle Vite et ne remplacent pas un vrai parcours navigateur. Dépendances UI/Vite/Vitest absentes dans l'environnement.
+
+
+## Preview.17 — commerce physique et cuisine chanvrière
+
+- `npm run check:physical-hemp-market` : vente/achat partiel, paiements entiers, idempotence, provenance, transport PNJ depuis l’étal, cuisine auto-ravitaillée, galette, résidu de cuisine, consommation physique et round-trip JSON.
+- `npm run check:physical-hemp-seed-chain` : régression de la filière graines avec les sept postes, dont la cuisine ; vérifier que la cuisine ne bloque pas les flux internes huile/protéines.
+- `npm run check:simulation-types` : compilation stricte des modules de simulation.

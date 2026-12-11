@@ -268,6 +268,7 @@ function GameRuntime() {
       reputation: data.reputation,
       flags: data.flags,
       stress: data.player.stress,
+      satiety: data.player.satiety,
       currency: data.currency,
       zone: data.zone,
       attributes: data.player.attributes,

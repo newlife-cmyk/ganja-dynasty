@@ -1,6 +1,6 @@
 # Architecture vivante — Ganja Dynasty
 
-**Version documentée :** `0.12.3-preview.15` — laboratoire PlayCanvas expérimental, runtime historique encore par défaut.
+**Version documentée :** `0.12.3-preview.17` — laboratoire PlayCanvas expérimental, runtime historique encore par défaut.
 
 ## Stack
 - Application/HUD : React 19, TypeScript strict, Vite 7.

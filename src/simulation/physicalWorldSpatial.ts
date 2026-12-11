@@ -68,8 +68,11 @@ export function createBasseRivePhysicalCommandContext(): PhysicalWorldDomainCont
     canCommitWorkOrder: (_jobId, actor, workstation, _recipe, worldTick) =>
       (actor.id === 'bud' || actor.id === `automation:${workstation.id}` || actor.id === REPAIR_BENCH_AUTOMATION_ACTOR_ID) && worldTick >= 0,
     canTransferOwnedItem: (actor, item, source) => !item.ownerId || item.ownerId === actor.id
+      || (actor.id.startsWith('resident:') && source?.kind === 'market' && item.ownerId.startsWith('market:'))
+      || (actor.id.startsWith('resident:') && source?.access.policy === 'owner' && source.access.ownerId === actor.id && item.ownerId.startsWith('market:'))
       || (actor.id === REPAIR_BENCH_AUTOMATION_ACTOR_ID && source?.id === REPAIR_BENCH_INPUT_ID && item.ownerId === 'bud')
-      || (actor.id.startsWith('automation:') && source?.id === `${actor.id.slice('automation:'.length)}-input` && item.ownerId === 'bud'),
+      || (actor.id.startsWith('automation:') && source?.id === `${actor.id.slice('automation:'.length)}-input`
+        && (item.ownerId === 'bud' || item.ownerId.startsWith('market:'))),
     canAssignHaulJob: (dispatcher, worker, item, workerContainer, destination, sourcePath, destinationPath, sourceContainer) => {
       if (dispatcher.id !== BASSE_RIVE_LOGISTICS_DISPATCHER_ID || !worker.id.startsWith('resident:')
           || workerContainer.access.policy !== 'owner' || workerContainer.access.ownerId !== worker.id

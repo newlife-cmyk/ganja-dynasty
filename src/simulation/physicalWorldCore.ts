@@ -45,6 +45,52 @@ export interface ItemEntity {
   version: number;
 }
 
+/** Physical hemp marketplace ledger. Money is stored in integer minor units. */
+export interface PhysicalHempMarketEntity {
+  id: string;
+  ownerActorId: string;
+  stockContainerId: string;
+  position: WorldVector3;
+  treasuryMinorUnits: number;
+  /** Price paid by the market when it buys from a producer. */
+  buyPricesMinorUnits: Readonly<Record<string, number>>;
+  /** Price charged by the market when a customer buys from its shelves. */
+  sellPricesMinorUnits: Readonly<Record<string, number>>;
+  version: number;
+}
+
+export interface PhysicalHempMarketListing {
+  id: string;
+  marketId: string;
+  itemId: string;
+  sellerActorId: string;
+  quantity: number;
+  unitPriceMinorUnits: number;
+  createdTick: number;
+  version: number;
+}
+
+export interface PhysicalHempCommerceTransaction {
+  transactionId: string;
+  kind: 'producer-sale' | 'market-purchase';
+  marketId: string;
+  actorId: string;
+  itemId: string;
+  quantity: number;
+  totalPriceMinorUnits: number;
+  worldTick: number;
+  commandId: string;
+  commandFingerprint: string;
+}
+
+export interface PhysicalHempCommerceState {
+  /** Authoritative actor purses for physical hemp commerce. */
+  walletsMinorUnits: Readonly<Record<string, number>>;
+  markets: Readonly<Record<string, PhysicalHempMarketEntity>>;
+  listings: Readonly<Record<string, PhysicalHempMarketListing>>;
+  transactions: Readonly<Record<string, PhysicalHempCommerceTransaction>>;
+}
+
 export type ContainerAccess =
   | { policy: 'open' }
   | { policy: 'owner'; ownerId: string }
@@ -111,7 +157,8 @@ export interface PhysicalWorldEvent {
   worldTick: number;
   type: 'ItemPickedUp' | 'ItemTransferred' | 'ItemDropped' | 'ItemConsumed' | 'ItemInstalled'
     | 'ItemReserved' | 'ItemReservationReleased' | 'RecipeCompleted' | 'WorkOrderStarted' | 'WorkOrderCancelled' | 'HaulJobAssigned'
-    | 'CropPlanted' | 'CropMatured' | 'CropHarvested' | 'CropWithered';
+    | 'CropPlanted' | 'CropMatured' | 'CropHarvested' | 'CropWithered'
+    | 'MarketItemListed' | 'MarketItemPurchased' | 'FoodConsumed';
   actorId: string;
   itemId?: string;
   quantity?: number;
@@ -219,6 +266,8 @@ export interface PhysicalWorkstation {
   access: ContainerAccess;
   active: boolean;
   condition: number;
+  /** Last logical tick at which this station requested a courier resupply. */
+  lastSupplyRequestedTick?: number;
   version: number;
   autoSupply?: PhysicalWorkstationSupplyPolicy;
 }
@@ -285,6 +334,8 @@ export interface PhysicalWorldState {
   haulingJobs?: Readonly<Record<string, PhysicalHaulingJob>>;
   /** Persisted physical crop entities; omitted by pre-agriculture v14 saves. */
   agriculture?: PhysicalAgricultureState;
+  /** Additive physical market + purse ledger; old v14 saves omit it. */
+  commerce?: PhysicalHempCommerceState;
 }
 
 export interface TransferItemCommand {
@@ -375,7 +426,13 @@ export type PhysicalWorldErrorCode =
   | 'WORK_ORDER_NOT_FOUND'
   | 'WORK_ORDER_ID_CONFLICT'
   | 'WORK_ORDER_CLOSED'
-  | 'HAUL_JOB_ID_CONFLICT';
+  | 'HAUL_JOB_ID_CONFLICT'
+  | 'MARKET_NOT_FOUND'
+  | 'MARKET_LISTING_NOT_FOUND'
+  | 'INSUFFICIENT_FUNDS'
+  | 'MARKET_OUT_OF_STOCK'
+  | 'MARKET_TREASURY_INSUFFICIENT'
+  | 'WALLET_LIMIT_REACHED';
 
 export interface PhysicalWorldFailure {
   commandId: string;
@@ -628,7 +685,8 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     for (const entityId of event.entityIds ?? []) {
       if (!state.items[entityId] && !state.containers[entityId] && !state.actors[entityId]
           && !state.workstations?.[entityId] && !state.installSockets?.[entityId] && !state.workOrders?.[entityId]
-          && !state.haulingJobs?.[entityId] && !state.agriculture?.plots[entityId] && !state.agriculture?.crops[entityId]) {
+          && !state.haulingJobs?.[entityId] && !state.agriculture?.plots[entityId] && !state.agriculture?.crops[entityId]
+          && !state.commerce?.markets[entityId] && !state.commerce?.listings[entityId]) {
         errors.push(`event entity missing: ${event.eventId}/${entityId}`);
       }
     }
@@ -818,6 +876,57 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
       if (crop.harvestedSeedItemId) {
         const seedItem = state.items[crop.harvestedSeedItemId];
         if (!seedItem || !seedItem.provenance.includes(`crop:${cropId}`)) errors.push(`harvested crop seed output missing provenance: ${cropId}`);
+      }
+    }
+  }
+
+  const commerce = state.commerce;
+  if (commerce) {
+    for (const [actorId, balance] of Object.entries(commerce.walletsMinorUnits)) {
+      if (!state.actors[actorId] || !Number.isSafeInteger(balance) || balance < 0) {
+        errors.push(`invalid physical commerce wallet: ${actorId}`);
+      }
+    }
+    for (const [marketId, market] of Object.entries(commerce.markets)) {
+      const stock = state.containers[market.stockContainerId];
+      if (market.id !== marketId || !validId(marketId) || !state.actors[market.ownerActorId]
+          || !stock || stock.kind !== 'market' || !validVector3(market.position)
+          || !Number.isSafeInteger(market.treasuryMinorUnits) || market.treasuryMinorUnits < 0
+          || !Number.isSafeInteger(market.version) || market.version < 0) {
+        errors.push(`invalid physical hemp market: ${marketId}`);
+      }
+      for (const [definitionId, price] of Object.entries(market.buyPricesMinorUnits)) {
+        if (!state.definitions[definitionId] || !Number.isSafeInteger(price) || price < 0) errors.push(`invalid market buy price: ${marketId}/${definitionId}`);
+      }
+      for (const [definitionId, price] of Object.entries(market.sellPricesMinorUnits)) {
+        if (!state.definitions[definitionId] || !Number.isSafeInteger(price) || price < 1) errors.push(`invalid market sell price: ${marketId}/${definitionId}`);
+      }
+    }
+    const listedItems = new Set<string>();
+    for (const [listingId, listing] of Object.entries(commerce.listings)) {
+      const market = commerce.markets[listing.marketId];
+      const item = state.items[listing.itemId];
+      if (listing.id !== listingId || !validId(listingId) || !market || !state.actors[listing.sellerActorId]
+          || !item || item.location.kind !== 'container' || item.location.containerId !== market.stockContainerId
+          || !Number.isSafeInteger(listing.quantity) || listing.quantity < 1 || listing.quantity > item.quantity
+          || !Number.isSafeInteger(listing.unitPriceMinorUnits) || listing.unitPriceMinorUnits < 1
+          || !Number.isSafeInteger(listing.createdTick) || listing.createdTick < 0 || listing.createdTick > state.worldTick
+          || !Number.isSafeInteger(listing.version) || listing.version < 0) {
+        errors.push(`invalid physical market listing: ${listingId}`);
+      }
+      if (listedItems.has(listing.itemId)) errors.push(`item is listed more than once: ${listing.itemId}`);
+      listedItems.add(listing.itemId);
+    }
+    for (const [transactionId, transaction] of Object.entries(commerce.transactions)) {
+      if (transaction.transactionId !== transactionId || !validId(transactionId)
+          || !commerce.markets[transaction.marketId] || !state.actors[transaction.actorId]
+          || !state.items[transaction.itemId] || !validId(transaction.commandId)
+          || !Number.isSafeInteger(transaction.quantity) || transaction.quantity < 1
+          || !Number.isSafeInteger(transaction.totalPriceMinorUnits) || transaction.totalPriceMinorUnits < 0
+          || typeof transaction.commandFingerprint !== 'string' || transaction.commandFingerprint.length < 1
+          || !Number.isSafeInteger(transaction.worldTick) || transaction.worldTick < 0 || transaction.worldTick > state.worldTick
+          || !['producer-sale', 'market-purchase'].includes(transaction.kind)) {
+        errors.push(`invalid physical commerce transaction: ${transactionId}`);
       }
     }
   }
@@ -1079,6 +1188,21 @@ export function executeTransferItem(
       blockedReason: undefined, resumePhase: undefined,
     } }
     : state.haulingJobs;
+  // Any physical departure from a market shelf (customer purchase or courier
+  // supply pickup) must reduce the corresponding listing in the same atomic
+  // transfer. Otherwise a partial stack split would leave a listing larger than
+  // the remaining shelf lot and fail the world invariant check.
+  let nextCommerce = state.commerce;
+  if (sourceContainer?.kind === 'market') {
+    const listing = Object.values(state.commerce?.listings ?? {}).find(candidate => candidate.itemId === item.id);
+    if (listing && state.commerce) {
+      const remainingListed = Math.max(0, listing.quantity - command.quantity);
+      const listings = { ...state.commerce.listings };
+      if (remainingListed === 0) delete listings[listing.id];
+      else listings[listing.id] = { ...listing, quantity: remainingListed, version: listing.version + 1 };
+      nextCommerce = { ...state.commerce, listings };
+    }
+  }
   const nextState: PhysicalWorldState = {
     ...state,
     worldVersion: nextWorldVersion,
@@ -1086,6 +1210,7 @@ export function executeTransferItem(
     containers: nextContainers,
     reservations: nextReservations,
     ...(nextHaulingJobs ? { haulingJobs: nextHaulingJobs } : {}),
+    ...(nextCommerce ? { commerce: nextCommerce } : {}),
     receipts: { ...state.receipts, [command.commandId]: receipt },
     events: [...state.events, event],
   };

@@ -23,6 +23,9 @@ function station(id: string, x: number, z: number): HempIndustryStationLayout {
 }
 
 export const HEMP_SEED_PROCESSING_LAYOUT: readonly HempIndustryStationLayout[] = [
+  // Keep the kitchen and market on the far east apron. This preserves the
+  // established internal corridor between the oil press and protein mill.
+  station('basse-rive-hemp-seed-kitchen', 7.0, -18.0),
   station('basse-rive-hemp-seed-cleaner', -2.4, -19.2),
   station('basse-rive-hemp-seed-dehuller', 0, -19.2),
   station('basse-rive-hemp-seed-oil-press', 2.4, -19.2),

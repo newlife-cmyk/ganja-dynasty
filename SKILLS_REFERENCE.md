@@ -1,6 +1,6 @@
 # Registre des skills canoniques
 
-**28 Agent Skills** sous `skills/<nom>/SKILL.md`. `skills/README.md` donne l’index complet. Lire `MEMORY.md`, `NEXT_TASK.md`, `AGENTS.md`; pour tout changement backend ou item, charger obligatoirement `authoritative-gameplay-backend` et `physical-world-items-and-interactions`, puis `world-item-automation-and-simulation` pour les chaînes multi-domaines et le skill métier concerné.
+**31 Agent Skills** sous `skills/<nom>/SKILL.md`. `skills/README.md` donne l’index complet. Lire `MEMORY.md`, `NEXT_TASK.md`, `AGENTS.md`; pour tout changement backend ou item, charger obligatoirement `authoritative-gameplay-backend` et `physical-world-items-and-interactions`, puis `world-item-automation-and-simulation` pour les chaînes multi-domaines et le skill métier concerné.
 
 | Domaine | Skills |
 |---|---|
@@ -19,3 +19,5 @@
 | QA et livraison | `quality-engineering-and-release` |
 
 Valider : `npm run check:skills`.
+
+- `physical-hemp-food-and-market` — comptoir physique, annonces, transactions à objets réels, cuisine, nourriture et satiété.

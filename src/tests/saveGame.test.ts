@@ -18,7 +18,7 @@ class MemoryStorage implements StoragePort {
 }
 
 const sampleSave = (): SaveData => {
-  const player = { x: 1, y: 0.65, z: 2, stress: 12, attributes: { densite: 1, aura: 1, vivacite: 1, empathie: 1, debrouillardise: 1 } };
+  const player = { x: 1, y: 0.65, z: 2, stress: 12, satiety: 70, attributes: { densite: 1, aura: 1, vivacite: 1, empathie: 1, debrouillardise: 1 } };
   return {
     version: 9,
     worldUnitsPerMeter: 1,
@@ -183,6 +183,22 @@ describe('sauvegarde v12 récupérable', () => {
     expect(migrated?.physicalWorld?.items[SCRAP_WORLD_ITEM_ID]?.location.kind).toBe('world');
     expect(migrated?.physicalWorld?.items[GREENHOUSE_CAPSULE_WORLD_ITEM_ID]?.location.kind).toBe('world');
     expect(migrated?.version).toBe(14);
+  });
+
+  it('migre la satiété et synchronise la bourse physique avec la monnaie historique', () => {
+    const migrated = migrateSave({
+      version: 14,
+      player: { x: 0, y: 0.65, z: 0, stress: 10, satiety: 42, attributes: {} },
+      inventory: [], flags: {}, currency: 17,
+    });
+    expect(migrated?.player.satiety).toBe(42);
+    expect(migrated?.physicalWorld?.commerce?.walletsMinorUnits.bud).toBe(1700);
+    expect(migrated?.currency).toBe(17);
+  });
+
+  it('ajoute une satiété sûre aux anciennes sauvegardes sans ce champ', () => {
+    const migrated = migrateSave({ version: 14, player: { x: 0, y: 0.65, z: 0, stress: 10, attributes: {} }, inventory: [], flags: {} });
+    expect(migrated?.player.satiety).toBe(70);
   });
 
   it('migre les stacks partiels sans dupliquer le reliquat du node dans le monde', () => {

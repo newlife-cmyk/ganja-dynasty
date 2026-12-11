@@ -7,7 +7,6 @@ import {
   type CommandReceipt,
   type ContainerEntity,
   type ItemEntity,
-  type ItemLocation,
   type ItemReservation,
   type PhysicalActor,
   type PhysicalInstallSocket,

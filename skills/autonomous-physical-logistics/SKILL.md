@@ -62,7 +62,7 @@ Un ordre logistique ne déplace jamais une quantité abstraite. Il référence u
 
 ## Références runtime additionnelles
 
-`physicalHempIndustry.ts` configure six stations de graines. Les sorties `workbench-output` deviennent des sources admissibles pour l'étape suivante. Le plancher `sourceReserveByDefinitionId` laisse une unité nettoyée pour replantation. `physicalWorldAutomation` expose les demandes en attente de résident via `deferredHaulRequestIds`. Le test `check:physical-hemp-seed-chain` fait fonctionner une récolte duale, six machines, transport, huile, beurre, tourteau et farines.
+`physicalHempIndustry.ts` configure six stations de graines + une cuisine chanvrière. Les sorties `workbench-output` deviennent des sources admissibles pour l'étape suivante. Le plancher `sourceReserveByDefinitionId` laisse une unité nettoyée pour replantation. `physicalWorldAutomation` expose les demandes en attente de résident via `deferredHaulRequestIds`. Le test `check:physical-hemp-seed-chain` fait fonctionner une récolte duale, les postes graines et la cuisine chanvrière, transport, huile, beurre, tourteau et farines.
 
 ## Limites
 

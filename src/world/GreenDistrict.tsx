@@ -23,7 +23,8 @@ import { VillagerAvatar } from '../entities/npcs/VillagerAvatar';
 import { crossedPortal, WORLD_PORTALS, workshopAt } from './worldNavigation';
 import { BASSE_RIVE_COURIER_ACTOR_ID, BASSE_RIVE_COURIER_BASKET_ID, BASSE_RIVE_SCRAP_HAUL_JOB_ID, REPAIR_BENCH_INPUT_ID, REPAIR_BENCH_OUTPUT_ID, REPAIR_BENCH_TOOLS_ID, REPAIR_RELAY_SOCKET_ID, REPAIR_WRENCH_ITEM_ID, SCRAP_WORLD_ITEM_ID } from '../simulation/physicalWorldFactory';
 import { HEMP_FRESH_STALK_DEFINITION_ID, HEMP_PLOT_ID, HEMP_RAW_SEED_DEFINITION_ID, HEMP_SEED_WORLD_ITEM_ID } from '../simulation/physicalAgriculture';
-import { HEMP_SEED_PROCESSING_POSITIONS, HEMP_SEED_CLEANER_ID, HEMP_SEED_DEHULLER_ID, HEMP_SEED_OIL_PRESS_ID, HEMP_SEED_BUTTER_MILL_ID, HEMP_SEED_PROTEIN_MILL_ID, HEMP_SEED_HULL_MILL_ID, HEMP_SEED_OIL_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID } from '../simulation/physicalHempIndustry';
+import { HEMP_SEED_PROCESSING_POSITIONS, HEMP_SEED_CLEANER_ID, HEMP_SEED_DEHULLER_ID, HEMP_SEED_OIL_PRESS_ID, HEMP_SEED_BUTTER_MILL_ID, HEMP_SEED_PROTEIN_MILL_ID, HEMP_SEED_HULL_MILL_ID, HEMP_SEED_KITCHEN_ID, HEMP_SEED_OIL_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_GALETTE_ID } from '../simulation/physicalHempIndustry';
+import { BASSE_RIVE_HEMP_MARKET_CONTAINER_ID, BASSE_RIVE_HEMP_MARKET_POSITION } from '../simulation/physicalHempCommerce';
 import { getHempSeedStationLayout } from '../simulation/physicalHempIndustryLayout';
 
 
@@ -331,6 +332,7 @@ export function GreenDistrict({ playerPosition, onReturn }: { playerPosition: Mu
   const benchIsWorking = !!benchWorkOrder;
   const relayRepaired = !!physicalWorld.installSockets?.[REPAIR_RELAY_SOCKET_ID]?.installedItemId;
   const setMessage = useGameStore(s => s.setMessage);
+  const setFlag = useGameStore(s => s.setFlag);
   const meetNpc = useGameStore(s => s.meetNpc);
   const collectScrap = useGameStore(s => s.collectDistrictScrap);
   const collectHempSeeds = useGameStore(s => s.collectHempSeeds);
@@ -371,7 +373,12 @@ export function GreenDistrict({ playerPosition, onReturn }: { playerPosition: Mu
     }
     if (!pressed.current) return;
     pressed.current = false;
-    const hempStation = [HEMP_SEED_CLEANER_ID, HEMP_SEED_DEHULLER_ID, HEMP_SEED_OIL_PRESS_ID, HEMP_SEED_BUTTER_MILL_ID, HEMP_SEED_PROTEIN_MILL_ID, HEMP_SEED_HULL_MILL_ID]
+    if (Math.hypot(x - BASSE_RIVE_HEMP_MARKET_POSITION.x, z - BASSE_RIVE_HEMP_MARKET_POSITION.z) < 2.0) {
+      setFlag('physical_hemp_market_open', true);
+      setMessage('Comptoir coopératif ouvert · les produits déposés ici restent des lots physiques vendables et traçables.');
+      return;
+    }
+    const hempStation = [HEMP_SEED_CLEANER_ID, HEMP_SEED_DEHULLER_ID, HEMP_SEED_OIL_PRESS_ID, HEMP_SEED_BUTTER_MILL_ID, HEMP_SEED_PROTEIN_MILL_ID, HEMP_SEED_HULL_MILL_ID, HEMP_SEED_KITCHEN_ID]
       .map(id => ({ id, point: HEMP_SEED_PROCESSING_POSITIONS[id] }))
       .find(entry => Math.hypot(x - entry.point.x, z - entry.point.z) < 1.85);
     if (hempStation) {
@@ -481,6 +488,7 @@ export function GreenDistrict({ playerPosition, onReturn }: { playerPosition: Mu
     </group>}
     <BudBanner/>
     <MarketStall/>
+    <PhysicalHempMarketStall world={physicalWorld} />
     <HempWorkshopProps/>
     <PhysicalHempSeedIndustryProps world={physicalWorld} />
     <group position={[0, WORLD_SURFACE_Y, -8]} userData={{ cameraOccluder: true }}>
@@ -551,6 +559,7 @@ export function GreenDistrict({ playerPosition, onReturn }: { playerPosition: Mu
 /** Compact visible proxies for the persisted physical seed-processing stations. */
 function PhysicalHempSeedIndustryProps({ world }: { world: ReturnType<typeof useGameStore.getState>['physicalWorld'] }) {
   const stations = [
+    { id: HEMP_SEED_KITCHEN_ID, label: 'Cuisine chanvrière', tint: '#9c7049', kind: 'kitchen' },
     { id: HEMP_SEED_CLEANER_ID, label: 'Nettoyage & séchage des graines', tint: '#a78b62', kind: 'cleaner' },
     { id: HEMP_SEED_DEHULLER_ID, label: 'Décortiqueuse', tint: '#807967', kind: 'dehuller' },
     { id: HEMP_SEED_OIL_PRESS_ID, label: 'Presse à huile', tint: '#8e7745', kind: 'press' },
@@ -590,9 +599,31 @@ function PhysicalHempSeedIndustryProps({ world }: { world: ReturnType<typeof use
         {output.map((item, index) => <group key={item.id} position={[outputOffset[0] - .12 + (index % 3) * .12, .42, outputOffset[2] - .08 + Math.floor(index / 3) * .12]} userData={{ entityId: item.id, affordances: ['pickup', 'inspect'] }}>
           {item.definitionId === HEMP_SEED_OIL_ID ? <><mesh castShadow><cylinderGeometry args={[.075, .075, .2, 10]} /><meshStandardMaterial color="#6c7a42" roughness={.38} /></mesh><mesh position={[0, .12, 0]}><cylinderGeometry args={[.035, .035, .05, 8]} /><meshStandardMaterial color="#aa9a70" /></mesh></>
             : item.definitionId === HEMP_SEED_BUTTER_ID ? <mesh castShadow><cylinderGeometry args={[.12, .1, .1, 12]} /><meshStandardMaterial color="#b89a54" roughness={.84} /></mesh>
+              : item.definitionId === HEMP_SEED_GALETTE_ID ? <mesh castShadow><cylinderGeometry args={[.13, .14, .055, 14]} /><meshStandardMaterial color="#bd9250" roughness={.92} /></mesh>
               : <mesh castShadow><boxGeometry args={[.2, .12, .16]} /><meshStandardMaterial color={item.definitionId === HEMP_SEED_PROTEIN_FLOUR_ID ? '#b9aa83' : '#988665'} roughness={.96} /></mesh>}
         </group>)}
       </group>;
     })}
+  </group>;
+}
+
+/** Visible cooperative stall backed by the persisted physical stock container. */
+function PhysicalHempMarketStall({ world }: { world: ReturnType<typeof useGameStore.getState>['physicalWorld'] }) {
+  const stock = world.containers[BASSE_RIVE_HEMP_MARKET_CONTAINER_ID];
+  const items = (stock?.itemIds ?? []).map(id => world.items[id]).filter(Boolean);
+  return <group position={[BASSE_RIVE_HEMP_MARKET_POSITION.x, WORLD_SURFACE_Y, BASSE_RIVE_HEMP_MARKET_POSITION.z]}
+    userData={{ entityId: 'basse-rive-hemp-market', containerId: BASSE_RIVE_HEMP_MARKET_CONTAINER_ID, affordances: ['inspect', 'trade'], label: 'Comptoir coopératif du chanvre' }}>
+    <mesh castShadow receiveShadow position={[0, .78, 0]}><boxGeometry args={[1.36, .12, .92]} /><primitive object={agedWoodMaterial} attach="material" /></mesh>
+    {[-.58, .58].map(x => <mesh key={x} castShadow position={[x, .39, 0]}><boxGeometry args={[.10, .78, .10]} /><primitive object={agedWoodMaterial} attach="material" /></mesh>)}
+    <mesh castShadow position={[0, 1.48, -.04]} rotation={[0, 0, -.025]}><boxGeometry args={[1.62, .12, 1.08]} /><meshStandardMaterial color="#6d7049" roughness={.92} /></mesh>
+    <mesh castShadow position={[0, 1.58, -.04]}><coneGeometry args={[.88, .24, 4]} /><meshStandardMaterial color="#536b43" roughness={.98} /></mesh>
+    {items.slice(0, 8).map((item, index) => <group key={item.id} position={[-.48 + (index % 4) * .32, .93, -.22 + Math.floor(index / 4) * .36]}
+      userData={{ entityId: item.id, affordances: ['inspect', 'trade'] }}>
+      {item.definitionId === HEMP_SEED_OIL_ID ? <mesh castShadow><cylinderGeometry args={[.065, .07, .19, 9]} /><meshStandardMaterial color="#78834d" roughness={.36} /></mesh>
+        : item.definitionId === HEMP_SEED_BUTTER_ID ? <mesh castShadow><cylinderGeometry args={[.09, .10, .09, 10]} /><meshStandardMaterial color="#c1a15e" roughness={.86} /></mesh>
+          : <mesh castShadow><boxGeometry args={[.16, .12, .14]} /><meshStandardMaterial color="#a98a58" roughness={.94} /></mesh>}
+    </group>)}
+    <mesh position={[0, 1.07, .475]}><boxGeometry args={[.92, .20, .035]} /><meshStandardMaterial color="#314c31" roughness={.9} /></mesh>
+    <pointLight position={[0, 1.85, 0]} color="#d6bd82" intensity={.6} distance={4} />
   </group>;
 }

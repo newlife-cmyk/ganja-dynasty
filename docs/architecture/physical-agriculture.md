@@ -1,7 +1,7 @@
 # Agriculture physique — pilote chanvre de Basse-Rive
 
 **Statut :** parcelle interactive et récolte duale (tiges + graines) implémentées ; le sous-ensemble industriel de la graine est maintenant automatisé. Agriculture multi-région et chaîne complète des tiges encore en cours.
-**Version applicative :** `0.12.3-preview.16` · `SAVE_VERSION=14` · `physicalWorld.schemaVersion=1`.
+**Version applicative :** `0.12.3-preview.17` · `SAVE_VERSION=14` · `physicalWorld.schemaVersion=1`.
 
 ## 1. Source de vérité
 
@@ -103,3 +103,7 @@ Build Vite, Vitest complet, Netlify et test navigateur sont des validations dist
 ## 7. Prochaine verticale
 
 Développer le flux des tiges avec le même niveau de physicalité : botte fraîche → séchoir/rouissage → botte sèche → teillage/décortication → fibre longue/courte + chènevotte + poussière/fines, puis transporter chaque coproduit vers ses consommateurs. Avant de remplacer les sorties legacy `hemp_breaking`, migrer le compostage et tous les consommateurs de chènevotte afin de ne pas créer une seconde autorité.
+
+
+## Aval graines — preview.17
+Les produits récoltés rejoignent maintenant un marché physique et une cuisine chanvrière : cœurs, coques, huile, beurre, tourteau, farines et repas restent des `ItemEntity` issus des mêmes lots. Les transferts sont liés à la caisse, la bourse, l annonce et la supply des postes. Voir `physical-hemp-market-and-food.md` et `../../skills/physical-hemp-food-and-market/SKILL.md`.

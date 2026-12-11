@@ -1,6 +1,6 @@
 # Cartographie système — état courant
 
-**Version :** `0.12.3-preview.16` — laboratoire PlayCanvas en migration progressive; runtime Three/R3F toujours par défaut. Les descriptions indiquent le code présent, pas la cible à terme.
+**Version :** `0.12.3-preview.17` — laboratoire PlayCanvas en migration progressive; runtime Three/R3F toujours par défaut. Les descriptions indiquent le code présent, pas la cible à terme.
 
 ## Arbre des responsabilités
 
@@ -115,3 +115,6 @@ Le flux cible est `Input/interaction → CommandGateway → validation → trans
 - Transfert complet : même ID ; transfert partiel : ID enfant déterministe + provenance ; retry réussi : reçu précédent, pas de double mouvement.
 - `npm run check:physical-world-core` exécute les tests headless via compilation TS temporaire.
 - Statut : **prototype exécutable isolé**, non branché sur `store.ts`, HUD, renderer, PNJ, inventaire v14 ni sauvegarde. La verticale ferraille → kit → relais reste à faire.
+
+## Marché graines et cuisine — preview.17
+Le comptoir physique Basse-Rive utilise `PhysicalWorldState.commerce`, un conteneur de stock `market`, les bourses à unités mineures, des annonces, et des commandes de vente/achat idempotentes. La cuisine chanvrière est le 7e poste de la filière graines : huile + farine protéinée + farine de coques → galette + résidus, ravitaillement market→Mireille→buffer, consommation physique du repas par BUD et satiété persistée. Les clients PNJ, la consommation des ménages, péremption et service restaurant restent à implémenter. Détails : `physical-hemp-market-and-food.md`.

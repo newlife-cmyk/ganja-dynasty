@@ -5,11 +5,13 @@ import { initialEconomy, runEconomyHours } from '../simulation/economy';
 import { defaultBonds, chooseNpcResponse, moodFor, npcPersonalities, npcActivityAt, npcReaction } from '../simulation/social';
 import { initialVillageWorld, advanceVillageWorld, meetVillageResident, chooseVillageResponse, isVillageWorld, normalizeVillageWorld, updateMarketPrices, getVillageEconomyMetrics } from '../simulation/villages';
 import { createBasseRivePhysicalWorld, BUD_BACKPACK_ID } from '../simulation/physicalWorldFactory';
+import { HEMP_SEED_GALETTE_ID } from '../simulation/physicalHempIndustry';
 
 const runLongEconomySimulations = (globalThis as typeof globalThis & { process?: { env?: Record<string, string | undefined> } }).process?.env?.RUN_LONG_ECONOMY_SIMULATIONS === '1';
 
 const initialState = {
   stress: 12,
+  satiety: 70,
   currency: 8,
   zone: 'serre7' as const,
   attributes: { densite: 1, aura: 1, vivacite: 1, empathie: 1, debrouillardise: 1 },
@@ -46,6 +48,31 @@ describe('progression de la première tranche', () => {
     expect(after.inventory).toEqual([]);
     expect(after.physicalWorld.items['basse-rive-scrap-pile-01']?.quantity).toBe(scrapBefore);
     expect(after.message).toContain('objet physique');
+  });
+
+  it('consomme un vrai repas chanvrier et augmente la satiété sans recréer de stock', () => {
+    const world = useGameStore.getState().physicalWorld;
+    const backpack = world.containers[BUD_BACKPACK_ID];
+    const itemId = 'test-physical-hemp-galette';
+    const preparedWorld = {
+      ...world,
+      worldVersion: world.worldVersion + 1,
+      items: { ...world.items, [itemId]: {
+        id: itemId, definitionId: HEMP_SEED_GALETTE_ID, quantity: 1,
+        location: { kind: 'container' as const, containerId: BUD_BACKPACK_ID },
+        condition: 100, ownerId: 'bud', quality: 82, lotId: 'lot:test-galette',
+        provenance: ['crop:test-hemp-crop', 'recipe:hemp-seed-galette-cooking'], version: 0,
+      } },
+      containers: { ...world.containers, [BUD_BACKPACK_ID]: { ...backpack, itemIds: [...backpack.itemIds, itemId], version: backpack.version + 1 } },
+    };
+    useGameStore.setState({ physicalWorld: preparedWorld, satiety: 50 });
+    expect(useGameStore.getState().eatPhysicalHempFood(itemId)).toBe(true);
+    const after = useGameStore.getState();
+    expect(after.satiety).toBe(78);
+    expect(after.physicalWorld.items[itemId]?.location).toEqual({ kind: 'consumed', reason: 'meal-consumed' });
+    expect(after.physicalWorld.containers[BUD_BACKPACK_ID].itemIds).not.toContain(itemId);
+    expect(after.physicalWorld.events.some(event => event.type === 'FoodConsumed' && event.itemId === itemId)).toBe(true);
+    expect(after.physicalWorld.items[itemId]?.provenance).toContain('crop:test-hemp-crop');
   });
 
   it('navigue vers un embranchement de dialogue', () => {

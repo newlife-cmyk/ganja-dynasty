@@ -9,17 +9,18 @@ import { addInventoryItem, removeInventoryItem } from '../systems/inventory/inve
 import { executeVillageTrade, MAX_CURRENCY } from '../systems/economy/trade';
 import { executeWorkshopCraft, type WorkshopId } from '../systems/inventory/workshopCrafting';
 import { depositSettlementMaterial, withdrawSettlementMaterial, reserveMaterial, releaseMaterialReservation, completeWorkshopBatch, type CompleteWorkshopBatchCommand } from '../simulation/materialLedger';
-import { executeTransferItem, type PhysicalWorldState } from '../simulation/physicalWorldCore';
+import { executeTransferItem, type PhysicalWorldEvent, type PhysicalWorldState } from '../simulation/physicalWorldCore';
 import { advancePhysicalWorldWithAutomation } from '../simulation/physicalWorldAutomation';
 import { assignBasseRiveScrapCourier } from '../simulation/physicalWorldHauling';
-import { executePhysicalWorldDomainCommand } from '../simulation/physicalWorldCommands';
+import { executeConsumeItem, executePhysicalWorldDomainCommand } from '../simulation/physicalWorldCommands';
 import { createBasseRivePhysicalWorld, BUD_ACTOR_ID, BUD_BACKPACK_ID, GREENHOUSE_CAPSULE_WORLD_ITEM_ID, REPAIR_BENCH_ID, REPAIR_BENCH_INPUT_ID, REPAIR_BENCH_OUTPUT_ID, REPAIR_RECIPE_ID, REPAIR_RELAY_SOCKET_ID, REPAIR_WORK_ORDER_ID, SCRAP_WORLD_ITEM_ID } from '../simulation/physicalWorldFactory';
 import { harvestPhysicalCrop, HEMP_CULTIVAR_ID, HEMP_FRESH_STALK_DEFINITION_ID, HEMP_PLOT_ID, HEMP_RAW_SEED_DEFINITION_ID, HEMP_CLEANED_SEED_DEFINITION_ID, HEMP_SEED_CHAFF_DEFINITION_ID, HEMP_SEED_DEFINITION_ID, HEMP_SEED_WORLD_ITEM_ID, plantPhysicalCrop } from '../simulation/physicalAgriculture';
 import { createBasseRivePhysicalCommandContext } from '../simulation/physicalWorldSpatial';
-import { HEMP_SEED_HEARTS_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_CAKE_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_HULL_FLOUR_ID, HEMP_SEED_PROCESSING_FINES_ID } from '../simulation/physicalHempIndustry';
+import { BASSE_RIVE_HEMP_MARKET_ID, buyPhysicalHempListing, getPhysicalHempMarketBalance, sellPhysicalHempItem } from '../simulation/physicalHempCommerce';
+import { HEMP_SEED_HEARTS_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_CAKE_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_HULL_FLOUR_ID, HEMP_SEED_PROCESSING_FINES_ID, HEMP_SEED_GALETTE_ID } from '../simulation/physicalHempIndustry';
 type PlayerPosition = readonly [number, number, number];
 const physicalContext = createBasseRivePhysicalCommandContext();
-const PHYSICAL_WORLD_ITEM_DEFINITIONS = new Set(['ferraille', 'capsule_graines', 'kit_reparation', HEMP_SEED_DEFINITION_ID, HEMP_RAW_SEED_DEFINITION_ID, HEMP_CLEANED_SEED_DEFINITION_ID, HEMP_SEED_CHAFF_DEFINITION_ID, HEMP_FRESH_STALK_DEFINITION_ID, HEMP_SEED_HEARTS_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_CAKE_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_HULL_FLOUR_ID, HEMP_SEED_PROCESSING_FINES_ID]);
+const PHYSICAL_WORLD_ITEM_DEFINITIONS = new Set(['ferraille', 'capsule_graines', 'kit_reparation', HEMP_SEED_DEFINITION_ID, HEMP_RAW_SEED_DEFINITION_ID, HEMP_CLEANED_SEED_DEFINITION_ID, HEMP_SEED_CHAFF_DEFINITION_ID, HEMP_FRESH_STALK_DEFINITION_ID, HEMP_SEED_HEARTS_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_CAKE_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_HULL_FLOUR_ID, HEMP_SEED_PROCESSING_FINES_ID, HEMP_SEED_GALETTE_ID]);
 
 function movePhysicalActor(world: PhysicalWorldState, position?: PlayerPosition): PhysicalWorldState {
   if (!position || position.length !== 3 || !position.every(Number.isFinite)) return world;
@@ -35,6 +36,17 @@ function movePhysicalActor(world: PhysicalWorldState, position?: PlayerPosition)
 
 function nextPhysicalCommandId(world: PhysicalWorldState, action: string): string {
   return `basse-rive:${action}:${world.worldTick}:${world.worldVersion}`;
+}
+
+function syncBudPhysicalPurse(world: PhysicalWorldState, currency: number): PhysicalWorldState {
+  if (!world.commerce) return world;
+  const balanceMinorUnits = Math.max(0, Math.min(99_999_900, Math.round(currency * 100)));
+  if (world.commerce.walletsMinorUnits[BUD_ACTOR_ID] === balanceMinorUnits) return world;
+  return {
+    ...world,
+    worldVersion: world.worldVersion + 1,
+    commerce: { ...world.commerce, walletsMinorUnits: { ...world.commerce.walletsMinorUnits, [BUD_ACTOR_ID]: balanceMinorUnits } },
+  };
 }
 
 function transferPhysicalQuantity(
@@ -83,13 +95,16 @@ function countPhysicalItems(world: PhysicalWorldState, containerId: string, defi
 }
 
 interface GameState {
-  stress: number; currency: number; zone: ZoneId; economy: EconomyState; conquest: ConquestData; npcBonds: Record<NpcId, NpcBond>; activeNpc: NpcId | null; activeNpcMood: Mood | null; activeNpcLine: string; attributes: { densite: number; aura: number; vivacite: number; empathie: number; debrouillardise: number };
+  stress: number; satiety: number; currency: number; zone: ZoneId; economy: EconomyState; conquest: ConquestData; npcBonds: Record<NpcId, NpcBond>; activeNpc: NpcId | null; activeNpcMood: Mood | null; activeNpcLine: string; attributes: { densite: number; aura: number; vivacite: number; empathie: number; debrouillardise: number };
   inventory: { id: string; count: number }[]; physicalWorld: PhysicalWorldState; transactionReceipts: string[];
   quests: Record<string, QuestStatus>; reputation: Record<Faction, number>;
   activeResident: string | null; flags: Record<string, boolean>; dialogue: string | null; message: string;
   addItem: (id: string, count?: number) => void; removeItem: (id: string, count?: number) => void;
   collectGreenhouseCapsule: (position?: PlayerPosition) => boolean; activateGreenhouseValve: () => boolean;
   collectHempSeeds: (position?: PlayerPosition) => boolean; collectHarvestedHempSeeds: (position?: PlayerPosition) => boolean;
+  sellPhysicalHempItem: (itemId: string, quantity: number, position?: PlayerPosition) => boolean;
+  buyPhysicalHempListing: (listingId: string, quantity: number, position?: PlayerPosition) => boolean;
+  eatPhysicalHempFood: (itemId: string, position?: PlayerPosition) => boolean;
   collectHempIndustryProduct: (workstationId: string, position?: PlayerPosition) => boolean;
   depositHempIndustryInput: (workstationId: string, position?: PlayerPosition) => boolean;
   plantHempSeed: (position?: PlayerPosition) => boolean; harvestHempCrop: (position?: PlayerPosition) => boolean; collectHempStalks: (position?: PlayerPosition) => boolean;
@@ -106,7 +121,7 @@ interface GameState {
   setMessage: (message: string) => void; hydrate: (data: Partial<GameState>) => void;
 }
 export const useGameStore = create<GameState>((set, get) => ({
-  stress: 12, currency: 8, zone: 'serre7', economy: initialEconomy(), conquest:{influence:0,allied:{val_morne:false,basse_rive:false,hautes_tiges:false}}, npcBonds: defaultBonds(), activeNpc: null, activeNpcMood: null, activeNpcLine: '', attributes: { densite: 1, aura: 1, vivacite: 1, empathie: 1, debrouillardise: 1 }, inventory: [], physicalWorld: createBasseRivePhysicalWorld().state, transactionReceipts: [],
+  stress: 12, satiety: 70, currency: 8, zone: 'serre7', economy: initialEconomy(), conquest:{influence:0,allied:{val_morne:false,basse_rive:false,hautes_tiges:false}}, npcBonds: defaultBonds(), activeNpc: null, activeNpcMood: null, activeNpcLine: '', attributes: { densite: 1, aura: 1, vivacite: 1, empathie: 1, debrouillardise: 1 }, inventory: [], physicalWorld: createBasseRivePhysicalWorld().state, transactionReceipts: [],
   quests: { serre7_pompe: 'not_started', premiers_reperes: 'active', district_relay: 'not_started', conquete_chanvriere:'active' },
   reputation: { botanistes: 0, reseau: 0, collectif: 0, sanitaire: 0 },
   activeResident:null, flags: {}, dialogue: null, message: 'Serre 7 · Quelque chose remue dans les feuilles…',
@@ -192,7 +207,9 @@ export const useGameStore = create<GameState>((set, get) => ({
       let world = movePhysicalActor(s.physicalWorld, position);
       const workstation = world.workstations?.[workstationId];
       const input = workstation ? world.containers[workstation.inputContainerId] : undefined;
-      const recipe = workstation ? world.recipes[workstation.recipeId] : undefined;
+      const recipeId = workstation?.autoSupply?.recipeId
+        ?? (workstation ? Object.values(world.recipes ?? {}).find(candidate => candidate.stationTags.some(tag => workstation.tags.includes(tag)))?.id : undefined);
+      const recipe = recipeId ? world.recipes?.[recipeId] : undefined;
       if (!workstation || !input || !recipe) return { physicalWorld: world, message: 'Atelier ou recette introuvable.' };
       const activeOrder = Object.values(world.workOrders ?? {}).find(order => order.workstationId === workstationId
         && order.status !== 'completed' && order.status !== 'cancelled');
@@ -260,6 +277,87 @@ export const useGameStore = create<GameState>((set, get) => ({
       return { physicalWorld: transfer.state, message: `Produit physique récupéré · ${item.definitionId} × ${item.quantity} · lot ${item.lotId ?? 'sans lot'} conservé dans ta sacoche.` };
     });
     return collected;
+  },
+  sellPhysicalHempItem: (itemId, quantity, position) => {
+    let sold = false;
+    set(s => {
+      const world = movePhysicalActor(s.physicalWorld, position);
+      const result = sellPhysicalHempItem(world, {
+        transactionId: nextPhysicalCommandId(world, `market-sell:${itemId}`),
+        actorId: BUD_ACTOR_ID,
+        itemId,
+        quantity,
+        sourceContainerId: BUD_BACKPACK_ID,
+        marketId: BASSE_RIVE_HEMP_MARKET_ID,
+        expectedWorldVersion: world.worldVersion,
+      }, physicalContext);
+      if (!result.ok) return { physicalWorld: world, message: `Vente refusée : ${result.error.message}` };
+      sold = true;
+      const balance = getPhysicalHempMarketBalance(result.state, BUD_ACTOR_ID);
+      return { physicalWorld: result.state, currency: balance / 100, message: `Vente physique enregistrée · ${result.receipt.movedQuantity ?? quantity} unité(s) · ${(balance / 100).toFixed(2)} jetons disponibles. Le même lot est maintenant sur l’étal coopératif.` };
+    });
+    return sold;
+  },
+  buyPhysicalHempListing: (listingId, quantity, position) => {
+    let bought = false;
+    set(s => {
+      const world = movePhysicalActor(s.physicalWorld, position);
+      const result = buyPhysicalHempListing(world, {
+        transactionId: nextPhysicalCommandId(world, `market-buy:${listingId}`),
+        actorId: BUD_ACTOR_ID,
+        listingId,
+        quantity,
+        destinationContainerId: BUD_BACKPACK_ID,
+        expectedWorldVersion: world.worldVersion,
+      }, physicalContext);
+      if (!result.ok) return { physicalWorld: world, message: `Achat refusé : ${result.error.message}` };
+      bought = true;
+      const balance = getPhysicalHempMarketBalance(result.state, BUD_ACTOR_ID);
+      return { physicalWorld: result.state, currency: balance / 100, message: `Achat physique effectué · ${result.receipt.movedQuantity ?? quantity} unité(s) et lot conservé dans ta sacoche. Solde : ${(balance / 100).toFixed(2)} jetons.` };
+    });
+    return bought;
+  },
+  eatPhysicalHempFood: (itemId, position) => {
+    let eaten = false;
+    set(s => {
+      const world = movePhysicalActor(s.physicalWorld, position);
+      const item = world.items[itemId];
+      const definition = item ? world.definitions[item.definitionId] : undefined;
+      if (!item || item.location.kind !== 'container' || item.location.containerId !== BUD_BACKPACK_ID
+          || !definition?.tags.includes('food')) return { physicalWorld: world, message: 'Repas impossible · cet objet alimentaire doit être dans ta sacoche.' };
+      if (s.satiety >= 99.5) return { physicalWorld: world, message: 'Tu es déjà rassasié. Garde ce repas pour plus tard.' };
+      const result = executeConsumeItem(world, {
+        type: 'consume-item', commandId: nextPhysicalCommandId(world, `eat:${itemId}`), actorId: BUD_ACTOR_ID,
+        itemId, sourceContainerId: BUD_BACKPACK_ID, quantity: 1, reason: 'meal-consumed', expectedWorldVersion: world.worldVersion,
+      }, physicalContext);
+      if (!result.ok) return { physicalWorld: world, message: `Repas impossible : ${result.error.message}` };
+      eaten = true;
+      const satiety = Math.min(100, s.satiety + (item.definitionId === HEMP_SEED_GALETTE_ID ? 28 : 20));
+      const consumedItemId = result.receipt.movedItemId ?? item.id;
+      const event: PhysicalWorldEvent = {
+        schemaVersion: 1,
+        eventId: `event:${result.receipt.commandId}:food`,
+        commandId: result.receipt.commandId,
+        sequence: result.state.events.length + 1,
+        worldTick: result.state.worldTick,
+        type: 'FoodConsumed',
+        actorId: BUD_ACTOR_ID,
+        itemId: consumedItemId,
+        quantity: 1,
+        entityIds: [consumedItemId],
+      };
+      const receipt = result.state.receipts[result.receipt.commandId];
+      const foodWorld: PhysicalWorldState = {
+        ...result.state,
+        worldVersion: result.state.worldVersion + 1,
+        events: [...result.state.events, event],
+        receipts: { ...result.state.receipts, [result.receipt.commandId]: {
+          ...receipt, eventIds: [...receipt.eventIds, event.eventId], resultingWorldVersion: result.state.worldVersion + 1,
+        } },
+      };
+      return { physicalWorld: foodWorld, satiety, message: `Repas consommé · ${definition.id.replaceAll('_', ' ')} · satiété ${Math.round(satiety)}%. Le même objet est marqué consommé dans le registre physique.` };
+    });
+    return eaten;
   },
   plantHempSeed: position => {
     let planted = false;
@@ -516,6 +614,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       economy:result.economy,
       inventory:result.inventory,
       currency:result.currency,
+      physicalWorld:syncBudPhysicalPurse(current.physicalWorld, result.currency),
       transactionReceipts:result.transactionReceipts,
       message:result.message,
     });
@@ -659,6 +758,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       };
       return {
         currency: current.currency - 5,
+        physicalWorld: syncBudPhysicalPurse(current.physicalWorld, current.currency - 5),
         economy: { ...current.economy, community },
         conquest: { influence: Math.min(1_000, current.conquest.influence + 10), allied },
         quests: completed ? { ...current.quests, conquete_chanvriere: 'complete' } : current.quests,
@@ -722,7 +822,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       if (!result.ok) return { physicalWorld: world, message: `Installation impossible : ${result.error.message}` };
       repaired = true;
       return {
-        physicalWorld: result.state,
+        physicalWorld: syncBudPhysicalPurse(result.state, Math.min(MAX_CURRENCY, current.currency + 5)),
         flags: { ...current.flags, district_relay_repaired: true },
         quests: { ...current.quests, district_relay: 'complete' },
         reputation: { ...current.reputation, reseau: Math.min(1_000, current.reputation.reseau + 2) },
@@ -781,7 +881,9 @@ export const useGameStore = create<GameState>((set, get) => ({
       community: { ...economyAdvanced.community, residents: economyAdvanced.community.residents.map(resident =>
         resident.id === 'mireille-mendiante' ? { ...resident, ...courierResidentState } : resident) },
     } : economyAdvanced;
-    return { economy, physicalWorld: automation.state, currency: newDay ? Math.min(MAX_CURRENCY, s.currency + 1) : s.currency,
+    const satiety = Math.max(0, s.satiety - 1.25);
+    const currency = newDay ? Math.min(MAX_CURRENCY, s.currency + 1) : s.currency;
+    return { economy, physicalWorld: syncBudPhysicalPurse(automation.state, currency), satiety, stress: satiety <= 0 ? Math.min(100, s.stress + 0.35) : s.stress, currency,
       ...(automation.failures.length ? { message: `Logistique / atelier bloqué : ${automation.failures[0].message}` } : {}) };
   }),
   meetNpc: id => set(s => { const result=meetNpc(s.npcBonds,id,s.economy.hour); return { npcBonds:result.bonds, activeNpc:id, activeNpcMood:result.mood, activeNpcLine:result.line, dialogue:`personality_${id}` }; }),
@@ -812,6 +914,7 @@ export const useGameStore = create<GameState>((set, get) => ({
         if (s.currency < 3) return { dialogue: 'district_poor' };
         return {
           currency: s.currency - 3,
+          physicalWorld: syncBudPhysicalPurse(s.physicalWorld, s.currency - 3),
           flags: { ...s.flags, district_trade_completed: true },
           reputation: { ...s.reputation, reseau: Math.min(1_000, s.reputation.reseau + 1) },
           dialogue: null,
