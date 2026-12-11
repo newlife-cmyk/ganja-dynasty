@@ -42,3 +42,7 @@ Les sources actuelles représentent déjà les fibres, textiles, papier, matéri
 
 ## Diagnostic et performance
 F3 échantillonne les compteurs renderer (`calls`, triangles, géométries, textures), frames et DPR réel. `controllerMs` ne mesure que le callback enregistré du contrôleur physique ; pas le coût JS total ni GPU. Le rapport preview.10 montre ~49.9 FPS moyens et DPR 1.3 persistant avec tier low : voir `../../MEMORY.md`.
+
+## Préchargement de session — preview.11
+
+`main.tsx` déclenche le préchargement avant `createRoot`. Les deux zones jouables et leurs chunks lazy, les 24 textures PBR externes, le cottage GLB et ses textures intégrées, le logo SVG, Manrope et DM Mono sont préparés avant le Canvas. Le démarrage attend `compileAsync` et quatre frames avant les contrôles. Les détails et limites figurent dans `MEMORY.md` et `docs/adr/0002-preload-entire-playable-session.md`.
