@@ -5,51 +5,138 @@ import { buildRecruitmentOffice, hireItinerantForPost, hireItinerantAutomaticall
 import { createWorkshopOrder as createWorkshopOrderCommand, changeWorkshopOrderState, type WorkshopOrderAction } from '../simulation/workshopOrders';
 import { initialEconomy, advanceEconomyHour, type EconomyState } from '../simulation/economy';
 import { defaultBonds, meetNpc, chooseNpcResponse, npcReaction, type NpcBond, type NpcId, type Mood } from '../simulation/social';
-import { addInventoryItem, inventoryCount, removeInventoryItem } from '../systems/inventory/inventory';
+import { addInventoryItem, removeInventoryItem } from '../systems/inventory/inventory';
 import { executeVillageTrade, MAX_CURRENCY } from '../systems/economy/trade';
 import { executeWorkshopCraft, type WorkshopId } from '../systems/inventory/workshopCrafting';
 import { depositSettlementMaterial, withdrawSettlementMaterial, reserveMaterial, releaseMaterialReservation, completeWorkshopBatch, type CompleteWorkshopBatchCommand } from '../simulation/materialLedger';
+import { executeTransferItem, type PhysicalWorldState } from '../simulation/physicalWorldCore';
+import { advancePhysicalWorldWithAutomation } from '../simulation/physicalWorldAutomation';
+import { executePhysicalWorldDomainCommand } from '../simulation/physicalWorldCommands';
+import { createBasseRivePhysicalWorld, BUD_ACTOR_ID, BUD_BACKPACK_ID, GREENHOUSE_CAPSULE_WORLD_ITEM_ID, REPAIR_BENCH_ID, REPAIR_BENCH_INPUT_ID, REPAIR_BENCH_OUTPUT_ID, REPAIR_RECIPE_ID, REPAIR_RELAY_SOCKET_ID, REPAIR_WORK_ORDER_ID, SCRAP_WORLD_ITEM_ID } from '../simulation/physicalWorldFactory';
+import { createBasseRivePhysicalCommandContext } from '../simulation/physicalWorldSpatial';
+type PlayerPosition = readonly [number, number, number];
+const physicalContext = createBasseRivePhysicalCommandContext();
+const PHYSICAL_WORLD_ITEM_DEFINITIONS = new Set(['ferraille', 'capsule_graines', 'kit_reparation']);
+
+function movePhysicalActor(world: PhysicalWorldState, position?: PlayerPosition): PhysicalWorldState {
+  if (!position || position.length !== 3 || !position.every(Number.isFinite)) return world;
+  const actor = world.actors[BUD_ACTOR_ID];
+  if (!actor) return world;
+  if (Math.hypot(actor.position.x - position[0], actor.position.y - position[1], actor.position.z - position[2]) < 0.015) return world;
+  return {
+    ...world,
+    worldVersion: world.worldVersion + 1,
+    actors: { ...world.actors, [BUD_ACTOR_ID]: { ...actor, position: { x: position[0], y: position[1], z: position[2] } } },
+  };
+}
+
+function nextPhysicalCommandId(world: PhysicalWorldState, action: string): string {
+  return `basse-rive:${action}:${world.worldTick}:${world.worldVersion}`;
+}
+
+function transferPhysicalQuantity(
+  sourceWorld: PhysicalWorldState,
+  definitionId: string,
+  quantity: number,
+  sourceContainerId: string,
+  destinationContainerId: string,
+  action: string,
+): { world: PhysicalWorldState; moved: number } | null {
+  let world = sourceWorld;
+  let remaining = quantity;
+  let moved = 0;
+  const initialIds = [...(world.containers[sourceContainerId]?.itemIds ?? [])];
+  for (const itemId of initialIds) {
+    if (remaining <= 0) break;
+    const item = world.items[itemId];
+    if (!item || item.definitionId !== definitionId || item.location.kind !== 'container'
+        || item.location.containerId !== sourceContainerId) continue;
+    const take = Math.min(remaining, item.quantity);
+    const command = {
+      type: 'transfer-item' as const,
+      commandId: nextPhysicalCommandId(world, `${action}:${item.id}`),
+      actorId: BUD_ACTOR_ID,
+      itemId: item.id,
+      quantity: take,
+      destinationContainerId,
+      expectedWorldVersion: world.worldVersion,
+    };
+    const result = executeTransferItem(world, command, physicalContext);
+    if (!result.ok) return null;
+    world = result.state;
+    moved += take;
+    remaining -= take;
+  }
+  return remaining === 0 ? { world, moved } : null;
+}
+
+function countPhysicalItems(world: PhysicalWorldState, containerId: string, definitionId: string): number {
+  const container = world.containers[containerId];
+  if (!container) return 0;
+  return container.itemIds.reduce((total, id) => {
+    const item = world.items[id];
+    return total + (item?.definitionId === definitionId && item.location.kind === 'container' && item.location.containerId === containerId ? item.quantity : 0);
+  }, 0);
+}
+
 interface GameState {
   stress: number; currency: number; zone: ZoneId; economy: EconomyState; conquest: ConquestData; npcBonds: Record<NpcId, NpcBond>; activeNpc: NpcId | null; activeNpcMood: Mood | null; activeNpcLine: string; attributes: { densite: number; aura: number; vivacite: number; empathie: number; debrouillardise: number };
-  inventory: { id: string; count: number }[]; transactionReceipts: string[];
+  inventory: { id: string; count: number }[]; physicalWorld: PhysicalWorldState; transactionReceipts: string[];
   quests: Record<string, QuestStatus>; reputation: Record<Faction, number>;
   activeResident: string | null; flags: Record<string, boolean>; dialogue: string | null; message: string;
   addItem: (id: string, count?: number) => void; removeItem: (id: string, count?: number) => void;
-  collectGreenhouseCapsule: () => boolean; activateGreenhouseValve: () => boolean;
-  collectDistrictScrap: () => boolean; craftRepairKit: () => boolean; craftAtWorkshop: (workshop: WorkshopId, transactionId: string) => boolean;
+  collectGreenhouseCapsule: (position?: PlayerPosition) => boolean; activateGreenhouseValve: () => boolean;
+  collectDistrictScrap: (position?: PlayerPosition) => boolean; craftRepairKit: (position?: PlayerPosition) => boolean; craftAtWorkshop: (workshop: WorkshopId, transactionId: string) => boolean;
   setFlag: (id: string, value: boolean) => void; signVillagePact: (id: VillageKey) => boolean; constructEmploymentOffice: (village: VillageKey) => boolean; hireResidentForPost: (village: VillageKey, postId: string) => boolean; hireResidentAutomatically: (village: VillageKey) => boolean; setWorkPriority: (residentId: string, priority: number) => boolean; createWorkshopOrder: (residentId: string, recipeId: string, targetBatches: number, priority: number) => boolean; setWorkshopOrderAction: (orderId: string, action: WorkshopOrderAction) => boolean; meetResident:(id:string)=>void; chooseResident:(choice:VillageChoice)=>void; tradeVillage:(transactionId:string,village:VillageKey,good:Material,side:'buy'|'sell')=>boolean;
   depositVillageStock:(transactionId:string,village:VillageKey,locationId:string,material:Material,amount:number)=>boolean;
   withdrawVillageStock:(transactionId:string,village:VillageKey,locationId:string,material:Material,amount:number)=>boolean;
   reservePhysicalMaterial:(reservationId:string,locationId:string,material:Material,amount:number,purpose:string)=>boolean;
   releasePhysicalMaterial:(reservationId:string)=>boolean;
   completeWorkshopBatch:(command:CompleteWorkshopBatchCommand)=>boolean;
-  setZone: (zone: ZoneId) => void; repairRelay: () => boolean; useItem: (id: string) => boolean;
+  setZone: (zone: ZoneId) => void; repairRelay: (position?: PlayerPosition) => boolean; useItem: (id: string, position?: PlayerPosition) => boolean;
   startQuest: (id: string) => void; completeQuest: (id: string) => void; advanceWorldHour: () => void; meetNpc: (id: NpcId) => void; chooseNpc: (choice: 'help'|'honest'|'trade'|'rude'|'promise') => void;
   setDialogue: (id: string | null) => void; applyChoice: (effect?: string, next?: string) => void;
   setMessage: (message: string) => void; hydrate: (data: Partial<GameState>) => void;
 }
 export const useGameStore = create<GameState>((set, get) => ({
-  stress: 12, currency: 8, zone: 'serre7', economy: initialEconomy(), conquest:{influence:0,allied:{val_morne:false,basse_rive:false,hautes_tiges:false}}, npcBonds: defaultBonds(), activeNpc: null, activeNpcMood: null, activeNpcLine: '', attributes: { densite: 1, aura: 1, vivacite: 1, empathie: 1, debrouillardise: 1 }, inventory: [], transactionReceipts: [],
+  stress: 12, currency: 8, zone: 'serre7', economy: initialEconomy(), conquest:{influence:0,allied:{val_morne:false,basse_rive:false,hautes_tiges:false}}, npcBonds: defaultBonds(), activeNpc: null, activeNpcMood: null, activeNpcLine: '', attributes: { densite: 1, aura: 1, vivacite: 1, empathie: 1, debrouillardise: 1 }, inventory: [], physicalWorld: createBasseRivePhysicalWorld().state, transactionReceipts: [],
   quests: { serre7_pompe: 'not_started', premiers_reperes: 'active', district_relay: 'not_started', conquete_chanvriere:'active' },
   reputation: { botanistes: 0, reseau: 0, collectif: 0, sanitaire: 0 },
   activeResident:null, flags: {}, dialogue: null, message: 'Serre 7 · Quelque chose remue dans les feuilles…',
-  addItem: (id, count = 1) => set(s => ({ inventory: addInventoryItem(s.inventory, id, count) })),
-  removeItem: (id, count = 1) => set(s => ({ inventory: removeInventoryItem(s.inventory, id, count) })),
+  addItem: (id, count = 1) => {
+    if (PHYSICAL_WORLD_ITEM_DEFINITIONS.has(id)) {
+      set({ message: `« ${id} » est un objet physique : utilise une interaction du monde, pas un compteur d'inventaire.` });
+      return;
+    }
+    set(s => ({ inventory: addInventoryItem(s.inventory, id, count) }));
+  },
+  removeItem: (id, count = 1) => {
+    if (PHYSICAL_WORLD_ITEM_DEFINITIONS.has(id)) {
+      set({ message: `« ${id} » est un objet physique : sa quantité ne peut changer que par une commande du monde.` });
+      return;
+    }
+    set(s => ({ inventory: removeInventoryItem(s.inventory, id, count) }));
+  },
   setFlag: (id, value) => set(s => ({ flags: { ...s.flags, [id]: value } })),
-  collectGreenhouseCapsule: () => {
+  collectGreenhouseCapsule: position => {
     let collected = false;
     set(s => {
       if (s.flags.capsule_collected) return { message: 'La capsule a déjà été récupérée.' };
-      const inventory = addInventoryItem(s.inventory, 'capsule_graines', 1);
-      if (inventoryCount(inventory, 'capsule_graines') !== inventoryCount(s.inventory, 'capsule_graines') + 1) {
-        return { message: 'Inventaire saturé : impossible de récupérer la capsule.' };
-      }
+      let world = movePhysicalActor(s.physicalWorld, position);
+      const capsule = world.items[GREENHOUSE_CAPSULE_WORLD_ITEM_ID];
+      if (!capsule || capsule.location.kind !== 'world') return { message: 'La capsule n’est plus dans son logement. Vérifie ton sac.' };
+      const result = executeTransferItem(world, {
+        type: 'transfer-item', commandId: nextPhysicalCommandId(world, 'collect-greenhouse-capsule'),
+        actorId: BUD_ACTOR_ID, itemId: capsule.id, quantity: capsule.quantity,
+        destinationContainerId: BUD_BACKPACK_ID, expectedWorldVersion: world.worldVersion,
+      }, physicalContext);
+      if (!result.ok) return { message: result.error.message };
       collected = true;
       return {
-        inventory,
+        physicalWorld: result.state,
         flags: { ...s.flags, capsule_collected: true },
         quests: { ...s.quests, premiers_reperes: 'complete' },
-        message: 'Capsule de graines récupérée · Objectif accompli.',
+        message: `Capsule de graines récupérée · ${capsule.quantity} unités réelles dans la sacoche · Objectif accompli.`,
       };
     });
     return collected;
@@ -69,39 +156,79 @@ export const useGameStore = create<GameState>((set, get) => ({
     });
     return activated;
   },
-  collectDistrictScrap: () => {
+  collectDistrictScrap: position => {
     let collected = false;
     set(s => {
-      if (s.flags.district_scrap_collected) return { message: 'La ferraille a déjà été récupérée.' };
-      const inventory = addInventoryItem(s.inventory, 'ferraille', 2);
-      if (inventoryCount(inventory, 'ferraille') !== inventoryCount(s.inventory, 'ferraille') + 2) {
-        return { message: 'Inventaire saturé : impossible de récupérer la ferraille.' };
+      let world = movePhysicalActor(s.physicalWorld, position);
+      const scrap = world.items[SCRAP_WORLD_ITEM_ID];
+      if (!scrap || scrap.location.kind !== 'world') {
+        return { message: 'La palette est vide. La ferraille récupérée doit déjà se trouver dans ton sac ou à l’atelier.' };
       }
+      const result = executeTransferItem(world, {
+        type: 'transfer-item', commandId: nextPhysicalCommandId(world, 'collect-scrap'),
+        actorId: BUD_ACTOR_ID, itemId: scrap.id, quantity: scrap.quantity,
+        destinationContainerId: BUD_BACKPACK_ID, expectedWorldVersion: world.worldVersion,
+      }, physicalContext);
+      if (!result.ok) return { message: result.error.message };
       collected = true;
       return {
-        inventory,
+        physicalWorld: result.state,
         flags: { ...s.flags, district_scrap_collected: true },
-        message: 'Deux morceaux de ferraille récupérés. La station de bricolage est près de l’étal.',
+        message: `Ferraille récupérée · ${scrap.quantity} pièces physiques dans ton sac. Prochaine étape : les déposer sur l’établi.`,
       };
     });
     return collected;
   },
-  craftRepairKit: () => {
-    let crafted = false;
+  craftRepairKit: position => {
+    let success = false;
     set(s => {
-      if (inventoryCount(s.inventory, 'ferraille') < 2 || inventoryCount(s.inventory, 'capsule_graines') < 1) {
-        return { message: 'Recette : 2 ferrailles + 1 capsule de graines. Il te manque des matériaux.' };
+      if (s.quests.district_relay !== 'active') return { message: 'Nora doit d’abord te confier la réparation du relais.' };
+      let world = movePhysicalActor(s.physicalWorld, position);
+      const output = world.containers[REPAIR_BENCH_OUTPUT_ID];
+      const existingKit = output?.itemIds.find(id => world.items[id]?.definitionId === 'kit_reparation');
+      if (existingKit) {
+        const pickup = executeTransferItem(world, {
+          type: 'transfer-item', commandId: nextPhysicalCommandId(world, 'take-repair-kit'),
+          actorId: BUD_ACTOR_ID, itemId: existingKit, quantity: 1,
+          destinationContainerId: BUD_BACKPACK_ID, expectedWorldVersion: world.worldVersion,
+        }, physicalContext);
+        if (!pickup.ok) return { physicalWorld: world, message: `Le kit est prêt sur l’établi, mais ton sac ne peut pas le recevoir : ${pickup.error.message}` };
+        success = true;
+        return { physicalWorld: pickup.state, message: 'Kit récupéré sur l’établi. Il est maintenant dans ton sac : approche-toi du relais et appuie sur E.' };
       }
-      const withoutScrap = removeInventoryItem(s.inventory, 'ferraille', 2);
-      const withoutIngredients = removeInventoryItem(withoutScrap, 'capsule_graines', 1);
-      const inventory = addInventoryItem(withoutIngredients, 'kit_reparation', 1);
-      if (inventoryCount(inventory, 'kit_reparation') !== inventoryCount(s.inventory, 'kit_reparation') + 1) {
-        return { message: 'Fabrication refusée : la pile de kits est pleine.' };
+
+      const runningJob = Object.values(world.workOrders ?? {}).find(job => job.workstationId === REPAIR_BENCH_ID && job.status === 'running');
+      if (runningJob) {
+        return { physicalWorld: world, message: `L’établi exécute son ordre automatiquement · ${Math.max(0, runningJob.dueTick - world.worldTick)} heure(s) de simulation restante(s). Le travail ne dépend pas de la présence de BUD.` };
       }
-      crafted = true;
-      return { inventory, message: 'Fabrication réussie · Kit de réparation ajouté à tes poches.' };
+
+      const backpack = world.containers[BUD_BACKPACK_ID];
+      const scrapCount = countPhysicalItems(world, BUD_BACKPACK_ID, 'ferraille');
+      const capsuleCount = countPhysicalItems(world, BUD_BACKPACK_ID, 'capsule_graines');
+      if (scrapCount < 2 || capsuleCount < 1) {
+        return { physicalWorld: world, message: `L’établi attend ses intrants : ferraille ${scrapCount}/2 · capsule de graines ${capsuleCount}/1. Rien n’est consommé tant que la recette ne peut pas démarrer.` };
+      }
+      if (!backpack) return { message: 'Sac introuvable.' };
+      const scrapTransfer = transferPhysicalQuantity(world, 'ferraille', 2, BUD_BACKPACK_ID, REPAIR_BENCH_INPUT_ID, 'feed-scrap');
+      if (!scrapTransfer) return { physicalWorld: world, message: 'Impossible de déposer les deux pièces de ferraille dans le buffer d’entrée.' };
+      world = scrapTransfer.world;
+      const capsuleTransfer = transferPhysicalQuantity(world, 'capsule_graines', 1, BUD_BACKPACK_ID, REPAIR_BENCH_INPUT_ID, 'feed-seed-capsule');
+      if (!capsuleTransfer) return { physicalWorld: s.physicalWorld, message: 'La capsule n’a pas pu rejoindre l’établi ; aucun intrant n’a été déplacé.' };
+      world = capsuleTransfer.world;
+      const jobId = `${REPAIR_WORK_ORDER_ID}-${world.worldVersion}`;
+      const started = executePhysicalWorldDomainCommand(world, {
+        type: 'start-work-order', commandId: nextPhysicalCommandId(world, 'start-repair-kit'),
+        actorId: BUD_ACTOR_ID, workstationId: REPAIR_BENCH_ID, recipeId: REPAIR_RECIPE_ID,
+        jobId, batchCount: 1, expectedWorldVersion: world.worldVersion,
+      }, physicalContext);
+      if (!started.ok) {
+        // The actor state and all transfers are rolled back together. No partial deposit remains.
+        return { physicalWorld: s.physicalWorld, message: `L’atelier refuse de démarrer : ${started.error.message}` };
+      }
+      success = true;
+      return { physicalWorld: started.state, message: 'Ordre de travail créé · ferraille et capsule réservées · clé mécanique immobilisée dans l’établi. Reviens après deux heures de simulation.' };
     });
-    return crafted;
+    return success;
   },
   craftAtWorkshop: (workshop, transactionId) => {
     const current = get();
@@ -355,38 +482,63 @@ export const useGameStore = create<GameState>((set, get) => ({
     return signed;
   },
   setZone: zone => set({ zone }),
-  useItem: id => {
+  useItem: (id, position) => {
     const state = get();
     if (id === 'capsule_graines') {
-      if (state.zone !== 'serre7') { set({ message: 'Les capsules se plantent dans un bac de culture de la Serre 7.' }); return false; }
+      if (state.zone !== 'serre7') { set({ message: 'La capsule se plante dans le bac de culture de la Serre 7.' }); return false; }
       if (state.flags.serre7_seed_planted) { set({ message: 'Tu as déjà planté une capsule dans ce bac.' }); return false; }
-      if (!(state.inventory.find(item => item.id === id)?.count)) { set({ message: 'Tu n’as pas de capsule de graines.' }); return false; }
-      set(current => ({ inventory: current.inventory.flatMap(item => item.id !== id ? [item] : item.count > 1 ? [{ ...item, count: item.count - 1 }] : []), flags: { ...current.flags, serre7_seed_planted: true }, reputation: { ...current.reputation, botanistes: current.reputation.botanistes + 1 }, attributes: { ...current.attributes, empathie: current.attributes.empathie + 1 }, message: 'Capsule plantée · +1 réputation Botanistes · +1 Empathie. Une pousse prendra racine ici.' }));
-      return true;
+      if (!position || Math.hypot(position[0] + 2.8, position[2] + 2.2) > 1.8) {
+        set({ message: 'Approche-toi du bac de culture pour planter cette capsule.' }); return false;
+      }
+      let consumed = false;
+      set(current => {
+        let world = movePhysicalActor(current.physicalWorld, position);
+        const capsuleId = world.containers[BUD_BACKPACK_ID]?.itemIds.find(itemId => world.items[itemId]?.definitionId === 'capsule_graines');
+        if (!capsuleId) return { message: 'Aucune capsule physique dans ton sac.' };
+        const result = executePhysicalWorldDomainCommand(world, {
+          type: 'consume-item', commandId: nextPhysicalCommandId(world, 'plant-seed-capsule'), actorId: BUD_ACTOR_ID,
+          itemId: capsuleId, sourceContainerId: BUD_BACKPACK_ID, quantity: 1,
+          reason: 'planted:serre7-grow-tray', expectedWorldVersion: world.worldVersion,
+        }, physicalContext);
+        if (!result.ok) return { message: result.error.message };
+        consumed = true;
+        return {
+          physicalWorld: result.state,
+          flags: { ...current.flags, serre7_seed_planted: true },
+          reputation: { ...current.reputation, botanistes: current.reputation.botanistes + 1 },
+          attributes: { ...current.attributes, empathie: current.attributes.empathie + 1 },
+          message: 'Capsule plantée et consommée dans le bac · +1 réputation Botanistes · +1 Empathie. Une pousse prendra racine ici.',
+        };
+      });
+      return consumed;
     }
     set({ message: 'Cet objet doit être utilisé auprès d’un équipement adapté.' });
     return false;
   },
-  repairRelay: () => {
+  repairRelay: position => {
     let repaired = false;
     set(current => {
-      if (current.flags.district_relay_repaired) {
-        return { message: 'Le relais fonctionne déjà. Sa balise pulse au-dessus du quartier.' };
+      if (current.flags.district_relay_repaired || current.physicalWorld.installSockets?.[REPAIR_RELAY_SOCKET_ID]?.installedItemId) {
+        return { message: 'Le relais fonctionne déjà. Son noyau physique est installé et sa balise pulse au-dessus du quartier.' };
       }
-      if (current.quests.district_relay !== 'active') {
-        return { message: 'Nora doit d’abord te confier cette réparation. Va lui parler.' };
-      }
-      if (inventoryCount(current.inventory, 'kit_reparation') < 1) {
-        return { message: 'Le relais est hors service. Il faut un kit de réparation.' };
-      }
+      if (current.quests.district_relay !== 'active') return { message: 'Nora doit d’abord te confier cette réparation. Va lui parler.' };
+      let world = movePhysicalActor(current.physicalWorld, position);
+      const kitId = world.containers[BUD_BACKPACK_ID]?.itemIds.find(itemId => world.items[itemId]?.definitionId === 'kit_reparation');
+      if (!kitId) return { physicalWorld: world, message: 'Le relais est hors service. Récupère d’abord le kit terminé sur l’établi.' };
+      const result = executePhysicalWorldDomainCommand(world, {
+        type: 'install-item', commandId: nextPhysicalCommandId(world, 'install-relay-kit'), actorId: BUD_ACTOR_ID,
+        itemId: kitId, sourceContainerId: BUD_BACKPACK_ID, socketId: REPAIR_RELAY_SOCKET_ID,
+        expectedWorldVersion: world.worldVersion,
+      }, physicalContext);
+      if (!result.ok) return { physicalWorld: world, message: `Installation impossible : ${result.error.message}` };
       repaired = true;
       return {
-        inventory: removeInventoryItem(current.inventory, 'kit_reparation', 1),
+        physicalWorld: result.state,
         flags: { ...current.flags, district_relay_repaired: true },
         quests: { ...current.quests, district_relay: 'complete' },
         reputation: { ...current.reputation, reseau: Math.min(1_000, current.reputation.reseau + 2) },
         currency: Math.min(MAX_CURRENCY, current.currency + 5),
-        message: 'Relais rétabli · +2 réputation Réseau · +5 jetons. Une nouvelle balise s’allume au loin.',
+        message: 'Noyau du kit installé dans le socket du relais · circuit rétabli · +2 réputation Réseau · +5 jetons. La balise s’allume au loin.',
       };
     });
     return repaired;
@@ -395,7 +547,9 @@ export const useGameStore = create<GameState>((set, get) => ({
   advanceWorldHour: () => set(s => {
     const economy = advanceEconomyHour(s.economy);
     const newDay = economy.day > s.economy.day;
-    return { economy, currency: newDay ? Math.min(MAX_CURRENCY, s.currency + 1) : s.currency };
+    const automation = advancePhysicalWorldWithAutomation(s.physicalWorld, physicalContext);
+    return { economy, physicalWorld: automation.state, currency: newDay ? Math.min(MAX_CURRENCY, s.currency + 1) : s.currency,
+      ...(automation.failures.length ? { message: `Ordre d’atelier bloqué : ${automation.failures[0].message}` } : {}) };
   }),
   meetNpc: id => set(s => { const result=meetNpc(s.npcBonds,id,s.economy.hour); return { npcBonds:result.bonds, activeNpc:id, activeNpcMood:result.mood, activeNpcLine:result.line, dialogue:`personality_${id}` }; }),
   chooseNpc: choice => set(s => { if(!s.activeNpc) return {}; const id=s.activeNpc; const bonds=chooseNpcResponse(s.npcBonds,id,choice); const result=meetNpc(bonds,id,s.economy.hour); const response=npcReaction(id,choice); return { npcBonds:bonds, activeNpcMood:result.mood, activeNpcLine:response, message:response, dialogue:null }; }),
@@ -434,5 +588,5 @@ export const useGameStore = create<GameState>((set, get) => ({
     }
     else set({ dialogue: null });
   },
-  hydrate: data => set(s => ({ ...s, ...data, dialogue: null, activeResident:null, economy: data.economy ?? s.economy, npcBonds: data.npcBonds ?? s.npcBonds, conquest:data.conquest ?? s.conquest, transactionReceipts:data.transactionReceipts ?? s.transactionReceipts })),
+  hydrate: data => set(s => ({ ...s, ...data, dialogue: null, activeResident:null, economy: data.economy ?? s.economy, npcBonds: data.npcBonds ?? s.npcBonds, conquest:data.conquest ?? s.conquest, transactionReceipts:data.transactionReceipts ?? s.transactionReceipts, physicalWorld:data.physicalWorld ?? s.physicalWorld })),
 }));

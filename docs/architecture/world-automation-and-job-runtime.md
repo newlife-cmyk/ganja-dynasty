@@ -139,3 +139,8 @@ La récupération doit préciser : cause, propriétaire du problème, conséquen
 - Deux workers ne réservent pas le même outil ou la même quantité.
 - Un route block ou un coffre plein produit un état de blocage clair.
 - La même seed/commande produit le même résultat en simulation headless.
+
+
+## Première automatisation de station raccordée au runtime — Basse-Rive v1
+
+`advanceWorldHour()` appelle maintenant `advancePhysicalWorldWithAutomation()`. Le contrôleur persistant `automation:<workstationId>` permet à une machine enregistrée d'achever un work order à son échéance sans présence du joueur. Il utilise `complete-recipe`, donc les réservations, outils, buffers, reçus et événements ne sont pas dupliqués dans un scheduler parallèle. Basse-Rive est l'unique station autorisée pour cette première tranche. Ce mécanisme n'est pas l'autonomie PNJ : les tâches worker collect/haul/operate/deliver doivent encore être raccordées au même work order.

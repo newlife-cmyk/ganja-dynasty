@@ -15,7 +15,9 @@ export function Greenhouse({ playerPosition, onInteract }: { playerPosition: Mut
   const seedPlanted = useGameStore(s => s.flags.serre7_seed_planted === true);
  const interactPressed = useRef(false);
  const exitRequested = useRef(false);
- const capsuleCollected = useGameStore(s => s.flags.capsule_collected === true);
+ const physicalCapsule = useGameStore(s => s.physicalWorld.items['serre7-seed-capsule-01']);
+ const capsulePosition = physicalCapsule?.location.kind === 'world' ? physicalCapsule.location.position : null;
+ const capsuleOnGround = capsulePosition !== null;
  const valveActivated = useGameStore(s => s.flags.valve_activated === true);
  const questState = useGameStore(s => s.quests.serre7_pompe);
  const plants = useMemo(() => Array.from({length:34},(_,i)=>({x:(i%9-4)*1.25,z:Math.floor(i/9)*-1.6-2,scale:.7+(i%4)*.13})),[]);
@@ -41,8 +43,8 @@ export function Greenhouse({ playerPosition, onInteract }: { playerPosition: Mut
   interactPressed.current = false;
   const capsuleDistance = Math.hypot(x - 2.8, z + 3.8);
   const valveDistance = Math.hypot(x - 4.1, z + 4.9);
-  if (!capsuleCollected && capsuleDistance < 1.65) {
-   collectCapsule();
+  if (capsuleOnGround && capsuleDistance < 1.65) {
+   collectCapsule(playerPosition.current);
   } else if (questState === 'active' && !valveActivated && valveDistance < 1.8) {
    activateValve();
   } else {
@@ -65,7 +67,7 @@ export function Greenhouse({ playerPosition, onInteract }: { playerPosition: Mut
   {[-7,-3,1,5].map(z=><mesh key={z} position={[0,4.25,z]} rotation={[0,0,Math.PI/2]}><cylinderGeometry args={[.08,.08,16,8]}/><meshStandardMaterial color="#53675a"/></mesh>)}
   <PlantField plants={plants} floorY={WORLD_SURFACE_Y} />
   {seedPlanted && <Plant position={[-2.8,WORLD_SURFACE_Y+.005,-2.2]} scale={.72}/>} 
-  {!capsuleCollected && <group position={[2.8,.13,-3.8]}><mesh castShadow><boxGeometry args={[.48,.42,.48]}/><meshStandardMaterial color="#b8a36a" roughness={.7}/></mesh><mesh position={[0,.31,0]}><sphereGeometry args={[.08,10,10]}/><meshBasicMaterial color="#d7e99a"/></mesh></group>}
+  {capsuleOnGround && capsulePosition && <group position={[capsulePosition.x,capsulePosition.y,capsulePosition.z]}><mesh castShadow><boxGeometry args={[.48,.42,.48]}/><meshStandardMaterial color="#b8a36a" roughness={.7}/></mesh><mesh position={[0,.31,0]}><sphereGeometry args={[.08,10,10]}/><meshBasicMaterial color="#d7e99a"/></mesh><mesh castShadow position={[-.1,.1,.08]} rotation={[.25,.4,.1]}><capsuleGeometry args={[.07,.18,5,8]}/><meshStandardMaterial color="#a7bd77" roughness={.52}/></mesh><mesh castShadow position={[.1,.1,-.08]} rotation={[-.2,-.35,-.1]}><capsuleGeometry args={[.07,.18,5,8]}/><meshStandardMaterial color="#c3a66c" roughness={.62}/></mesh></group>}
   <group position={[4.1,.05,-4.9]} rotation={[0,0,Math.PI/2]}><mesh castShadow><cylinderGeometry args={[.13,.13,.42,12]}/><meshStandardMaterial color={valveActivated ? '#78c879' : '#9baf9c'} metalness={.65} roughness={.3}/></mesh><mesh rotation={[0,0,Math.PI/2]}><boxGeometry args={[.09,.72,.09]}/><meshStandardMaterial color="#82958a" metalness={.6}/></mesh></group>
   <mesh position={[-2.8,WORLD_SURFACE_Y+.04,-2.2]}><cylinderGeometry args={[.42,.5,.08,16]}/><meshStandardMaterial color="#68796a"/></mesh>
   {/* Open south-facing exit: the doorway is intentionally unblocked and brightly marked. */}

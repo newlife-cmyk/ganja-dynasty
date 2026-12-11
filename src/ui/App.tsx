@@ -275,6 +275,7 @@ function GameRuntime() {
       npcBonds: data.npcBonds,
       conquest: data.conquest,
       transactionReceipts: data.transactionReceipts,
+      physicalWorld: data.physicalWorld,
     });
     const savedPosition: [number, number, number] = [data.player.x, data.player.y, data.player.z];
     const legacySpawnInsideTavern = data.zone === 'zone_verte' && Math.abs(data.player.x) < 2.4 && data.player.z < -6;
@@ -385,7 +386,7 @@ function GameRuntime() {
       {webglContextStatus === 'restored' && (
         <div className="webgl-context-restored" role="status" aria-live="polite">Rendu 3D rétabli</div>
       )}
-      <HUD onSave={save} onLoad={load} onTravel={travelToVillage} saved={saved} />
+      <HUD onSave={save} onLoad={load} onTravel={travelToVillage} saved={saved} playerPosition={position} />
       {!sceneWarm && <AssetLoadingScreen mode="renderer" />}
       <DiagnosticConsole open={showDiagnostics} onClose={() => setShowDiagnostics(false)} />
       {!showDiagnostics && <button className="diagnostic-open-button" onClick={() => setShowDiagnostics(true)} title="Ouvrir le journal moteur (F8)">LOGS · F8</button>}

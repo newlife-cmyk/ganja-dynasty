@@ -1,152 +1,260 @@
-# Vérifications et niveaux de preuve
+# Contrat — objets physiques, inventaires et interactions universelles
 
-## Règle de lecture
-- **Syntaxe** : parser TS/TSX; n'est pas un typecheck complet.
-- **Static audit** : assertions de présence/contrat; ne lance pas tout le jeu.
-- **Unit tests** : Vitest ciblé, pas forcément suite complète.
-- **Build** : `tsc -b && vite build`, valide types et bundle.
-- **Runtime navigateur** : interaction réelle WebGPU/WebGL2, transitions, visuel et performances. Ne peut être déduit d'un build.
+**Statut :** cible normative. L'inventaire joueur actuel reste `id + count` et le ledger physique demeure partiel.
+**Principe joueur :** tout objet annoncé comme récupérable, utilisable, transportable, vendable, consommable ou installable existe réellement dans la simulation et possède une représentation adaptée dans le monde.
 
-## Validation rapide
+## 1. Pas de « nombre magique »
 
-```bash
-npm run context
-git status --short
-npm run check:playcanvas-preview
-npm run check:skills
-npm run check:docs
-npm run check:startup-preload
-npm run check:runtime-diagnostics
-npm run check:adaptive-graphics
-npm run check:render-integrity
-npm run check:pedestrian-navigation
-npm run check:residents
-npm run check:autonomous-workforce
-npm run check:settlement-fixes
+Un item affiché dans le HUD ne peut pas être un nombre indépendant du monde. Il représente :
+
+- soit une instance unique (outil, arme, vêtement, pièce, artefact, meuble, machine portative) ;
+- soit une stack/lot homogène (fibres, graines, farine, nourriture, ferraille, feuilles, compost) ;
+- soit un agrégat explicitement non manipulable (population d'insectes, ressources de paysage très denses, statistiques d'un marché lointain). Un agrégat ne doit pas être présenté comme un objet que BUD peut saisir individuellement.
+
+La quantité, l'identité, l'emplacement et le propriétaire viennent d'un seul modèle d'état. Le HUD, le mesh, l'animation et le diagnostic ne créent pas un deuxième stock.
+
+## 2. Définition, instance et stack
+
+### ItemDefinition — donnée de catalogue immuable
+
+```ts
+interface ItemDefinition {
+  definitionId: string;
+  schemaVersion: number;
+  category: 'resource' | 'tool' | 'equipment' | 'food' | 'ingredient' | 'product' | 'quest' | 'component';
+  stackPolicy: 'unique' | 'homogeneous-lot' | 'bulk';
+  maxStack: number;
+  massGramsPerUnit: number;
+  volumeCm3PerUnit: number;
+  tags: string[];
+  allowedActions: string[];
+  visualProfileId: string;
+  collisionProfileId: string;
+  storageProfileId: string;
+  decayProfileId?: string;
+  durabilityMax?: number;
+  equipmentSlot?: string;
+}
 ```
 
-## Laboratoire PlayCanvas (introduit en preview.14; inchangé en preview.15)
+La définition décrit ce qu'est l'objet et ses règles, pas une présence dans le monde.
 
-`tools/verify-playcanvas-migration.mjs` contrôle statiquement : version PlayCanvas pin, route opt-in, maintien du moteur historique par défaut, séparation des imports, choix WebGPU/WebGL2, CameraFrame/AGX, DynamicSkyEffect, IBL/haze, ombres multi-cascades, roughness PBR, 36 cartes PBR, 4 GLB, DPR et warm-up.
+### ItemEntity — l'objet possédé/placé
 
-Ce script ne valide pas les signatures TypeScript, la création du device, les shaders, le rendu des ombres, la qualité visuelle, le FPS ou la mémoire GPU. Ces points exigent build et navigateur réels.
-
-## Contrôle plus large
-
-```bash
-npm run check:all
+```ts
+interface ItemEntity {
+  entityId: string;                // UUID ou ID stable déterministe d'instance
+  definitionId: string;
+  quantity: number;                // entière, >0
+  ownerId: string;
+  parentContainerId: string | null;
+  worldTransformId: string | null;  // référence à une transform d'entité mondiale si au sol
+  state: 'world' | 'contained' | 'carried' | 'equipped' | 'reserved' | 'in_transit' | 'installed' | 'consumed' | 'destroyed';
+  lotId?: string;                  // traçabilité matière si applicable
+  quality?: Record<string, number | string | boolean>;
+  conditionPpm?: number;
+  durability?: number;
+  reservedQuantity: number;
+  createdAtTick: number;
+  updatedAtTick: number;
+  version: number;
+}
 ```
 
-Cette commande comprend de nombreux scripts spécifiques, `npm test` puis `npm run build`. À exécuter seulement avec les dépendances installées. En environnement sans `node_modules`, ne pas annoncer qu'elle a passé.
+Un outil unique a quantité 1 et son propre ID. Deux haches semblables peuvent avoir durabilité, provenance, propriétaire et histoire différentes. Une matière empilable ne crée pas 1 000 entités pour 1 000 graines : elle crée une ou plusieurs stacks homogènes avec un `entityId` de stack et un `lotId`.
 
-## Préchargement / assets
+## 3. Conteneur : la seule vérité d'un inventaire
 
-- Runtime historique : `tools/verify-startup-preload.mjs`, manifeste actuel, images GLB incorporées, zones et UI.
-- PlayCanvas : vérifier F8 avec 40/40 ressources (36 cartes PBR + 4 GLB), aucun chargement tardif, warm-up de 45 événements `frameend` et DPR cible/réel.
-- Le chargement CPU/HTTP n'est pas la même chose que l'upload GPU ni le warm-up des shaders.
-- GLB source cottage : comparer image embarquée, matériaux, UV, normales, unités et pivot. Asset procedural chêne/chanvre/chariot est un placeholder de test.
+Tout emplacement de possession est un conteneur métier : sac de BUD, inventaire d'un PNJ, coffre, rayon, étal, wagon, panier, buffer d'entrée/sortie d'une machine, quai ou dépôt.
 
-## Performance F3
+```ts
+interface ContainerEntity {
+  containerId: string;
+  ownerEntityId: string;
+  kind: 'backpack' | 'npc-pack' | 'chest' | 'shelf' | 'market-stall' | 'cart' | 'basket' | 'machine-input' | 'machine-output' | 'warehouse-bin' | 'loading-bay';
+  capacityMassGrams: number;
+  capacityVolumeCm3: number;
+  slotCapacity: number;
+  acceptedTags?: string[];
+  itemEntityIds: string[];
+}
+```
 
-Toujours reproduire même scène, caméra, route, durée, résolution, navigateur et nombre de PNJ. Capturer au moins 30 s après échauffement. Comparer FPS moyen/médiane/p95, frame intervals, draw calls, triangles, géométries, textures, tier, DPR réel/cible et backend. GPU timer absent signifie pas de GPU time mesuré. Les captures Serre 7 et Basse-Rive ne sont pas directement comparables.
+Règles :
+- Un item contenu référence un seul conteneur ; un conteneur référence uniquement ses enfants.
+- L'emplacement du conteneur détermine l'emplacement des contenus, sauf slot/socket explicitement spatialisé.
+- Chaque conteneur a capacité, propriétaire, règles d'acceptation et accès.
+- Une caisse visible doit représenter le conteneur correspondant. Son inventaire n'est jamais un autre stock.
+- BUD et les PNJ ont poids, volume, emplacements et poches/equipement ; le rangement doit devenir un choix utile, pas un menu fictif.
 
-## Tests mobilité / autonomies existants
+## 4. Localisation physique et représentation
 
-- `tools/verify-road-routing.mjs`
-- `tools/verify-road-geometry.mjs`
-- `tools/verify-pedestrian-pathfinding.mjs`
-- `tools/verify-resident-travel.mjs`
-- `tools/verify-autonomous-workforce.mjs`
-- `tools/verify-village-employment.mjs`
-- `tools/verify-settlement-cart-fixes.mjs`
+| État | Représentation monde |
+|---|---|
+| `world` | Mesh/instance visible au bon transform ; collider/raycast suivant l'objet ; interaction directe. |
+| `contained` dans sac | Icône/HUD du sac ; modèle porté du sac ; aucun mesh libre en doublon. |
+| `contained` dans coffre/rayon | Visuel de contenu/piles ou container plein, lié à l'ID des stacks. |
+| `carried` par PNJ | Socket/main/épaule/panier lié à l'ItemEntity/cargo et à la phase de tâche. |
+| `equipped` | Slot d'équipement du personnage et stats provenant de la même instance. |
+| `in_transit` | Même cargo lié à la charrette/convoi ; statut et ETA pilotés par la simulation. |
+| `installed` | Pièce liée au socket/composant du bâtiment/machine, avec état réparé/usé. |
+| `consumed` / `destroyed` | Pas de mesh actif ; événement, motif et bilan conservés. |
 
-## Statut preview.14 — 11 décembre 2026
+Le nombre de meshes est optimisé par instancing, batching ou piles stylisées. La quantité d'entités métier n'est pas obligatoirement égale au nombre de meshes. La représentation ne perd jamais l'ID métier.
 
- le validateur PlayCanvas (42), le contrat version (5), les skills (17), les liens markdown (73/55 fichiers), le préchargement (43), diagnostics (76), sécurité graphique (11), adaptation (28), animation (13), routage (296), géométrie route (900), trajets résidents (754), emploi (110), workforce (78), correctifs colonie (12), audit F3 (21), audit runtime (14) et transpilation TS/TSX (2160 assertions / 155 fichiers) passent. Le GLB cottage passe également son audit d’images et matériaux. `npm test` n’a pas pu démarrer (`vitest: not found`); `npm run build` ne passe pas car les dépendances ne sont pas installées (`zustand` et autres modules absents). Aucun build Vite, test Vitest, déploiement Netlify ou runtime navigateur PlayCanvas ne doit être considéré validé.
+## 5. Déplacement, split, merge et consommation
+
+Chaque opération utilise un `commandId`, un acteur, source, destination, quantité, version attendue et motif.
+
+- `Move` : transfère le même item/stack ; ne copie jamais.
+- `Split` : crée un nouvel ID pour une portion ; origine/lot/qualité sont conservés et les quantités s'additionnent exactement.
+- `Merge` : seulement si définition, lot/provenance, qualité, état, propriétaire et contraintes de stack sont compatibles.
+- `Reserve` : bloque une quantité pour une tâche, sans la retirer du conteneur. Une réservation liée à un ordre de travail actif ne peut être déplacée, déposée, consommée ou libérée par les commandes génériques ; seul le workflow du job peut la dépenser ou l'annuler.
+- `Consume` : supprime la quantité après validation de la tâche ; journalise le consommateur.
+- `Transform` : crée des sorties reliées aux lots parents, aux quantités consommées, aux pertes et aux coproduits.
+- `Equip` / `Install` : change le parent vers un slot/socket, sans duplication.
+- `Drop` : déplace du conteneur vers un transform monde ; raycast/collider et interaction sont activés.
+
+Une transaction multi-objets est préparée, vérifiée, puis commise en une seule mutation. Si une seule précondition échoue, tout est annulé. Une même commande rejouée retourne son reçu antérieur sans répéter la mutation.
+
+### Contrat de production déjà exécutable dans le noyau isolé
+
+`start-work-order` crée un `PhysicalWorkOrder` dans le snapshot et réserve atomiquement chaque stack d'intrant, chaque outil individuel non-stackable et la masse/volume/slots de sortie attendus. La durée cible est exprimée en ticks de simulation (`durationTicks × batchCount`). Les transferts de conteneurs tiennent compte de la capacité déjà réservée ; ils ne peuvent pas remplir un buffer et bloquer une machine déjà engagée. `cancel-work-order` libère les verrous sans consommer les matières. `complete-recipe` n'est autorisée qu'à l'échéance, consomme les réservations de son propre job, use l'outil et crée les sorties/lot/provenance atomiquement.
+
+Ce workflow est vérifié en TypeScript pur/headless. Il n'est pas encore branché à l'UI, aux agents PNJ ou à `saveGame`; ne pas afficher une barre de progression métier avant que l'ordonnanceur runtime soit raccordé.
+
+## 6. Interaction universelle
+
+Un objet interactif expose un profil déclaratif :
+
+```ts
+interface InteractionProfile {
+  interactionId: string;
+  verb: string;
+  targetTags: string[];
+  maxRangeMeters: number;
+  requiresLineOfSight: boolean;
+  requiredToolTags?: string[];
+  durationTicks: number;
+  staminaCost?: number;
+  preconditionIds: string[];
+  resultCommandId: string;
+  animationId: string;
+  audioCueId: string;
+  promptKey: string;
+}
+```
+
+Le système de focus détecte l'entité exacte (raycast ou proximité). L'UI affiche les actions permises. Au clic/touche, elle envoie une commande. Le domaine revalide portée, vue, outil, accès, état et quantité avant de muter.
+
+Exemples : inspecter, ramasser, ouvrir, déplacer, équiper, utiliser sur une cible, réparer, récolter, arroser, tailler, alimenter une machine, démarrer/arrêter, charger, décharger, acheter, vendre, signer, examiner un lot, parler, aider, fouiller, démonter.
+
+Il ne doit pas exister un `onClick` qui attribue directement un item ou de la monnaie. Un composant React peut émettre l'intention, mais le Command Gateway applique la règle.
+
+## 7. Outils et usages réels
+
+Un outil est un item unique ou un stack durable :
+- possède une durabilité, un poids, une famille d'usage et des compatibilités ;
+- est équipé ou détenu par l'acteur réalisant la tâche ;
+- perd de la durabilité lors d'une action validée ;
+- peut être usé, cassé, réparé, prêté ou rangé ;
+- bloque une tâche si absent/insuffisant, avec diagnostic.
+
+Les PNJ utilisent les outils de leur conteneur ou un outil assigné au poste ; le système ne suppose pas qu'un outil invisible apparaît dans leurs mains.
+
+## 8. Ressources naturelles et cultures
+
+Une parcelle, une plante, un arbre, un gisement et une ruine sont des entités de monde avec identité, emplacement, état et possibilités d'interaction. Les plantes ont stades de croissance, besoin en eau/lumière/sol, état phytosanitaire, maturité et récolte. La récolte est un événement qui crée un lot physique à l'emplacement de coupe ou dans le panier du récolteur, puis le transport démarre réellement.
+
+Les plantes très nombreuses peuvent être instanciées visuellement ; leur état individuel/parcel-level reste stocké dans la simulation. Ne pas représenter un champ récolté comme encore mûr après le changement de LOD.
+
+## 9. Bâtiments et machines
+
+Un bâtiment est une entité persistante avec empreinte, accès, propriétaire, état, maintenance et sockets. Il expose des sous-entités : stockages, postes, buffers machine, zones de travail, portes, colliders, points d'entrée et sorties de chargement.
+
+Une machine a état d'usure, énergie/carburant si nécessaire, recette autorisée, outil/maintenance, cadence, entrée, sortie et déchets. Elle ne produit pas simplement parce que son mesh joue une animation.
+
+## 10. Cibles UI et feedback
+
+- L'inventaire UI est une vue paginée du conteneur réel.
+- Un tooltip indique qualité, condition, masse, volume, lot et propriétaire si pertinent.
+- Un panneau de stockage montre contenu et accès du coffre réel.
+- La machine montre ses slots physiques, sa tâche, ses blocages et le temps restant.
+- Le HUD de cargo montre les vrais objets et leur destination.
+- Toute action jouée a retour visuel, audio, haptique optionnel, journal et résultat lisible.
+
+## 11. Sauvegarde et migration
+
+Les items, conteneurs, relations parent-enfant, tâches et événements sont persistés par IDs stables. Un chargement vérifie unicité, absence de référence orpheline, parent unique, quantités, réservations, capacités et état autorisé.
+
+La migration de l'inventaire v14 `id + count` ne doit pas inventer l'emplacement exact ou la provenance. Elle peut créer un conteneur de sac et des stacks de migration avec `provenanceStatus='legacy-unknown'`, tout en gardant une sauvegarde précédente. Les stocks agrégés existants reçoivent leurs IDs uniquement à la frontière de conversion, jamais en parallèle avec l'ancienne source de vérité.
+
+## 12. Tests non négociables
+
+- aucun item dupliqué entre sac, sol, dépôt, machine et cargo ;
+- une et une seule relation de parent/emplacement pour tout item actif ;
+- split/merge conserve quantité, masse, qualité et provenance ;
+- capacité masse/volume/slots respectée ;
+- item au sol cliquable seulement à portée/avec accès ;
+- item en sac n'est pas cliquable au sol ;
+- objet porté suit le bon socket et disparaît de sa source ;
+- consommation/production et coproduits conservent le bilan ;
+- retry de commande ne double ni item ni paiement ;
+- save/reload préserve les positions, conteneurs et tâches en transit ;
+- LOD proche/lointain conserve les résultats et le cargo ;
+- désactivation du renderer n'affecte pas la simulation.
 
 
-## Statut preview.15 — 11 décembre 2026
+## Intégrité du catalogue
 
-Validations exécutées sur la branche `feature/playcanvas-engine-migration-preview14` après intégration du ledger des coproduits : filière industrielle physique (39), économie atelier (47), export physique existant (56), workforce autonome (78), marché villageois (13), mouvement des charrettes (22), trajets résidents (754), A* piéton (29), migration PlayCanvas (42/42), 17 skills, 73 liens Markdown sans lien cassé et TypeScript strict ciblé sur `src/simulation`. `git diff --check` est propre. Audit économique de 120 jours : 13 320 repas, zéro pénurie; `check:repair` : 15 861 assertions; routes/géométrie : 296/900; résilience et incidents atelier validés.
-
-Les dépendances ne sont pas présentes dans cet environnement et aucun `package-lock.json` n'est livré dans la base. `npm test` a été tenté mais s'arrête sur `vitest: not found`; `npm run build` a été tenté mais échoue à la résolution de `zustand`, React, Three et Vite. Le build Netlify et le runtime navigateur n'ont pas été exécutés pour preview.15. Ces points restent des portes de sortie obligatoires; les validations statiques/intégration ci-dessus ne les remplacent pas.
+Chaque ItemDefinition active doit déclarer unités, politique de stack, propriétés, source(s), usage(s), profil visuel, règle de stockage et affordances si manipulable. Une définition de catalogue ne constitue pas un objet spawn ou un stock. Voir [`content-catalog-and-recipe-contracts.md`](docs/architecture/content-catalog-and-recipe-contracts.md) pour les schémas Recipe/Building/Job/Interaction/Quest et les validations de cohérence.
 
 
-## Pack de conception et d'agents IA — 11 décembre 2026
+## État d'implémentation observé — preview.15
 
-Après preview.15, ajout documentaire sans changement de code runtime ni de version applicative : prompt maître, 13 prompts spécialisés, 10 documents game-design, workflow multi-agents, protocole mémoire, registre/auteur de plugins IA et 7 nouveaux skills (24 skills canoniques au total). `npm run check:skills` : 24 SKILL.md valides. `npm run check:docs` : 112 liens locaux valides sur 100 fichiers Markdown, aucun lien cassé. `git diff --check` propre. Aucun test runtime, build Vite ou déploiement n'est revendiqué pour cette tranche documentaire.
+La première verticale Basse-Rive/Serre 7 est intégrée dans le store, le HUD, les projections 3D et le save v14 via `physicalWorld.schemaVersion=1`. Les IDs migrés (`ferraille`, `capsule_graines`, `kit_reparation`) ne doivent plus être recréés dans `inventory: id + count`. Le parcours et ses limites sont détaillés dans [`basse-rive-physical-repair-slice.md`](docs/architecture/basse-rive-physical-repair-slice.md). L'architecture universelle de cette page reste la cible pour les autres items ; ne pas confondre cette tranche avec la migration de tous les items, PNJ, stocks et contrats.
 
-## Revue moteurs navigateur et refonte du gameplay — 11 décembre 2026
 
-Tranche documentaire de recherche et de conception, sans changement runtime :
+## Extension physique de la première quête — 11 décembre 2026
 
-- `docs/game-design/REFERENCE_ANALYSIS.md` : comparaison de Bellwright, ASKA, Medieval Dynasty, Farmer's Dynasty et projets open source web (Claudeage, Aetheria, WebCraft), avec principes et anti-patterns.
-- `docs/research/browser-open-world-engine-review-2026-12.md` : PlayCanvas, Babylon.js, Three.js, support WebGPU/WebGL2, Rapier, Recast/Detour et protocole de benchmark comparable.
-- `docs/game-design/MECHANICS_REDESIGN.md` : refonte des boucles d'action, d'aventure, de village, survie, culture, atelier, PNJ, logistique, commerce, quêtes, exploration, progression, interface et test de fun.
-- `skills/gameplay-fun-and-loop-design/SKILL.md` ajouté; registre canonique porté à 25 skills.
-- `NEXT_TASK.md` place désormais la verticale « La première récolte, le premier marché » comme priorité joueur, sans annuler les travaux techniques ledger/commerce restant.
+### Intégration runtime
 
-Les validateurs `check:skills`, `check:docs`, `git diff --check` et `npm run context` doivent être exécutés pour cette tranche. Aucun test navigateur, benchmark moteur, build Vite ou changement gameplay runtime n'est revendiqué par cette documentation.
+- Capsule de Serre 7 et palette de ferraille Basse-Rive sont des entités physiques localisées. Le ramassage garde le même ID dans `bud-backpack`; les stacks legacy v14 migrent avec provenance explicite.
+- L'inventaire HUD est une projection en lecture seule du sac physique + legacy non migré, sans miroir pour les trois définitions migrees.
+- L'établi de réparation possède buffer d'entrée, sortie, outils et work order ; les intrants, clé et capacité de sortie sont réservés. La recette attend deux heures logiques, use la clé et crée le kit sur le plateau.
+- Le kit est ramassé séparément puis déplacé dans le socket du relais. L'état visuel du relais et la progression de quête suivent l'installation effective.
+- `SaveData.physicalWorld` est un champ additif `schemaVersion=1` ; `SAVE_VERSION=14` reste inchangée. Les anciennes sauvegardes partielles réduisent le node monde au reliquat afin de ne pas dupliquer les unités déjà dans l'inventaire.
 
-## Refonte backend métier et objets physiques — 11 décembre 2026
+### Contrôles
 
-Tranche de recherche, architecture, prompts et skills ; aucun code runtime ni `SAVE_VERSION` modifié.
+- `check:physical-world-core` : 50 assertions ; `check:physical-world-commands` : 142 ; `check:basse-rive-physical-loop` : 62 assertions headless, incluant la sauvegarde d'un work order actif, BUD éloigné et la complétion automatique de l'établi.
+- `check:simulation-types` passe ; `store.ts` et `saveGame.ts` compilent strictement avec une déclaration temporaire de types Zustand.
+- Tests Vitest ajoutés/actualisés dans `saveGame.test.ts`, `progression.test.ts` et `worldTransactions.test.ts`, mais non exécutés : l'installation des dépendances a expiré sans créer de `node_modules` ni de lockfile.
+- Aucun build Vite/Netlify ni test navigateur de cette verticale n'est revendiqué. `SAVE_VERSION=14` et `GAME_VERSION=0.12.3-preview.15` inchangés.
 
-### Livrables
+### Limites de migration
 
-- Recherche comparative des patterns : Unreal Mass Entity/Mass Gameplay, Colyseus/Nakama, PlayFab Economy, Recast/Detour, Rapier, IndexedDB et déterminisme Factorio dans `docs/research/game-backend-systems-review-2026-12.md`.
-- ADR 0006 : noyau gameplay local autoritaire en solo, `CommandGateway`, transactions, reçu idempotent et migration verticale ; pas de serveur distant ajouté.
-- Contrats : `docs/architecture/authoritative-gameplay-backend.md`, `physical-items-and-interactions.md`, `world-automation-and-job-runtime.md`.
-- Matrice universelle `docs/architecture/world-item-automation-matrix.md` : **23 domaines** de flux et d'automatisation, des objets au sol jusqu'à la simulation régionale.
-- Trois skills de base pour les workflows multi-domaines : `authoritative-gameplay-backend`, `physical-world-items-and-interactions`, `world-item-automation-and-simulation`. Les 28 skills et les 13 prompts agents référencent le contrat d'objets réels et la matrice.
-- `AGENTS.md`, `MEMORY.md`, `NEXT_TASK.md`, `PROJECT_AUDIT.md`, `ARCHITECTURE.md`, `PRESERVED_SYSTEMS.md`, `AI_PRODUCTION_PACK.md` et les documents game-design synchronisés.
+Les autres IDs restent dans l'inventaire historique ; les PNJ ne prennent pas encore des items via ce noyau. Le contrôleur d'établi termine automatiquement le work order à l'échéance, même si BUD quitte le quartier ; ce contrôleur n'est pas encore un worker PNJ qui collecte, transporte et livre. Les helpers génériques `addItem/removeItem` refusent les trois IDs migrés pour empêcher leur recréation en compteur legacy. La pousse visuelle de Serre 7 dépend encore de l'ancien flag de progression. La prochaine étape est le catalogue et le gateway génériques, puis un worker autonome sur une filière industrielle complète.
 
-### État code constaté (pas une fonction livrée)
 
-- Inventaire BUD : `InventoryStack { id, count }`.
-- Ledger : quantités agrégées par dépôt pour un sous-ensemble des matières.
-- Lots : module `materialLots.ts` pur et isolé.
-- Interactions : plusieurs callbacks/actions spécifiques dans `src/world/*` et `src/core/store.ts`.
-- Sauvegarde : localStorage `SAVE_VERSION=14`.
-- Aucun backend réseau distant. Le backend autoritaire local est une cible architecturale.
+## Première verticale items physiques reliée au runtime — preview.15
 
-### Validations exécutées
+- `npm run check:physical-world-core` : 50 assertions.
+- `npm run check:physical-world-commands` : 142 assertions.
+- `npm run check:basse-rive-physical-loop` : 62 assertions de bout en bout, dont la fin automatique du work order à l'échéance lorsque BUD est hors secteur, save/reload pendant l'ordre et diagnostic si le contrôleur machine est absent.
+- `npm run check:simulation-types` : TypeScript strict sur les modules simulation.
+- `tsc` strict ciblé sur `src/core/store.ts`, `src/systems/save/saveGame.ts` et `src/core/types.ts` via `/tmp/ganja-zustand-stub.d.ts` : passé.
+- `src/tests/saveGame.test.ts`, `progression.test.ts`, `worldTransactions.test.ts` étendus ; Vitest non exécuté, dépendances absentes.
+- `npm install --no-audit --no-fund` tenté avec timeout 120s : installation incomplète, aucun lockfile/node_modules utile généré.
+- Pas de `npm run build`, build Netlify ou validation navigateur réalisée dans cette session.
+- État runtime réel et limites : `docs/architecture/basse-rive-physical-repair-slice.md`.
 
-- `npm run check:skills` : **28 skills validés** (frontmatter, noms, chemins et liens locaux).
-- `npm run check:docs` : **206 liens locaux / 115 fichiers Markdown, zéro lien cassé**.
-- `npm run check:simulation-types` : TypeScript strict ciblé sur `src/simulation/*.ts` et `houseGeometry.ts` passé.
-- `npm run check:repair` : 15 861 assertions statiques passées.
-- `npm run check:roads` : routage 296 et géométrie 900 assertions passées.
-- `npm run check:residents` : 754 assertions, 40 liens domicile/travail routables.
-- `npm run check:village-employment` : 110 assertions passées.
-- `npm run check:autonomous-workforce` : 78 assertions passées.
-- `npm run check:workshops` : 47 assertions passées.
-- `npm run check:food-production` : 15 jours, 1 665 repas, zéro pénurie.
-- `npm run check:shipments` : 22 assertions passées.
-- `npm run check:trade` : 13 assertions passées.
-- `npm run check:workshop-ledger-selection` : 52 assertions passées.
-- `npm run check:textile-chain` : 39 assertions passées.
-- `npm run check:regional-exports` : 56 assertions passées.
-- `npm run check:version` : 5/5 et `npm run check:playcanvas-preview` : 42/42.
-- `git diff --check` : propre après normalisation des fins de fichier.
 
-### Validations incomplètes / non exécutées
+## Extension automatique des work orders physiques — 11 décembre 2026
 
-- `npm run audit:economy:annual` a atteint J180/365 puis a dépassé la limite d'exécution de la session ; audit annuel **incomplet**, pas un pass.
-- `node_modules/.bin/vitest`, `vite` et `tsc` locaux sont absents. Vitest complet et build Vite n'ont pas été exécutés pour cette tranche.
-- Aucun navigateur, test visuel, benchmark du renderer ou build Netlify exécuté.
-- À cette date, le modèle `ItemEntity`/`ContainerEntity` et le `CommandGateway` étaient uniquement documentaires ; la tranche de backend ajoutée ci-dessous introduit ensuite un prototype isolé de transfert, pas encore connecté au runtime ni au save.
-
-## Refonte backend et premier noyau items — vérification finale de la tranche
-
-- `npm run check:physical-world-core` : **50 assertions passées** (transferts complets/partiels, identité, provenance, portée, ligne de vue, droits source/destination, capacités masse/volume/slots, filtres tags, version attendue, retry, réutilisation de commandId avec payload différent, invariants parent/enfant).
-- `npm run check:physical-world-commands` : **142 assertions passées** (dépôt, consommation, installation, réservations concurrentes, démarrage/annulation/complétion d'un work order, outils non-stackables, durée proportionnelle au batch, buffers de sortie réservés, interdiction de détourner un item verrouillé, bilan matière, provenance, idempotence et versions). Ce check est inclus dans `check:all`.
-- Le vérificateur compile le module TypeScript vers un dossier temporaire avec `tsc`, puis exécute les scénarios headless ; il ne dépend pas du support expérimental de stripping TypeScript de Node.
-- `npm run check:simulation-types` : TypeScript strict ciblé sur `src/simulation/*.ts` et `houseGeometry.ts` passé.
-- `npm run check:skills` : **28 skills valides**.
-- `npm run check:docs` : **218 liens locaux sur 116 fichiers Markdown, zéro lien cassé**.
-- `git diff --check` : propre.
-- Tests de régression relancés : réparation 15 861 ; routage 296 ; géométrie route 900 ; trajets résidents 754 (40/40 routables) ; emploi 110 ; workforce 78 ; ateliers 47 ; production alimentaire 15 jours / 1 665 repas / zéro pénurie ; expéditions 22 ; marché 13 ; sélection du ledger atelier 52 ; filière textile 39 ; exports régionaux 56 ; contrat version 5/5 ; PlayCanvas 42/42.
-- `audit:economy:annual` : la tentative antérieure a atteint J180/365 avant dépassement de délai ; **audit annuel incomplet**.
-- Vitest et build Vite complets non exécutés faute des dépendances locales (`node_modules` absent). Aucun test navigateur, Netlify, rendu visuel ou benchmark moteur exécuté.
-- Aucun branchement runtime dans `store.ts`, HUD, renderer, PNJ ou sauvegarde ; `SAVE_VERSION=14` et `GAME_VERSION=0.12.3-preview.15` inchangés.
+- `physicalWorldAutomation.ts` avance le tick logique et termine les work orders arrivés à échéance en appelant la même commande autoritaire `complete-recipe` via un contrôleur `automation:<workstationId>` autorisé et persisté.
+- Basse-Rive : l'établi termine le kit sans présence de BUD ; le kit apparaît dans son buffer. Un contrôleur absent laisse le travail actif et signale `AUTOMATION_ACTOR_MISSING`.
+- La projection de la clé et l'animation d'activité lisent l'item/réservation/work order ; elles ne déclenchent aucune transaction.
+- `check:basse-rive-physical-loop` : 62 assertions, dont save/reload d'un work order actif, BUD éloigné, échéance automatique, sortie physique et chemin d'échec.
+- Rapport : [`BUILD_REPORT-PHYSICAL-AUTOMATION.md`](BUILD_REPORT-PHYSICAL-AUTOMATION.md).
+- Vitest non exécuté (`vitest` absent) ; build Vite non validé faute de dépendances React/Zustand/Three/Vite ; pas de navigateur/Netlify.

@@ -3,7 +3,7 @@ name: authoritative-gameplay-backend
 description: "À utiliser pour l'architecture métier, les commandes, les transactions, la simulation déterministe, les événements, les sauvegardes et les frontières UI/renderer de Ganja Dynasty."
 metadata:
   project: ganja-dynasty
-  skill_version: "1.0"
+  skill_version: "1.1"
 ---
 
 # Authoritative Gameplay Backend
@@ -34,7 +34,7 @@ Zustand peut transporter les projections et sélections UI ; il ne doit pas deve
 
 ## Première brique de code disponible
 
-`src/simulation/physicalWorldCore.ts` fournit un transfert pur vers conteneur, reçu et événement ; `npm run check:physical-world-core` est sa porte de validation. Il reste isolé : ne pas le présenter comme un gateway universel et ne pas le brancher à plusieurs autorités de stock.
+`src/simulation/physicalWorldCore.ts` et `physicalWorldCommands.ts` fournissent commandes et invariants purs. La verticale capsule/ferraille → sac → établi → kit → relais est reliée au store et au save v14 via `physicalWorld.schemaVersion=1`; utiliser `docs/architecture/basse-rive-physical-repair-slice.md` comme état observé. Ce n'est pas encore un gateway universel : les autres ressources, PNJ, ateliers historiques et transactions de marché restent progressivement migrés.
 
 ## Commandes
 
@@ -96,3 +96,8 @@ L'état sauvegardé contient les IDs, propriétaires, conteneurs, tâches, rése
 ## Matrice universelle des items et automatisations
 
 Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. Toute représentation ou action liée au monde se raccorde à un item/container/job ID réel ; les effets métier passent par commande validée, transaction et événement, jamais par animation seule.
+
+
+## Commits automatiques de work orders
+
+Une machine peut valider un ordre arrivé à échéance via un acteur d'automation identifié et autorisé (`automation:<workstationId>`). Le commit appelle la même commande `complete-recipe` que l'action manuelle : aucune voie parallèle de consommation/création. L'acteur système doit être déclaré dans l'état sauvegardable et autorisé explicitement dans le contexte spatial ; il ne doit jamais être créé depuis le renderer. Les ordres dont la machine manque restent non terminés avec diagnostic.

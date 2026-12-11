@@ -1,7 +1,7 @@
 # GANJA DYNASTY
 
 **Version source :** `0.12.3-preview.15`
-**État :** migration graphique PlayCanvas expérimentale; première extension du ledger industriel physique livrée, build navigateur/production non certifié.
+**État :** PlayCanvas reste expérimental; première verticale d’objets physiques capsule/ferraille → sac → établi → kit → relais intégrée au runtime et au save v14; build navigateur non certifié.
 
 Ganja Dynasty est un RPG médiéval de construction de village et de filières agricoles/industrielles autour du chanvre. La simulation, les métiers, l'économie, les commandes d'atelier, les routes et les sauvegardes doivent rester indépendants du framerate et du moteur de rendu.
 
@@ -76,4 +76,4 @@ Le prompt maître, les prompts d'agents, les documents de vision gameplay et les
 
 La cible est décrite dans [ADR 0006](docs/adr/0006-authoritative-physical-world-backend.md) et les contrats [backend autoritaire](docs/architecture/authoritative-gameplay-backend.md), [items physiques](docs/architecture/physical-items-and-interactions.md) et [automation des jobs](docs/architecture/world-automation-and-job-runtime.md). Chaque item manipulable doit avoir une identité et une localisation unique ; visuels 3D, HUD et animations projettent cet état sans créer de stock parallèle.
 
-Le dépôt ne possède pas encore ce backend universel : l'inventaire actuel reste `id + count`, le ledger est partiel, certains clics appellent des actions spécifiques de store et les lots ne sont pas universellement raccordés. Deux briques isolées `src/simulation/physicalWorldCore.ts` et `src/simulation/physicalWorldCommands.ts` prouvent les transferts, dépôts au sol, consommations, installations, réservations et work orders avec capacité de sortie garantie (50 + 142 assertions), mais ne sont pas encore branchées au jeu live. La première migration demandée est la verticale `ferraille → kit de réparation → relais`. Charger les deux skills `authoritative-gameplay-backend` et `physical-world-items-and-interactions` avant tout changement de ces systèmes.
+Le dépôt ne possède pas encore ce backend universel. Une première verticale live est toutefois raccordée : capsule de Serre 7 et ferraille de Basse-Rive passent en objets physiques, traversent le sac, les buffers d’établi, un work order temporisé et l’installation du kit dans un socket de relais. Le HUD et les meshes projettent `GameState.physicalWorld`; la sauvegarde v14 inclut le sous-schéma physique v1. Les autres matériaux, PNJ, ateliers, marchés, contrats et cargos restent partiellement legacy. Lire `docs/architecture/basse-rive-physical-repair-slice.md` avant toute extension et charger les skills `authoritative-gameplay-backend`, `physical-world-items-and-interactions`, `persistence-and-transactions` et `world-item-automation-and-simulation`.

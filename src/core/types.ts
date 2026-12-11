@@ -1,5 +1,6 @@
 import type { EconomyState } from '../simulation/economy';
 import type { NpcBond, NpcId } from '../simulation/social';
+import type { PhysicalWorldState } from '../simulation/physicalWorldCore';
 
 export type Faction = 'botanistes' | 'reseau' | 'collectif' | 'sanitaire';
 export type QuestStatus = 'not_started' | 'active' | 'complete' | 'turned_in';
@@ -33,4 +34,6 @@ export interface SaveData {
   economy?: EconomyState;
   npcBonds?: Record<NpcId, NpcBond>;
   conquest?: ConquestData;
+  /** Additive physical-item simulation snapshot; save version 14 remains compatible. */
+  physicalWorld?: PhysicalWorldState;
 }

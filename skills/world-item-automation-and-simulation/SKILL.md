@@ -85,3 +85,8 @@ Simulation LOD et rendu LOD sont séparés. Les stocks rangés sont ancrés à l
 4. Brancher commandes UI/PNJ et projections visuelles.
 5. Tester succès, erreur, concurrence, retry, save/reload et LOD.
 6. Mettre à jour mémoire, tâche suivante, audit, rapport et commit Git.
+
+
+## Automation actuelle vérifiée — première tranche
+
+`advancePhysicalWorldWithAutomation` exécute les work orders de stations disposant d'un acteur `automation:<workstationId>`, en ordre stable par échéance puis ID. Il avance un tick logique, n'achève que les jobs `running` arrivés à échéance et conserve un job en attente avec diagnostic si la station/autorité est absente. Basse-Rive utilise ce mécanisme pour achever le kit du relais hors présence de BUD. Ce contrôleur de station n'est pas encore l'autonomie des PNJ : la collecte, le portage, l'affectation et la livraison par un villageois restent à migrer.

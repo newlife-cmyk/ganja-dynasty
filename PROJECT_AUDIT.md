@@ -2,7 +2,7 @@
 
 ## Portée et base
 
-Audit source réalisé sur `0.12.3-preview.15`, parent `a75fc09`, branche `feature/playcanvas-engine-migration-preview14`, le 11 décembre 2026. Cette tranche ajoute un noyau de transfert d’items pur TypeScript et des contrôles headless, mais ne branche pas encore cette brique au monde live. Aucun remplacement du renderer, backend serveur distant ou migration universelle des items n'a été exécuté.
+Audit source mis à jour sur `0.12.3-preview.15`, branche `feature/playcanvas-engine-migration-preview14`, après intégration de la première verticale physique. Le noyau `physicalWorld` est désormais branché au store, aux projections capsule/ferraille/établi/relais et au sous-schéma de sauvegarde v14. Cette intégration n'est pas une migration universelle : inventaire legacy, PNJ, autres ateliers, marchés et filières restent à raccorder. Aucun remplacement du renderer ni backend serveur distant n'a été exécuté.
 
 ## Stack actuelle
 
@@ -20,23 +20,23 @@ Audit source réalisé sur `0.12.3-preview.15`, parent `a75fc09`, branche `featu
 | RPG/HUD/dialogues/quêtes | Actif partiel | quête générique à branches et objectifs d'interaction typés à construire. |
 | Monde 3D historique | Actif | profondeur et cohérence visuelle/physique à développer ; renderer principal Three/R3F. |
 | PlayCanvas | Prototype/laboratoire | monde gameplay, physics, colliders, PNJ, UI et mêmes tests que runtime historique non portés. |
-| Inventaire BUD | Actif historique | `InventoryStack { id, count }`, pas d'ID d'instance, capacité masse/volume ou lien universel avec la position monde. Le nouveau noyau n'est pas encore branché dessus. |
+| Inventaire BUD | Actif hybride / migration partielle | Les IDs ferraille/capsule/kit sont dans `physicalWorld` et `bud-backpack`; le HUD les projette. Les autres items restent `InventoryStack { id, count }`. |
 | Ledger matière | Actif partiel | quantités par dépôt et réservations pour certains matériaux ; ne gère pas tout item/outil/objet du monde. |
 | Lots/provenance | Prototype pur | `materialLots.ts` valide les lots/transfos mais n'est pas l'autorité de toutes recettes, sauvegardes et chaînes logistiques. |
-| Interactions | Actif, spécifiques | ramassage/craft/réparation et interactions d'objets sont partiellement codés comme actions dédiées, pas via un CommandGateway/registre d'affordances générique. |
+| Interactions | Actif partiel | Capsule/ferraille/établi/relais passent par des commandes physiques typées et validations spatiales dédiées. Les autres interactions restent spécifiques au store ; pas encore de gateway/registre d'affordances universel. |
 | Store global | Actif | Zustand rassemble projections, états et actions métier spécifiques ; séparation domaine/commande à renforcer. |
 | Workforce/routines | Actif partiel | recrutement, postes, horaires, tâches et trajets sont présents ; capacité cargo, outils portés et transfert d'IDs ne sont pas universels sur tous les jobs. |
 | Bâtiments/ateliers | Actif partiel | bâtiments, recettes, commandes et quelques buffers existent ; définition de fonction/ports/sockets et cycle complet de tout objet non généralisés. |
 | Économie/marchés | Actif partiel | agrégats historiques et ledger physique coexistent ; une filière doit migrer avec tous ses lecteurs pour garder une seule autorité. |
 | Transport | Actif partiel | certaines exportations et mouvements de chariots sont transactionnels ; cargos ne couvrent pas encore tous les items et contrats. |
-| Persistance | Actif local v14 | ItemEntity/ContainerEntity universels et tâches/cargos détaillés ne sont pas encore persistés ; le prototype de transfert reste hors du save. |
+| Persistance | Actif local v14 + snapshot physique v1 | `SaveData.physicalWorld` est sérialisé/migré et validé pour la verticale ; les autres tâches/cargos ne sont pas encore tous représentés par ce schéma. |
 | Serveur authoritative | Absent | aucune room/instance de simulation distante ; ne pas confondre noyau autoritaire local et serveur réseau. |
 
 ## Défauts architecturaux à résoudre
 
 1. **Identité objet insuffisante :** l'inventaire `id + count` ne distingue pas deux outils, qualités, usures, lots ou propriétaires différents.
 2. **Localisation non universelle :** une quantité dans un ledger n'est pas nécessairement reliée à l'objet/stack que BUD ou un PNJ peut ramasser et transporter.
-3. **Mutations spécifiques :** `GreenDistrict.tsx` et `store.ts` ont des appels dédiés à quelques scénarios ; toute nouvelle interaction risque de reproduire ce couplage.
+3. **Mutations spécifiques :** la nouvelle verticale passe par des commandes physiques, mais ses interactions restent orchestrées par des actions store dédiées ; le gateway/catalogue d'affordances générique manque.
 4. **Sources d'autorité mixtes :** économie agrégée, ledger et prototype de lots coexistent ; migration doit être faite domaine par domaine, jamais en double écriture.
 5. **Automation incomplète :** le worker choisit et exécute certains jobs, mais la prise réelle d'intrants, les outils, les conteneurs, la capacité de charge, les buffers et la livraison ne sont pas une règle générique unique.
 6. **Persistance locale historique :** localStorage v14 ne suffit pas à lui seul au modèle monde détaillé visé ; IndexedDB est une cible, non une technologie active aujourd'hui.
@@ -76,3 +76,15 @@ Three/R3F reste le renderer principal; PlayCanvas est le candidat de migration. 
 ### Première tranche exécutable ajoutée
 
 `src/simulation/physicalWorldCore.ts` et `src/simulation/physicalWorldCommands.ts` forment les premiers modules purs testés. Le noyau couvre les transferts et la protection de capacité de sortie (50 assertions) ; les commandes couvrent dépôt/consommation/installation, réservations, démarrage/annulation/complétion des work orders, outillage/durabilité, bilan matière et provenance (142 assertions). Ils ne remplacent pas l’inventaire BUD, le ledger ou le store et ne sont pas encore visibles dans le runtime du jeu.
+
+
+## Première verticale physique runtime — état courant
+
+Consulter `docs/architecture/basse-rive-physical-repair-slice.md` pour le parcours exact. Résumé :
+
+- Capsule de Serre 7 et ferraille de Basse-Rive sont des ItemEntity localisées ; ramassage vers `bud-backpack` conserve l'ID.
+- Le HUD additionne le sac physique et l'inventaire historique sans écrire un second stock pour les IDs migrés.
+- L'établi possède buffers d'entrée/sortie/outils ; le work order réserve les matières, la clé et la capacité de sortie ; deux ticks logiques sont requis ; le kit existe dans le buffer jusqu'à ramassage.
+- L'installation déplace le même kit dans le socket du relais ; la quête/récompense est appliquée après succès.
+- Save v14 est étendu de manière additive via `physicalWorld.schemaVersion=1`; migration legacy partial stack évite de re-spawn le même reliquat dans le monde.
+- Limites : le contrôleur automatique de station n'est pas un PNJ qui collecte ou transporte les intrants ; pas encore de job worker autonome relié à ce noyau ; la pousse Serre 7 reste une projection de flag ; aucune validation navigateur.

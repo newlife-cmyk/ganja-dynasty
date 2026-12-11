@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { useGameStore } from '../core/store';
 import { initialEconomy } from '../simulation/economy';
 import { BACKUP_KEY, SAVE_KEY, TEMP_KEY, migrateSave, writeSaveRecoverably, type StoragePort } from '../systems/save/saveGame';
+import { BUD_BACKPACK_ID, GREENHOUSE_CAPSULE_WORLD_ITEM_ID, SCRAP_WORLD_ITEM_ID } from '../simulation/physicalWorldFactory';
+import { validatePhysicalWorldInvariants } from '../simulation/physicalWorldCore';
 import type { SaveData } from '../core/types';
 
 class MemoryStorage implements StoragePort {
@@ -147,4 +149,79 @@ describe('sauvegarde v12 récupérable', () => {
     });
   });
 
+
+
+  it('migrates version-14 inventory items into one authoritative physical backpack', () => {
+    const migrated = migrateSave({
+      version: 14,
+      zone: 'zone_verte',
+      player: { x: 1.5, y: 0.65, z: 2, stress: 10, attributes: {} },
+      inventory: [
+        { id: 'ferraille', count: 2 },
+        { id: 'capsule_graines', count: 1 },
+        { id: 'kit_reparation', count: 1 },
+        { id: 'fibre', count: 3 },
+      ],
+      flags: { district_scrap_collected: true, capsule_collected: true },
+      quests: { district_relay: 'active' },
+    });
+    expect(migrated).not.toBeNull();
+    expect(migrated?.inventory).toEqual([{ id: 'fibre', count: 3 }]);
+    expect(migrated?.physicalWorld?.containers[BUD_BACKPACK_ID].itemIds).toHaveLength(3);
+    expect(migrated?.physicalWorld?.items[SCRAP_WORLD_ITEM_ID]).toBeUndefined();
+    expect(migrated?.physicalWorld && validatePhysicalWorldInvariants(migrated.physicalWorld)).toEqual([]);
+  });
+
+  it('adds physical world nodes when migrating a version-14 save that has not collected them', () => {
+    const migrated = migrateSave({
+      version: 14,
+      zone: 'serre7',
+      player: { x: 0, y: 0.65, z: 5.2, stress: 10, attributes: {} },
+      inventory: [],
+      flags: {},
+    });
+    expect(migrated?.physicalWorld?.items[SCRAP_WORLD_ITEM_ID]?.location.kind).toBe('world');
+    expect(migrated?.physicalWorld?.items[GREENHOUSE_CAPSULE_WORLD_ITEM_ID]?.location.kind).toBe('world');
+    expect(migrated?.version).toBe(14);
+  });
+
+  it('migre les stacks partiels sans dupliquer le reliquat du node dans le monde', () => {
+    const migrated = migrateSave({
+      version: 14,
+      player: { x: 0, y: 0.65, z: 5.2, stress: 10, attributes: {} },
+      inventory: [{ id: 'ferraille', count: 1 }, { id: 'capsule_graines', count: 1 }],
+      flags: {},
+    });
+    expect(migrated?.inventory).toEqual([]);
+    const physical = migrated?.physicalWorld;
+    expect(physical?.items[SCRAP_WORLD_ITEM_ID]?.quantity).toBe(1);
+    expect(physical?.items[GREENHOUSE_CAPSULE_WORLD_ITEM_ID]?.quantity).toBe(1);
+    expect(migrated?.flags.district_scrap_collected).not.toBe(true);
+    expect(migrated?.flags.capsule_collected).not.toBe(true);
+    expect(migrated?.quests.premiers_reperes).toBe('active');
+  });
+
+  it('reconnaît les anciennes collectes complètes depuis les piles legacy et valide l’objectif', () => {
+    const migrated = migrateSave({
+      version: 14,
+      player: { x: 0, y: 0.65, z: 5.2, stress: 10, attributes: {} },
+      inventory: [{ id: 'ferraille', count: 2 }, { id: 'capsule_graines', count: 2 }],
+      flags: {},
+    });
+    expect(migrated?.physicalWorld?.items[SCRAP_WORLD_ITEM_ID]).toBeUndefined();
+    expect(migrated?.physicalWorld?.items[GREENHOUSE_CAPSULE_WORLD_ITEM_ID]).toBeUndefined();
+    expect(migrated?.flags.district_scrap_collected).toBe(true);
+    expect(migrated?.flags.capsule_collected).toBe(true);
+    expect(migrated?.quests.premiers_reperes).toBe('complete');
+  });
+
+  it('rejects corrupted physical snapshots instead of loading duplicated or orphaned items', () => {
+    const base = migrateSave({
+      version: 14, player: { x: 0, y: 0.65, z: 0 }, inventory: [], flags: {},
+    });
+    expect(base?.physicalWorld).toBeDefined();
+    const corrupted = JSON.parse(JSON.stringify(base));
+    corrupted.physicalWorld.containers[BUD_BACKPACK_ID].itemIds.push('ghost-item');
+    expect(migrateSave(corrupted)).toBeNull();
+  });
 });

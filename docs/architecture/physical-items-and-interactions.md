@@ -1,6 +1,6 @@
 # Contrat — objets physiques, inventaires et interactions universelles
 
-**Statut :** cible normative. L'inventaire joueur actuel reste `id + count` et le ledger physique demeure partiel.
+**Statut :** contrat normatif avec première tranche runtime partielle. Les IDs ferraille, capsule de graines et kit de réparation utilisent `ItemEntity` et `bud-backpack`; les autres items restent majoritairement dans l'inventaire `id + count` et le ledger physique demeure partiel.
 **Principe joueur :** tout objet annoncé comme récupérable, utilisable, transportable, vendable, consommable ou installable existe réellement dans la simulation et possède une représentation adaptée dans le monde.
 
 ## 1. Pas de « nombre magique »
@@ -117,11 +117,11 @@ Chaque opération utilise un `commandId`, un acteur, source, destination, quanti
 
 Une transaction multi-objets est préparée, vérifiée, puis commise en une seule mutation. Si une seule précondition échoue, tout est annulé. Une même commande rejouée retourne son reçu antérieur sans répéter la mutation.
 
-### Contrat de production déjà exécutable dans le noyau isolé
+### Contrat de production déjà exécutable dans le noyau et la première tranche runtime
 
 `start-work-order` crée un `PhysicalWorkOrder` dans le snapshot et réserve atomiquement chaque stack d'intrant, chaque outil individuel non-stackable et la masse/volume/slots de sortie attendus. La durée cible est exprimée en ticks de simulation (`durationTicks × batchCount`). Les transferts de conteneurs tiennent compte de la capacité déjà réservée ; ils ne peuvent pas remplir un buffer et bloquer une machine déjà engagée. `cancel-work-order` libère les verrous sans consommer les matières. `complete-recipe` n'est autorisée qu'à l'échéance, consomme les réservations de son propre job, use l'outil et crée les sorties/lot/provenance atomiquement.
 
-Ce workflow est vérifié en TypeScript pur/headless. Il n'est pas encore branché à l'UI, aux agents PNJ ou à `saveGame`; ne pas afficher une barre de progression métier avant que l'ordonnanceur runtime soit raccordé.
+Le workflow est raccordé en runtime à l'établi de Basse-Rive : son contrôleur machine termine les work orders à échéance via `advancePhysicalWorldWithAutomation`, sans dépendre de BUD. La verticale est persistée dans le sous-snapshot `SaveData.physicalWorld` (schemaVersion 1) et projetée dans HUD/monde. L'affectation, le déplacement, le portage et la livraison par PNJ ne sont pas encore intégrés ; les autres stations n'utilisent pas encore cet ordonnanceur. Ne pas confondre ce contrôleur de station avec le scheduler du workforce.
 
 ## 6. Interaction universelle
 
@@ -208,3 +208,13 @@ La migration de l'inventaire v14 `id + count` ne doit pas inventer l'emplacement
 ## Intégrité du catalogue
 
 Chaque ItemDefinition active doit déclarer unités, politique de stack, propriétés, source(s), usage(s), profil visuel, règle de stockage et affordances si manipulable. Une définition de catalogue ne constitue pas un objet spawn ou un stock. Voir [`content-catalog-and-recipe-contracts.md`](./content-catalog-and-recipe-contracts.md) pour les schémas Recipe/Building/Job/Interaction/Quest et les validations de cohérence.
+
+
+## État d'implémentation observé — preview.15
+
+La première verticale Basse-Rive/Serre 7 est intégrée dans le store, le HUD, les projections 3D et le save v14 via `physicalWorld.schemaVersion=1`. Les IDs migrés (`ferraille`, `capsule_graines`, `kit_reparation`) ne doivent plus être recréés dans `inventory: id + count`. Le parcours et ses limites sont détaillés dans [`basse-rive-physical-repair-slice.md`](basse-rive-physical-repair-slice.md). L'architecture universelle de cette page reste la cible pour les autres items ; ne pas confondre cette tranche avec la migration de tous les items, PNJ, stocks et contrats.
+
+
+## Automatisation de station active dans la première verticale
+
+L'établi de réparation de Basse-Rive possède un contrôleur `automation:<workstationId>` persistant. `advancePhysicalWorldWithAutomation` termine les work orders arrivés à échéance via la commande `complete-recipe` autoritaire, sans dépendre de l'interaction ni de la présence de BUD. L'acteur système de machine ne remplace pas encore les PNJ : le déplacement et la manutention des intrants/outputs par des travailleurs restent une étape distincte. Voir `docs/architecture/basse-rive-physical-repair-slice.md`.

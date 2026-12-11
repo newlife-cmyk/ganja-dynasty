@@ -761,7 +761,8 @@ export function executeCompleteRecipe(
   const recipe = state.recipes?.[command.recipeId];
   if (!recipe) return fail(state, command.commandId, 'RECIPE_NOT_FOUND', 'Recette introuvable.');
   const workOrder = state.workOrders?.[command.jobId];
-  if (!workOrder || workOrder.status !== 'running' || workOrder.actorId !== actor.id
+  if (!workOrder || workOrder.status !== 'running'
+      || (workOrder.actorId !== actor.id && !context.canManageWorkOrder?.(actor, workOrder))
       || workOrder.workstationId !== workstation.id || workOrder.recipeId !== recipe.id
       || workOrder.batchCount !== command.batchCount || state.worldTick < workOrder.dueTick) {
     return fail(state, command.commandId, 'WORK_ORDER_NOT_READY', 'Ordre absent, incohérent ou pas encore arrivé à échéance.');

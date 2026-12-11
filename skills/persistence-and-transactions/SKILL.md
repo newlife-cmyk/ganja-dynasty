@@ -15,6 +15,8 @@ description: "À utiliser pour le ledger matière, les réservations, reçus, ba
 
 ## État observé
 
+`SaveData` v14 contient désormais une propriété additive optionnelle `physicalWorld` dont le sous-schéma est `schemaVersion=1`. `saveGame.ts` sérialise ce snapshot, migre les anciennes entrées ferraille/capsule/kit vers les conteneurs physiques et vérifie `validatePhysicalWorldInvariants` avant chargement. La migration ne change pas `SAVE_VERSION=14`; les autres ressources restent dans le stockage legacy. La verticale Basse-Rive a un round-trip JSON headless ; les tests Vitest de migration sont ajoutés mais doivent encore être exécutés quand les dépendances sont restaurées.
+
 Le ledger matérialise des emplacements (`StorageLocation`), stocks agrégés par `Material`, réservations et reçus. Le bridge connecte les batchs d'atelier aux transactions. La sauvegarde déclare `SAVE_VERSION = 14` et des migrations v1 à v14; la migration v12→v13 normalise l’état des Maisons des Métiers et v13→v14 initialise les ordres atelier sans créer de population ni de matière. Cela ne signifie pas que la généalogie complète des lots existe déjà.
 
 ## Invariants transactionnels

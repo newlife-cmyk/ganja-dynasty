@@ -159,6 +159,8 @@ export interface PhysicalWorkOrder {
 }
 
 export interface PhysicalWorldState {
+  /** Additive persisted sub-schema; save-file version remains independently managed. */
+  schemaVersion?: number;
   worldVersion: number;
   worldTick: number;
   definitions: Readonly<Record<string, ItemDefinition>>;

@@ -1,0 +1,63 @@
+import { BASSE_RIVE_SOLID_OBSTACLES } from './villageLayout';
+// Mirrors WORLD_SURFACE_Y from scaleContract without pulling Three.js into the pure validator.
+const WORLD_SURFACE_Y = -0.08;
+import { OPEN_WORLD_BOUNDS } from './worldRegions';
+import { REPAIR_BENCH_AUTOMATION_ACTOR_ID, REPAIR_BENCH_INPUT_ID, SCRAP_WORLD_ITEM_ID } from './physicalWorldFactory';
+import type { PhysicalWorldDomainContext } from './physicalWorldCommands';
+import type { ItemEntity, PhysicalActor, PhysicalInstallSocket, PhysicalWorkstation, WorldVector3 } from './physicalWorldCore';
+
+function lineOfSightClear(from: WorldVector3, to: WorldVector3, ignoredObstacleId?: string): boolean {
+  const distance = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
+  const samples = Math.max(2, Math.ceil(distance / 0.18));
+  for (let index = 1; index < samples; index += 1) {
+    const t = index / samples;
+    const x = from.x + (to.x - from.x) * t;
+    const y = from.y + (to.y - from.y) * t;
+    const z = from.z + (to.z - from.z) * t;
+    for (const obstacle of BASSE_RIVE_SOLID_OBSTACLES) {
+      if (obstacle.id === ignoredObstacleId) continue;
+      if (Math.abs(x - obstacle.position[0]) > obstacle.halfWidth + 0.025
+          || Math.abs(z - obstacle.position[1]) > obstacle.halfDepth + 0.025) continue;
+      const bottom = WORLD_SURFACE_Y + obstacle.centerYOffset - obstacle.halfHeight;
+      const top = WORLD_SURFACE_Y + obstacle.centerYOffset + obstacle.halfHeight;
+      if (y >= bottom - 0.025 && y <= top + 0.025) return false;
+    }
+  }
+  return true;
+}
+
+function targetObstacleForItem(item: ItemEntity): string | undefined {
+  return item.id === SCRAP_WORLD_ITEM_ID ? 'br-scrap-pallet' : undefined;
+}
+
+function lineOfSightToContainer(actor: PhysicalActor, container: { id: string; position?: WorldVector3 }): boolean {
+  return !container.position || lineOfSightClear(actor.position, container.position, 'br-repair-workbench');
+}
+
+/**
+ * Server-authoritative-style spatial context for the authored Basse-Rive repair
+ * slice. It uses the same static obstacle catalogue as Rapier/nav; it is not a
+ * client-supplied visibility boolean and is intentionally scoped to this slice.
+ */
+export function createBasseRivePhysicalCommandContext(): PhysicalWorldDomainContext {
+  return {
+    hasLineOfSight: (actor, item) => item.location.kind === 'world'
+      && (item.location.zoneId === 'serre7' || lineOfSightClear(actor.position, item.location.position, targetObstacleForItem(item))),
+    hasLineOfSightToContainer: lineOfSightToContainer,
+    canPlaceItem: (zoneId, position) => zoneId === 'zone_verte'
+      && position.x >= OPEN_WORLD_BOUNDS.minX && position.x <= OPEN_WORLD_BOUNDS.maxX
+      && position.z >= OPEN_WORLD_BOUNDS.minZ && position.z <= OPEN_WORLD_BOUNDS.maxZ,
+    hasLineOfSightToPosition: (actor, position) => lineOfSightClear(actor.position, position),
+    hasLineOfSightToSocket: (actor, socket: PhysicalInstallSocket) =>
+      lineOfSightClear(actor.position, socket.position, 'br-relay-post'),
+    hasLineOfSightToWorkstation: (actor, workstation: PhysicalWorkstation) =>
+      lineOfSightClear(actor.position, workstation.position, 'br-repair-workbench'),
+    canManageReservation: (actor, reservation) => reservation.actorId === actor.id,
+    canManageWorkOrder: (actor, workOrder) => workOrder.actorId === actor.id
+      || (actor.id === `automation:${workOrder.workstationId}` && workOrder.workstationId === 'basse-rive-repair-bench'),
+    canCommitWorkOrder: (_jobId, actor, workstation, _recipe, worldTick) =>
+      (actor.id === 'bud' || (actor.id === `automation:${workstation.id}` && actor.id === REPAIR_BENCH_AUTOMATION_ACTOR_ID)) && worldTick >= 0,
+    canTransferOwnedItem: (actor, item, source) => !item.ownerId || item.ownerId === actor.id
+      || (actor.id === REPAIR_BENCH_AUTOMATION_ACTOR_ID && source?.id === REPAIR_BENCH_INPUT_ID && item.ownerId === 'bud'),
+  };
+}

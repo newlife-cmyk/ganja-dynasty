@@ -19,11 +19,12 @@ Toute évolution qui modifie un contrat doit ajouter ou mettre à jour un test c
 
 ## Items physiques et interactions — migration progressive
 
-- Inventaire de BUD v14 (`id + count`), ledger partiel et module de lots isolé restent les sources historiques actuelles. Ne pas les remplacer tous ensemble.
-- Toute verticale migrée doit établir une source autoritaire unique, transférer des IDs stables et préserver la compatibilité des autres consommateurs.
-- Le même item/lot doit être traçable du sol ou du dépôt au conteneur, au PNJ, à la machine, au cargo, au marché puis au destinataire. Une projection graphique n'est pas une seconde copie.
-- La première migration prescrite est `ferraille → kit de réparation → relais` dans `NEXT_TASK.md`.
+- L'inventaire de BUD v14 (`id + count`), le ledger partiel et les lots historiques restent en place pour les familles non migrées. Ne pas les remplacer tous ensemble.
+- La première verticale est désormais raccordée au store, au save v14 et aux projections du monde : capsule Serre 7, ferraille Basse-Rive, sac de BUD, buffers d'établi, kit et socket de relais. Voir `docs/architecture/basse-rive-physical-repair-slice.md`.
+- Pour ces IDs migrés (`ferraille`, `capsule_graines`, `kit_reparation`), le HUD lit le sac physique ; leur représentation ne doit pas être recréée dans l'inventaire legacy.
+- Le même item/stack ID doit être traçable du sol ou du dépôt au conteneur, au PNJ, à la machine, au cargo, au marché puis au destinataire. Une projection graphique n'est pas une seconde copie.
+- Les filières non listées restent explicitement legacy/partielles : ne pas annoncer une migration complète.
 
-## Backend items preview.15 (prototype à préserver sans surdéclarer)
+## Backend items preview.15 — première verticale runtime (à préserver sans surdéclarer)
 
-`src/simulation/physicalWorldCore.ts` et `physicalWorldCommands.ts` sont des modules TypeScript purs isolés : transferts, dépôt au sol, consommation, installation, réservations, work orders `start/cancel/complete`, usure d'outils et capacité de sortie réservée. Les contrôles headless dédiés passent (50 + 142 assertions). Ils ne sont pas intégrés au store/save/PNJ/renderer ; ne pas les présenter comme une migration complète. La verticale doit les adapter en conservant les systèmes métiers vérifiés.
+`physicalWorldCore.ts` et `physicalWorldCommands.ts` fournissent les transactions pures (transfert, dépôt, consommation, installation, réservation et work orders). `physicalWorldFactory.ts` définit le monde authored, les définitions d'items, le sac, l'établi, ses buffers et le socket ; `physicalWorldSpatial.ts` raccorde portée/ligne de vue à la géométrie de Basse-Rive. `GameState.physicalWorld`, `saveGame.ts`, `Greenhouse.tsx`, `GreenDistrict.tsx` et `HUD.tsx` projettent la même autorité. La sous-propriété additive `SaveData.physicalWorld` utilise `schemaVersion=1`; `SAVE_VERSION=14` n'a pas changé. Les validations headless sont 50 + 142 + 62 assertions ; le work order de l'établi s'achève maintenant via son contrôleur machine au tick d'échéance, même hors présence de BUD. Les PNJ ne collectent ni ne transportent encore ces items. L'inventaire legacy continue pour les autres matières ; les PNJ et marchés n'ont pas encore migré sur ce noyau.

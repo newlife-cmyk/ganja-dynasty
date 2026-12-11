@@ -4,6 +4,7 @@ import { loadGame, migrateSave, SAVE_KEY } from '../systems/save/saveGame';
 import { initialEconomy, runEconomyHours } from '../simulation/economy';
 import { defaultBonds, chooseNpcResponse, moodFor, npcPersonalities, npcActivityAt, npcReaction } from '../simulation/social';
 import { initialVillageWorld, advanceVillageWorld, meetVillageResident, chooseVillageResponse, isVillageWorld, normalizeVillageWorld, updateMarketPrices, getVillageEconomyMetrics } from '../simulation/villages';
+import { createBasseRivePhysicalWorld, BUD_BACKPACK_ID } from '../simulation/physicalWorldFactory';
 
 const runLongEconomySimulations = (globalThis as typeof globalThis & { process?: { env?: Record<string, string | undefined> } }).process?.env?.RUN_LONG_ECONOMY_SIMULATIONS === '1';
 
@@ -13,6 +14,7 @@ const initialState = {
   zone: 'serre7' as const,
   attributes: { densite: 1, aura: 1, vivacite: 1, empathie: 1, debrouillardise: 1 },
   inventory: [] as { id: string; count: number }[],
+  physicalWorld: createBasseRivePhysicalWorld().state,
   transactionReceipts: [] as string[],
   quests: { serre7_pompe: 'not_started' as const, premiers_reperes: 'active' as const, district_relay: 'not_started' as const, conquete_chanvriere:'active' as const },
   reputation: { botanistes: 0, reseau: 0, collectif: 0, sanitaire: 0 },
@@ -27,10 +29,23 @@ const initialState = {
 describe('progression de la première tranche', () => {
   beforeEach(() => useGameStore.setState(initialState));
 
-  it('empile les objets identiques', () => {
-    useGameStore.getState().addItem('capsule_graines');
-    useGameStore.getState().addItem('capsule_graines', 2);
-    expect(useGameStore.getState().inventory).toEqual([{ id: 'capsule_graines', count: 3 }]);
+  it('conserve le comportement historique de l’inventaire pour les matériaux non migrés', () => {
+    useGameStore.getState().addItem('fibre');
+    useGameStore.getState().addItem('fibre', 2);
+    expect(useGameStore.getState().inventory).toEqual([{ id: 'fibre', count: 3 }]);
+  });
+
+  it('empêche les anciens helpers de recréer des compteurs pour les objets migrés', () => {
+    const before = useGameStore.getState().physicalWorld;
+    const scrapBefore = before.items['basse-rive-scrap-pile-01']?.quantity;
+    useGameStore.getState().addItem('ferraille', 2);
+    useGameStore.getState().addItem('capsule_graines', 1);
+    useGameStore.getState().addItem('kit_reparation', 1);
+    useGameStore.getState().removeItem('ferraille', 1);
+    const after = useGameStore.getState();
+    expect(after.inventory).toEqual([]);
+    expect(after.physicalWorld.items['basse-rive-scrap-pile-01']?.quantity).toBe(scrapBefore);
+    expect(after.message).toContain('objet physique');
   });
 
   it('navigue vers un embranchement de dialogue', () => {
@@ -69,9 +84,9 @@ describe('économie, artisanat et migration', () => {
   beforeEach(() => useGameStore.setState(initialState));
 
   it('retire les ingrédients sans laisser de pile négative', () => {
-    useGameStore.setState({ inventory: [{ id: 'ferraille', count: 3 }] });
-    useGameStore.getState().removeItem('ferraille', 2);
-    expect(useGameStore.getState().inventory).toEqual([{ id: 'ferraille', count: 1 }]);
+    useGameStore.setState({ inventory: [{ id: 'fibre', count: 3 }] });
+    useGameStore.getState().removeItem('fibre', 2);
+    expect(useGameStore.getState().inventory).toEqual([{ id: 'fibre', count: 1 }]);
   });
 
   it('migre une sauvegarde v1 jusqu’au schéma actuel sans perdre la progression', () => {
@@ -87,15 +102,18 @@ describe('économie, artisanat et migration', () => {
     expect(migrated?.version).toBe(14);
     expect(migrated?.zone).toBe('serre7');
     expect(migrated?.currency).toBe(8);
-    expect(migrated?.inventory).toEqual([{ id: 'capsule_graines', count: 1 }]);
+    expect(migrated?.inventory).toEqual([]);
+    const bag = migrated?.physicalWorld?.containers[BUD_BACKPACK_ID];
+    expect(bag?.itemIds.reduce((total, id) => total + (migrated?.physicalWorld?.items[id]?.definitionId === 'capsule_graines' ? migrated.physicalWorld.items[id].quantity : 0), 0)).toBe(1);
   });
 
-  it('fabrique un kit avec les matériaux disponibles', () => {
-    useGameStore.setState({ inventory: [{ id: 'ferraille', count: 2 }, { id: 'capsule_graines', count: 1 }] });
-    useGameStore.getState().removeItem('ferraille', 2);
-    useGameStore.getState().removeItem('capsule_graines', 1);
-    useGameStore.getState().addItem('kit_reparation');
-    expect(useGameStore.getState().inventory).toEqual([{ id: 'kit_reparation', count: 1 }]);
+  it('migre les ressources ciblées vers le monde physique au lieu de laisser un second compteur', () => {
+    const migrated = createBasseRivePhysicalWorld({ legacyInventory: [
+      { id: 'ferraille', count: 2 }, { id: 'capsule_graines', count: 1 },
+    ] });
+    expect(migrated.remainingLegacyInventory).toEqual([]);
+    const bag = migrated.state.containers[BUD_BACKPACK_ID];
+    expect(bag.itemIds.reduce((total, id) => total + migrated.state.items[id].quantity, 0)).toBe(3);
   });
 
   it('migre une sauvegarde v2 jusqu’au schéma actuel et conserve la zone et les jetons', () => {
@@ -133,30 +151,32 @@ describe('économie, artisanat et migration', () => {
   });
 
   it('répare le relais en consommant le kit et donne la récompense une seule fois', () => {
-    useGameStore.setState({ inventory: [{ id: 'kit_reparation', count: 1 }], quests: { ...initialState.quests, district_relay: 'active' } });
-    expect(useGameStore.getState().repairRelay()).toBe(true);
+    useGameStore.setState({ physicalWorld: createBasseRivePhysicalWorld({ legacyInventory: [{ id: 'kit_reparation', count: 1 }] }).state, inventory: [], quests: { ...initialState.quests, district_relay: 'active' } });
+    expect(useGameStore.getState().repairRelay([9, 0.65, 0])).toBe(true);
     expect(useGameStore.getState().inventory).toEqual([]);
     expect(useGameStore.getState().currency).toBe(13);
     expect(useGameStore.getState().reputation.reseau).toBe(2);
-    expect(useGameStore.getState().repairRelay()).toBe(false);
+    expect(useGameStore.getState().repairRelay([9, 0.65, 0])).toBe(false);
     expect(useGameStore.getState().currency).toBe(13);
   });
 
 
   it('plante une capsule dans la Serre 7 et améliore empathie', () => {
-    useGameStore.setState({ inventory: [{ id: 'capsule_graines', count: 1 }] });
-    expect(useGameStore.getState().useItem('capsule_graines')).toBe(true);
+    useGameStore.setState({ physicalWorld: createBasseRivePhysicalWorld({ legacyInventory: [{ id: 'capsule_graines', count: 1 }] }).state, inventory: [] });
+    expect(useGameStore.getState().useItem('capsule_graines', [-2.8, 0.65, -2.2])).toBe(true);
+    expect(useGameStore.getState().physicalWorld.items['legacy-capsule-graines-stack-1']?.location.kind).toBe('consumed');
     expect(useGameStore.getState().inventory).toEqual([]);
     expect(useGameStore.getState().flags.serre7_seed_planted).toBe(true);
     expect(useGameStore.getState().reputation.botanistes).toBe(1);
     expect(useGameStore.getState().attributes.empathie).toBe(2);
-    expect(useGameStore.getState().useItem('capsule_graines')).toBe(false);
+    expect(useGameStore.getState().useItem('capsule_graines', [-2.8, 0.65, -2.2])).toBe(false);
   });
 
   it('refuse de planter une capsule hors de la Serre 7', () => {
-    useGameStore.setState({ zone: 'zone_verte', inventory: [{ id: 'capsule_graines', count: 1 }] });
-    expect(useGameStore.getState().useItem('capsule_graines')).toBe(false);
-    expect(useGameStore.getState().inventory).toHaveLength(1);
+    useGameStore.setState({ zone: 'zone_verte', physicalWorld: createBasseRivePhysicalWorld({ legacyInventory: [{ id: 'capsule_graines', count: 1 }] }).state, inventory: [] });
+    expect(useGameStore.getState().useItem('capsule_graines', [-2.8, 0.65, -2.2])).toBe(false);
+    expect(useGameStore.getState().inventory).toHaveLength(0);
+    expect(useGameStore.getState().physicalWorld.items['legacy-capsule-graines-stack-1']?.location.kind).toBe('container');
   });
 
   it('déduit les jetons et récompense une transaction', () => {

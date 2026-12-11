@@ -5,6 +5,8 @@ import { isNpcBonds, defaultBonds } from '../../simulation/social';
 import { initialVillageWorld, normalizeVillageWorld } from '../../simulation/villages';
 import { normalizeTransactionReceipts } from '../economy/trade';
 import { createDefaultMaterialLedger, isMaterialLedgerState } from '../../simulation/materialLedger';
+import { createBasseRivePhysicalWorld, isValidPhysicalWorldState } from '../../simulation/physicalWorldFactory';
+import { validatePhysicalWorldInvariants } from '../../simulation/physicalWorldCore';
 
 export const SAVE_VERSION = 14;
 export const SAVE_KEY = `tdbo-save-v${SAVE_VERSION}`;
@@ -253,6 +255,7 @@ export function createSave(position: [number, number, number]): SaveData {
     economy: state.economy,
     npcBonds: state.npcBonds,
     conquest: state.conquest,
+    physicalWorld: state.physicalWorld,
   };
 }
 
@@ -283,6 +286,42 @@ export function migrateSave(input: unknown): SaveData | null {
     : initialEconomy();
   const economy = isEconomyState(economyCandidate) ? economyCandidate : initialEconomy();
   const bonds = isNpcBonds(data.npcBonds) ? data.npcBonds : defaultBonds();
+  let flags = normalizeFlags(data.flags);
+  const normalizedInventory = normalizeInventory(data.inventory);
+  let physicalWorld: SaveData['physicalWorld'];
+  let inventory = normalizedInventory;
+  if (data.physicalWorld !== undefined) {
+    try {
+      if (!isValidPhysicalWorldState(data.physicalWorld)) return null;
+      const physicalErrors = validatePhysicalWorldInvariants(data.physicalWorld);
+      if (physicalErrors.length > 0) return null;
+      physicalWorld = data.physicalWorld;
+    } catch {
+      // A malformed nested map must not crash the load/recovery path.
+      return null;
+    }
+  } else {
+    const legacyCounts = new Map(normalizedInventory.map(item => [item.id, item.count]));
+    const legacyScrapCount = legacyCounts.get('ferraille') ?? 0;
+    const legacyCapsuleCount = legacyCounts.get('capsule_graines') ?? 0;
+    // Old inventory meant these collectible resources were already obtained.
+    // The authored world node contains two units, so a partial legacy stack only
+    // leaves the uncollected remainder in the world rather than cloning it.
+    flags = {
+      ...flags,
+      ...(legacyScrapCount >= 2 ? { district_scrap_collected: true } : {}),
+      ...(legacyCapsuleCount >= 2 ? { capsule_collected: true } : {}),
+    };
+    const migration = createBasseRivePhysicalWorld({
+      legacyInventory: normalizedInventory,
+      districtScrapCollected: flags.district_scrap_collected === true,
+      districtRelayRepaired: flags.district_relay_repaired === true,
+      greenhouseCapsuleCollected: flags.capsule_collected === true,
+      playerPosition: { x: player.x, y: player.y, z: player.z },
+    });
+    physicalWorld = migration.state;
+    inventory = migration.remainingLegacyInventory;
+  }
 
   return {
     version: SAVE_VERSION,
@@ -297,14 +336,18 @@ export function migrateSave(input: unknown): SaveData | null {
       stress: clamp(player.stress, 0, 100, 12),
       attributes: normalizeAttributes(player.attributes),
     },
-    inventory: normalizeInventory(data.inventory),
-    quests: normalizeQuests(data.quests),
+    inventory,
+    quests: (() => {
+      const quests = normalizeQuests(data.quests);
+      return flags.capsule_collected ? { ...quests, premiers_reperes: 'complete' as const } : quests;
+    })(),
     reputation: normalizeReputation(data.reputation),
-    flags: normalizeFlags(data.flags),
+    flags,
     currency: Math.floor(clamp(data.currency, 0, 999_999, 8)),
     economy,
     npcBonds: bonds,
     conquest: normalizeConquest(data.conquest),
+    physicalWorld,
   };
 }
 

@@ -3,7 +3,7 @@ name: physical-world-items-and-interactions
 description: "Obligatoire pour tout objet, item, inventaire, ressource, outil, récolte, coffre, machine, cargo, interaction et affichage d'objet physique dans Ganja Dynasty."
 metadata:
   project: ganja-dynasty
-  skill_version: "1.0"
+  skill_version: "1.1"
 ---
 
 # Physical World Items and Interactions
@@ -21,11 +21,12 @@ Chaque item récupérable, utilisable, transportable, vendable, consommable ou i
 - `../../src/simulation/materialLedger.ts`
 - `../../src/simulation/materialLots.ts`
 - `../../src/systems/save/saveGame.ts`
+- `../../docs/architecture/basse-rive-physical-repair-slice.md`
 - `../../MEMORY.md`, `../../NEXT_TASK.md`
 
 ## Point d'entrée de code disponible
 
-Les modules purs initiaux sont `../../src/simulation/physicalWorldCore.ts` et `../../src/simulation/physicalWorldCommands.ts`, testés par `../../tools/verify-physical-world-core.mjs` et `../../tools/verify-physical-world-commands.mjs`. Ils couvrent transfert complet/partiel, dépôt au sol, consommation, installation sur socket, réservation/libération, commit de recette, ID/provenance, accès, portée, visibilité fournie par le spatial runtime, capacités, bilan matière, outils/durabilité, version attendue, retry idempotent et invariants. Ils restent isolés de l'inventaire legacy et des sauvegardes ; ne pas les présenter comme la migration complète.
+Les modules purs `../../src/simulation/physicalWorldCore.ts` et `../../src/simulation/physicalWorldCommands.ts` sont testés par `../../tools/verify-physical-world-core.mjs`, `../../tools/verify-physical-world-commands.mjs` et `../../tools/verify-basse-rive-physical-loop.mjs`. `physicalWorldFactory.ts` définit les instances et conteneurs de la première verticale ; `physicalWorldSpatial.ts` fournit ses validations de portée/ligne de vue. La verticale capsule/ferraille → sac → établi → kit → socket est raccordée au store, au HUD et aux projections `Greenhouse`/`GreenDistrict`. La propriété additive `SaveData.physicalWorld` est migrée dans le format v14. Ce n'est pas une migration globale : les matériaux non listés restent legacy, les autres ateliers/PNJ/marchés ne sont pas encore raccordés et la validation navigateur reste à faire.
 
 ## Distinguer quatre notions
 
@@ -78,7 +79,7 @@ Un worker ne prend pas un item dans l'interface d'un stockage. Il réserve l'ID/
 
 ## Migration legacy
 
-L'inventaire v14 `id + count` est historique et doit être converti par un adaptateur/migration dédiée. Les instances legacy sont identifiées comme provenance inconnue ; ne pas inventer où ni comment elles furent trouvées. Ne jamais activer deux autorités de stock pour le même matériau.
+L'extension active `SaveData.physicalWorld` utilise `schemaVersion=1` sans changer `SAVE_VERSION=14`. La migration convertit `ferraille`, `capsule_graines` et `kit_reparation` en stacks physiques deterministes dans `bud-backpack`, avec provenance explicite `legacy-inventory:v14`; les autres items restent dans l'inventaire historique. Le snapshot physique est rejeté si ses invariants sont corrompus. Ne jamais activer deux autorités de stock pour le même matériau. Toute nouvelle famille d'items doit migrer aussi tous ses consommateurs avant de supprimer son adaptateur legacy.
 
 ## Tests exigés
 
@@ -88,10 +89,18 @@ L'inventaire v14 `id + count` est historique et doit être converti par un adapt
 - portée et ligne de vue d'interaction ;
 - pas de clone visuel ou stock fantôme ;
 - tool durability / repair / ownership ;
-- save/reload au sol, dans sac, porté, stocké, installé et en transit ;
+- save/reload au sol, dans sac, buffers, ordre en cours/terminé et installé ; la verticale Basse-Rive a un test headless JSON round-trip, les tests Vitest save/store ajoutés restent à exécuter ;
 - LOD proche/lointain préserve l'identité ;
 - transaction retry ne crée pas un doublon.
 
 ## Matrice universelle des items et automatisations
 
 Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. Toute représentation ou action liée au monde se raccorde à un item/container/job ID réel ; les effets métier passent par commande validée, transaction et événement, jamais par animation seule.
+
+
+## Automation runtime — Basse-Rive v1
+
+- `advanceWorldHour` utilise `advancePhysicalWorldWithAutomation` : le travail temporisé progresse par tick logique et une station autorisée peut commettre automatiquement un ordre arrivé à échéance sans présence du joueur.
+- Les acteurs `automation:<workstationId>` représentent des contrôleurs de machine persistés, pas des PNJ visuels ni des travailleurs qui se déplacent.
+- La commande de commit conserve les réservations, les vérifications d'atelier, buffers, outil/usure, provenance, bilan matière et reçu. Si l'acteur automation manque, l'ordre reste running et le résultat rapporte `AUTOMATION_ACTOR_MISSING` ; aucun output magique n'est créé.
+- À l'avenir, le scheduler des PNJ devra prendre le relais de ces contrôleurs lorsque le gameplay exige un travail manuel : le même WorkOrder doit rester la source de vérité, sans double scheduler ni double commit.

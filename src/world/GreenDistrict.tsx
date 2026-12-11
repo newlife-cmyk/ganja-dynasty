@@ -21,6 +21,7 @@ import { BasseRiveQuarter } from './BasseRiveQuarter';
 import { CART_VISUAL, cartRootHeight, safeCartWheelAngularSpeed, createCartWheelLayout } from '../simulation/cartVisual';
 import { VillagerAvatar } from '../entities/npcs/VillagerAvatar';
 import { crossedPortal, WORLD_PORTALS, workshopAt } from './worldNavigation';
+import { REPAIR_BENCH_INPUT_ID, REPAIR_BENCH_OUTPUT_ID, REPAIR_BENCH_TOOLS_ID, REPAIR_RELAY_SOCKET_ID, REPAIR_WRENCH_ITEM_ID, SCRAP_WORLD_ITEM_ID } from '../simulation/physicalWorldFactory';
 
 
 const CART_WHEELS = createCartWheelLayout();
@@ -275,14 +276,25 @@ function VillageSolids() {
 export function GreenDistrict({ playerPosition, onReturn }: { playerPosition: MutableRefObject<[number, number, number]>; onReturn: () => void }) {
   const pressed = useRef(false);
   const returnRequested = useRef(false);
-  const scrapCollected = useGameStore(s => s.flags.district_scrap_collected === true);
+  const wrenchVisual = useRef<THREE.Group>(null);
+  const physicalWorld = useGameStore(s => s.physicalWorld);
+  const scrapItem = physicalWorld.items[SCRAP_WORLD_ITEM_ID];
+  const scrapPosition = scrapItem?.location.kind === 'world' ? scrapItem.location.position : null;
+  const scrapOnGround = scrapPosition !== null;
+  const benchInputIds = physicalWorld.containers[REPAIR_BENCH_INPUT_ID]?.itemIds ?? [];
+  const benchOutputIds = physicalWorld.containers[REPAIR_BENCH_OUTPUT_ID]?.itemIds ?? [];
+  const benchToolIds = physicalWorld.containers[REPAIR_BENCH_TOOLS_ID]?.itemIds ?? [];
+  const benchHasWrench = benchToolIds.includes(REPAIR_WRENCH_ITEM_ID) && !!physicalWorld.items[REPAIR_WRENCH_ITEM_ID];
+  const benchWorkOrder = Object.values(physicalWorld.workOrders ?? {}).find(job => job.workstationId === 'basse-rive-repair-bench' && job.status === 'running');
+  const benchIsWorking = !!benchWorkOrder;
+  const relayRepaired = !!physicalWorld.installSockets?.[REPAIR_RELAY_SOCKET_ID]?.installedItemId;
   const setMessage = useGameStore(s => s.setMessage);
   const meetNpc = useGameStore(s => s.meetNpc);
   const collectScrap = useGameStore(s => s.collectDistrictScrap);
   const craftRepairKit = useGameStore(s => s.craftRepairKit);
   const craftAtWorkshop = useGameStore(s => s.craftAtWorkshop);
   const repairRelay = useGameStore(s => s.repairRelay);
-  const relayRepaired = useGameStore(s => s.flags.district_relay_repaired === true);
+
   const allCommunityResidents = useGameStore(s => s.economy.community.residents);
   const communityResidents = useMemo(
     () => allCommunityResidents.filter(resident => resident.village !== 'basse_rive'),
@@ -296,7 +308,13 @@ export function GreenDistrict({ playerPosition, onReturn }: { playerPosition: Mu
     return () => window.removeEventListener('keydown', down);
   }, []);
 
-  useFrame(() => {
+  useFrame(({ clock }) => {
+    if (wrenchVisual.current) {
+      wrenchVisual.current.visible = benchHasWrench;
+      wrenchVisual.current.rotation.z = benchIsWorking ? Math.sin(clock.elapsedTime * 13) * 0.42 : -0.35;
+      wrenchVisual.current.rotation.y = benchIsWorking ? clock.elapsedTime * 4.5 : 0.15;
+      wrenchVisual.current.position.y = 1.08 + (benchIsWorking ? Math.sin(clock.elapsedTime * 9) * 0.035 : 0);
+    }
     const [x, , z] = playerPosition.current;
     // Walk through the south return arch; E remains an optional fallback.
     if (crossedPortal({ x, z }, WORLD_PORTALS.villageReturn)) {
@@ -305,16 +323,16 @@ export function GreenDistrict({ playerPosition, onReturn }: { playerPosition: Mu
     }
     if (!pressed.current) return;
     pressed.current = false;
-    if (Math.hypot(x - 5, z - 1) < 1.8 && !scrapCollected) {
-      collectScrap();
+    if (Math.hypot(x - 5, z - 1) < 1.8 && scrapOnGround) {
+      collectScrap(playerPosition.current);
       return;
     }
     if (Math.hypot(x - 2, z - 2) < 2) {
-      craftRepairKit();
+      craftRepairKit(playerPosition.current);
       return;
     }
     if (Math.hypot(x - 9, z) < 2.1) {
-      repairRelay();
+      repairRelay(playerPosition.current);
       return;
     }
     const workshop = workshopAt({ x, z });
@@ -368,10 +386,38 @@ export function GreenDistrict({ playerPosition, onReturn }: { playerPosition: Mu
       <mesh position={[0,.08,2.05]} material={agedWoodMaterial}><boxGeometry args={[1.35,.16,.65]}/></mesh>
       <mesh position={[1.78,2.5,-1.1]} material={agedWoodMaterial}><boxGeometry args={[.55,1.3,.55]}/></mesh>
     </group>
-    <mesh position={[2, .42, 2]} castShadow><boxGeometry args={[1.8, 1, 1.2]} /><meshStandardMaterial color="#6e765c" /></mesh>
+    <group position={[2, WORLD_SURFACE_Y, 2]}>
+      <mesh castShadow receiveShadow position={[0, .82, 0]}><boxGeometry args={[1.75, .14, 1.12]} /><meshStandardMaterial color="#6f5238" roughness={.91} /></mesh>
+      {[-.72, .72].flatMap(x => [-.43, .43].map(z => <mesh key={`${x}:${z}`} castShadow position={[x, .4, z]}><boxGeometry args={[.12, .78, .12]} /><meshStandardMaterial color="#58412e" roughness={.95} /></mesh>))}
+      <mesh castShadow position={[0, .93, -.08]}><boxGeometry args={[.56, .08, .36]} /><meshStandardMaterial color="#78817d" metalness={.78} roughness={.5} /></mesh>
+      <mesh castShadow position={[.42, .97, .12]} rotation={[0, 0, .35]}><torusGeometry args={[.13, .025, 6, 10]} /><meshStandardMaterial color="#a58b60" metalness={.78} roughness={.45} /></mesh>
+      <group ref={wrenchVisual} position={[0, 1.08, .22]}>
+        <mesh castShadow rotation={[0, 0, Math.PI / 2]} position={[0, .12, 0]}><cylinderGeometry args={[.035, .035, .42, 8]} /><meshStandardMaterial color="#aeb7b3" metalness={.88} roughness={.32} emissive="#617a6b" emissiveIntensity={benchIsWorking ? .45 : 0} /></mesh>
+        <mesh castShadow position={[0, .34, 0]}><torusGeometry args={[.075, .026, 6, 10, Math.PI * 1.55]} /><meshStandardMaterial color="#9da9a4" metalness={.9} roughness={.3} /></mesh>
+        <mesh castShadow position={[0, -.09, 0]}><cylinderGeometry args={[.055, .052, .14, 8]} /><meshStandardMaterial color="#4a594f" metalness={.28} roughness={.76} /></mesh>
+      </group>
+      {benchInputIds.map((itemId, index) => {
+        const item = physicalWorld.items[itemId];
+        if (!item) return null;
+        const color = item.definitionId === 'capsule_graines' ? '#a8b978' : '#9b9f99';
+        return <mesh key={itemId} castShadow position={[-.38 + index * .24, 1.06, -.18]} rotation={[.1, index * .35, .08]}><boxGeometry args={[.18, .07, .13]} /><meshStandardMaterial color={color} metalness={item.definitionId === 'ferraille' ? .65 : .08} roughness={.72} /></mesh>;
+      })}
+      {benchOutputIds.map((itemId) => {
+        const item = physicalWorld.items[itemId];
+        if (!item) return null;
+        return <group key={itemId} position={[.18, 1.12, .12]}>
+          <mesh castShadow receiveShadow><boxGeometry args={[.48, .2, .34]} /><meshStandardMaterial color="#546e53" metalness={.22} roughness={.58} /></mesh>
+          <mesh position={[0, .12, 0]}><boxGeometry args={[.3, .035, .2]} /><meshStandardMaterial color="#a9b9a0" metalness={.55} roughness={.42} /></mesh>
+        </group>;
+      })}
+    </group>
     <Crate position={[5, 0, 1]} />
     <Crate position={[6.1, 0, 1.2]} />
-    {!scrapCollected && <mesh rotation={[-Math.PI / 2, 0, 0]} position={[5, -.02, 1]}><torusGeometry args={[.22, .06, 8, 14]} /><meshStandardMaterial color="#b5a77c" metalness={.6} /></mesh>}
+    {scrapOnGround && scrapPosition && <group position={[scrapPosition.x, scrapPosition.y, scrapPosition.z]}>
+      <mesh castShadow receiveShadow rotation={[.08, .28, .12]} position={[-.16, .05, -.04]}><boxGeometry args={[.42, .11, .22]} /><meshStandardMaterial color="#78817d" metalness={.82} roughness={.48} /></mesh>
+      <mesh castShadow receiveShadow rotation={[.02, -.42, .28]} position={[.16, .13, .06]}><boxGeometry args={[.31, .09, .18]} /><meshStandardMaterial color="#9a8f78" metalness={.72} roughness={.62} /></mesh>
+      <mesh castShadow rotation={[.2, .75, -.16]} position={[0, .19, -.12]}><torusGeometry args={[.11, .035, 6, 10]} /><meshStandardMaterial color="#4e5a55" metalness={.86} roughness={.4} /></mesh>
+    </group>}
     <group position={[9, WORLD_SURFACE_Y, 0]}>
       <mesh castShadow position={[0, 1.15, 0]}><boxGeometry args={[.45, 2.3, .45]} /><meshStandardMaterial color={relayRepaired ? '#597d62' : '#59615b'} metalness={.5} /></mesh>
       <mesh castShadow position={[0, 2.45, 0]}><octahedronGeometry args={[.42, 0]} /><meshStandardMaterial color={relayRepaired ? '#9dff9c' : '#8b6550'} emissive={relayRepaired ? '#43ff62' : '#000000'} emissiveIntensity={relayRepaired ? 2.5 : 0} /></mesh>
@@ -384,7 +430,7 @@ export function GreenDistrict({ playerPosition, onReturn }: { playerPosition: Mu
       <mesh position={[0, 3.75, 0]} castShadow><boxGeometry args={[4.0, .24, .3]} /><primitive object={agedWoodMaterial} attach="material" /></mesh>
       <mesh position={[0, .035, .22]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[1.1, 1.42, 32]} /><meshBasicMaterial color="#a9dd88" transparent opacity={.8} side={2} /></mesh>
     </group>
-    <pointLight position={[2, 3, 2]} color="#c3a36a" intensity={3.4} distance={10} />
+    <pointLight position={[2, 3, 2]} color={benchIsWorking ? '#d0b678' : '#8f8065'} intensity={benchIsWorking ? 5.2 : 2.1} distance={10} />
     {relayRepaired && <pointLight position={[9, 2.5, 0]} color="#79ff91" intensity={6.5} distance={12} />} 
   </>;
 }
