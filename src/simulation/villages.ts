@@ -413,13 +413,16 @@ function moveGoods(w:VillageWorld,day:number,hour:number,physicalByVillage?:Work
  }
 }
 
-function meetAndEat(w:VillageWorld,day:number,hour:number){
+function meetAndEat(w:VillageWorld,day:number,hour:number,physicalFoodVillages:ReadonlySet<VillageKey>=new Set()){
  for(const r of w.residents){const s=w.settlements[r.village];r.needs.hunger=clamp(r.needs.hunger+(isItinerant(r)?1:3),0,100);r.needs.rest=clamp(r.needs.rest+(hour>=6&&hour<20?2:0),0,100);r.needs.social=clamp(r.needs.social+(hour>=8&&hour<20?1:0),0,100);
   if(hour>=22||hour<6){const home=w.settlements[r.village];r.needs.rest=clamp(r.needs.rest-(home.population>home.housing?5:9));}if(hour===18)r.needs.social=clamp(r.needs.social-18);if(hour===23){r.needs.clothing=clamp(r.needs.clothing-2);if(r.needs.clothing===0&&r.clothingCycle===1){r.clothingCycle=2;w.totalClothingDiscarded=(w.totalClothingDiscarded??0)+1;r.lastEvent='son vêtement de seconde main est arrivé en fin de vie';}else if(r.needs.clothing===0&&r.clothingCycle===0){r.clothingCycle=2;r.lastEvent='son vêtement est trop usé pour être remis en circulation';}}
   if(r.needs.hunger>80||r.needs.health<45||r.needs.clothing<20)s.prosperity=Math.max(0,s.prosperity-.08);if(hour===20&&s.stock.savon>0&&r.needs.health<100){s.stock.savon--;r.needs.health=clamp(r.needs.health+2);}setMood(r);
  }
  if(hour===7||hour===13||hour===19){
   for(const village of Object.values(w.settlements)){
+   // A physically migrated village receives meals only from ItemEntity pantries;
+   // its legacy aggregate bread/ration counters must not feed residents in parallel.
+   if(physicalFoodVillages.has(village.id))continue;
    const group=w.residents.filter(r=>r.village===village.id&&!isItinerant(r));const demand=group.length;
    const availableRations=village.stock.ration;
    const remaining=Math.max(0,demand-availableRations);
@@ -1153,7 +1156,8 @@ function maintainRegionalRoads(w:VillageWorld,day:number,hour:number):void{
  log(w,day,hour,`Équipe d'entretien : ${target.id.replaceAll('-',' ')} restauré à ${restored.toFixed(1)} %.`,'work');
 }
 
-export function advanceVillageWorld(input:VillageWorld,day:number,hour:number,physicalByVillage?:WorkshopPhysicalStockByVillage,incidents?:readonly WorkshopIncident[]):VillageWorld{
+export interface VillageSimulationOptions { physicalFoodVillages?: readonly VillageKey[]; }
+export function advanceVillageWorld(input:VillageWorld,day:number,hour:number,physicalByVillage?:WorkshopPhysicalStockByVillage,incidents?:readonly WorkshopIncident[],options:VillageSimulationOptions={}):VillageWorld{
  if(incidents!==undefined)assertValidWorkshopIncidentSchedule(incidents);
  const w:VillageWorld=isVillageWorld(input)?JSON.parse(JSON.stringify(input)) as VillageWorld:normalizeVillageWorld(input);
  const availablePhysical:WorkshopPhysicalStockByVillage|undefined=physicalByVillage?Object.fromEntries(
@@ -1179,7 +1183,7 @@ export function advanceVillageWorld(input:VillageWorld,day:number,hour:number,ph
   if(!getActiveWorkshopIncident(incidents,local.id,'mill',day,hour)&&(hour===12||hour===14||hour===16||(local.id==='basse_rive'&&hour===10)))produce(local,{ble:2},{farine:1});
   if(!getActiveWorkshopIncident(incidents,local.id,'bakery',day,hour)&&(hour===7||hour===17))produce(local,{farine:3},{pain:9});
  }
- moveGoods(w,day,hour,availablePhysical);meetAndEat(w,day,hour);housingAndMarket(w,day,hour,availablePhysical);
+ moveGoods(w,day,hour,availablePhysical);meetAndEat(w,day,hour,new Set(options.physicalFoodVillages ?? []));housingAndMarket(w,day,hour,availablePhysical);
  exportSurplus(w,day,hour);settleWeeklyPayroll(w,day,hour);settleTradeCredits(w,day,hour);distributeCharity(w,day,hour);tradeAtVillageMarkets(w,day,hour);
  for(const s of Object.values(w.settlements)){s.prosperity=Math.max(0,Math.min(100,s.prosperity));for(const good of goods)s.stock[good]=clamp(s.stock[good]);}
  if(hour===23){const permanent=w.residents.filter(r=>!isItinerant(r));const itinerants=w.residents.filter(isItinerant);log(w,day,hour,`Bilan du jour ${day} : ${permanent.filter(r=>r.mood==='content').length}/${permanent.length} habitants permanents se sentent bien ; ${itinerants.length} personne(s) itinérante(s), ${w.totalMeals} repas garantis et ${w.totalMendicantMeals} repas solidaires servis au total ; ${w.shipments.length} charrette(s) en route.`,'social');}

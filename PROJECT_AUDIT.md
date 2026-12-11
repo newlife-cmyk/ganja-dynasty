@@ -1,4 +1,4 @@
-# Audit projet — preview.15 et architecture backend
+# Audit projet — architecture backend et état courant preview.18
 
 ## Portée et base
 
@@ -98,3 +98,14 @@ Le flux de quête est maintenant raccordé à sa vraie recette : Mireille livre 
 Tests headless supplémentaires : `check:physical-courier` (62), `check:physical-courier-store` (23). Les deux couvrent route/transaction/save JSON, cargo, capacité bloquée/retry, split stack, même item jusqu'à livraison, recette et socket. Le code accepte les stacks partiels : le worker suit le child stack et le reliquat reste à la source. L'invariant completed vérifie l'événement de livraison historique pour autoriser consommation/vente ultérieure de l'item.
 
 État non implémenté : scheduler générique branché à tous les `workTask`/40 résidents, réservations de capacité concurrente des destinations, replanification obstacle dynamique, retour et planification multi-courses, tous les autres items physicalisés. Vite/Vitest/Netlify/browser pas validés dans cet environnement.
+
+
+## Mise à jour de reprise — preview.18 (service alimentaire physique)
+
+La dernière tranche ajoute `src/simulation/physicalHouseholdFood.ts` et branche des garde-manger ContainerEntity pour les foyers Basse-Rive. Le planificateur émet des demandes depuis les seuls stocks ItemEntity de la cuisine/étal ; le dispatcher transporte l'identité réelle ; à l'heure de repas, `executeConsumeItem` retire le lot du garde-manger et écrit `FoodConsumed`. Basse-Rive est exclue du vieux service agrégé pain/rations en parallèle. Les résidents physiques deviennent la source de vérité pour faim/santé/repas projetés dans la communauté.
+
+Les aliments produits peuvent déclarer `shelfLifeTicks` et `nutrition`; une galette expirée est transformée, sans supprimer son ID, en intrant organique compostable avec événement `FoodSpoiled`. La sauvegarde reste additive v14 / physicalWorld v1. Validations dédiées `check:physical-household-food` (26 assertions) et `check:physical-household-food-store` (13 assertions) couvre pantries, demande, transport, dépôt, consommation, péremption et invariants.
+
+**Limites actuelles :** garde-manger backend non encore représenté par des meshes interactifs ; position d'acteur résident au domicile est une ancre logique de ce prototype, pas encore synchronisée avec ses déplacements visuels ; aucun mouvement/animation repas ; ration coopérative non facturée au ménage ; déchet alimentaire non encore pris par le composteur. La clientèle autonome et le marché dynamique ne sont pas implémentés.
+
+**Preuves exécutées pendant la reprise :** `check:simulation-types`; `check:physical-household-food` 23; `check:physical-world-core` 50; `check:physical-world-commands` 142; `check:physical-hauling-scheduler` 11; `check:physical-workstation-supply` 27; `check:physical-hemp-seed-chain` 33; `check:physical-hemp-market` 38; `check:physical-agriculture` 47; `check:physical-agriculture-store` 41; `check:skills` 31 skills; `check:docs` initial 240 liens; `check:version` 5/5. `check:skills` a expiré lors d'une chaîne longue, puis est repassé isolément. Aucun Vite/Vitest/Netlify/navigateur n'a été validé.

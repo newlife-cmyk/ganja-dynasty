@@ -343,6 +343,11 @@ export function isValidPhysicalWorldState(value: unknown): value is PhysicalWorl
     if (!isRecord(value.agriculture) || typeof value.agriculture.seedSourceItemId !== 'string'
         || !isRecord(value.agriculture.plots) || !isRecord(value.agriculture.crops)) return false;
   }
+  if (value.householdFood !== undefined) {
+    const food = value.householdFood;
+    if (!isRecord(food) || !isRecord(food.households) || !isRecord(food.residents)
+        || !Number.isSafeInteger(food.lastServiceTick) || Number(food.lastServiceTick) < 0) return false;
+  }
   if (value.commerce !== undefined) {
     const commerce = value.commerce;
     if (!isRecord(commerce) || !isRecord(commerce.walletsMinorUnits) || !isRecord(commerce.markets)

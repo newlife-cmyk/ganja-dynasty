@@ -1109,6 +1109,9 @@ export function executeCompleteRecipe(
       condition: 100,
       ...(inheritedQuality !== undefined ? { quality: inheritedQuality } : {}),
       ...(recipe.outputMoisturePercent !== undefined ? { moisturePercent: recipe.outputMoisturePercent } : {}),
+      ...(definition.shelfLifeTicks !== undefined && definition.tags.includes('perishable') ? {
+        foodFreshness: { producedTick: state.worldTick, expiresAtTick: state.worldTick + definition.shelfLifeTicks },
+      } : {}),
       lotId: derivedEntityId('lot', command.commandId, 'recipe', plan.stackIndex),
       provenance: [...new Set([`recipe:${recipe.id}`, ...consumedIds.map(consumedId => `input:${consumedId}`), ...inheritedProvenance])],
       version: 0,

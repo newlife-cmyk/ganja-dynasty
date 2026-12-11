@@ -4,6 +4,7 @@ import { advancePhysicalHaulingJobs } from './physicalWorldHauling';
 import { dispatchPhysicalHaulingRequests } from './physicalHaulingScheduler';
 import { buildPhysicalWorkstationSupplyPlan } from './physicalWorkstationSupply';
 import { advancePhysicalAgriculture } from './physicalAgriculture';
+import { advancePhysicalHouseholdFood, buildPhysicalHouseholdFoodPlan } from './physicalHouseholdFood';
 
 export interface PhysicalAutomationFailure {
   jobId: string;
@@ -24,11 +25,17 @@ export interface PhysicalAutomationTickResult {
   deferredHaulRequestIds: readonly string[];
   startedWorkOrderIds: readonly string[];
   supplyShortages: readonly { workstationId: string; recipeId: string; definitionId: string; missingQuantity: number; availablePhysicalQuantity: number }[];
+  householdFoodShortages: readonly { householdId: string; missingMeals: number; availableMeals: number }[];
+  consumedFoodItemIds: readonly string[];
+  spoiledFoodItemIds: readonly string[];
+  missedMealResidentIds: readonly string[];
 }
 
 export interface PhysicalAutomationOptions {
   /** Used for policies gated by quest progression. Policies without a quest gate remain eligible. */
   activeQuestIds?: readonly string[];
+  /** Current in-game hour, used by the resident meal schedule; render frames never drive it. */
+  worldHourOfDay?: number;
 }
 
 function hasAvailableRecipeInputs(state: PhysicalWorldState, workstationId: string, recipeId: string): boolean {
@@ -112,7 +119,7 @@ export function advancePhysicalWorldWithAutomation(
 ): PhysicalAutomationTickResult {
   let state = advancePhysicalWorldTick(source, 1);
   if (state === source) {
-    return { state: source, advanced: false, completedJobIds: [], completedHaulJobIds: [], movedHaulJobIds: [], pickedUpItemIds: [], failures: [], assignedHaulJobIds: [], deferredHaulRequestIds: [], startedWorkOrderIds: [], supplyShortages: [] };
+    return { state: source, advanced: false, completedJobIds: [], completedHaulJobIds: [], movedHaulJobIds: [], pickedUpItemIds: [], failures: [], assignedHaulJobIds: [], deferredHaulRequestIds: [], startedWorkOrderIds: [], supplyShortages: [], householdFoodShortages: [], consumedFoodItemIds: [], spoiledFoodItemIds: [], missedMealResidentIds: [] };
   }
 
   state = advancePhysicalAgriculture(state);
@@ -124,10 +131,12 @@ export function advancePhysicalWorldWithAutomation(
   for (const failure of hauling.failures) failures.push({ jobId: failure.jobId, code: failure.code, message: failure.message });
 
   const supplyPlan = buildPhysicalWorkstationSupplyPlan(state, options.activeQuestIds ? new Set(options.activeQuestIds) : undefined);
+  const householdFoodPlan = buildPhysicalHouseholdFoodPlan(state);
   const assignedHaulJobIds: string[] = [];
   const deferredHaulRequestIds: string[] = [];
   const byDispatcher = new Map<string, typeof supplyPlan.requests[number][]>();
-  for (const request of supplyPlan.requests) {
+  const allHaulRequests = [...supplyPlan.requests, ...householdFoodPlan.requests];
+  for (const request of allHaulRequests) {
     const dispatcherId = request.dispatcherActorId;
     if (!dispatcherId) continue;
     const group = byDispatcher.get(dispatcherId) ?? [];
@@ -190,5 +199,15 @@ export function advancePhysicalWorldWithAutomation(
     completedJobIds.push(job.id);
   }
 
-  return { state, advanced: true, completedJobIds, completedHaulJobIds: hauling.deliveredJobIds, movedHaulJobIds: hauling.movedJobIds, pickedUpItemIds: hauling.pickedUpItemIds, failures, assignedHaulJobIds, deferredHaulRequestIds, startedWorkOrderIds: autoStarted.startedJobIds, supplyShortages: supplyPlan.shortages };
+  const foodTick = advancePhysicalHouseholdFood(state, context, options.worldHourOfDay);
+  state = foodTick.state;
+
+  return {
+    state, advanced: true, completedJobIds, completedHaulJobIds: hauling.deliveredJobIds,
+    movedHaulJobIds: hauling.movedJobIds, pickedUpItemIds: hauling.pickedUpItemIds, failures,
+    assignedHaulJobIds, deferredHaulRequestIds, startedWorkOrderIds: autoStarted.startedJobIds,
+    supplyShortages: supplyPlan.shortages, householdFoodShortages: householdFoodPlan.shortages,
+    consumedFoodItemIds: foodTick.consumedItemIds, spoiledFoodItemIds: foodTick.spoiledItemIds,
+    missedMealResidentIds: foodTick.missedMealResidentIds,
+  };
 }

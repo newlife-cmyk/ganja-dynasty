@@ -69,7 +69,7 @@ const productDefinitions: readonly ItemDefinition[] = [
   { id: HEMP_SEED_PROTEIN_FLOUR_ID, maxStack: 20, unitMassKg: 0.05, unitVolumeLitres: 0.07, tags: ['food', 'ingredient', 'bio', 'hemp', 'protein', 'flour'] },
   { id: HEMP_SEED_HULL_FLOUR_ID, maxStack: 20, unitMassKg: 0.04, unitVolumeLitres: 0.07, tags: ['food', 'ingredient', 'bio', 'hemp', 'fiber', 'flour'] },
   { id: HEMP_SEED_PROCESSING_FINES_ID, maxStack: 30, unitMassKg: 0.005, unitVolumeLitres: 0.01, tags: ['material', 'bio', 'hemp', 'byproduct', 'compost-input'] },
-  { id: HEMP_SEED_GALETTE_ID, maxStack: 12, unitMassKg: 0.115, unitVolumeLitres: 0.15, tags: ['food', 'meal', 'ingredient', 'hemp', 'hemp-food', 'perishable'] },
+  { id: HEMP_SEED_GALETTE_ID, maxStack: 12, unitMassKg: 0.115, unitVolumeLitres: 0.15, tags: ['food', 'meal', 'ingredient', 'hemp', 'hemp-food', 'perishable'], shelfLifeTicks: 48, nutrition: 28 },
   { id: HEMP_SEED_KITCHEN_SCRAPS_ID, maxStack: 30, unitMassKg: 0.01, unitVolumeLitres: 0.03, tags: ['material', 'organic-waste', 'byproduct', 'compost-input'] },
 ];
 

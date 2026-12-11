@@ -4,13 +4,27 @@
 
 ## État de reprise
 
-- Version source : `0.12.3-preview.17`.
+- Version source : `0.12.3-preview.18` (service alimentaire physique des ménages Basse-Rive).
 - Branche de travail : `feature/playcanvas-engine-migration-preview14` (historique interne conservé; voir `git log`).
 - Dernier socle renderer : preview.14 / commit `6be6127`; les tranches preview.15 à preview.17 étendent progressivement le backend physique, la logistique et la filière graines/marché/cuisine.
 - Sauvegarde : `SAVE_VERSION=14`, propriété additive `SaveData.physicalWorld` avec `schemaVersion=1`; ancien inventaire v14 migre les IDs ferraille/capsule/kit dans `bud-backpack`, autres matériaux restent legacy.
 - Renderer de production actuel : Three.js 0.186 + R3F 9.4 + Drei 10.7 + Rapier 2.2.
 - Candidat moteur : PlayCanvas Engine `2.24.4`, uniquement derrière `?renderer=playcanvas-preview`.
 - Le jeu historique reste le défaut. La migration renderer n'est pas déclarée terminée.
+
+
+
+### Reprise physique ménages — preview.18
+
+- Base exacte : ZIP `ganja-dynasty-v0.12.3-preview.17-hemp-market-food-with-git.zip`, même branche interne `feature/playcanvas-engine-migration-preview14` ; le commit preview.18 est le HEAD à reprendre après cette livraison.
+- Nouveau module `src/simulation/physicalHouseholdFood.ts` : migration idempotente des foyers Basse-Rive, pantries `ContainerEntity`, acteurs résidents, besoins physiques, plan de réapprovisionnement de repas, consommation via `executeConsumeItem`, événements `FoodConsumed`/`FoodSpoiled`, péremption en compost input.
+- `physicalWorldAutomation.ts` combine maintenant les demandes de postes et des foyers avec le même dispatcher ; les destinations `household-food-pantry:*` sont reconnues par la validation spatiale.
+- `ItemDefinition.shelfLifeTicks` / `nutrition`; `ItemEntity.foodFreshness` est créé en sortie de work order. Galette : 48 ticks. Une galette périmée est transformée en `galette_chanvre_perimee_compost` sans changer son ID ni son lot.
+- `PhysicalWorldState.householdFood` est optionnel/additif ; `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` restent inchangés. `saveGame.ts` et `hydrate` créent la migration depuis `economy.community.residents`.
+- Basse-Rive ne consomme plus ses pains/rations legacy dans les cycles 7/13/19 lorsque l'option physique est active ; `advanceWorldHour` synchronise faim/santé/repas du ledger physique vers la projection communauté.
+- Limites : garde-manger non encore projetés en meuble 3D/interaction E ; navigation/animation des résidents jusqu'au garde-manger et animation repas pas connectées ; distribution est coopérative sans achat débité par ménage ; le déchet n'est pas encore consommé par une station de compost.
+- Tests dédiés : `check:physical-household-food` (26 assertions) et `check:physical-household-food-store` (13 assertions). Vérifications exécutées : `check:simulation-types`, `check:physical-world-core` (50), `check:physical-world-commands` (142), `check:physical-courier` (62), `check:physical-courier-store` (23), `check:physical-hauling-scheduler` (11), `check:physical-workstation-supply` (27), `check:physical-hemp-seed-chain` (33), `check:physical-hemp-market` (39), `check:physical-agriculture` (47), `check:physical-agriculture-store` (41), `check:skills` (31 skills), `check:docs` (240 liens / 139 fichiers Markdown), `check:version` (5/5) et `git diff --check`. Une longue chaîne précédente a expiré pendant `check:skills`, puis les contrôles ont repassé en appels séparés. Build Vite échoue faute de dépendances absentes (`zustand`, `react`, `three`, `vite`); Vitest/Netlify/navigateur non exécutés.
+- Prochaine tâche : (1) visualiser chaque garde-manger sur la maison et ouvrir son inventaire interactif, (2) faire planifier aux résidents un vrai trajet vers le point de repas au lieu d'un acteur logique au domicile, (3) payer les achats alimentaires par les portefeuilles de ménages et journaliser les revenus, (4) relier `galette_chanvre_perimee_compost` au composteur, (5) étendre la chaîne tiges.
 
 ## Objectif artistique
 

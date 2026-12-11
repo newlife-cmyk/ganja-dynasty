@@ -43,3 +43,18 @@ Exécuter `npm run check:physical-hemp-market`, `npm run check:physical-hemp-see
 - Implémenté : étal physique coopératif Basse-Rive, caisse, bourse BUD, tarifs achat/vente de produits graines, ventes depuis la sacoche, achats depuis l'étal, split/ownership/provenance, transaction idempotente, rendu d'un vrai stand et panneau d'économie physique.
 - Implémenté : cuisine chanvrière avec recette galette + résidus organiques, approvisionnement depuis les stocks du marché par Mireille, production automatique et collecte BUD.
 - Pas encore implémenté : clients villageois achetant eux-mêmes, contrats de vente multi-région, repas servis aux ménages, consommation PNJ et péremption des aliments. La consommation joueur BUD et sa satiété sont implémentées ; ne pas présenter le service aux ménages comme disponible.
+
+
+## Service alimentaire des ménages — preview.18
+
+- `PhysicalWorldState.householdFood` persiste les foyers Basse-Rive, leurs `pantryContainerId` et les besoins par résident (`hunger`, `health`, repas/missed meals, dernier repas).
+- `ensurePhysicalHouseholdFoodInfrastructure` est une migration additive/idempotente : elle regroupe les résidents (y compris itinérants hébergés) par domicile, crée les acteurs résidents et les garde-manger `ContainerEntity` ouverts. Elle ne crée jamais de denrée.
+- `buildPhysicalHouseholdFoodPlan` demande des repas uniquement si le résident a faim et qu'un ItemEntity `food + meal` existe réellement dans le buffer cuisine ou l'étal. Le scheduler réserve la quantité et utilise Mireille ; les demandes sans stock restent des pénuries, pas des repas virtuels.
+- Les livraisons vont dans le garde-manger physique du foyer. À 7h, 13h ou 19h de simulation, `advancePhysicalHouseholdFood` consomme une unité avec `executeConsumeItem`, ajoute `FoodConsumed`, réduit la faim, met à jour la santé et le compteur de repas. Basse-Rive est exclue de l'ancien service de pain/rations agrégés afin d'éviter le double nourrissage. Les autres villages conservent leur modèle legacy jusqu'à migration.
+- Les `ItemDefinition` peuvent déclarer `shelfLifeTicks` et `nutrition`. Le work order copie une date de production et d'expiration dans le `ItemEntity`. Une galette expirée devient `galette_chanvre_perimee_compost` en conservant le même itemId/lot/provenance et ajoute `FoodSpoiled`.
+- `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` restent inchangés ; `householdFood`, fraîcheur et garde-manger sont des extensions optionnelles compatibles avec les anciennes sauvegardes.
+- Limites à ne pas masquer : le garde-manger est encore une entité de stockage backend non projetée par un meuble 3D interactif ; le déplacement des résidents vers le garde-manger et leur animation de repas ne sont pas encore pilotés par un job de navigation. La livraison communautaire est une ration coopérative, pas encore un achat autonome payé par chaque ménage. Le compostage du déchet alimentaire reste à raccorder.
+
+### Tests obligatoires supplémentaires
+
+`npm run check:physical-household-food` valide cinq foyers, chaque résident, la migration idempotente, une demande réelle, le trajet et dépôt de Mireille, la consommation de même itemId, événement, faim/repas, la péremption, le déchet compostable, les invariants et la désactivation du repas agrégé de Basse-Rive. Toujours exécuter en plus `check:physical-hemp-market`, `check:physical-hemp-seed-chain`, `check:simulation-types`, `check:skills`, `check:docs` et `check:version`.

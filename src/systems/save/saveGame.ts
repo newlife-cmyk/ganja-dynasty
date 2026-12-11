@@ -7,6 +7,7 @@ import { normalizeTransactionReceipts } from '../economy/trade';
 import { createDefaultMaterialLedger, isMaterialLedgerState } from '../../simulation/materialLedger';
 import { createBasseRivePhysicalWorld, ensureBasseRiveCourierInfrastructure, isValidPhysicalWorldState } from '../../simulation/physicalWorldFactory';
 import { validatePhysicalWorldInvariants } from '../../simulation/physicalWorldCore';
+import { ensurePhysicalHouseholdFoodInfrastructure } from '../../simulation/physicalHouseholdFood';
 
 export const SAVE_VERSION = 14;
 export const SAVE_KEY = `tdbo-save-v${SAVE_VERSION}`;
@@ -295,9 +296,10 @@ export function migrateSave(input: unknown): SaveData | null {
     try {
       if (!isValidPhysicalWorldState(data.physicalWorld)) return null;
       const courierReadyWorld = ensureBasseRiveCourierInfrastructure(data.physicalWorld, Math.floor(clamp(data.currency, 0, 999_999, 8) * 100));
-      const physicalErrors = validatePhysicalWorldInvariants(courierReadyWorld);
+      const foodReadyWorld = ensurePhysicalHouseholdFoodInfrastructure(courierReadyWorld, economy.community.residents);
+      const physicalErrors = validatePhysicalWorldInvariants(foodReadyWorld);
       if (physicalErrors.length > 0) return null;
-      physicalWorld = courierReadyWorld;
+      physicalWorld = foodReadyWorld;
     } catch {
       // A malformed nested map must not crash the load/recovery path.
       return null;
@@ -322,7 +324,7 @@ export function migrateSave(input: unknown): SaveData | null {
       playerPosition: { x: player.x, y: player.y, z: player.z },
       startingBudBalanceMinorUnits: Math.floor(clamp(data.currency, 0, 999_999, 8) * 100),
     });
-    physicalWorld = migration.state;
+    physicalWorld = ensurePhysicalHouseholdFoodInfrastructure(migration.state, economy.community.residents);
     inventory = migration.remainingLegacyInventory;
   }
 

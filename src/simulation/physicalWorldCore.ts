@@ -18,6 +18,17 @@ export interface ItemDefinition {
   unitMassKg: number;
   unitVolumeLitres: number;
   tags: readonly string[];
+  /** Optional deterministic shelf life in simulation ticks for perishable foods. */
+  shelfLifeTicks?: number;
+  /** Hunger points restored by one unit when eaten by a resident. */
+  nutrition?: number;
+}
+
+export interface ItemFoodFreshness {
+  producedTick: number;
+  expiresAtTick: number;
+  spoiledAtTick?: number;
+  originalDefinitionId?: string;
 }
 
 export type ItemLocation =
@@ -41,6 +52,7 @@ export interface ItemEntity {
   quality?: number;
   moisturePercent?: number;
   parentStackId?: string;
+  foodFreshness?: ItemFoodFreshness;
   provenance: readonly string[];
   version: number;
 }
@@ -158,7 +170,7 @@ export interface PhysicalWorldEvent {
   type: 'ItemPickedUp' | 'ItemTransferred' | 'ItemDropped' | 'ItemConsumed' | 'ItemInstalled'
     | 'ItemReserved' | 'ItemReservationReleased' | 'RecipeCompleted' | 'WorkOrderStarted' | 'WorkOrderCancelled' | 'HaulJobAssigned'
     | 'CropPlanted' | 'CropMatured' | 'CropHarvested' | 'CropWithered'
-    | 'MarketItemListed' | 'MarketItemPurchased' | 'FoodConsumed';
+    | 'MarketItemListed' | 'MarketItemPurchased' | 'FoodConsumed' | 'FoodSpoiled';
   actorId: string;
   itemId?: string;
   quantity?: number;
@@ -315,6 +327,34 @@ export interface PhysicalWorkOrder {
   version: number;
 }
 
+export interface PhysicalHouseholdFoodNeed {
+  residentId: string;
+  householdId: string;
+  hunger: number;
+  health: number;
+  mealsConsumed: number;
+  missedMeals: number;
+  lastMealTick: number;
+  lastMealItemId?: string;
+  version: number;
+}
+
+export interface PhysicalFoodHousehold {
+  id: string;
+  villageId: string;
+  homeName: string;
+  residentIds: readonly string[];
+  pantryContainerId: string;
+  position: WorldVector3;
+  version: number;
+}
+
+export interface PhysicalHouseholdFoodState {
+  households: Readonly<Record<string, PhysicalFoodHousehold>>;
+  residents: Readonly<Record<string, PhysicalHouseholdFoodNeed>>;
+  lastServiceTick: number;
+}
+
 export interface PhysicalWorldState {
   /** Additive persisted sub-schema; save-file version remains independently managed. */
   schemaVersion?: number;
@@ -336,6 +376,8 @@ export interface PhysicalWorldState {
   agriculture?: PhysicalAgricultureState;
   /** Additive physical market + purse ledger; old v14 saves omit it. */
   commerce?: PhysicalHempCommerceState;
+  /** Additive physically-backed household meal service; older saves omit it. */
+  householdFood?: PhysicalHouseholdFoodState;
 }
 
 export interface TransferItemCommand {
@@ -551,6 +593,8 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     if (!Number.isSafeInteger(definition.maxStack) || definition.maxStack < 1) errors.push(`invalid maxStack: ${definitionId}`);
     if (!finiteNonNegative(definition.unitMassKg)) errors.push(`invalid mass: ${definitionId}`);
     if (!finiteNonNegative(definition.unitVolumeLitres)) errors.push(`invalid volume: ${definitionId}`);
+    if (definition.shelfLifeTicks !== undefined && (!Number.isSafeInteger(definition.shelfLifeTicks) || definition.shelfLifeTicks < 1)) errors.push(`invalid shelf life: ${definitionId}`);
+    if (definition.nutrition !== undefined && (!Number.isFinite(definition.nutrition) || definition.nutrition < 0 || definition.nutrition > 100)) errors.push(`invalid nutrition: ${definitionId}`);
     if (!Array.isArray(definition.tags) || definition.tags.some(tag => typeof tag !== 'string' || !tag.trim())) errors.push(`invalid tags: ${definitionId}`);
   }
 
@@ -603,6 +647,13 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     if (!Array.isArray(item.provenance) || item.provenance.some(entry => typeof entry !== 'string' || !entry.trim())) errors.push(`invalid item provenance: ${itemId}`);
     if (item.ownerId !== undefined && !validId(item.ownerId)) errors.push(`invalid item owner: ${itemId}`);
     if (item.lotId !== undefined && !validId(item.lotId)) errors.push(`invalid item lot: ${itemId}`);
+    if (item.foodFreshness && (!Number.isSafeInteger(item.foodFreshness.producedTick) || item.foodFreshness.producedTick < 0
+        || !Number.isSafeInteger(item.foodFreshness.expiresAtTick) || item.foodFreshness.expiresAtTick < item.foodFreshness.producedTick
+        || item.foodFreshness.producedTick > state.worldTick
+        || (item.foodFreshness.spoiledAtTick !== undefined && (!Number.isSafeInteger(item.foodFreshness.spoiledAtTick)
+          || item.foodFreshness.spoiledAtTick < item.foodFreshness.expiresAtTick || item.foodFreshness.spoiledAtTick > state.worldTick)))) {
+      errors.push(`invalid food freshness metadata: ${itemId}`);
+    }
     if (item.parentStackId !== undefined && (!validId(item.parentStackId) || !state.items[item.parentStackId])) errors.push(`invalid parent stack: ${itemId}`);
     switch (item.location.kind) {
       case 'world':
@@ -876,6 +927,39 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
       if (crop.harvestedSeedItemId) {
         const seedItem = state.items[crop.harvestedSeedItemId];
         if (!seedItem || !seedItem.provenance.includes(`crop:${cropId}`)) errors.push(`harvested crop seed output missing provenance: ${cropId}`);
+      }
+    }
+  }
+
+  const householdFood = state.householdFood;
+  if (householdFood) {
+    if (!Number.isSafeInteger(householdFood.lastServiceTick) || householdFood.lastServiceTick < 0 || householdFood.lastServiceTick > state.worldTick) {
+      errors.push('invalid household food service tick');
+    }
+    for (const [householdId, household] of Object.entries(householdFood.households)) {
+      const pantry = state.containers[household.pantryContainerId];
+      if (household.id !== householdId || !validId(householdId) || !validId(household.homeName)
+          || !validId(household.villageId) || !validVector3(household.position) || !pantry
+          || pantry.id !== household.pantryContainerId || pantry.kind !== 'shelf'
+          || !Number.isSafeInteger(household.version) || household.version < 0
+          || !Array.isArray(household.residentIds) || household.residentIds.length < 1) {
+        errors.push(`invalid physical food household: ${householdId}`);
+      }
+      for (const residentId of household.residentIds) {
+        const need = householdFood.residents[residentId];
+        if (!state.actors[`resident:${residentId}`] || !need || need.householdId !== householdId) {
+          errors.push(`physical food household resident reference invalid: ${householdId}/${residentId}`);
+        }
+      }
+    }
+    for (const [residentId, need] of Object.entries(householdFood.residents)) {
+      if (need.residentId !== residentId || !validId(residentId) || !householdFood.households[need.householdId]
+          || ![need.hunger, need.health].every(value => Number.isFinite(value) && value >= 0 && value <= 100)
+          || !Number.isSafeInteger(need.mealsConsumed) || need.mealsConsumed < 0
+          || !Number.isSafeInteger(need.missedMeals) || need.missedMeals < 0
+          || !Number.isSafeInteger(need.lastMealTick) || need.lastMealTick < 0 || need.lastMealTick > state.worldTick
+          || !Number.isSafeInteger(need.version) || need.version < 0) {
+        errors.push(`invalid physical resident food need: ${residentId}`);
       }
     }
   }

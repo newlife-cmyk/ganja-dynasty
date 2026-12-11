@@ -18,6 +18,7 @@ import { harvestPhysicalCrop, HEMP_CULTIVAR_ID, HEMP_FRESH_STALK_DEFINITION_ID, 
 import { createBasseRivePhysicalCommandContext } from '../simulation/physicalWorldSpatial';
 import { BASSE_RIVE_HEMP_MARKET_ID, buyPhysicalHempListing, getPhysicalHempMarketBalance, sellPhysicalHempItem } from '../simulation/physicalHempCommerce';
 import { HEMP_SEED_HEARTS_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_CAKE_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_HULL_FLOUR_ID, HEMP_SEED_PROCESSING_FINES_ID, HEMP_SEED_GALETTE_ID } from '../simulation/physicalHempIndustry';
+import { ensurePhysicalHouseholdFoodInfrastructure } from '../simulation/physicalHouseholdFood';
 type PlayerPosition = readonly [number, number, number];
 const physicalContext = createBasseRivePhysicalCommandContext();
 const PHYSICAL_WORLD_ITEM_DEFINITIONS = new Set(['ferraille', 'capsule_graines', 'kit_reparation', HEMP_SEED_DEFINITION_ID, HEMP_RAW_SEED_DEFINITION_ID, HEMP_CLEANED_SEED_DEFINITION_ID, HEMP_SEED_CHAFF_DEFINITION_ID, HEMP_FRESH_STALK_DEFINITION_ID, HEMP_SEED_HEARTS_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_CAKE_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_HULL_FLOUR_ID, HEMP_SEED_PROCESSING_FINES_ID, HEMP_SEED_GALETTE_ID]);
@@ -120,8 +121,11 @@ interface GameState {
   setDialogue: (id: string | null) => void; applyChoice: (effect?: string, next?: string) => void;
   setMessage: (message: string) => void; hydrate: (data: Partial<GameState>) => void;
 }
+const initialEconomyState = initialEconomy();
+const initialPhysicalWorld = ensurePhysicalHouseholdFoodInfrastructure(createBasseRivePhysicalWorld().state, initialEconomyState.community.residents);
+
 export const useGameStore = create<GameState>((set, get) => ({
-  stress: 12, satiety: 70, currency: 8, zone: 'serre7', economy: initialEconomy(), conquest:{influence:0,allied:{val_morne:false,basse_rive:false,hautes_tiges:false}}, npcBonds: defaultBonds(), activeNpc: null, activeNpcMood: null, activeNpcLine: '', attributes: { densite: 1, aura: 1, vivacite: 1, empathie: 1, debrouillardise: 1 }, inventory: [], physicalWorld: createBasseRivePhysicalWorld().state, transactionReceipts: [],
+  stress: 12, satiety: 70, currency: 8, zone: 'serre7', economy: initialEconomyState, conquest:{influence:0,allied:{val_morne:false,basse_rive:false,hautes_tiges:false}}, npcBonds: defaultBonds(), activeNpc: null, activeNpcMood: null, activeNpcLine: '', attributes: { densite: 1, aura: 1, vivacite: 1, empathie: 1, debrouillardise: 1 }, inventory: [], physicalWorld: initialPhysicalWorld, transactionReceipts: [],
   quests: { serre7_pompe: 'not_started', premiers_reperes: 'active', district_relay: 'not_started', conquete_chanvriere:'active' },
   reputation: { botanistes: 0, reseau: 0, collectif: 0, sanitaire: 0 },
   activeResident:null, flags: {}, dialogue: null, message: 'Serre 7 · Quelque chose remue dans les feuilles…',
@@ -865,8 +869,9 @@ export const useGameStore = create<GameState>((set, get) => ({
   }),
   advanceWorldHour: () => set(s => {
     const activeQuestIds = Object.entries(s.quests).filter(([, status]) => status === 'active').map(([questId]) => questId);
-    const automation = advancePhysicalWorldWithAutomation(s.physicalWorld, physicalContext, { activeQuestIds });
-    const economyAdvanced = advanceEconomyHour(s.economy);
+    const nextHour = (s.economy.hour + 1) % 24;
+    const automation = advancePhysicalWorldWithAutomation(s.physicalWorld, physicalContext, { activeQuestIds, worldHourOfDay: nextHour });
+    const economyAdvanced = advanceEconomyHour(s.economy, undefined, { physicalFoodVillages: ['basse_rive'] });
     const newDay = economyAdvanced.day > s.economy.day;
     const courierJob = Object.values(automation.state.haulingJobs ?? {}).find(job => job.id === 'basse-rive-scrap-courier-job');
     const courierResidentState = courierJob?.phase === 'to-source' || courierJob?.phase === 'to-destination'
@@ -876,11 +881,25 @@ export const useGameStore = create<GameState>((set, get) => ({
         : courierJob?.phase === 'completed'
           ? { workforceState: 'off_shift' as const, activity: 'a livré la ferraille à l’établi', workforceReason: 'Course terminée ; les objets sont déposés dans le buffer réel de l’atelier.' }
           : null;
-    const economy = courierResidentState ? {
+    const foodNeeds = automation.state.householdFood?.residents ?? {};
+    const economyWithPhysicalFood = automation.state.householdFood ? {
       ...economyAdvanced,
-      community: { ...economyAdvanced.community, residents: economyAdvanced.community.residents.map(resident =>
-        resident.id === 'mireille-mendiante' ? { ...resident, ...courierResidentState } : resident) },
+      community: { ...economyAdvanced.community, residents: economyAdvanced.community.residents.map(resident => {
+        const need = foodNeeds[resident.id];
+        if (!need) return resident;
+        return {
+          ...resident,
+          needs: { ...resident.needs, hunger: need.hunger, health: need.health },
+          meals: need.mealsConsumed,
+          ...(need.lastMealItemId && need.lastMealTick === automation.state.worldTick ? { lastEvent: 'a consommé un repas physique livré à son foyer' } : {}),
+        };
+      }) },
     } : economyAdvanced;
+    const economy = courierResidentState ? {
+      ...economyWithPhysicalFood,
+      community: { ...economyWithPhysicalFood.community, residents: economyWithPhysicalFood.community.residents.map(resident =>
+        resident.id === 'mireille-mendiante' ? { ...resident, ...courierResidentState } : resident) },
+    } : economyWithPhysicalFood;
     const satiety = Math.max(0, s.satiety - 1.25);
     const currency = newDay ? Math.min(MAX_CURRENCY, s.currency + 1) : s.currency;
     return { economy, physicalWorld: syncBudPhysicalPurse(automation.state, currency), satiety, stress: satiety <= 0 ? Math.min(100, s.stress + 0.35) : s.stress, currency,
@@ -924,5 +943,5 @@ export const useGameStore = create<GameState>((set, get) => ({
     }
     else set({ dialogue: null });
   },
-  hydrate: data => set(s => ({ ...s, ...data, dialogue: null, activeResident:null, economy: data.economy ?? s.economy, npcBonds: data.npcBonds ?? s.npcBonds, conquest:data.conquest ?? s.conquest, transactionReceipts:data.transactionReceipts ?? s.transactionReceipts, physicalWorld:data.physicalWorld ?? s.physicalWorld })),
+  hydrate: data => set(s => { const economy = data.economy ?? s.economy; const physicalWorld = ensurePhysicalHouseholdFoodInfrastructure(data.physicalWorld ?? s.physicalWorld, economy.community.residents); return { ...s, ...data, dialogue: null, activeResident:null, economy, npcBonds: data.npcBonds ?? s.npcBonds, conquest:data.conquest ?? s.conquest, transactionReceipts:data.transactionReceipts ?? s.transactionReceipts, physicalWorld }; }),
 }));

@@ -77,7 +77,8 @@ export function createBasseRivePhysicalCommandContext(): PhysicalWorldDomainCont
       if (dispatcher.id !== BASSE_RIVE_LOGISTICS_DISPATCHER_ID || !worker.id.startsWith('resident:')
           || workerContainer.access.policy !== 'owner' || workerContainer.access.ownerId !== worker.id
           || !['basket', 'backpack', 'cart'].includes(workerContainer.kind)
-          || (destination.id !== REPAIR_BENCH_INPUT_ID && !PHYSICAL_HEMP_HAUL_DESTINATION_IDS.has(destination.id))
+          || (destination.id !== REPAIR_BENCH_INPUT_ID && !PHYSICAL_HEMP_HAUL_DESTINATION_IDS.has(destination.id)
+            && !destination.id.startsWith('household-food-pantry:'))
           || (item.location.kind !== 'world' && item.location.kind !== 'container')) return false;
       const pathIsClear = (path: readonly WorldVector3[]) => path.length >= 2
         && path.slice(1).every((point, index) => isPedestrianSegmentClear(

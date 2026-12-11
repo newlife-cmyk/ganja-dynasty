@@ -1,4 +1,4 @@
-# Marché physique et cuisine chanvrière — preview.17
+# Marché physique et cuisine chanvrière — preview.18
 
 ## Objectif
 
@@ -36,6 +36,18 @@ La galette et le résidu sont deux ItemEntity distincts, dans le vrai buffer de 
 
 **Ne pas dire que l'aliment est consommable côté gameplay tant qu'il n'existe pas de commande d'alimentation et d'effet sur un besoin.** La demande des ménages/restaurants, le service sur table, la consommation PNJ, la péremption et la valorisation de déchets en compost restent en attente. La faim/satiété et la consommation physique du joueur BUD fonctionnent déjà.
 
+## Service alimentaire physique des ménages — preview.18
+
+`PhysicalWorldState.householdFood` ajoute un service alimentaire local aux foyers de Basse-Rive, sans créer de denrées :
+
+- `ensurePhysicalHouseholdFoodInfrastructure` groupe les résidents par domicile (permanents et itinérants hébergés), crée un `ContainerEntity` de type `shelf` par foyer, enregistre un acteur `resident:<id>` et initialise un besoin de faim/santé à partir de la communauté persistée. La migration est additive et idempotente.
+- `buildPhysicalHouseholdFoodPlan` observe les résidents affamés, le garde-manger et les transports déjà entrants. Il ne planifie qu'un ItemEntity `food + meal` localisé dans le buffer de cuisine ou l'étal, non réservé et non périmé. Les demandes utilisent `HEMP_LOGISTICS_DISPATCHER_ID` et la même commande/dispatcher de transport ; Mireille reste le transporteur autorisé de cette tranche.
+- Une livraison complète dépose le même ItemEntity dans `household-food-pantry:<home>`. Aux heures simulées 7, 13 et 19, `advancePhysicalHouseholdFood` choisit les résidents les plus affamés et consomme une unité via `executeConsumeItem`. La localisation devient `consumed`, le journal reçoit `FoodConsumed`, la faim/santé et l'historique de repas du résident évoluent.
+- `advanceEconomyHour` / `advanceVillageWorld` reçoivent l'option `physicalFoodVillages:['basse_rive']` pour ne pas servir simultanément le pain/ration agrégé de l'ancien village. La faim physique devient la projection de vérité pour les résidents de Basse-Rive. Les autres villages ne sont pas migrés.
+- Les recettes produisant une définition `perishable` avec `shelfLifeTicks` estampillent `foodFreshness` sur l'ItemEntity. La galette a 48 ticks de conservation. Une galette expirée est convertie en `galette_chanvre_perimee_compost`, même itemId et lot, avec événement `FoodSpoiled` ; son matériau est disponible pour une future recette de compost.
+
+**Portée exacte / limites :** le stock des foyers est persistant et physique côté backend, mais les garde-manger n'ont pas encore de meuble 3D interactif dans la scène. Les acteurs résidents sont enregistrés sur leur point de domicile pour les commandes alimentaires ; le trajet visuel domicile/travail/table et l'animation de repas ne sont pas encore raccordés à une state machine de navigation. Le service est une distribution coopérative depuis cuisine/étal, sans achat individuel débité au portefeuille du ménage. Le déchet organique est créé mais n'est pas encore consommé par l'atelier de compostage. Le marché dynamique et les clients autonomes restent à construire.
+
 ## Monde et interaction
 
 - Le stand est rendu dans `GreenDistrict.tsx` depuis les IDs du conteneur physique. Il possède un collider de navigation et une affordance `trade`.
@@ -50,6 +62,9 @@ La galette et le résidu sont deux ItemEntity distincts, dans le vrai buffer de 
 Le validateur vérifie acteurs des bourses, valeurs entières, existence des marchés et conteneurs, annonces liées à l'item et au stock du marché, quantité annoncée ≤ quantité réelle, prix, transaction et référence item. Une transaction ne fabrique aucun item. Le test couvre JSON round-trip.
 
 ## Vérifications
+
+`npm run check:physical-household-food` couvre 26 assertions : cinq foyers, besoins persistés, garde-manger réels, migration idempotente, demande sans stock magique, transport du même ItemEntity par Mireille, dépôt, consommation PNJ, faim/repas, événement, péremption et transformation du même ID en déchet compostable. Il vérifie également que Basse-Rive ne reçoit plus son repas par le vieux compteur agrégé lorsque l'option de migration physique est active. `npm run check:physical-household-food-store` ajoute 13 assertions store/save : initialisation réelle des cinq foyers, appel `advanceWorldHour`, consommation à l'heure simulée 7, projection de faim/repas vers `economy.community`, absence de second repas legacy et validation JSON du sous-schéma.
+
 
 `npm run check:physical-hemp-market` valide : vente partielle, changement de propriétaire, provenance, portefeuille, idempotence, réutilisation d'ID avec payload différent, achat partiel, solde insuffisant, dispatcher, livraison par Mireille, retrait atomique d'annonce au pickup, cuisine, galette, résidus et invariants après round-trip JSON.
 

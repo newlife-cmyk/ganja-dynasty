@@ -82,8 +82,10 @@ function event(s:EconomyState, text:string, kind:EconomyEvent['kind']) {
   s.events.unshift({id:s.nextEventId++,day:s.day,hour:s.hour,text,kind});
   s.events=s.events.slice(0,24);
 }
+/** Optional migrations that move a village meal service from aggregate rations to physical ItemEntity pantries. */
+export interface EconomySimulationOptions { physicalFoodVillages?: readonly ('val_morne'|'basse_rive'|'hautes_tiges')[]; }
 /** One deterministic in-game hour. All conversions consume their inputs atomically. */
-export function advanceEconomyHour(input:EconomyState,incidents?:readonly WorkshopIncident[]):EconomyState {
+export function advanceEconomyHour(input:EconomyState,incidents?:readonly WorkshopIncident[],options:EconomySimulationOptions={}):EconomyState {
   if(incidents!==undefined)assertValidWorkshopIncidentSchedule(incidents);
   // Copy only the mutable legacy economy projections here. The village world
   // and physical ledger are immutable inputs to their own transactional
@@ -127,8 +129,9 @@ export function advanceEconomyHour(input:EconomyState,incidents?:readonly Worksh
     [19,'basse_rive',2,'Abel, le meunier, et un voisin mangent à la Taverne du Pont'],
     [22,'basse_rive',2,'Derniers pains servis aux voyageurs de passage'],
   ];
+  const physicalFoodVillages = new Set(options.physicalFoodVillages ?? []);
   for(const [mealHour,villageId,demand,label] of meals){
-    if(s.hour!==mealHour)continue;
+    if(s.hour!==mealHour || physicalFoodVillages.has(villageId))continue;
     const village=s.villages[villageId]; const served=Math.min(demand,village.stock.pain);
     village.stock.pain-=served; s.eatenBread+=served;
     const missed=demand-served;
@@ -160,7 +163,7 @@ export function advanceEconomyHour(input:EconomyState,incidents?:readonly Worksh
   for(const village of Object.values(s.villages)) village.prosperity=Math.max(0,Math.min(100,village.prosperity));
   const previousCommunity = s.community;
   const physicalWorkshopStock = getWorkshopPhysicalStock(s.logistics);
-  const advancedCommunity = advanceVillageWorld(previousCommunity,s.day,s.hour,physicalWorkshopStock,incidents);
+  const advancedCommunity = advanceVillageWorld(previousCommunity,s.day,s.hour,physicalWorkshopStock,incidents,{ physicalFoodVillages: options.physicalFoodVillages });
   const ledgerSync = syncWorkshopLedgerTransitions(previousCommunity,advancedCommunity,s.logistics);
   if (ledgerSync.success) {
     s.community = ledgerSync.world;

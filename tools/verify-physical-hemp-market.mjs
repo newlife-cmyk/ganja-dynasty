@@ -165,6 +165,7 @@ check(prepared, `kitchen cooks a real hemp galette from market-sourced items; fa
 const kitchenOutput = world.containers[industry.HEMP_SEED_KITCHEN_OUTPUT_ID];
 const kitchenItems = kitchenOutput.itemIds.map(id => world.items[id]);
 check(kitchenItems.some(item => item.definitionId === industry.HEMP_SEED_GALETTE_ID), 'galette exists as a physical ItemEntity in the kitchen output buffer');
+check(kitchenItems.find(item => item.definitionId === industry.HEMP_SEED_GALETTE_ID)?.foodFreshness?.expiresAtTick > world.worldTick, 'prepared galette receives persisted freshness metadata from its recipe definition');
 check(kitchenItems.some(item => item.definitionId === industry.HEMP_SEED_KITCHEN_SCRAPS_ID), 'organic kitchen scraps remain as a physical co-product');
 check(kitchenItems.every(item => item.lotId && item.provenance.some(entry => entry.startsWith('crop:'))), 'food and scraps preserve agricultural lot traceability');
 const galette = kitchenItems.find(item => item.definitionId === industry.HEMP_SEED_GALETTE_ID);

@@ -32,6 +32,10 @@ interface ItemDefinition {
   collisionProfileId: string;
   storageProfileId: string;
   decayProfileId?: string;
+  /** Simulation ticks before the food item spoils; required for perishable food. */
+  shelfLifeTicks?: number;
+  /** Hunger points restored per unit by the food-consumption service. */
+  nutrition?: number;
   durabilityMax?: number;
   equipmentSlot?: string;
 }
@@ -54,6 +58,7 @@ interface ItemEntity {
   quality?: Record<string, number | string | boolean>;
   conditionPpm?: number;
   durability?: number;
+  foodFreshness?: { producedTick: number; expiresAtTick: number; spoiledAtTick?: number; originalDefinitionId?: string };
   reservedQuantity: number;
   createdAtTick: number;
   updatedAtTick: number;
@@ -121,7 +126,7 @@ Une transaction multi-objets est préparée, vérifiée, puis commise en une seu
 
 `start-work-order` crée un `PhysicalWorkOrder` dans le snapshot et réserve atomiquement chaque stack d'intrant, chaque outil individuel non-stackable et la masse/volume/slots de sortie attendus. La durée cible est exprimée en ticks de simulation (`durationTicks × batchCount`). Les transferts de conteneurs tiennent compte de la capacité déjà réservée ; ils ne peuvent pas remplir un buffer et bloquer une machine déjà engagée. `cancel-work-order` libère les verrous sans consommer les matières. `complete-recipe` n'est autorisée qu'à l'échéance, consomme les réservations de son propre job, use l'outil et crée les sorties/lot/provenance atomiquement.
 
-Ce workflow est vérifié en TypeScript pur/headless. Il n'est pas encore branché à l'UI, aux agents PNJ ou à `saveGame`; ne pas afficher une barre de progression métier avant que l'ordonnanceur runtime soit raccordé.
+Ce workflow est maintenant intégré comme verticale runtime dans le store, le dispatcher autonome et la sauvegarde additive v14 pour l'établi de réparation et les sept postes de graines de chanvre. Le service de repas des foyers est aussi persisté en preview.18. Cela ne constitue pas une migration universelle : chaque poste, tâche PNJ, interaction HUD et filière régionale doit encore être raccordé au même runtime/command layer avant de déclarer une couverture globale.
 
 ## 6. Interaction universelle
 
@@ -273,3 +278,21 @@ Les autres IDs restent dans l'inventaire historique ; les PNJ ne prennent pas en
 - `npm run check:physical-hemp-market` : vente/achat partiel, paiements entiers, idempotence, provenance, transport PNJ depuis l’étal, cuisine auto-ravitaillée, galette, résidu de cuisine, consommation physique et round-trip JSON.
 - `npm run check:physical-hemp-seed-chain` : régression de la filière graines avec les sept postes, dont la cuisine ; vérifier que la cuisine ne bloque pas les flux internes huile/protéines.
 - `npm run check:simulation-types` : compilation stricte des modules de simulation.
+
+
+## Implémentation active preview.18 — portée et limites
+
+La cible ci-dessus reste normative. Le code n'en réalise qu'une partie, avec les verticales suivantes :
+
+| Verticale | État livré | Limite à garder visible |
+|---|---|---|
+| Repair bench / relais | ferraille, capsule, kit, outil, socket, tâche Mireille, transfert, work order, reçu et sauvegarde physique | interactions historiques et inventaire générique encore hybrides |
+| Agriculture chanvre | graine brute, semence protégée, parcelle, crop, récolte duale tige/graines et lots | autres cultures et parcelles/régions non migrées |
+| Graines | nettoyage/séchage, décorticage, cœurs, coques, huile, beurre, tourteau, farines et fines | débouchés commerciaux/cuisine encore partiels et certaines pertes spécifiques à enrichir |
+| Cuisine/commerce | marché local physique, vente/achat de lots, cuisine de galette, coproduit et achat/consommation BUD | pas de clientèle complète, restauration publique et commerce global multi-régions |
+| Foyers Basse-Rive | garde-manger `ContainerEntity`, faim/santé/repas persistés, livraison Mireille, consommation PNJ, fraîcheur et péremption | garde-manger pas encore visible/interactif en 3D ; déplacement/avatar/animation du repas non connectés ; ration coopérative non débitée du portefeuille ménage ; composteur pas encore raccordé |
+| Automatisation | un dispatcher partagé pour les transports ateliers et repas ; capacité source/destination réservée | pool de travailleurs, horaires, outils et charrettes à généraliser à toute la population/industrie |
+
+`check:physical-household-food` (26 assertions) vérifie le domaine pur. `check:physical-household-food-store` (13 assertions) compile store/save avec un stub Zustand et vérifie `advanceWorldHour`, la consommation, la projection des besoins et l'absence du double service agrégé pour Basse-Rive. Ces tests ne remplacent pas un test de navigation/animation navigateur.
+
+Tout objet physique contenant de la nourriture doit déclarer les tags `food` et `perishable`, un `shelfLifeTicks` et une `nutrition` cohérents. L'item créé reçoit `foodFreshness`; l'expiration ne supprime pas l'ItemEntity : elle le transforme en définition organique de même masse/volume et supprime dans la même mutation son annonce de marché si elle existe. Le composteur aval doit réserver et consommer ces déchets, jamais les supprimer silencieusement.
