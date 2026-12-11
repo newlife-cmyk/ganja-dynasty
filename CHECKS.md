@@ -25,7 +25,7 @@ npm run check:autonomous-workforce
 npm run check:settlement-fixes
 ```
 
-## Renderer PlayCanvas preview.14
+## Laboratoire PlayCanvas (introduit en preview.14; inchangé en preview.15)
 
 `tools/verify-playcanvas-migration.mjs` contrôle statiquement : version PlayCanvas pin, route opt-in, maintien du moteur historique par défaut, séparation des imports, choix WebGPU/WebGL2, CameraFrame/AGX, DynamicSkyEffect, IBL/haze, ombres multi-cascades, roughness PBR, 36 cartes PBR, 4 GLB, DPR et warm-up.
 
@@ -63,3 +63,10 @@ Toujours reproduire même scène, caméra, route, durée, résolution, navigateu
 ## Statut preview.14 — 11 décembre 2026
 
  le validateur PlayCanvas (42), le contrat version (5), les skills (17), les liens markdown (73/55 fichiers), le préchargement (43), diagnostics (76), sécurité graphique (11), adaptation (28), animation (13), routage (296), géométrie route (900), trajets résidents (754), emploi (110), workforce (78), correctifs colonie (12), audit F3 (21), audit runtime (14) et transpilation TS/TSX (2160 assertions / 155 fichiers) passent. Le GLB cottage passe également son audit d’images et matériaux. `npm test` n’a pas pu démarrer (`vitest: not found`); `npm run build` ne passe pas car les dépendances ne sont pas installées (`zustand` et autres modules absents). Aucun build Vite, test Vitest, déploiement Netlify ou runtime navigateur PlayCanvas ne doit être considéré validé.
+
+
+## Statut preview.15 — 11 décembre 2026
+
+Validations exécutées sur la branche `feature/playcanvas-engine-migration-preview14` après intégration du ledger des coproduits : filière industrielle physique (39), économie atelier (47), export physique existant (56), workforce autonome (78), marché villageois (13), mouvement des charrettes (22), trajets résidents (754), A* piéton (29), migration PlayCanvas (42/42), 17 skills, 73 liens Markdown sans lien cassé et TypeScript strict ciblé sur `src/simulation`. `git diff --check` est propre. Audit économique de 120 jours : 13 320 repas, zéro pénurie; `check:repair` : 15 861 assertions; routes/géométrie : 296/900; résilience et incidents atelier validés.
+
+Les dépendances ne sont pas présentes dans cet environnement et aucun `package-lock.json` n'est livré dans la base. `npm test` a été tenté mais s'arrête sur `vitest: not found`; `npm run build` a été tenté mais échoue à la résolution de `zustand`, React, Three et Vite. Le build Netlify et le runtime navigateur n'ont pas été exécutés pour preview.15. Ces points restent des portes de sortie obligatoires; les validations statiques/intégration ci-dessus ne les remplacent pas.

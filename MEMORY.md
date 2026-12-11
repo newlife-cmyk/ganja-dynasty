@@ -4,13 +4,13 @@
 
 ## État de reprise
 
-- Version source : `0.12.3-preview.14`.
-- Branche : `feature/playcanvas-engine-migration-preview14`.
-- Base Git : `14185e3` (`preview.12`), socle PlayCanvas preview.14 en cours avant validation navigateur/build.
-- Sauvegarde : `SAVE_VERSION=14`, à préserver.
+- Version source : `0.12.3-preview.15`.
+- Branche de travail : `feature/playcanvas-engine-migration-preview14` (historique interne conservé; voir `git log`).
+- Dernier socle renderer : preview.14 / commit `6be6127`; la tranche preview.15 étend le ledger industriel physique.
+- Sauvegarde : `SAVE_VERSION=14`, préservée; aucun changement de schéma save dans cette tranche.
 - Renderer de production actuel : Three.js 0.186 + R3F 9.4 + Drei 10.7 + Rapier 2.2.
 - Candidat moteur : PlayCanvas Engine `2.24.4`, uniquement derrière `?renderer=playcanvas-preview`.
-- Le jeu historique reste le défaut. La migration n'est pas déclarée terminée.
+- Le jeu historique reste le défaut. La migration renderer n'est pas déclarée terminée.
 
 ## Objectif artistique
 
@@ -21,34 +21,40 @@ Monde médiéval rural dense et immersif, inspiré par la lisibilité et la rich
 - React reste propriétaire de l'interface; simulation/Zustand restent propriétaires des règles métier et sauvegardes.
 - PlayCanvas possède uniquement le canvas, la scène de rendu et les ressources GPU.
 - WebGPU est essayé avant WebGL2; afficher l'API réellement créée.
-- DynamicSkyEffect est requis pour la preview : ciel atmosphérique, direction/couleur du soleil, environnement IBL, haze. Pas de fallback silencieux qui annoncerait un ciel complet absent.
+- DynamicSkyEffect est requis pour la preview : ciel atmosphérique, direction/couleur du soleil, environnement IBL, haze.
 - CameraFrame utilise AGX, TAA, SSAO conditionnel, bloom mesuré, vignette discrète.
 - Ombres solaires conservées dans les trois profils : Low 1 cascade/1024, Balanced 2/2048, High 4/2048. PNJ/lanternes ne doivent pas tous caster sur toute la région.
 - PBR custom utilise albedo sRGB + normal + roughness data; PlayCanvas `glossMap` avec `glossInvert=true` interprète la texture roughness comme rugosité.
 - Manifeste du prototype : 36 cartes PBR + 4 GLB (cottage existant + chêne, parcelle chanvre, charrette de présentation générés pour le test).
-- La scène de migration est un laboratoire graphique, pas encore le monde complet avec colliders, IA et navigation.
+- La scène de migration reste un laboratoire graphique, pas encore le monde complet avec colliders, IA et navigation.
 
 ## Systèmes gameplay à préserver
 
-Deux zones jouables (Serre 7 et Basse-Rive/zone verte); React HUD; sauvegardes; économie; ménages/marchés; bâtiments/ateliers; commandes/recettes; emploi et horaires PNJ; routes, A* piéton, transport/convois; filières partiellement présentes (fibres, textile, papier, matériaux, graines/huiles). Ledger physique et traçabilité restent partiels. Ne jamais fabriquer une production/transaction depuis l'animation.
+Deux zones jouables (Serre 7, Basse-Rive/zone verte); React HUD; sauvegardes; économie; ménages/marchés; bâtiments/ateliers; commandes/recettes; emploi et horaires PNJ; routes, A* piéton, transport/convois.
+- Les 40 résidents disposent de liaisons domicile-travail validées par `verify-resident-travel.mjs`; A* local et graphe routier demeurent les autorités métier. Navmesh/crowd PlayCanvas pas encore validés.
+- Les chariots, trajets, production et export ne doivent jamais être animés comme source de vérité; la simulation et les transactions restent autoritaires.
+- La première verticale ledger industrielle conserve physiquement la `fibre`, la `poussiere_chanvre`, le `fil` et la `toile`. La `chenevotte` reste agrégée, car `circularCycle` la consomme encore directement pour le compostage; le papetier prend donc la chènevotte agrégée et réserve la poussière comme lot physique. Ne migrer la chènevotte qu'avec le portage atomique du compostage dans le ledger.
+- Les sorties papier, corde, vêtements, huile et matériaux restent encore agrégées jusqu'à migration coordonnée de leurs consommateurs, marchés, exporteurs et sauvegardes. Le module de lots (`materialLots.ts`) reste un prototype séparé; ne pas le présenter comme traçabilité complète.
+- Les exports physiques externes sont encore limités à la toile de Basse-Rive; le commerce global multi-produits/contrats/destinations reste à construire.
 
 ## Observations runtime historiques
 
-- Preview.10, Firefox 162 / Windows / GTX 980 ANGLE, viewport 1356x727 : capture 32 s, 49.90 FPS moyen, médiane 19 ms, p95 21 ms, 40 PNJ, DPR observé 1.3 malgré tier low. La scène/route diffère de la capture preview.8; ne pas en déduire un gain comparatif direct.
-- Création WebGL refusée au premier montage puis deuxième session réussie : problème de contexte distinct des performances.
-- Géométries Three observées augmenter à l'arrivée des 40 PNJ; preview.12 mutualise les géométries PNJ dans le renderer historique.
-- Aucun benchmark PlayCanvas en navigateur n'a été exécuté. La prévisualisation affiche draw calls, CPU render, GPU frame time quand disponible, VRAM estimée, DPR réel/cible et frame p95.
+- Preview.10, Firefox 162 / Windows / GTX 980 ANGLE, viewport 1356x727 : capture 32 s, 49.90 FPS moyen, médiane 19 ms, p95 21 ms; scène 40 PNJ, DPR observé 1.3 malgré tier low. Cette capture précède le laboratoire PlayCanvas; ne pas l'utiliser comme comparaison renderer.
+- Apparition des 40 PNJ : spike ponctuel proche de 4 FPS/250 ms et montée des draw calls/géométries; le runtime preview.12 mutualise certaines géométries PNJ dans le renderer historique.
+- Aucun benchmark PlayCanvas en navigateur n'a été exécuté. Aucun gain de FPS ou parité visuelle n'est revendiqué.
 
-## État des preuves
+## État des preuves preview.15
 
-- Le validateur PlayCanvas ciblé passe 42/42 assertions statiques : fallback WebGPU/WebGL2, découpage de bundles, DPR après AppBase.init, `frameend`, batching spatial, télémétrie et récupération device. Il ne prouve pas le comportement GPU.
-- Build TypeScript/Vite, Vitest complet, Netlify et runtime navigateur preview.14 non validés à ce stade. `npm test` échoue car `vitest` est absent; `npm run build` s’arrête car `zustand` et les autres dépendances ne sont pas installées.
-- Dépendances locales non installées; les essais d'installation npm précédents ont expiré / échoué EAI_AGAIN. Aucun `package-lock.json` validé, donc rendre les dépendances reproductibles reste un ticket.
+- Validateurs industriels : teillage/coproduits/fret/papeterie 39 assertions; économie atelier 47; sélection atelier 52; export physique 56; résilience 120 jours (13 320 repas, zéro pénurie).
+- Validateurs conservés : réparation 15 861 assertions; workforce/emploi 78/110; marchés 13; chariots 22; trajets résidents 754; A* piéton 29; PlayCanvas 42/42; scènes/routage/geometry 2 160/296/900 assertions.
+- Skills : 17 validés; liens Markdown : 73 liens locaux, 0 cassé.
+- `npm run check:simulation-types` passe (TypeScript strict sur les modules simulation ciblés).
+- Dépendances locales absentes et aucun lockfile présent : Vitest et build Vite complets tentés mais bloqués faute de dépendances locales; build Netlify non exécuté. Pas de runtime navigateur PlayCanvas.
 
 ## Reprise minimale
 
 1. `git status --short` et `npm run context`.
-2. Lire `NEXT_TASK.md`.
-3. Pour le moteur : `skills/playcanvas-engine-migration/SKILL.md`, plus `asset-pipeline` ou `world-rendering-and-performance` selon la tâche.
-4. Lancer `node tools/verify-playcanvas-migration.mjs`, skills et liens docs.
+2. Lire `NEXT_TASK.md` et `AGENTS.md`.
+3. Pour l'industrie : `skills/hemp-value-chain/SKILL.md`, `simulation-economy`, `persistence-and-transactions`.
+4. Pour le moteur : `skills/playcanvas-engine-migration/SKILL.md`, puis `world-rendering-and-performance` ou `asset-pipeline`.
 5. Ne pas remplacer le renderer historique tant que tests, assets, physique, UI, navigation, sauvegardes et mêmes parcours benchmark ne passent pas.

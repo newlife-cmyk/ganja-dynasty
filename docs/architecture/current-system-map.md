@@ -1,6 +1,6 @@
 # Cartographie système — état courant
 
-**Version :** `0.12.3-preview.14` — laboratoire PlayCanvas en migration progressive; runtime Three/R3F toujours par défaut. Les descriptions indiquent le code présent, pas la cible à terme.
+**Version :** `0.12.3-preview.15` — laboratoire PlayCanvas en migration progressive; runtime Three/R3F toujours par défaut. Les descriptions indiquent le code présent, pas la cible à terme.
 
 ## Arbre des responsabilités
 
@@ -41,6 +41,9 @@ Le runtime charge 36 PNG PBR (12 surfaces × albedo/normal/roughness) + 4 contai
 
 ## Résidents et production
 Les systèmes emploi/routine/commande/production/logistique sont présents et validés par scripts spécialisés. La généralisation de tous les bâtiments en producteurs de tâches, tous les matériaux en lots physiques et la simulation d'économie lointaine à faible fréquence restent des chantiers.
+
+## Chaîne industrielle physique — première verticale
+Les sorties de teillage `fibre` et `poussiere_chanvre` sont conservées comme stocks physiques distincts. La chènevotte reste agrégée car le cycle écologique `circularCycle` la consomme encore directement pour le compostage; le papetier combine donc chènevotte agrégée et poussière physique. La poussière traverse le fret inter-villages comme lot alloué. Le fil et la toile restent eux aussi physiques. Les sorties papier, corde, vêtements, huile et matériaux restent agrégées jusqu’à migration coordonnée de leurs consommateurs, marchés et contrats; aucune double source de stock n’est autorisée.
 
 ## Filière chanvre
 Les sources actuelles représentent déjà les fibres, textiles, papier, matériaux, graines/huiles et certains produits artisanaux. Le ledger physique est partiel : certaines sorties fibre/fil/toile sont autoritaires. La traçabilité universelle, la chaîne CBD/laboratoire et la conformité territoriale restent à concevoir.

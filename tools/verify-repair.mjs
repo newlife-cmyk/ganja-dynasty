@@ -63,7 +63,7 @@ check(read('src/simulation/materialLedger.ts').includes('exportPhysicalMaterial'
 check(read('src/simulation/economy.ts').includes('physicalExports?: RegionalPhysicalExportRecord[]') && read('src/simulation/economy.ts').includes('exportRegionalPhysicalSurplus'), 'economy persists physical export history while keeping v12 history optional');
 check(read('src/simulation/villages.ts').includes("if(id==='basse_rive'&&candidate.good==='toile')continue;"), 'legacy aggregate cloth is excluded from parallel export after the physical migration');
 check(pkg.scripts['check:regional-exports'] === 'node tools/verify-regional-physical-exports.mjs' && fs.existsSync(path.join(root, 'tools/verify-regional-physical-exports.mjs')), 'the physical export regression verifier is registered and present');
-check(read('src/simulation/workshopProduction.ts').includes("hemp_breaking:new Set<Material>(['fibre'])") && read('src/simulation/workshopProduction.ts').includes("spinning:new Set<Material>(['fil'])") && read('src/simulation/workshopProduction.ts').includes("weaving:new Set<Material>(['toile'])"), 'the first textile chain outputs stay physically authoritative');
+check(read('src/simulation/workshopProduction.ts').includes("hemp_breaking:new Set<Material>(['fibre','poussiere_chanvre'])") && !read('src/simulation/workshopProduction.ts').includes("hemp_breaking:new Set<Material>(['fibre','chenevotte','poussiere_chanvre'])") && read('src/simulation/workshopProduction.ts').includes("spinning:new Set<Material>(['fil'])") && read('src/simulation/workshopProduction.ts').includes("weaving:new Set<Material>(['toile'])"), 'the migrated textile chain outputs stay physical while compost-dependent shives remain aggregate');
 check(read('src/simulation/villages.ts').includes('physicalAllocations') && read('src/simulation/villages.ts').includes("good:'fibre',amount:2"), 'the Val-Morne to Basse-Rive fibre shipment records physical source allocations');
 check(read('src/simulation/workshopLedgerBridge.ts').includes('stagePhysicalShipments') && read('src/simulation/workshopLedgerBridge.ts').includes('deliverPhysicalShipments') && read('src/simulation/workshopLedgerBridge.ts').includes("kind:'transit'"), 'physical freight reserves source stock, persists transit cargo and delivers through the ledger bridge');
 check(read('tools/verify-textile-chain.mjs').includes('a JSON snapshot made while the fibre is in transit') && read('package.json').includes('check:textile-chain'), 'the physical textile chain has an autonomous JSON-snapshot/transit regression check');
@@ -87,7 +87,7 @@ check(tradeEngine.includes('nextTreasury + price') && tradeEngine.includes('next
 const app = read('src/ui/App.tsx');
 const house = read('src/world/architecture/HempHouse.tsx');
 const boundary = read('src/ui/WorldSceneBoundary.tsx');
-const district = read('src/world/GreenDistrict.tsx');
+const basseRive = read('src/world/BasseRiveQuarter.tsx');
 const main = read('src/main.tsx');
 check(app.includes('<Suspense fallback={<>' ) && app.includes('</Suspense>'), 'Rapier initialization must have a visible non-null Suspense fallback');
 check(app.indexOf('<Suspense') > app.indexOf('<WorldSceneBoundary') && app.indexOf('</Suspense>') < app.indexOf('</WorldSceneBoundary>'), 'Suspense must be scoped inside the scene boundary and only around the physics world');
@@ -96,9 +96,10 @@ check(app.includes('<WorldSceneBoundary') && app.includes('</WorldSceneBoundary>
 check(app.includes('renderer-fallback'), 'Canvas WebGL fallback must be visible');
 check(house.includes('<Suspense fallback={fallback}>'), 'cottage GLB must have local suspense fallback');
 check(/<CottageAssetBoundary\b[^>]*fallback=\{fallback\}>/.test(house), 'all architecture assets must have a local error boundary with an explicit fallback');
-check((district.match(/<HempHouse\b/g) ?? []).length === 1 && district.includes("building.village === 'basse_rive'"), 'Basse-Rive cottages are generated from the five-entry village layout');
-check(!/<HempHouse\b[^>]*\sroof=/.test(district), 'town cottages must use the declared roofColor prop');
-check((district.match(/<HempHouse\b[^>]*\sroofColor=/g) ?? []).length === 1, 'the shared Basse-Rive cottage renderer passes roofColor to the GLB and fallback materials');
+check(basseRive.includes("VILLAGE_BUILDINGS.filter(building => building.kind === 'home' && building.village === 'basse_rive')") && basseRive.includes('householdProps.map(({ building, variant }, index) => <HempHouse'), 'Basse-Rive cottages are generated from the canonical five-entry village building layout');
+check((basseRive.match(/<HempHouse\b/g) ?? []).length === 1, 'Basse-Rive renders homes through one shared cottage component');
+check(!/<HempHouse\b[^>]*\sroof=/.test(basseRive), 'town cottages must use the declared roofColor prop');
+check((basseRive.match(/<HempHouse\b[^>]*\sroofColor=/g) ?? []).length === 1, 'the shared Basse-Rive cottage renderer passes roofColor to the GLB and fallback materials');
 check(!house.includes('useGLTF.preload'), 'global GLB preload must not block startup');
 check(house.includes('hempcreteMaterial.clone()') && house.includes('stoneMaterial.clone()') && house.includes('agedWoodMaterial.clone()'), 'fallback cottage must clone shared textured PBR materials per instance');
 check(house.includes('const roof = thatchMaterial.clone()') && house.includes('roof.color.set(roofColor)'), 'fallback roof clone must preserve maps and per-village tint');
@@ -156,6 +157,7 @@ check(colliders.find((c) => c.id === 'front-left').halfExtents[0] * 2 + collider
 
 const villageLayout = loadPure('src/simulation/villageLayout.ts');
 const roadNetwork = loadPure('src/simulation/roadNetwork.ts');
+const roadRouting = loadPure('src/simulation/roadRouting.ts');
 check(villageLayout.validateVillageLayout().length === 0, 'all static village buildings, yards, plots and resident stations meet the layout contract');
 check(roadNetwork.findUnconnectedRoadIntersections().length === 0, 'no rendered road centerlines cross without a navigable graph junction');
 check(roadNetwork.ROAD_JUNCTIONS.length >= 20, 'all major graph junctions are available to the 3D apron renderer');
@@ -172,12 +174,13 @@ function distanceToLayoutRect(point, center, halfWidth, halfDepth, yaw = 0) {
   const localZ = Math.sin(yaw) * dx + Math.cos(yaw) * dz;
   return Math.hypot(Math.max(0, Math.abs(localX) - halfWidth), Math.max(0, Math.abs(localZ) - halfDepth));
 }
-function verifyAccessPath(path, ownerId, vergeOffset) {
+function verifyAccessPath(path, ownerId) {
   check(Boolean(path && path.from.every(Number.isFinite) && path.to.every(Number.isFinite)), `${ownerId} has finite entrance and verge points`);
   const edge = roadNetwork.ROAD_EDGES.find(candidate => candidate.id === path.roadId);
   check(Boolean(edge), `${ownerId} access resolves to an existing road edge`);
   const nearestRoadDistance = Math.min(...edge.points.slice(1).map((point, index) => roadNetwork.distancePointToSegment(path.to, edge.points[index], point)));
-  check(Math.abs(nearestRoadDistance - (edge.width / 2 + vergeOffset)) < 1e-4, `${ownerId} path stops outside the carriageway`);
+  const expectedVergeDistance = edge.width / 2 + roadRouting.getRoadVisualShoulder(edge) + 0.2;
+  check(Math.abs(nearestRoadDistance - expectedVergeDistance) < 1e-4, `${ownerId} path stops beyond the current rendered road shoulder`);
   for (let sample = 1; sample < 32; sample += 1) {
     const t = sample / 32;
     const point = [path.from[0] + (path.to[0] - path.from[0]) * t, path.from[1] + (path.to[1] - path.from[1]) * t];
@@ -200,9 +203,9 @@ for (const building of villageLayout.VILLAGE_BUILDINGS) {
   if (building.kind === 'home') {
     check(halfWidth === houseGeo.COTTAGE_GEOMETRY.halfWidth * building.scale && halfDepth === houseGeo.COTTAGE_GEOMETRY.halfDepth * building.scale, `${building.id} layout footprint equals its collider footprint`);
   }
-  verifyAccessPath(villageLayout.getBuildingEntryPath(building), building.id, 0.28);
+  verifyAccessPath(villageLayout.getBuildingEntryPath(building), building.id);
 }
-for (const workshop of villageLayout.BASSE_RIVE_WORKSHOPS) verifyAccessPath(villageLayout.getWorkshopEntryPath(workshop), workshop.id, 0.32);
+for (const workshop of villageLayout.BASSE_RIVE_WORKSHOPS) verifyAccessPath(villageLayout.getWorkshopEntryPath(workshop), workshop.id);
 check(read('tools/check-environment.mjs').includes('Node 26 LTS recommandé'), 'environment guidance explicitly recognizes Node 26 LTS');
 
 const budClothing = loadPure('src/entities/player/budClothing.ts');
@@ -231,7 +234,7 @@ const villager = read('src/entities/npcs/VillagerAvatar.tsx');
 check(villager.includes('position={[side * 0.31, 0.36, 0]}'), 'villager shoulders use local torso coordinates');
 check(!villager.includes('position={[side * 0.31, 1.32, 0]}'), 'villager shoulders no longer remain detached in world-local coordinates');
 check(read('index.html').includes(`Build ${pkg.version}`), 'HTML title exposes the package build');
-check(read('src/ui/HUD.tsx').includes(`BUILD ${pkg.version}`), 'HUD build label matches the package and HTML version');
+check(read('src/ui/HUD.tsx').includes("import { GAME_VERSION } from '../version'") && read('src/ui/HUD.tsx').includes('BUILD {GAME_VERSION}') && read('src/version.ts').includes(`GAME_VERSION = '${pkg.version}'`), 'HUD build label resolves the same centralized version as the package and HTML title');
 
 const procedural = read('src/systems/assets/proceduralMaterials.ts');
 check(procedural.includes('texture.repeat.set(1, 1)'), 'non-periodic procedural canvas maps must not be repeated');
@@ -272,7 +275,7 @@ check(assetBuilder.includes('def make_tileable(') && assetBuilder.includes('img 
 check(assetBuilder.includes('normal = make_tileable(normal, band=24)') && assetBuilder.includes('rough = make_tileable(rough, band=24)'), 'cottage normal and roughness maps must share tileable borders');
 const assetValidator = read('tools/validate_village_assets.py');
 check(assetValidator.includes('visible UV repeat seam') && assetValidator.includes('maxBorderChannelDelta'), 'asset validator must reject embedded textures with mismatched edges');
-check(app.includes('new THREE.WebGLRenderer({') && app.includes('...defaults') && app.includes('dpr={graphicsProfile.maxDpr}'), 'renderer factory returns WebGLRenderer and uses bounded adaptive DPR');
+check(app.includes('new THREE.WebGLRenderer({') && app.includes('...defaults') && app.includes('dpr={adaptiveDpr}') && app.includes('initialAdaptivePixelRatio(graphicsProfile)') && app.includes('setAdaptiveDpr'), 'renderer factory returns WebGLRenderer and applies the runtime-bounded adaptive DPR controller');
 check(read('src/world/WorldLightingRig.tsx').includes('shadow-normalBias={0.028}') && read('src/world/WorldLightingRig.tsx').includes('shadow-camera-left={-38}'), 'shared world directional shadows use bounded camera coverage and normal bias');
 check(read('src/world/Greenhouse.tsx').includes('depthWrite={false}'), 'transparent greenhouse geometry must not write opaque depth');
 check(read('src/world/RegionalVillages.tsx').includes('depthWrite: false'), 'water material must not occlude transparent layers through depth writes');

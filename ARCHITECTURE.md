@@ -1,6 +1,6 @@
 # Architecture vivante — Ganja Dynasty
 
-**Version documentée :** `0.12.3-preview.14` — laboratoire PlayCanvas expérimental, runtime historique encore par défaut.
+**Version documentée :** `0.12.3-preview.15` — laboratoire PlayCanvas expérimental, runtime historique encore par défaut.
 
 ## Stack
 - Application/HUD : React 19, TypeScript strict, Vite 7.
@@ -46,5 +46,5 @@
 
 ## Persistance / preuves
 - `SAVE_VERSION=14`; ne pas modifier sans migration.
-- Build TSC/Vite, Vitest complet, Netlify et navigateur PlayCanvas preview.14 ne sont pas encore validés.
+- Build TSC/Vite, Vitest complet, Netlify et navigateur PlayCanvas preview.15 ne sont pas encore validés.
 - Les scripts `check:playcanvas-preview`, skills, liens docs, asset validation et tests gameplay ciblés ne remplacent pas le build/runtime.

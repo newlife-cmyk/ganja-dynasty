@@ -1,6 +1,6 @@
 # Contrat cible — Filière industrielle intégrale du chanvre
 
-**Statut :** extension de conception; le code courant v0.12.3-preview.14 en possède déjà un sous-ensemble artisanal, avec une couverture ledger partielle décrite dans `../../PROJECT_AUDIT.md`.
+**Statut :** extension de conception; le code courant v0.12.3-preview.15 en possède déjà un sous-ensemble artisanal, avec une couverture ledger partielle décrite dans `../../PROJECT_AUDIT.md`.
 **Dépendances :** lots et bilan matière, registre physique, contrats, logistique et sauvegarde.
 
 ## 1. Règle de découpage
@@ -15,9 +15,9 @@ Aucun débouché ne doit être disponible simplement parce qu'une matière exist
 |---|---|---|---|
 | Graines | graines, huile | alimentation, farine/protéines/tourteaux, cosmétique/technique | semence, pressage d'huile déclarés; recettes alimentaires chanvre avancées non présentes |
 | Tiges | tiges | fibres, chènevotte, poussières | récolte et recette de teillage présentes |
-| Fibres | fibre, fil, toile | vêtements, corde, papier, géotextiles, composites | fibre/fil/toile partiellement physiques; corde et vêtements agrégés |
-| Chènevotte | chènevotte | blocs, enduits, isolants, panneaux, litière, substrat, absorbants | blocs/isolant/panneaux déclarés; sorties agrégées |
-| Poussières | poussières | papier, compost, biomasse, valorisation | papier et isolation déclarés; sorties agrégées |
+| Fibres | fibre, fil, toile | vêtements, corde, papier, géotextiles, composites | fibre/fil/toile physiques; corde et vêtements agrégés |
+| Chènevotte | chènevotte | blocs, enduits, isolants, panneaux, litière, substrat, absorbants | coproduit de teillage conservé agrégé jusqu'à migration du compostage et de ses consommateurs |
+| Poussières | poussières | papier, compost, biomasse, valorisation | coproduit de teillage stocké physiquement et expédié par lots; papier et isolation encore agrégés |
 | Feuilles/fleurs | lots botaniques | recherche, analyse, filières réglementées | non implémenté |
 | Résidus | matière résiduelle | compost, amendement, biochar, énergie, recyclage | quelques stocks compost/fumier et indicateurs écologiques; chaîne de valorisation complète non présente |
 
@@ -35,7 +35,7 @@ Le code `src/simulation/workshopProduction.ts` contient les recettes actuelles s
 - `oil_press`, `herbal_soap`, `herbal_balm`: graines en huile puis produits d'entretien;
 - `hemp_lime_blocks`, `hemp_insulation`, `hemp_panels`, `tool_handles`: matériaux de construction et d'outillage.
 
-La sortie physique autoritaire reste limitée à la fibre, au fil et à la toile de trois recettes. La chènevotte et la poussière du teillage ne sont pas encore des lots physiques indépendants.
+Les sorties physiques autoritaires couvrent la fibre et la poussière du teillage, puis le fil et la toile. La chènevotte reste agrégée tant que le compostage historique (`circularCycle`) n'a pas migré dans le ledger; la recette de papeterie utilise donc la chènevotte agrégée avec la poussière physique expédiée par lot. Les recettes papier, corde, vêtements, huile et matériaux de construction ne sont pas encore toutes migrées vers le ledger; leurs sorties restent agrégées tant que leurs consommateurs, marchés et contrats ne sont pas raccordés.
 
 ## 4. Carte industrielle cible
 

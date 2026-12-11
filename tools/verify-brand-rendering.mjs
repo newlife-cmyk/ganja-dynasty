@@ -31,14 +31,14 @@ check(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(pkg.version), 'package has a se
 check(html.includes(`<title>Ganja Dynasty — Build ${pkg.version}</title>`), 'document title and build version match package.json');
 check(html.includes('name="description"') && html.includes('Ganja Dynasty'), 'SEO description uses canonical brand');
 check(html.includes('/brand/ganja-dynasty-mark.svg') && fs.existsSync(path.join(root, brand)), 'favicon brand mark exists');
-check(hud.includes('GANJA DYNASTY') && hud.includes(`BUILD ${pkg.version}`), 'HUD brand and build match package.json');
+check(hud.includes('GANJA DYNASTY') && hud.includes('BUILD {GAME_VERSION}') && hud.includes("import { GAME_VERSION } from '../version'"), 'HUD brand and build use the shared package version constant');
 check(app.includes('useMemo') && /from 'react'/.test(app.split('\n').slice(0,3).join('\n')), 'App imports its useMemo hook');
 check(app.includes('new THREE.WebGLRenderer({') && app.includes('...defaults'), 'R3F gl factory constructs a WebGLRenderer instance from the supplied defaults');
 check(app.includes('return renderer;') && !app.includes('return defaults;'), 'R3F gl factory returns the renderer, not config defaults');
 check(app.includes('const createRenderer = useCallback(') && app.includes('gl={createRenderer}'), 'renderer factory identity remains stable across unrelated App rerenders');
 check(app.includes("antialias: graphicsProfile.tier !== 'low'"), 'low graphics profile disables hardware antialiasing while retaining gameplay');
 check(app.includes('THREE.SRGBColorSpace') && app.includes('THREE.ACESFilmicToneMapping'), 'renderer color output and tone mapping are explicit');
-check(app.includes('dpr={graphicsProfile.maxDpr}'), 'DPR is bounded by selected graphics profile');
+check(app.includes('dpr={adaptiveDpr}') && app.includes('<AdaptiveGraphicsController onPixelRatioChange={setAdaptiveDpr} />'), 'adaptive DPR is applied through the live graphics controller');
 check(app.includes('<WorldLightingRig />'), 'shared world lighting is mounted once above zones');
 check(lighting.includes('<sphereGeometry args={[170, 32, 16]}') && lighting.includes('<meshBasicMaterial') && !lighting.includes('<Sky') && lighting.includes('shadow.needsUpdate = true'), 'world rig uses a native shader-free sky dome and bounded shadow refresh');
 check(lighting.includes('applyProceduralTextureCapabilities(gl.capabilities.getMaxAnisotropy())') && procedural.includes('export function applyProceduralTextureCapabilities'), 'shared procedural textures are clamped to real GPU anisotropy limits');
@@ -71,7 +71,7 @@ for (const entry of activeRoots) {
     : [full];
   for (const file of files) {
     const relative = path.relative(root, file).replaceAll('\\', '/');
-    if (relative.startsWith('docs/history/') || relative.startsWith('skills/archive/')) continue;
+    if (relative.startsWith('docs/history/') || relative.startsWith('docs/archive/') || relative.startsWith('skills/archive/')) continue;
     check(!stalePattern.test(fs.readFileSync(file, 'utf8')), `active identity is not stale in ${relative}`);
   }
 }

@@ -2,7 +2,7 @@
 
 ## P0 — valider le moteur cible
 - [ ] Installer les dépendances et créer/verrouiller `package-lock.json`; passer local/Netlify en `npm ci`.
-- [ ] TSC/Vite, Vitest ciblé/complet, build Netlify sur preview.14.
+- [ ] TSC/Vite, Vitest ciblé/complet, build Netlify sur preview.15.
 - [ ] Firefox/Chrome : WebGPU, WebGL2 fallback, device refusé, perte/restauration de contexte, démontage/remontage.
 - [ ] Contrôle visuel du ciel, IBL, AGX, roughness, normal maps et ombres en Low/Balanced/High.
 - [ ] Benchmark identique Three/R3F vs PlayCanvas sur la GTX 980 et machine moderne, mêmes PNJ, scène, caméra, durée, viewport.
@@ -23,11 +23,14 @@
 - [ ] Simulation low-frequency hors écran sans rendre les meshes.
 
 ## P1 — agriculture et chanvre
+- [x] Conserver la fibre et la poussière de teillage comme lots physiques; expédier la poussière par fret alloué et la consommer par la papeterie avec la chènevotte agrégée.
+- [ ] Migrer atomiquement le compostage (`circularCycle`) vers le ledger avant de déplacer la chènevotte dans le stock physique.
+- [ ] Migrer la sortie papier et ses consommateurs/market/export vers une source physique unique.
 - [ ] Parcelles polygonales/splines, rotations, semences, sol, fertilité, météo, saisons et calendrier cultural.
 - [ ] Labour, semis, désherbage, irrigation, récolte, qualité et pertes.
 - [ ] Compost, fumier, paillage et amendements en boucle matière.
 - [ ] Travailleur agricole autonome, outils, stockage champ, charrette et transport.
-- [ ] Chaînes fibre → traitement → fil → textile/corde; chènevotte → béton/isolation; graine → huile/alimentation; biomasse → compost/énergie.
+- [ ] Achever les chaînes fibre → traitement → fil → textile/corde; chènevotte → béton/isolation; graine → huile/alimentation; biomasse → compost/énergie.
 - [ ] Lots physiques : origine, quantité, grade, humidité fictive, profil qualité, dates, propriétaire et statut.
 - [ ] CBD fictif : analyses, étiquetage, traçabilité, licences et conformité variable par territoire. Ne pas présenter les données de jeu comme conseil légal/médical réel.
 
@@ -44,6 +47,11 @@
 - [ ] Garder A* comme fallback et oracle; versionner les navmeshes.
 - [ ] Instancing de végétation/props, batching par chunk/matériau, culling spatial.
 - [ ] Cache hors-ligne CacheStorage/PWA versionné et activation update sans perte de save.
+
+## P1 — commerce global
+- [ ] Étendre l'export physique unique de toile à des contrats multi-matières/multi-acheteurs pour les seuls stocks ledger-backed.
+- [ ] Ajouter demande, qualité, échéance, fret, réception, transfert de propriété, règlement et frais/taxes; aucune création de stock/argent.
+- [ ] Simuler relations entre marchés et régions par des commandes déterministes, délais et capacités documentés.
 
 ## P2 — production
 - [ ] Compression GLB / meshopt / Draco / quantification sur copies non destructives.

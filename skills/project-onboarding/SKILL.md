@@ -26,7 +26,7 @@ description: "Explique comment reprendre GANJA DYNASTY, vérifier la version ré
 
 ## Base auditée
 
-- Version source de travail : `0.12.3-preview.14` (candidat PlayCanvas, build complet et runtime navigateur non validés).
+- Version source de travail : `0.12.3-preview.15` (candidat PlayCanvas, build complet et runtime navigateur non validés).
 - Stack : React 19, TypeScript, Vite 7, Three.js 0.186, R3F 9.4, Drei 10.7, Rapier 2.2, Zustand 5.
 - Sauvegarde : `SAVE_VERSION = 14`.
 - Le jeu possède des chaînes chanvre fibre/textile/papier/matériaux/graines partiellement intégrées; CBD/labos/licences restent à construire.

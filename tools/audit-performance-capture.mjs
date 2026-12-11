@@ -8,7 +8,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const DEFAULT_BUILD = '0.12.3-preview.14';
+const DEFAULT_BUILD = '0.12.3-preview.15';
 const isRecord = value => Boolean(value && typeof value === 'object' && !Array.isArray(value));
 const finite = value => Number.isFinite(value);
 const positive = value => finite(value) && value > 0;
@@ -191,7 +191,7 @@ async function main(argv) {
       baselinePath = args[++i];
       if (!baselinePath) throw new Error('--baseline requiert un fichier.');
     } else if (args[i] === '--help' || args[i] === '-h') {
-      console.log('Usage: node tools/audit-performance-capture.mjs <capture.json> [--baseline baseline.json] [--expected-build 0.12.3-preview.14]');
+      console.log('Usage: node tools/audit-performance-capture.mjs <capture.json> [--baseline baseline.json] [--expected-build 0.12.3-preview.15]');
       return 0;
     } else if (!capturePath) capturePath = args[i];
     else throw new Error(`Argument inattendu : ${args[i]}`);

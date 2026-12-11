@@ -1,7 +1,7 @@
 # GANJA DYNASTY
 
-**Version source :** `0.12.3-preview.14`
-**État :** migration graphique PlayCanvas expérimentale, non encore certifiée en navigateur/production.
+**Version source :** `0.12.3-preview.15`
+**État :** migration graphique PlayCanvas expérimentale; première extension du ledger industriel physique livrée, build navigateur/production non certifié.
 
 Ganja Dynasty est un RPG médiéval de construction de village et de filières agricoles/industrielles autour du chanvre. La simulation, les métiers, l'économie, les commandes d'atelier, les routes et les sauvegardes doivent rester indépendants du framerate et du moteur de rendu.
 
@@ -11,6 +11,8 @@ Ganja Dynasty est un RPG médiéval de construction de village et de filières a
 npm install
 npm run dev
 ```
+
+Ne pas ouvrir `index.html` directement via `file://` : le runtime utilise les modules ES, les assets et le serveur Vite.
 
 Le laboratoire PlayCanvas est isolé; Three.js / React Three Fiber reste provisoirement le renderer de jeu par défaut. Le laboratoire de migration PlayCanvas est accessible explicitement via :
 

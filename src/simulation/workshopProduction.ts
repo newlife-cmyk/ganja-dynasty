@@ -52,11 +52,17 @@ export interface WorkshopWorldView {
 }
 
 
-/** Outputs retained in physical warehouses for the first complete textile chain.
- * Other products continue through the legacy stock projection until their consumers migrate.
+/**
+ * Materials that must stay in the physical warehouse ledger instead of being
+ * mirrored into legacy settlement counters. Fibre, teillage dust, spun yarn and
+ * woven cloth are physical lots. Chènevotte intentionally remains aggregate for
+ * now: circularCycle still consumes it directly from Settlement.stock during
+ * composting. Moving it before that consumer migrates would silently starve the
+ * compost loop and eventually the food economy. This boundary is covered by the
+ * 120-day annual economy audit.
  */
-const PHYSICAL_CHAIN_OUTPUTS:Readonly<Record<string,ReadonlySet<Material>>>={
-  hemp_breaking:new Set<Material>(['fibre']),
+const PHYSICAL_CHAIN_OUTPUTS:Readonly<Record<string,ReadonlySet<Material>>>= {
+  hemp_breaking:new Set<Material>(['fibre','poussiere_chanvre']),
   spinning:new Set<Material>(['fil']),
   weaving:new Set<Material>(['toile']),
 };

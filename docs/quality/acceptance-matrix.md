@@ -1,6 +1,6 @@
 # Matrice d'acceptation — GANJA DYNASTY
 
-**Base documentaire :** `0.12.3-preview.14` (candidat source; build complet et runtime navigateur non validés dans l'environnement de travail). Une preuve statique ou un test ciblé ne vaut pas validation intégrale.
+**Base documentaire :** `0.12.3-preview.15` (candidat source; build complet et runtime navigateur non validés dans l'environnement de travail). Une preuve statique ou un test ciblé ne vaut pas validation intégrale.
 
 | Domaine | État observé dans le code | Critère pour déclarer terminé | Preuve minimale attendue |
 |---|---|---|---|

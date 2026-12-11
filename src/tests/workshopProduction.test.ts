@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { advanceEconomyHour, initialEconomy } from '../simulation/economy';
 import { advanceVillageWorld, initialVillageWorld, isVillageWorld, normalizeVillageWorld } from '../simulation/villages';
-import { chooseWorkshopRecipe } from '../simulation/workshopProduction';
+import { chooseWorkshopRecipe, isPhysicalWorkshopOutput } from '../simulation/workshopProduction';
 
 function advanceEconomyTo(state: ReturnType<typeof initialEconomy>, day: number, hour: number) {
   let current = state;
@@ -10,6 +10,15 @@ function advanceEconomyTo(state: ReturnType<typeof initialEconomy>, day: number,
 }
 
 describe('chaînes de production et commerce des villages', () => {
+  it('garde la fibre et la poussière en lots physiques, sans retirer la chènevotte du compostage agrégé', () => {
+    expect(isPhysicalWorkshopOutput('hemp_breaking', 'fibre')).toBe(true);
+    expect(isPhysicalWorkshopOutput('hemp_breaking', 'chenevotte')).toBe(false);
+    expect(isPhysicalWorkshopOutput('hemp_breaking', 'poussiere_chanvre')).toBe(true);
+    expect(isPhysicalWorkshopOutput('hemp_breaking', 'fibre', 'market')).toBe(false);
+    expect(isPhysicalWorkshopOutput('paper_pulp', 'papier')).toBe(false);
+    expect(isPhysicalWorkshopOutput('spinning', 'fil')).toBe(true);
+    expect(isPhysicalWorkshopOutput('weaving', 'toile')).toBe(true);
+  });
   it('sépare la culture vivrière de la récolte de chanvre et protège la semence', () => {
     const world=initialVillageWorld();
     const toma=world.residents.find(resident=>resident.id==='toma')!;

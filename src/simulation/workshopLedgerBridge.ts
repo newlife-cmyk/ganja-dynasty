@@ -162,8 +162,8 @@ function stageTask(ledgerInput: MaterialLedgerState, resident: Resident, task: W
   return { ledger, success: true, message: 'Intrants transférés et réservés dans l’atelier.' };
 }
 
-/** Only the first textile vertical line is authoritative in physical storage for this tranche.
- * Other recipes keep the legacy aggregate delivery so unmigrated consumers retain their supply.
+/** Commits each batch once; migrated industrial intermediates remain in warehouse lots,
+ * while consumer-facing outputs still bridge to legacy counters until their consumers migrate.
  */
 function finishTask(
   ledgerInput: MaterialLedgerState,
@@ -180,7 +180,7 @@ function finishTask(
     : settlement.stock;
   // Workshop completions no longer credit aggregate outputs in advanceVillageWorld.
   // The batch is committed here exactly once, then legacy-only products are bridged
-  // back to aggregate stock while the textile chain remains physically authoritative.
+  // back to aggregate stock while migrated industrial materials remain physically authoritative.
   for (const [material, amount] of Object.entries(task.outputs) as [Material, number][]) {
     if (!Number.isSafeInteger(amount) || amount <= 0) {
       return { world: worldInput, ledger: ledgerInput, success: false, message: `Sortie invalide pour ${material}.` };

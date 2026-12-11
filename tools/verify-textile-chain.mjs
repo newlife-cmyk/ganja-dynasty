@@ -35,6 +35,10 @@ function equal(actual, expected, message) { assert.equal(actual, expected, messa
   basseRive.stock.fibre = 0;
   basseRive.stock.fil = 0;
   basseRive.stock.toile = 0;
+  // Chènevotte remains aggregate until the ecological compost consumer is migrated;
+  // dust is the physical teillage co-product in this vertical.
+  basseRive.stock.chenevotte = 0;
+  basseRive.stock.poussiere_chanvre = 0;
   // Isolate the textile line from the neighbouring rope-maker and tailor, so the
   // scenario measures the intended chain rather than competition for its inputs.
   for (const id of ['edda', 'ravi']) economy.community.residents.find(resident => resident.id === id).profession = 'habitant';
@@ -44,8 +48,36 @@ function equal(actual, expected, message) { assert.equal(actual, expected, messa
   let physicalArrivalVerified = false;
   let spinningCompleted = false;
   let weavingCompleted = false;
+  const coProductShipmentIds = new Map();
+  const coProductDelivered = new Set();
+  let paperConsumedPhysicalCoProducts = false;
   for (let tick = 0; tick < 190; tick += 1) {
     economy = advanceEconomyHour(economy);
+    for (const good of ['chenevotte', 'poussiere_chanvre']) {
+      const shipment = economy.community.shipments.find(item => item.good === good
+        && item.from === 'val_morne' && !coProductShipmentIds.has(good)
+        && (good === 'poussiere_chanvre' ? Boolean(item.physicalAllocations?.length) : !item.physicalAllocations?.length));
+      if (shipment && !coProductShipmentIds.has(good)) {
+        coProductShipmentIds.set(good, shipment.id);
+        if (good === 'poussiere_chanvre') {
+          const cargo = economy.logistics.locations[`shipment-cargo-${shipment.id}`];
+          check(Boolean(cargo), 'teillage dust is represented by a physical transit location');
+          equal(cargo.stock[good], shipment.physicalAllocations.reduce((sum, source) => sum + source.amount, 0), 'dust cargo is transferred into transit exactly once');
+        } else {
+          check(!shipment.physicalAllocations?.length, 'chènevotte remains aggregate while the compost consumer is not ledger-backed');
+        }
+      }
+      for (const [material, id] of coProductShipmentIds) {
+        const current = economy.community.shipments.find(item => item.id === id);
+        if (material === 'poussiere_chanvre' ? current?.physicalDelivered : current?.returning) coProductDelivered.add(material);
+      }
+    }
+    const papermaker = economy.community.residents.find(resident => resident.profession === 'papetier' && resident.workTask?.recipeId === 'paper_pulp');
+    if (papermaker?.workTask?.inputAllocations) {
+      const shives = papermaker.workTask.inputAllocations.chenevotte?.aggregate ?? 0;
+      const dust = papermaker.workTask.inputAllocations.poussiere_chanvre?.physical.reduce((sum, source) => sum + source.amount, 0) ?? 0;
+      paperConsumedPhysicalCoProducts ||= shives > 0 && dust > 0;
+    }
     const fibreShipment = economy.community.shipments.find(shipment => shipment.good === 'fibre' && shipment.physicalAllocations?.length);
     if (!transitSaveVerified && fibreShipment) {
       shipmentId = fibreShipment.id;
@@ -78,6 +110,9 @@ function equal(actual, expected, message) { assert.equal(actual, expected, messa
   check(physicalArrivalVerified, 'the cargo completed its real road journey and reached Basse-Rive');
   check(spinningCompleted, 'Yuna completed at least one spinning batch after the fibre arrived');
   check(weavingCompleted, 'Bram completed at least one weaving batch after physical yarn existed');
+  equal(coProductShipmentIds.size, 2, 'both teillage co-products enter the inter-village freight network');
+  check(coProductDelivered.size === 2, 'both co-product shipments reached Basse-Rive (physical dust and aggregate shives)');
+  check(paperConsumedPhysicalCoProducts, 'the papermaker combines aggregate shives with physically reserved dust without duplicate stock');
   const warehouse = economy.logistics.locations['basse_rive-warehouse'];
   equal(economy.community.settlements.basse_rive.stock.fil, 0,
     'spun yarn is not duplicated in the legacy aggregate stock');
@@ -134,4 +169,4 @@ function equal(actual, expected, message) { assert.equal(actual, expected, messa
   equal(replayed.ledger.locations['basse_rive-warehouse'].stock.fibre, 2, 'replaying the receipt cannot duplicate delivered fibre');
 }
 
-console.log(`Textile physical-chain check: ${assertions} assertions passed; teillage, road freight, JSON snapshot round-trip in transit, spinning, weaving and capacity-safe idempotent arrival verified.`);
+console.log(`Industrial physical-chain check: ${assertions} assertions passed; teillage co-products, mixed physical/aggregate freight, JSON save/recovery, downstream papermaking, spinning, weaving and capacity-safe idempotent arrival verified.`);

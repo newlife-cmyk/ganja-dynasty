@@ -1,39 +1,38 @@
-# NEXT TASK — preview.14 : valider PlayCanvas et commencer le portage réel du quartier
+# NEXT TASK — preview.15 : chaîne industrielle physique et commerce multi-produits
 
-## Objectif
+## État livré dans preview.15
 
-Terminer la vérification du laboratoire PlayCanvas 2.24.4, puis préparer une première vraie tranche de portage avec le quartier de référence. Ne pas remplacer le renderer de jeu tant que l'acceptation n'est pas complète.
+La fibre, la poussière de teillage, le fil et la toile restent dans le registre physique sans duplication dans le stock agrégé. La chènevotte demeure dans le stock agrégé tant que le cycle écologique de compostage la consomme directement; la recette de papeterie combine donc chènevotte agrégée et poussière physique. L'audit économique déterministe de 120 jours doit rester à 13 320 repas et zéro pénurie. `SAVE_VERSION=14` est conservé.
 
-## Étape A — build et runtime
+## Étape A — fermer les branches industrielles
 
-1. Installer les dépendances de façon déterministe et générer un lockfile (`npm ci` après création/revue du lockfile); vérifier que Netlify utilise la même version Node.
-2. Exécuter `npm run check:playcanvas-preview`, `npm run build`, Vitest ciblé et complet.
-3. Ouvrir `?renderer=playcanvas-preview` sur Firefox/Chrome, WebGPU si disponible et fallback WebGL2.
-4. Vérifier création/refus/perte/restauration de device, 40/40 ressources, 45 événements frameend, DPR réel/cible (après `AppBase.init`), batching (draw calls) et absence de fuite après démontage/remontage.
-5. Vérifier la lumière du ciel, le soleil synchronisé, l'IBL PBR et les ombres sur cottage/arbres/charrette dans Low/Balanced/High.
+1. Migrer la consommation de chènevotte par `circularCycle` vers une transaction physique atomique (compost + matière organique), puis seulement basculer la sortie `chenevotte` dans le ledger; conserver l'audit 120 jours vert.
+2. Migrer la sortie `papier` vers le ledger uniquement après avoir raccordé ses consommateurs, stocks de marché, achats ménages, construction, transport et export; aucun double stock.
+3. Auditer et migrer ensuite les sorties `corde`, vêtements, huile/tourteau et matériaux de construction avec une verticale testée chacune.
+4. Garantir les allocations d'intrants physiques et agrégés explicites, réservation préalable, transfert, capacité, recette, reçu idempotent et sérialisation/reprise.
+5. Étendre le bilan matière avec quantités déclarées, coproduits et pertes, sans inventer des mesures de qualité ou la généalogie de lots qui n'existent pas.
+6. Préserver les données historiques et `SAVE_VERSION=14` tant qu'une migration de schéma n'est pas justifiée par une preuve et des tests de sauvegarde.
 
-## Étape B — qualité d'image / performance
+## Étape B — commerce régional puis global
 
-Comparer sur la GTX 980 et une machine moderne avec même caméra, même viewport, même durée et mêmes objets : FPS moyen, p50/p95 frame, draw calls, CPU render, GPU frame time si disponible, triangles (si build profiler), géométries, textures, DPR, backend et mémoire estimée. Ne pas conclure sur un benchmark de grille ou sur des scènes différentes.
+1. Remplacer le cas codé en dur `basse_rive/toile` par une matrice déclarative des matières réellement ledger-backed, villages, acheteurs, réserves, quantités, fenêtres de marché et règles de prix.
+2. Ajouter contrats offre/demande, volumes, échéances, qualité, propriété, prix négociés, frais/taxes explicites, acompte/solde et états d'exécution.
+3. Faire passer les ventes par des lots réservés, des trajets de fret, réception et reçu de paiement; distinguer livraison, réception, transfert de propriété et règlement.
+4. Ajouter destinations/acheteurs externes par étapes, avec délais, capacités, risques et demandes déterministes; pas de marché mondial qui génère des ressources ou de l'argent.
+5. Tester concurrence entre ateliers, ménages et commandes, stocks insuffisants, trésorerie insolvabilité, retards, doublons et reprise après sauvegarde.
 
-## Étape C — portage de gameplay
+## Étape C — moteur et monde 3D
 
-- Terrain réel heightfield/chunks et transition du terrain plat de la preview.
-- Quartier existant depuis données de zone, bâtiments GLB, points d'accès et colliders indépendants.
-- Adapter physique indépendant de R3F; comparer Rapier direct et Ammo.js avant choix.
-- A* piéton et routes gardés comme oracle; mesurer Recast/Detour/ crowd seulement dans une tâche séparée.
-- PNJ : rig commun, animations et LOD sans déplacer la simulation dans le renderer.
-- Conserver les événements, emplois, transactions, ledger et `SAVE_VERSION=14`.
+1. Rendre reproductible l'installation : revoir l'absence de lockfile, créer et vérifier `package-lock.json`, aligner Node local/Netlify.
+2. Exécuter Vitest, TSC/Vite et build Netlify pour preview.15; ouvrir le laboratoire `?renderer=playcanvas-preview` dans Firefox/Chrome, WebGPU puis WebGL2 fallback.
+3. Comparer les moteurs avec la même scène/caméra/viewport/durée/40 PNJ sur GTX 980 et machine moderne; aucune promesse de FPS avant mesure.
+4. Après critères renderer acceptés, porter un vrai quartier issu des données de zone : heightfield, bâtiments GLB, points d'accès, colliders séparés, charrettes et rigs partagés.
+5. Garder A* et graphe routier comme oracle/fallback; évaluer Recast/Detour/crowd sur une tâche séparée. Découpler Rapier de R3F avant décision physique.
 
-## Critères de sortie
+## Invariants non négociables
 
-- TSC/Vite/Vitest/Netlify réussis.
-- WebGPU et WebGL2 réellement testés sur navigateurs cibles.
-- Pas de regression des colliders, roues, routes, trajets, métiers ni sauvegardes.
-- PBR et lumière visuellement validés; ombres solaires présentes sur tous les profils compatibles.
-- Benchmark équitable qui montre une qualité/performance au moins acceptable par rapport au runtime actuel.
-- Mémoire, README, ADR et version mis à jour; commit Git propre.
-
-## À ne pas faire
-
-Ne pas prétendre avoir atteint le niveau d'art Medieval Dynasty avec un moteur seul. Ne pas convertir tous les composants R3F d'un coup. Ne pas retirer Three/Rapier du package avant migration complète. Ne pas ajouter de contenus manquants à la scène en créant de faux stocks ou emplois.
+- React reste propriétaire du HUD et des commandes; simulation/ledger sont propriétaires des stocks, métiers et transactions; renderer = projection visuelle.
+- Pas de logique économique ou pathfinding métier dans le render loop.
+- Pas de stock gratuit, téléportation de marchandises, paiement non financé, vente de stock réservé ou doublon agrégé/physique.
+- Pas de bascule PlayCanvas par défaut ni suppression Three/R3F/Rapier avant validation complète.
+- Tout livrable indique précisément les validateurs, tests, builds et parcours navigateur réellement exécutés.
