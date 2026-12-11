@@ -69,3 +69,11 @@ Une commande atelier doit avoir un identifiant stable, une cible, une recette, u
 - `../../docs/research/open-world-settlement-and-browser-tech-review.md`
 - `../../docs/architecture/adaptive-world-simulation.md`
 - `../../docs/architecture/regional-economy-and-contracts.md`
+
+## Outils, équipement et charge des travailleurs
+
+Un poste déclare les tags d'outils, compétences, capacité et conteneur de travail. Un worker utilise un outil réellement détenu ou assigné au poste ; la durabilité évolue selon les actions. Il porte les matières dans ses conteneurs ou utilise un chariot assigné. Le visuel des mains/cargo suit ces possessions. Un tool missing ou une capacité insuffisante bloque le job sans stock magique. Lire [world-automation-and-job-runtime](../../docs/architecture/world-automation-and-job-runtime.md).
+
+## Matrice universelle des items et automatisations
+
+Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. Un poste ouvre des jobs seulement si le bâtiment, accès, capacité, horaires, outils, stockage et demande sont valides ; l’employé porte les mêmes items que le stock source.

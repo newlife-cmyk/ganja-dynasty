@@ -24,3 +24,11 @@ Assets audio compressés, chargement asynchrone, streaming si long, pas de bloca
 ## Validation
 
 Tester spatialisation, transitions, volume, répétition, mute, sous-titres quand parole, reprise après context loss et coût frame/CPU.
+
+## Feedback piloté par événements
+
+Les sons d'objets, outils, machines, récoltes, chargements et échanges se déclenchent sur les événements métier validés, pas sur une simple boucle d'animation. Utiliser `entityId`/`eventId` pour éviter doubles sons et feedbacks fantômes lors des changements de LOD ou retries. Lire [authoritative-gameplay-backend](../authoritative-gameplay-backend/SKILL.md).
+
+## Matrice universelle des items et automatisations
+
+Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. Sons, VFX et animations se déclenchent sur les événements métier reçus ; ils ne sont jamais les déclencheurs de la transaction ou la preuve de succès.

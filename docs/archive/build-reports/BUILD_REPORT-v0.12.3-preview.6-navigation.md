@@ -1,7 +1,7 @@
 # BUILD REPORT — GANJA DYNASTY v0.12.3-preview.6
 
-**Lot :** routes, emprises de bâtiments, navigation piétonne locale  
-**Sauvegarde :** `SAVE_VERSION = 14` (inchangée)  
+**Lot :** routes, emprises de bâtiments, navigation piétonne locale
+**Sauvegarde :** `SAVE_VERSION = 14` (inchangée)
 **Canal :** preview — build et navigateur à valider
 
 ## Objectif

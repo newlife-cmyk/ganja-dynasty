@@ -53,3 +53,11 @@ Chaque transition est transactionnelle et idempotente. Une tâche échouée lib�
 - `src/simulation/villageEmployment.ts`, `npcRoutines.ts`, `workshopOrders.ts`, `workshopProduction.ts`, `localPedestrianNavigation.ts`, `roadRouting.ts`
 - `docs/architecture/hemp-industrial-value-chain.md`
 - `docs/research/open-world-settlement-and-browser-tech-review.md`
+
+## Bâtiments comme entités fonctionnelles
+
+Chaque bâtiment construit a identité persistée, accès, colliders, stockage, postes, buffers machine, capacité, maintenance, sockets et propriétaire. La pose réserve l'empreinte et les accès ; les workers utilisent les portes et zones de manutention ; chaque sortie est rangée ou transportée. Un mesh non connecté ne crée ni poste ni inventaire. Lire [world-automation-and-job-runtime](../../docs/architecture/world-automation-and-job-runtime.md).
+
+## Matrice universelle des items et automatisations
+
+Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. Chaque bâtiment construit expose des ports, buffers, accès, postes et conteneurs réels ; sa fonctionnalité dépend des livraisons, workers et outils, pas de la présence du mesh.

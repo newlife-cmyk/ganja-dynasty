@@ -65,3 +65,20 @@ Faune locale, insectes pollinisateurs, animaux domestiques éventuels, espèces 
 3. Les icônes, assets, textes et sons ont licence/provenance.
 4. Le contenu doit être relié au monde ou à une boucle de progression.
 5. Mesurer l'impact sur performance, mémoire, UI et économie avant d'étendre le catalogue.
+
+
+## Contrat universel des items et interactions
+
+Aucun objet manipulable n'est un simple compteur ou un mesh décoratif. Chaque objet/stack a une identité métier stable, un propriétaire et un emplacement unique ; un conteneur représente physiquement sac, coffre, poste, étal, machine ou cargo. Ramasser, porter, ranger, récolter, transformer, équiper, consommer, acheter et livrer sont des transitions réelles et sauvegardées. Le rendu et le HUD ne sont que des projections.
+
+La chaîne canonique est définie dans [`docs/architecture/physical-items-and-interactions.md`](../architecture/physical-items-and-interactions.md), le backend de commandes dans [`authoritative-gameplay-backend.md`](../architecture/authoritative-gameplay-backend.md) et les automatismes dans [`world-automation-and-job-runtime.md`](../architecture/world-automation-and-job-runtime.md). Ces documents distinguent la cible du code actuellement actif.
+
+
+## Matrice d’automatisation et d’objets réels
+
+Les workflows du domaine doivent se conformer à [`world-item-automation-matrix.md`](../architecture/world-item-automation-matrix.md) : les mêmes IDs/quantités passent du monde aux conteneurs, PNJ, machines, cargos, marchés et quêtes par des commandes transactionnelles.
+
+
+## Contrat des catalogues
+
+Chaque définition de contenu doit suivre [`content-catalog-and-recipe-contracts.md`](../architecture/content-catalog-and-recipe-contracts.md) : les sources de création, usages/débouchés, unités, capacités, affordances et liens de recettes doivent être référencés et validables. Une définition seule n'ajoute pas de stock au monde.

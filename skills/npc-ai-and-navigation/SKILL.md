@@ -62,3 +62,11 @@ Les quatre phases persistées actuelles sont : `collecting`, `hauling_in`, `oper
 - [Vie du village](../../docs/archive/legacy-skills/18-village-life.md)
 - [World AI et navigation](../../docs/archive/legacy-skills/world-ai-and-settlement.md)
 - [Contrat d'architecture](../../docs/archive/legacy-skills/22-village-architecture.md)
+
+## Portage réel des objets et outils
+
+Un travailleur ne téléporte pas les matières entre bâtiments. Le job réserve les IDs/quantités, vérifie outil et capacité, amène le PNJ à l'accès, déplace les items vers son sac/panier/chariot, met à jour le visuel porté puis dépose dans le vrai buffer. Un blocage de route, outil absent ou capacité pleine conserve les items et indique une raison. Lire [world-automation-and-job-runtime](../../docs/architecture/world-automation-and-job-runtime.md) et [physical-world-items-and-interactions](../physical-world-items-and-interactions/SKILL.md).
+
+## Matrice universelle des items et automatisations
+
+Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. Les jobs doivent transporter les mêmes IDs dans des conteneurs et via les accès physiques ; route/worker/capacité bloqués produisent un état récupérable et lisible.

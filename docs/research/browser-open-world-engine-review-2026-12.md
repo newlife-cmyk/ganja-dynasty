@@ -1,7 +1,7 @@
 # Revue des moteurs et projets 3D open-world dans le navigateur
 
-**Date de vérification :** 11 décembre 2026  
-**Contexte matériel :** Windows, Firefox 162 dans les diagnostics précédents, GTX 980 via ANGLE, viewport de référence 1356×727.  
+**Date de vérification :** 11 décembre 2026
+**Contexte matériel :** Windows, Firefox 162 dans les diagnostics précédents, GTX 980 via ANGLE, viewport de référence 1356×727.
 **Décision :** garder Three.js/R3F en production et poursuivre l'évaluation PlayCanvas sur une scène de jeu complète; garder Babylon.js comme troisième candidat de comparaison ciblée. Aucune bascule de renderer n'est autorisée par cette revue seule.
 
 ## 1. Résumé exécutif

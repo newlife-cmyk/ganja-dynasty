@@ -1,9 +1,9 @@
 # Rapport — revue des moteurs web et refonte du gameplay
 
-**Date :** 11 décembre 2026  
-**Socle de code :** `0.12.3-preview.15`  
-**Branche :** `feature/playcanvas-engine-migration-preview14`  
-**Commit parent :** `6a0d939`  
+**Date :** 11 décembre 2026
+**Socle de code :** `0.12.3-preview.15`
+**Branche :** `feature/playcanvas-engine-migration-preview14`
+**Commit parent :** `6a0d939`
 **Nature :** recherche externe, audit du code de quêtes et tranche documentaire; aucun changement runtime.
 
 ## Résumé décisionnel

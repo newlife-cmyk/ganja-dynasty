@@ -1,10 +1,11 @@
 # Agent Skills — Ganja Dynasty
 
-Index des **25 skills canoniques**. Un agent commence par `../MEMORY.md`, `../NEXT_TASK.md`, `../AGENTS.md` et `npm run context`, puis charge un ou deux skills spécialisés au maximum.
+Index des **28 skills canoniques**. Un agent commence par `../MEMORY.md`, `../NEXT_TASK.md`, `../AGENTS.md` et `npm run context`, puis charge les skills spécialisés nécessaires ; pour un flux multi-domaines d’objets, appliquer le trio obligatoire backend + items physiques + automation.
 
 | Skill | Quand le charger |
 |---|---|
 | [adaptive-world-simulation](./adaptive-world-simulation/SKILL.md) | simulation multi-échelle du monde |
+| [authoritative-gameplay-backend](./authoritative-gameplay-backend/SKILL.md) | commandes, transactions et simulation métier autoritaire |
 | [ai-tooling-and-plugin-integrations](./ai-tooling-and-plugin-integrations/SKILL.md) | plugins et outils externes pour agents |
 | [asset-pipeline](./asset-pipeline/SKILL.md) | modèles, textures, GLB et export |
 | [browser-startup-cache-pipeline](./browser-startup-cache-pipeline/SKILL.md) | préchargement, cache et démarrage navigateur |
@@ -19,6 +20,7 @@ Index des **25 skills canoniques**. Un agent commence par `../MEMORY.md`, `../NE
 | [open-world-quest-and-faction-design](./open-world-quest-and-faction-design/SKILL.md) | régions, quêtes, factions et relations |
 | [open-world-settlement-design](./open-world-settlement-design/SKILL.md) | bâtiments, parcelles et logistique |
 | [persistence-and-transactions](./persistence-and-transactions/SKILL.md) | ledger, lots, transactions et sauvegardes |
+| [physical-world-items-and-interactions](./physical-world-items-and-interactions/SKILL.md) | objets identifiés, conteneurs et interactions physiques |
 | [playcanvas-engine-migration](./playcanvas-engine-migration/SKILL.md) | migration renderer PlayCanvas |
 | [project-onboarding](./project-onboarding/SKILL.md) | reprise, audit et transfert |
 | [quality-engineering-and-release](./quality-engineering-and-release/SKILL.md) | tests, audit et livraison |
@@ -29,6 +31,7 @@ Index des **25 skills canoniques**. Un agent commence par `../MEMORY.md`, `../NE
 | [threejs-webgl-art-direction](./threejs-webgl-art-direction/SKILL.md) | direction visuelle Three/WebGL |
 | [world-rendering-and-performance](./world-rendering-and-performance/SKILL.md) | rendu 3D et optimisation |
 | [worldbuilding-and-systemic-events](./worldbuilding-and-systemic-events/SKILL.md) | univers, écologie et événements systémiques |
+| [world-item-automation-and-simulation](./world-item-automation-and-simulation/SKILL.md) | automatisations complètes, chaîne des objets, jobs et simulation du monde |
 
 ## Règles
 
@@ -36,6 +39,18 @@ Index des **25 skills canoniques**. Un agent commence par `../MEMORY.md`, `../NE
 - Le code et les tests priment sur les documents anciens.
 - Les skills définissent la méthode; ils ne prouvent pas qu’une fonctionnalité existe.
 - Toute intégration externe suit `../ai/plugins/PLUGIN_REGISTRY.md`.
+
+## Contrat de contenu
+
+Tout nouvel item, recette, bâtiment, job ou interactable doit respecter [`docs/architecture/content-catalog-and-recipe-contracts.md`](../docs/architecture/content-catalog-and-recipe-contracts.md) : source réelle, usage, unité, profil visuel/interaction et chaîne aval.
+
+## Chargement obligatoire pour le monde interactif
+
+Pour tout changement d'item, inventaire, collecte, interaction, outil, bâtiment, machine, métier, production, cargo, vente ou persistance, charger ensemble `authoritative-gameplay-backend` et `physical-world-items-and-interactions`. Ajouter ensuite au maximum un skill métier ciblé (par exemple `npc-ai-and-navigation`, `hemp-value-chain` ou `global-trade-network`). Ces deux skills définissent la frontière d'autorité et la physicalité ; ils ne déclarent pas les systèmes déjà implémentés.
+
+## Point d’entrée code (prototype isolé)
+
+`../src/simulation/physicalWorldCore.ts` est le premier noyau TypeScript pur pour les transferts d’objets/conteneurs ; le test obligatoire est `npm run check:physical-world-core`. Il ne remplace pas encore le runtime legacy ni le save v14.
 
 ## Validation
 

@@ -176,3 +176,31 @@ Ne jamais remplacer un système complet sans plan de compatibilité et rollback.
 N'écris pas immédiatement des centaines de fichiers ou un monde fictif complet. Commence par auditer la build source et les documents, puis construis la verticale **« La première récolte, le premier marché »** décrite dans `docs/game-design/MECHANICS_REDESIGN.md`. Elle relie BUD, une quête à au moins deux approches, une parcelle, un atelier, un PNJ autonome, un dépôt, un choix de débouché et une livraison réelle. Valide d'abord la compréhension, le rythme, le feedback et l'intérêt des choix avec des joueurs; ensuite seulement étends l'architecture aux autres filières, régions et marchés globaux.
 
 La qualité vient de l'interconnexion et de la fiabilité des systèmes, pas du nombre de fonctionnalités annoncées.
+
+
+## Backend métier autoritaire et objets physiques — règle absolue
+
+Avant toute fonctionnalité transversale, lire :
+- `docs/research/game-backend-systems-review-2026-12.md` ;
+- `docs/architecture/authoritative-gameplay-backend.md` ;
+- `docs/architecture/physical-items-and-interactions.md` ;
+- `docs/architecture/world-automation-and-job-runtime.md` ;
+- `docs/architecture/world-item-automation-matrix.md` ;
+- `skills/authoritative-gameplay-backend/SKILL.md` ;
+- `skills/physical-world-items-and-interactions/SKILL.md` ;
+- `skills/world-item-automation-and-simulation/SKILL.md` lorsqu’une action traverse plusieurs domaines.
+
+**Chaque objet manipulable est une entité de simulation identifiée.** Distinguer catalogue (`ItemDefinition`), instance/stack (`ItemEntity`), conteneur (`ContainerEntity`) et modèle de rendu (`ItemVisual`). Tout item récupérable, utilisable, transportable, vendable, consommable ou installable possède un `entityId` stable, un unique owner/parent ou transform monde, quantité/condition/qualité, règles d'interaction et état sauvegardé. Les ressources denses sont des stacks/lots réels, pas des milliers de rigid bodies. Les piles visuelles, objets portés, étals et cargos sont des projections des mêmes IDs : aucune copie fantôme.
+
+Toutes les mutations suivent `intention → commande typée → validation → transaction atomique/idempotente → événement métier → projection UI/rendu/audio/quête`. Les clics, raycasts et touches ne donnent jamais directement des objets ni de la monnaie. Un worker réserve, prélève, porte et dépose les vrais items avec ses outils/capacités. Un bâtiment possède des accès, postes, stockages et buffers. Les recettes créent des lots enfants et documentent pertes/coproduits. Une expédition déplace le même cargo ; réception et paiement sont distincts.
+
+Le jeu est aujourd'hui solo et local : construire un noyau métier local autoritaire, testable sans renderer, avec frontière `CommandGateway` remplaçable. Ne pas inventer un serveur distant, un mode multijoueur ou un service cloud qui n'existe pas. Le réseau pourra être ajouté plus tard avec un serveur autoritaire si le produit le demande. Pas de big-bang rewrite : migrer une verticale complète à la fois, préserver les saves et les systèmes vérifiés, et marquer prototype/cible/non vérifié honnêtement.
+
+## Premier chantier runtime attendu
+
+Remplacer le parcours scénarisé `ferraille → kit_reparation → relais` par une verticale générique et vérifiable : l'objet de ferraille existe dans le monde, BUD le cible/ramasse dans son sac réel, l'atelier le réserve et le transforme en kit, le kit est transporté/équipé/utilisé sur le bon module du relais, et le module réparé/quête/réputation/récompense sont déclenchés par les événements transactionnels. Sauvegarder/recharger à chaque phase. Le tout doit être jouable au clavier/souris et piloté par données, pas par coordonnées/flags codés en dur comme autorité finale.
+
+
+## Matrice complète des automatisations — mandat transversal
+
+Toute nouvelle fonctionnalité doit être replacée dans `docs/architecture/world-item-automation-matrix.md`. Il faut décrire son déclencheur, les entités/IDs, les préconditions, les réservations, le worker/machine, l'outil, le transfert physique, la transformation, les outputs/coproducts/pertes, la destination, les événements, les sauvegardes et la récupération des pannes. Une chaîne qui traverse plusieurs systèmes charge le skill `world-item-automation-and-simulation`. Une animation ou un statut UI seul ne constitue jamais une automatisation.

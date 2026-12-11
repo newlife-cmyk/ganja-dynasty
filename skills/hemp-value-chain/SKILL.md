@@ -33,3 +33,11 @@ Les graines alimentaires restent séparées des fleurs/cannabinoïdes. Textile, 
 ## Livraison
 
 Ajouter tests de conservation, split/merge, réservations, transfert, sauvegarde et migration. Lire `../../docs/quality/acceptance-matrix.md`. Un système planifié reste étiqueté CIBLE tant que les contrôles d'intégration et de persistance ne passent pas.
+
+## Traçabilité objet/lot obligatoire
+
+Chaque récolte et produit transformé doit exister comme lot/stack localisé. Une recette réserve des lots parents, documente quantité, masse, qualité, pertes et coproduits, puis crée des lots enfants dans le buffer réel de la machine. Ne pas annoncer une filière complète tant que ses intrants, sorties, stocks, transporteurs, marchés et consommateurs ne partagent pas la même autorité. Lire [physical-world-items-and-interactions](../physical-world-items-and-interactions/SKILL.md).
+
+## Matrice universelle des items et automatisations
+
+Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. Chaque étape agricole/industrielle consomme des lots parents et génère sorties, coproduits, résidus et pertes traçables ; ne pas afficher une matière au dépôt où elle n’a pas été livrée.

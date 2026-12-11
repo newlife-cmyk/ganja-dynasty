@@ -1,0 +1,986 @@
+import {
+  getContainerLoad,
+  getReservedItemQuantity,
+  validatePhysicalWorldInvariants,
+  type CommandReceipt,
+  type ContainerEntity,
+  type ItemEntity,
+  type ItemLocation,
+  type ItemReservation,
+  type PhysicalActor,
+  type PhysicalInstallSocket,
+  type PhysicalRecipeDefinition,
+  type PhysicalWorldEvent,
+  type PhysicalWorldFailure,
+  type PhysicalWorldState,
+  type PhysicalWorkOrder,
+  type PhysicalWorkstation,
+  type TransferItemResult,
+  type TransferValidationContext,
+  type WorldVector3,
+} from './physicalWorldCore';
+
+export interface DropItemCommand {
+  type: 'drop-item';
+  commandId: string;
+  actorId: string;
+  itemId: string;
+  sourceContainerId: string;
+  quantity: number;
+  zoneId: string;
+  position: WorldVector3;
+  expectedWorldVersion: number;
+  reservationId?: string;
+}
+
+export interface ConsumeItemCommand {
+  type: 'consume-item';
+  commandId: string;
+  actorId: string;
+  itemId: string;
+  sourceContainerId: string;
+  quantity: number;
+  reason: string;
+  expectedWorldVersion: number;
+  reservationId?: string;
+}
+
+export interface InstallItemCommand {
+  type: 'install-item';
+  commandId: string;
+  actorId: string;
+  itemId: string;
+  sourceContainerId: string;
+  socketId: string;
+  expectedWorldVersion: number;
+}
+
+export interface ReserveItemCommand {
+  type: 'reserve-item';
+  commandId: string;
+  actorId: string;
+  itemId: string;
+  sourceContainerId: string;
+  reservationId: string;
+  quantity: number;
+  purpose: string;
+  jobId?: string;
+  expectedWorldVersion: number;
+}
+
+export interface ReleaseItemReservationCommand {
+  type: 'release-item-reservation';
+  commandId: string;
+  actorId: string;
+  reservationId: string;
+  expectedWorldVersion: number;
+}
+
+export interface StartWorkOrderCommand {
+  type: 'start-work-order';
+  commandId: string; actorId: string; workstationId: string; recipeId: string; jobId: string; batchCount: number; expectedWorldVersion: number;
+}
+
+export interface CancelWorkOrderCommand {
+  type: 'cancel-work-order';
+  commandId: string; actorId: string; jobId: string; expectedWorldVersion: number;
+}
+
+export interface CompleteRecipeCommand {
+  type: 'complete-recipe';
+  commandId: string;
+  actorId: string;
+  workstationId: string;
+  recipeId: string;
+  jobId: string;
+  batchCount: number;
+  expectedWorldVersion: number;
+}
+
+export type PhysicalWorldDomainCommand =
+  | DropItemCommand
+  | ConsumeItemCommand
+  | InstallItemCommand
+  | ReserveItemCommand
+  | ReleaseItemReservationCommand
+  | StartWorkOrderCommand
+  | CancelWorkOrderCommand
+  | CompleteRecipeCommand;
+
+export interface PhysicalWorldDomainContext extends TransferValidationContext {
+  /** Mandatory authoritative world checks; never accept client-supplied booleans. */
+  canPlaceItem: (zoneId: string, position: WorldVector3, definitionId: string) => boolean;
+  hasLineOfSightToPosition: (actor: PhysicalActor, position: WorldVector3) => boolean;
+  hasLineOfSightToSocket: (actor: PhysicalActor, socket: PhysicalInstallSocket) => boolean;
+  hasLineOfSightToWorkstation: (actor: PhysicalActor, workstation: PhysicalWorkstation) => boolean;
+  canManageReservation?: (actor: PhysicalActor, reservation: ItemReservation) => boolean;
+  /** Must verify the persisted job is running/ready and its recipe duration has elapsed. */
+  canCommitWorkOrder?: (jobId: string, actor: PhysicalActor, workstation: PhysicalWorkstation, recipe: PhysicalRecipeDefinition, worldTick: number) => boolean;
+  canTransferOwnedItem?: (actor: PhysicalActor, item: ItemEntity, source?: ContainerEntity) => boolean;
+}
+
+export type PhysicalWorldDomainResult = TransferItemResult;
+
+const EPSILON = 1e-8;
+
+function validId(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0 && value.length <= 160;
+}
+
+function validPosition(value: WorldVector3): boolean {
+  return !!value && Number.isFinite(value.x) && Number.isFinite(value.y) && Number.isFinite(value.z);
+}
+
+function distance(a: WorldVector3, b: WorldVector3): number {
+  return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+}
+
+function canAccess(actorId: string, container: ContainerEntity): boolean {
+  switch (container.access.policy) {
+    case 'open': return true;
+    case 'owner': return actorId === container.access.ownerId;
+    case 'allowlist': return container.access.actorIds.includes(actorId);
+  }
+}
+
+function fail(
+  state: PhysicalWorldState,
+  commandId: string,
+  code: PhysicalWorldFailure['code'],
+  message: string,
+): PhysicalWorldDomainResult {
+  return { ok: false, state, error: { commandId, success: false, code, message } };
+}
+
+function fingerprint(command: object): string {
+  return JSON.stringify(command);
+}
+
+function replayOrReject(state: PhysicalWorldState, command: { commandId: string }): PhysicalWorldDomainResult | null {
+  const prior = state.receipts[command.commandId];
+  if (!prior) return null;
+  if (prior.commandFingerprint !== fingerprint((command as { [key: string]: unknown }))) {
+    return fail(state, command.commandId, 'COMMAND_ID_REUSED', 'Cette clé de commande a déjà été utilisée avec un autre contenu.');
+  }
+  return { ok: true, state, receipt: { ...prior, replayed: true } };
+}
+
+function validateBase(
+  state: PhysicalWorldState,
+  command: { commandId: string; actorId: string; expectedWorldVersion: number },
+): PhysicalWorldDomainResult | null {
+  if (!validId(command.commandId) || !validId(command.actorId)
+      || !Number.isSafeInteger(command.expectedWorldVersion) || command.expectedWorldVersion < 0) {
+    return fail(state, command.commandId || 'invalid-command', 'INVALID_COMMAND', 'Commande invalide.');
+  }
+  const replay = replayOrReject(state, command);
+  if (replay) return replay;
+  if (command.expectedWorldVersion !== state.worldVersion) {
+    return fail(state, command.commandId, 'STALE_WORLD_VERSION', 'La version du monde a changé ; la commande doit être recalculée.');
+  }
+  if (!state.actors[command.actorId]) {
+    return fail(state, command.commandId, 'ACTOR_NOT_FOUND', 'Acteur introuvable.');
+  }
+  return null;
+}
+
+function validateAvailableQuantity(
+  state: PhysicalWorldState,
+  command: { commandId: string; actorId: string; itemId: string; quantity: number; reservationId?: string },
+): PhysicalWorldDomainResult | null {
+  const item = state.items[command.itemId];
+  if (!item) return fail(state, command.commandId, 'ITEM_NOT_FOUND', 'Objet introuvable.');
+  if (!Number.isSafeInteger(command.quantity) || command.quantity < 1 || command.quantity > item.quantity) {
+    return fail(state, command.commandId, 'INVALID_QUANTITY', 'Quantité demandée invalide ou indisponible.');
+  }
+  const reserved = getReservedItemQuantity(state, item.id);
+  if (command.reservationId) {
+    const reservation = state.reservations?.[command.reservationId];
+    if (!reservation) return fail(state, command.commandId, 'RESERVATION_NOT_FOUND', 'Réservation introuvable.');
+    if (reservation.itemId !== item.id || reservation.actorId !== command.actorId || command.quantity > reservation.quantity) {
+      return fail(state, command.commandId, 'RESERVATION_MISMATCH', 'La réservation ne correspond pas à cet acteur, cet item ou cette quantité.');
+    }
+  } else if (command.quantity > item.quantity - reserved) {
+    return fail(state, command.commandId, 'ITEM_RESERVED', 'Cette quantité est réservée à une autre tâche.');
+  }
+  return null;
+}
+
+function validateSourceContainer(
+  state: PhysicalWorldState,
+  command: { commandId: string; actorId: string; itemId: string; sourceContainerId: string },
+  context: PhysicalWorldDomainContext,
+): { container: ContainerEntity; item: ItemEntity; actor: PhysicalActor } | PhysicalWorldDomainResult {
+  const actor = state.actors[command.actorId];
+  const item = state.items[command.itemId];
+  const container = state.containers[command.sourceContainerId];
+  if (!actor) return fail(state, command.commandId, 'ACTOR_NOT_FOUND', 'Acteur introuvable.');
+  if (!item) return fail(state, command.commandId, 'ITEM_NOT_FOUND', 'Objet introuvable.');
+  if (!container) return fail(state, command.commandId, 'CONTAINER_NOT_FOUND', 'Conteneur source introuvable.');
+  if (item.location.kind !== 'container' || item.location.containerId !== container.id || !container.itemIds.includes(item.id)) {
+    return fail(state, command.commandId, 'WORLD_INVARIANT_FAILED', 'L’objet ne se trouve pas dans le conteneur source indiqué.');
+  }
+  if (!canAccess(actor.id, container)) return fail(state, command.commandId, 'NO_ACCESS', 'Accès refusé au conteneur source.');
+  if (container.position) {
+    if (distance(actor.position, container.position) > actor.interactionRangeMetres + EPSILON) {
+      return fail(state, command.commandId, 'OUT_OF_RANGE', 'Le conteneur source est hors de portée.');
+    }
+    if (!context.hasLineOfSightToContainer(actor, container)) {
+      return fail(state, command.commandId, 'NO_LINE_OF_SIGHT', 'La ligne de vue vers le conteneur source est bloquée.');
+    }
+  }
+  if (item.ownerId && item.ownerId !== actor.id && !context.canTransferOwnedItem?.(actor, item, container)) {
+    return fail(state, command.commandId, 'NO_ACCESS', 'Le transfert nécessite une délégation ou une autorisation explicite du propriétaire.');
+  }
+  return { container, item, actor };
+}
+
+function decrementReservation(
+  state: PhysicalWorldState,
+  reservationId: string | undefined,
+  quantity: number,
+): Record<string, ItemReservation> {
+  const reservations: Record<string, ItemReservation> = { ...(state.reservations ?? {}) };
+  if (!reservationId) return reservations;
+  const reservation = reservations[reservationId];
+  if (!reservation) return reservations;
+  const remaining = reservation.quantity - quantity;
+  if (remaining > 0) reservations[reservationId] = { ...reservation, quantity: remaining };
+  else delete reservations[reservationId];
+  return reservations;
+}
+
+function commit(
+  state: PhysicalWorldState,
+  command: { commandId: string; actorId: string },
+  event: Omit<PhysicalWorldEvent, 'schemaVersion' | 'eventId' | 'commandId' | 'sequence' | 'worldTick' | 'actorId'>,
+  patches: Partial<PhysicalWorldState>,
+  receiptFields: Partial<Pick<CommandReceipt, 'movedItemId' | 'movedQuantity' | 'affectedEntityIds'>> = {},
+): PhysicalWorldDomainResult {
+  const nextWorldVersion = state.worldVersion + 1;
+  const nextEvent: PhysicalWorldEvent = {
+    ...event,
+    schemaVersion: 1,
+    eventId: `event:${command.commandId}:0`,
+    commandId: command.commandId,
+    sequence: state.events.length + 1,
+    worldTick: state.worldTick,
+    actorId: command.actorId,
+  };
+  const receipt: CommandReceipt = {
+    commandId: command.commandId,
+    success: true,
+    eventIds: [nextEvent.eventId],
+    resultingWorldVersion: nextWorldVersion,
+    commandFingerprint: fingerprint(command),
+    ...receiptFields,
+  };
+  const nextState: PhysicalWorldState = {
+    ...state,
+    ...patches,
+    worldVersion: nextWorldVersion,
+    receipts: { ...state.receipts, [command.commandId]: receipt },
+    events: [...state.events, nextEvent],
+  };
+  const errors = validatePhysicalWorldInvariants(nextState);
+  if (errors.length) return fail(state, command.commandId, 'WORLD_INVARIANT_FAILED', errors.join('; '));
+  return { ok: true, state: nextState, receipt };
+}
+
+function stableHash(value: string): string {
+  // FNV-1a 64-bit; generated IDs stay stable across reloads and runtimes.
+  let hash = 0xcbf29ce484222325n;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= BigInt(value.charCodeAt(index));
+    hash = BigInt.asUintN(64, hash * 0x100000001b3n);
+  }
+  return hash.toString(16).padStart(16, '0');
+}
+
+function derivedEntityId(sourceId: string, commandId: string, operation: string, index = 0): string {
+  return `${sourceId.slice(0, 32)}::${operation}::${stableHash(`${sourceId}|${commandId}`)}::${index}`;
+}
+
+function movedItemId(source: ItemEntity, commandId: string, operation: string): string {
+  return derivedEntityId(source.id, commandId, operation, source.version);
+}
+
+export function executeDropItem(
+  state: PhysicalWorldState,
+  command: DropItemCommand,
+  context: PhysicalWorldDomainContext,
+): PhysicalWorldDomainResult {
+  const baseFailure = validateBase(state, command);
+  if (baseFailure) return baseFailure;
+  if (!validId(command.itemId) || !validId(command.sourceContainerId) || !validId(command.zoneId) || !validPosition(command.position)) {
+    return fail(state, command.commandId, 'INVALID_COMMAND', 'La cible ou la position de dépôt est invalide.');
+  }
+  const availableFailure = validateAvailableQuantity(state, command);
+  if (availableFailure) return availableFailure;
+  const sourceResult = validateSourceContainer(state, command, context);
+  if ('ok' in sourceResult) return sourceResult;
+  const { actor, container, item } = sourceResult;
+  const definition = state.definitions[item.definitionId];
+  if (!definition) return fail(state, command.commandId, 'DEFINITION_NOT_FOUND', 'Définition de catalogue absente.');
+  if (item.location.kind !== 'container') return fail(state, command.commandId, 'ITEM_NOT_TRANSFERABLE', 'Cet objet ne peut pas être déposé.');
+  if (distance(actor.position, command.position) > actor.interactionRangeMetres + EPSILON) {
+    return fail(state, command.commandId, 'OUT_OF_RANGE', 'La zone de dépôt est hors de portée.');
+  }
+  if (!context.canPlaceItem(command.zoneId, command.position, item.definitionId)) {
+    return fail(state, command.commandId, 'ITEM_NOT_TRANSFERABLE', 'Le sol ne permet pas de déposer cet objet ici.');
+  }
+  if (!context.hasLineOfSightToPosition(actor, command.position)) {
+    return fail(state, command.commandId, 'NO_LINE_OF_SIGHT', 'Le point de dépôt est inaccessible.');
+  }
+  const partial = command.quantity < item.quantity;
+  const targetId = partial ? movedItemId(item, command.commandId, 'drop') : item.id;
+  if (partial && state.items[targetId]) return fail(state, command.commandId, 'ITEM_ID_CONFLICT', 'L’identifiant de la pile déposée existe déjà.');
+  const items: Record<string, ItemEntity> = { ...state.items };
+  const containers = { ...state.containers };
+  if (partial) {
+    items[item.id] = { ...item, quantity: item.quantity - command.quantity, version: item.version + 1 };
+    items[targetId] = {
+      ...item,
+      id: targetId,
+      quantity: command.quantity,
+      location: { kind: 'world', zoneId: command.zoneId, position: { ...command.position } },
+      parentStackId: item.id,
+      version: 0,
+    };
+  } else {
+    items[item.id] = {
+      ...item,
+      location: { kind: 'world', zoneId: command.zoneId, position: { ...command.position } },
+      version: item.version + 1,
+    };
+    containers[container.id] = { ...container, itemIds: container.itemIds.filter(id => id !== item.id), version: container.version + 1 };
+  }
+  const reservations = decrementReservation(state, command.reservationId, command.quantity);
+  return commit(state, command, {
+    type: 'ItemDropped', itemId: targetId, quantity: command.quantity,
+    from: { kind: 'container', containerId: container.id },
+    to: { kind: 'world', zoneId: command.zoneId, position: { ...command.position } },
+  }, { items, containers, reservations }, { movedItemId: targetId, movedQuantity: command.quantity, affectedEntityIds: [item.id, targetId, container.id] });
+}
+
+export function executeConsumeItem(
+  state: PhysicalWorldState,
+  command: ConsumeItemCommand,
+  context: PhysicalWorldDomainContext,
+): PhysicalWorldDomainResult {
+  const baseFailure = validateBase(state, command);
+  if (baseFailure) return baseFailure;
+  if (!validId(command.itemId) || !validId(command.sourceContainerId) || !validId(command.reason)) {
+    return fail(state, command.commandId, 'INVALID_COMMAND', 'La consommation doit préciser un item, un conteneur et un motif.');
+  }
+  const availableFailure = validateAvailableQuantity(state, command);
+  if (availableFailure) return availableFailure;
+  const sourceResult = validateSourceContainer(state, command, context);
+  if ('ok' in sourceResult) return sourceResult;
+  const { container, item } = sourceResult;
+  if (!state.definitions[item.definitionId]) return fail(state, command.commandId, 'DEFINITION_NOT_FOUND', 'Définition de catalogue absente.');
+  const partial = command.quantity < item.quantity;
+  const consumedId = partial ? movedItemId(item, command.commandId, 'consumed') : item.id;
+  if (partial && state.items[consumedId]) return fail(state, command.commandId, 'ITEM_ID_CONFLICT', 'L’identifiant de la portion consommée existe déjà.');
+  const items: Record<string, ItemEntity> = { ...state.items };
+  const containers = { ...state.containers };
+  if (partial) {
+    items[item.id] = { ...item, quantity: item.quantity - command.quantity, version: item.version + 1 };
+    items[consumedId] = {
+      ...item,
+      id: consumedId,
+      quantity: command.quantity,
+      location: { kind: 'consumed', reason: command.reason },
+      parentStackId: item.id,
+      version: 0,
+    };
+  } else {
+    items[item.id] = { ...item, location: { kind: 'consumed', reason: command.reason }, version: item.version + 1 };
+    containers[container.id] = { ...container, itemIds: container.itemIds.filter(id => id !== item.id), version: container.version + 1 };
+  }
+  return commit(state, command, {
+    type: 'ItemConsumed', itemId: consumedId, quantity: command.quantity,
+    from: { kind: 'container', containerId: container.id },
+    to: { kind: 'consumed', reason: command.reason },
+  }, { items, containers, reservations: decrementReservation(state, command.reservationId, command.quantity) }, {
+    movedItemId: consumedId, movedQuantity: command.quantity, affectedEntityIds: [item.id, consumedId, container.id],
+  });
+}
+
+export function executeInstallItem(
+  state: PhysicalWorldState,
+  command: InstallItemCommand,
+  context: PhysicalWorldDomainContext,
+): PhysicalWorldDomainResult {
+  const baseFailure = validateBase(state, command);
+  if (baseFailure) return baseFailure;
+  if (!validId(command.itemId) || !validId(command.sourceContainerId) || !validId(command.socketId)) {
+    return fail(state, command.commandId, 'INVALID_COMMAND', 'Commande d’installation invalide.');
+  }
+  const socket = state.installSockets?.[command.socketId];
+  if (!socket) return fail(state, command.commandId, 'SOCKET_NOT_FOUND', 'Emplacement d’installation introuvable.');
+  if (socket.installedItemId) return fail(state, command.commandId, 'SOCKET_OCCUPIED', 'Cet emplacement contient déjà un composant.');
+  const sourceResult = validateSourceContainer(state, command, context);
+  if ('ok' in sourceResult) return sourceResult;
+  const { actor, container, item } = sourceResult;
+  const definition = state.definitions[item.definitionId];
+  if (!definition) return fail(state, command.commandId, 'DEFINITION_NOT_FOUND', 'Définition de catalogue absente.');
+  if (item.quantity !== 1 || definition.maxStack !== 1 || item.condition <= 0) {
+    return fail(state, command.commandId, 'INVALID_QUANTITY', 'Seul un composant individuel et en état peut être installé dans ce socket.');
+  }
+  if (!canAccess(actor.id, { id: socket.targetEntityId, kind: 'generic', itemIds: [], capacityMassKg: 0, capacityVolumeLitres: 0, maxSlots: 0, access: socket.access, version: 0 })) {
+    return fail(state, command.commandId, 'NO_ACCESS', 'Tu n’as pas accès à cet équipement.');
+  }
+  if (distance(actor.position, socket.position) > actor.interactionRangeMetres + EPSILON) {
+    return fail(state, command.commandId, 'OUT_OF_RANGE', 'L’emplacement est hors de portée.');
+  }
+  if (!context.hasLineOfSightToSocket(actor, socket)) {
+    return fail(state, command.commandId, 'NO_LINE_OF_SIGHT', 'L’emplacement est masqué ou inaccessible.');
+  }
+  if (socket.requiredTags.length && !socket.requiredTags.some(tag => definition.tags.includes(tag))) {
+    return fail(state, command.commandId, 'TAG_NOT_ACCEPTED', 'Ce composant ne correspond pas à cet emplacement.');
+  }
+  if (getReservedItemQuantity(state, item.id) > 0) return fail(state, command.commandId, 'ITEM_RESERVED', 'Ce composant est réservé à une autre tâche.');
+  const items = { ...state.items, [item.id]: { ...item, location: { kind: 'installed' as const, targetEntityId: socket.targetEntityId, slotId: socket.slotId }, version: item.version + 1 } };
+  const containers = { ...state.containers, [container.id]: { ...container, itemIds: container.itemIds.filter(id => id !== item.id), version: container.version + 1 } };
+  const installSockets = {
+    ...(state.installSockets ?? {}),
+    [socket.id]: { ...socket, installedItemId: item.id, version: socket.version + 1 },
+  };
+  return commit(state, command, {
+    type: 'ItemInstalled', itemId: item.id, quantity: 1,
+    from: { kind: 'container', containerId: container.id },
+    to: { kind: 'installed', targetEntityId: socket.targetEntityId, slotId: socket.slotId },
+  }, { items, containers, installSockets }, { movedItemId: item.id, movedQuantity: 1, affectedEntityIds: [item.id, socket.targetEntityId, socket.id] });
+}
+
+export function executeReserveItem(
+  state: PhysicalWorldState,
+  command: ReserveItemCommand,
+  context: PhysicalWorldDomainContext,
+): PhysicalWorldDomainResult {
+  const baseFailure = validateBase(state, command);
+  if (baseFailure) return baseFailure;
+  if (!validId(command.itemId) || !validId(command.sourceContainerId) || !validId(command.reservationId)
+      || !validId(command.purpose) || !Number.isSafeInteger(command.quantity) || command.quantity < 1) {
+    return fail(state, command.commandId, 'INVALID_COMMAND', 'Commande de réservation invalide.');
+  }
+  if (state.reservations?.[command.reservationId]) return fail(state, command.commandId, 'RESERVATION_ID_CONFLICT', 'Cette réservation existe déjà.');
+  const sourceResult = validateSourceContainer(state, command, context);
+  if ('ok' in sourceResult) return sourceResult;
+  const { item } = sourceResult;
+  const availableFailure = validateAvailableQuantity(state, {
+    commandId: command.commandId, actorId: command.actorId, itemId: command.itemId, quantity: command.quantity,
+  });
+  if (availableFailure) return availableFailure;
+  const reservation: ItemReservation = {
+    id: command.reservationId,
+    itemId: item.id,
+    quantity: command.quantity,
+    actorId: command.actorId,
+    purpose: command.purpose,
+    createdTick: state.worldTick,
+    ...(command.jobId ? { jobId: command.jobId } : {}),
+  };
+  return commit(state, command, {
+    type: 'ItemReserved', itemId: item.id, quantity: command.quantity, reservationId: reservation.id,
+  }, {
+    reservations: { ...(state.reservations ?? {}), [reservation.id]: reservation },
+  }, { affectedEntityIds: [item.id, reservation.id] });
+}
+
+export function executeReleaseItemReservation(
+  state: PhysicalWorldState,
+  command: ReleaseItemReservationCommand,
+  context: PhysicalWorldDomainContext,
+): PhysicalWorldDomainResult {
+  const baseFailure = validateBase(state, command);
+  if (baseFailure) return baseFailure;
+  if (!validId(command.reservationId)) return fail(state, command.commandId, 'INVALID_COMMAND', 'Identifiant de réservation invalide.');
+  const reservation = state.reservations?.[command.reservationId];
+  if (!reservation) return fail(state, command.commandId, 'RESERVATION_NOT_FOUND', 'Réservation introuvable.');
+  const actor = state.actors[command.actorId];
+  if (reservation.actorId !== actor.id && !context.canManageReservation?.(actor, reservation)) {
+    return fail(state, command.commandId, 'NO_ACCESS', 'Seul le propriétaire de la réservation ou un responsable autorisé peut la libérer.');
+  }
+  const reservations = { ...(state.reservations ?? {}) };
+  delete reservations[reservation.id];
+  return commit(state, command, {
+    type: 'ItemReservationReleased', itemId: reservation.itemId, quantity: reservation.quantity, reservationId: reservation.id,
+  }, { reservations }, { affectedEntityIds: [reservation.itemId, reservation.id] });
+}
+
+interface InputAllocation {
+  sourceItemId: string;
+  definitionId: string;
+  quantity: number;
+  /** Reservations belonging to this work order that are consumed by this allocation. */
+  reservationConsumption: readonly { reservationId: string; quantity: number }[];
+}
+
+function allocateRecipeInputs(
+  state: PhysicalWorldState,
+  inputContainer: ContainerEntity,
+  recipe: PhysicalRecipeDefinition,
+  batchCount: number,
+  jobId: string,
+): { allocations: InputAllocation[]; error?: string } {
+  const allocations: InputAllocation[] = [];
+  const consumedByItem = new Map<string, number>();
+  const remainingReservations = new Map(Object.values(state.reservations ?? {}).map(reservation => [reservation.id, reservation.quantity]));
+  for (const requirement of recipe.inputs) {
+    const totalNeeded = requirement.quantity * batchCount;
+    if (!Number.isSafeInteger(requirement.quantity) || requirement.quantity < 1 || !state.definitions[requirement.definitionId]
+        || !Number.isSafeInteger(totalNeeded)) {
+      return { allocations: [], error: `Entrée de recette invalide: ${requirement.definitionId}` };
+    }
+    let remaining = totalNeeded;
+    const candidates = [...inputContainer.itemIds]
+      .map(id => state.items[id])
+      .filter((item): item is ItemEntity => !!item && item.definitionId === requirement.definitionId)
+      .sort((a, b) => a.id.localeCompare(b.id));
+    for (const item of candidates) {
+      const alreadyAllocated = consumedByItem.get(item.id) ?? 0;
+      const itemReservations = Object.values(state.reservations ?? {}).filter(reservation => reservation.itemId === item.id);
+      const ownReservations = itemReservations
+        .filter(reservation => reservation.jobId === jobId)
+        .sort((a, b) => a.createdTick - b.createdTick || a.id.localeCompare(b.id));
+      const ownReservedAvailable = ownReservations.reduce((sum, reservation) => sum + (remainingReservations.get(reservation.id) ?? 0), 0);
+      const otherReserved = itemReservations
+        .filter(reservation => reservation.jobId !== jobId)
+        .reduce((sum, reservation) => sum + reservation.quantity, 0);
+      const unreservedAvailable = Math.max(0, item.quantity - alreadyAllocated - ownReservedAvailable - otherReserved);
+      const available = ownReservedAvailable + unreservedAvailable;
+      if (available <= 0) continue;
+      const take = Math.min(remaining, available);
+      let reservedToConsume = Math.min(take, ownReservedAvailable);
+      const reservationConsumption: { reservationId: string; quantity: number }[] = [];
+      for (const reservation of ownReservations) {
+        if (reservedToConsume <= 0) break;
+        const reservationAvailable = remainingReservations.get(reservation.id) ?? 0;
+        const reservationTake = Math.min(reservedToConsume, reservationAvailable);
+        if (reservationTake > 0) {
+          reservationConsumption.push({ reservationId: reservation.id, quantity: reservationTake });
+          remainingReservations.set(reservation.id, reservationAvailable - reservationTake);
+          reservedToConsume -= reservationTake;
+        }
+      }
+      allocations.push({ sourceItemId: item.id, definitionId: item.definitionId, quantity: take, reservationConsumption });
+      consumedByItem.set(item.id, alreadyAllocated + take);
+      remaining -= take;
+      if (remaining === 0) break;
+    }
+    if (remaining > 0) return { allocations: [], error: `Intrants insuffisants: ${requirement.definitionId} (${remaining} manquant).` };
+  }
+  return { allocations };
+}
+
+function calculateOutputReservation(
+  state: PhysicalWorldState,
+  recipe: PhysicalRecipeDefinition,
+  batchCount: number,
+): { massKg: number; volumeLitres: number; slots: number } | null {
+  let massKg = 0;
+  let volumeLitres = 0;
+  let slots = 0;
+  for (const output of recipe.outputs) {
+    const definition = state.definitions[output.definitionId];
+    const quantity = output.quantity * batchCount;
+    if (!definition || !Number.isSafeInteger(quantity) || quantity < 1) return null;
+    massKg += definition.unitMassKg * quantity;
+    volumeLitres += definition.unitVolumeLitres * quantity;
+    slots += Math.ceil(quantity / definition.maxStack);
+  }
+  return { massKg, volumeLitres, slots };
+}
+
+function reservedOutputCapacity(state: PhysicalWorldState, containerId: string, exceptJobId?: string) {
+  return Object.values(state.workOrders ?? {}).reduce((total, job) => {
+    if (job.status !== 'running' || job.outputContainerId !== containerId || job.id === exceptJobId) return total;
+    return {
+      massKg: total.massKg + job.reservedOutputMassKg,
+      volumeLitres: total.volumeLitres + job.reservedOutputVolumeLitres,
+      slots: total.slots + job.reservedOutputSlots,
+    };
+  }, { massKg: 0, volumeLitres: 0, slots: 0 });
+}
+
+/** Atomically reserves all required inputs, tools and output-buffer capacity before a job starts. */
+export function executeStartWorkOrder(
+  state: PhysicalWorldState,
+  command: StartWorkOrderCommand,
+  context: PhysicalWorldDomainContext,
+): PhysicalWorldDomainResult {
+  const baseFailure = validateBase(state, command);
+  if (baseFailure) return baseFailure;
+  if (!validId(command.workstationId) || !validId(command.recipeId) || !validId(command.jobId)
+      || !Number.isSafeInteger(command.batchCount) || command.batchCount < 1 || command.batchCount > 999) {
+    return fail(state, command.commandId, 'INVALID_COMMAND', 'Ordre de travail invalide.');
+  }
+  if (state.workOrders?.[command.jobId]) return fail(state, command.commandId, 'WORK_ORDER_ID_CONFLICT', 'Cet identifiant de travail existe déjà.');
+  const actor = state.actors[command.actorId];
+  const workstation = state.workstations?.[command.workstationId];
+  const recipe = state.recipes?.[command.recipeId];
+  if (!workstation) return fail(state, command.commandId, 'WORKSTATION_NOT_FOUND', 'Atelier introuvable.');
+  if (!recipe) return fail(state, command.commandId, 'RECIPE_NOT_FOUND', 'Recette introuvable.');
+  if (!workstation.active || workstation.condition <= 0) return fail(state, command.commandId, 'WORKSTATION_UNAVAILABLE', 'L’atelier est inactif ou hors service.');
+  if (!canAccess(actor.id, { id: workstation.id, kind: 'generic', itemIds: [], capacityMassKg: 0, capacityVolumeLitres: 0, maxSlots: 0, access: workstation.access, version: workstation.version })) {
+    return fail(state, command.commandId, 'NO_ACCESS', 'Accès refusé à cet atelier.');
+  }
+  if (distance(actor.position, workstation.position) > actor.interactionRangeMetres + EPSILON) return fail(state, command.commandId, 'OUT_OF_RANGE', 'L’atelier est hors de portée.');
+  if (!context.hasLineOfSightToWorkstation(actor, workstation)) return fail(state, command.commandId, 'NO_LINE_OF_SIGHT', 'L’accès à l’atelier est bloqué.');
+  if (!recipe.stationTags.every(tag => workstation.tags.includes(tag))) return fail(state, command.commandId, 'WORKSTATION_UNAVAILABLE', 'Cet atelier ne possède pas la station requise.');
+  if (!Number.isSafeInteger(recipe.durationTicks) || recipe.durationTicks < 1) return fail(state, command.commandId, 'INVALID_COMMAND', 'Durée de recette invalide.');
+
+  const inputContainer = state.containers[workstation.inputContainerId];
+  const outputContainer = state.containers[workstation.outputContainerId];
+  if (!inputContainer || !outputContainer) return fail(state, command.commandId, 'CONTAINER_NOT_FOUND', 'Buffer d’atelier manquant.');
+  if (!canAccess(actor.id, inputContainer) || !canAccess(actor.id, outputContainer)) return fail(state, command.commandId, 'NO_ACCESS', 'Accès refusé aux buffers de l’atelier.');
+  if (inputContainer.position && (distance(actor.position, inputContainer.position) > actor.interactionRangeMetres + EPSILON
+      || !context.hasLineOfSightToContainer(actor, inputContainer))) return fail(state, command.commandId, 'OUT_OF_RANGE', 'Le buffer d’entrée est hors de portée ou masqué.');
+
+  const allocation = allocateRecipeInputs(state, inputContainer, recipe, command.batchCount, command.jobId);
+  if (allocation.error) return fail(state, command.commandId, 'MISSING_INPUTS', allocation.error);
+  for (const planned of allocation.allocations) {
+    const item = state.items[planned.sourceItemId];
+    if (item.ownerId && item.ownerId !== actor.id && !context.canTransferOwnedItem?.(actor, item, inputContainer)) {
+      return fail(state, command.commandId, 'NO_ACCESS', `Intrant non autorisé: ${item.id}.`);
+    }
+  }
+
+  const reservations: Record<string, ItemReservation> = { ...(state.reservations ?? {}) };
+  const inputReservationIds: string[] = [];
+  allocation.allocations.forEach((planned, index) => {
+    const id = `${command.jobId}::input::${index}`;
+    if (reservations[id]) return;
+    reservations[id] = { id, itemId: planned.sourceItemId, quantity: planned.quantity, actorId: actor.id,
+      purpose: `work-order:${command.recipeId}:input`, createdTick: state.worldTick, jobId: command.jobId };
+    inputReservationIds.push(id);
+  });
+
+  const toolReservationIds: string[] = [];
+  const selectedTools = new Set<string>();
+  if (recipe.requiredToolTags?.length) {
+    const toolContainer = workstation.toolContainerId ? state.containers[workstation.toolContainerId] : inputContainer;
+    if (!toolContainer) return fail(state, command.commandId, 'CONTAINER_NOT_FOUND', 'Conteneur d’outils introuvable.');
+    if (!canAccess(actor.id, toolContainer)) return fail(state, command.commandId, 'NO_ACCESS', 'Accès refusé au coffre à outils.');
+    if (toolContainer.position && (distance(actor.position, toolContainer.position) > actor.interactionRangeMetres + EPSILON
+        || !context.hasLineOfSightToContainer(actor, toolContainer))) return fail(state, command.commandId, 'OUT_OF_RANGE', 'Le coffre à outils est hors de portée ou masqué.');
+    for (const tag of recipe.requiredToolTags) {
+      const candidate = toolContainer.itemIds.map(id => state.items[id]).filter((item): item is ItemEntity => !!item && !selectedTools.has(item.id)
+        && item.condition > 0 && getReservedItemQuantity(state, item.id) < item.quantity)
+        .map(item => ({ item, definition: state.definitions[item.definitionId] }))
+        .find(entry => !!entry.definition?.tags.includes(tag));
+      if (!candidate) return fail(state, command.commandId, 'MISSING_TOOL', `Outil requis indisponible: ${tag}.`);
+      const wear = (recipe.toolWearPerBatch ?? 0) * command.batchCount;
+      if (wear > candidate.item.condition + EPSILON) return fail(state, command.commandId, 'MISSING_TOOL', `L’outil ${candidate.item.id} est trop usé.`);
+      if (candidate.item.ownerId && candidate.item.ownerId !== actor.id && !context.canTransferOwnedItem?.(actor, candidate.item, toolContainer)) return fail(state, command.commandId, 'NO_ACCESS', `Outil non autorisé: ${candidate.item.id}.`);
+      selectedTools.add(candidate.item.id);
+      const id = `${command.jobId}::tool::${toolReservationIds.length}`;
+      reservations[id] = { id, itemId: candidate.item.id, quantity: 1, actorId: actor.id,
+        purpose: `work-order:${command.recipeId}:tool`, createdTick: state.worldTick, jobId: command.jobId };
+      toolReservationIds.push(id);
+    }
+  }
+
+  const outputReservation = calculateOutputReservation(state, recipe, command.batchCount);
+  if (!outputReservation) return fail(state, command.commandId, 'INVALID_COMMAND', 'Plan de sortie invalide.');
+  const outputLoad = getContainerLoad(state, outputContainer.id);
+  if (!outputLoad) return fail(state, command.commandId, 'WORLD_INVARIANT_FAILED', 'Buffer de sortie incohérent.');
+  const alreadyReserved = reservedOutputCapacity(state, outputContainer.id);
+  if (outputLoad.massKg + alreadyReserved.massKg + outputReservation.massKg > outputContainer.capacityMassKg + EPSILON
+      || outputLoad.volumeLitres + alreadyReserved.volumeLitres + outputReservation.volumeLitres > outputContainer.capacityVolumeLitres + EPSILON
+      || outputLoad.slots + alreadyReserved.slots + outputReservation.slots > outputContainer.maxSlots) {
+    return fail(state, command.commandId, 'OUTPUT_CAPACITY_EXCEEDED', 'La capacité de sortie ne peut pas être réservée.');
+  }
+
+  const job: PhysicalWorkOrder = {
+    id: command.jobId, status: 'running', actorId: actor.id, workstationId: workstation.id, recipeId: recipe.id,
+    batchCount: command.batchCount, startedTick: state.worldTick, dueTick: state.worldTick + recipe.durationTicks,
+    inputReservationIds, toolReservationIds, outputContainerId: outputContainer.id,
+    reservedOutputMassKg: outputReservation.massKg, reservedOutputVolumeLitres: outputReservation.volumeLitres,
+    reservedOutputSlots: outputReservation.slots, version: 0,
+  };
+  return commit(state, command, { type: 'WorkOrderStarted', jobId: job.id, entityIds: [job.id, workstation.id, inputContainer.id, outputContainer.id] }, {
+    reservations, workOrders: { ...(state.workOrders ?? {}), [job.id]: job },
+  }, { affectedEntityIds: [job.id, ...inputReservationIds, ...toolReservationIds] });
+}
+
+export function executeCancelWorkOrder(
+  state: PhysicalWorldState,
+  command: CancelWorkOrderCommand,
+  context: PhysicalWorldDomainContext,
+): PhysicalWorldDomainResult {
+  const baseFailure = validateBase(state, command);
+  if (baseFailure) return baseFailure;
+  if (!validId(command.jobId)) return fail(state, command.commandId, 'INVALID_COMMAND', 'Identifiant de travail invalide.');
+  const job = state.workOrders?.[command.jobId];
+  if (!job) return fail(state, command.commandId, 'WORK_ORDER_NOT_FOUND', 'Ordre de travail introuvable.');
+  const actor = state.actors[command.actorId];
+  if (job.actorId !== actor.id && !context.canManageReservation?.(actor, {
+    id: job.id, itemId: '', quantity: 1, actorId: job.actorId, purpose: 'work-order-owner', createdTick: job.startedTick, jobId: job.id,
+  })) return fail(state, command.commandId, 'NO_ACCESS', 'Seul le propriétaire ou un responsable peut annuler ce travail.');
+  const reservations = { ...(state.reservations ?? {}) };
+  for (const id of [...job.inputReservationIds, ...job.toolReservationIds]) delete reservations[id];
+  const workOrders = { ...(state.workOrders ?? {}), [job.id]: { ...job, status: 'cancelled' as const,
+    inputReservationIds: [], toolReservationIds: [], reservedOutputMassKg: 0, reservedOutputVolumeLitres: 0, reservedOutputSlots: 0, version: job.version + 1 } };
+  return commit(state, command, { type: 'WorkOrderCancelled', jobId: job.id, entityIds: [job.id, job.workstationId] },
+    { reservations, workOrders }, { affectedEntityIds: [job.id] });
+}
+
+export function executeCompleteRecipe(
+  state: PhysicalWorldState,
+  command: CompleteRecipeCommand,
+  context: PhysicalWorldDomainContext,
+): PhysicalWorldDomainResult {
+  const baseFailure = validateBase(state, command);
+  if (baseFailure) return baseFailure;
+  if (!validId(command.workstationId) || !validId(command.recipeId) || !validId(command.jobId)
+      || !Number.isSafeInteger(command.batchCount) || command.batchCount < 1 || command.batchCount > 999) {
+    return fail(state, command.commandId, 'INVALID_COMMAND', 'Commande de production invalide.');
+  }
+  const actor = state.actors[command.actorId];
+  const workstation = state.workstations?.[command.workstationId];
+  if (!workstation) return fail(state, command.commandId, 'WORKSTATION_NOT_FOUND', 'Atelier introuvable.');
+  const recipe = state.recipes?.[command.recipeId];
+  if (!recipe) return fail(state, command.commandId, 'RECIPE_NOT_FOUND', 'Recette introuvable.');
+  if (!workstation.active || workstation.condition <= 0) return fail(state, command.commandId, 'WORKSTATION_UNAVAILABLE', 'L’atelier est inactif ou hors service.');
+  if (!canAccess(actor.id, { id: workstation.id, kind: 'generic', itemIds: [], capacityMassKg: 0, capacityVolumeLitres: 0, maxSlots: 0, access: workstation.access, version: workstation.version })) {
+    return fail(state, command.commandId, 'NO_ACCESS', 'Accès refusé à cet atelier.');
+  }
+  if (distance(actor.position, workstation.position) > actor.interactionRangeMetres + EPSILON) {
+    return fail(state, command.commandId, 'OUT_OF_RANGE', 'L’atelier est hors de portée.');
+  }
+  if (!context.hasLineOfSightToWorkstation(actor, workstation)) {
+    return fail(state, command.commandId, 'NO_LINE_OF_SIGHT', 'L’accès à l’atelier est bloqué.');
+  }
+  if (!Number.isSafeInteger(recipe.durationTicks) || recipe.durationTicks < 1) {
+    return fail(state, command.commandId, 'INVALID_COMMAND', 'La durée de production doit être un nombre entier de ticks positif.');
+  }
+  if (!context.canCommitWorkOrder || !context.canCommitWorkOrder(command.jobId, actor, workstation, recipe, state.worldTick)) {
+    return fail(state, command.commandId, 'WORK_ORDER_NOT_READY', 'La tâche de production n’est pas arrivée à son terme ou ne correspond plus à cet atelier.');
+  }
+  if (!recipe.stationTags.every(tag => workstation.tags.includes(tag))) {
+    return fail(state, command.commandId, 'WORKSTATION_UNAVAILABLE', 'Cet atelier ne possède pas la station requise par la recette.');
+  }
+  const inputContainer = state.containers[workstation.inputContainerId];
+  const outputContainer = state.containers[workstation.outputContainerId];
+  if (!inputContainer || !outputContainer) return fail(state, command.commandId, 'CONTAINER_NOT_FOUND', 'Buffer d’entrée ou de sortie manquant.');
+  if (!canAccess(actor.id, inputContainer) || !canAccess(actor.id, outputContainer)) {
+    return fail(state, command.commandId, 'NO_ACCESS', 'Accès refusé aux buffers de l’atelier.');
+  }
+  if (inputContainer.position) {
+    if (distance(actor.position, inputContainer.position) > actor.interactionRangeMetres + EPSILON) {
+      return fail(state, command.commandId, 'OUT_OF_RANGE', 'Le buffer d’entrée est hors de portée.');
+    }
+    if (!context.hasLineOfSightToContainer(actor, inputContainer)) {
+      return fail(state, command.commandId, 'NO_LINE_OF_SIGHT', 'Le buffer d’entrée est masqué.');
+    }
+  }
+  if (outputContainer.position) {
+    if (distance(actor.position, outputContainer.position) > actor.interactionRangeMetres + EPSILON) {
+      return fail(state, command.commandId, 'OUT_OF_RANGE', 'Le buffer de sortie est hors de portée.');
+    }
+    if (!context.hasLineOfSightToContainer(actor, outputContainer)) {
+      return fail(state, command.commandId, 'NO_LINE_OF_SIGHT', 'Le buffer de sortie est masqué.');
+    }
+  }
+  const allocation = allocateRecipeInputs(state, inputContainer, recipe, command.batchCount, command.jobId);
+  if (allocation.error) return fail(state, command.commandId, 'MISSING_INPUTS', allocation.error);
+  for (const planned of allocation.allocations) {
+    const inputItem = state.items[planned.sourceItemId];
+    if (inputItem.ownerId && inputItem.ownerId !== actor.id && !context.canTransferOwnedItem?.(actor, inputItem, inputContainer)) {
+      return fail(state, command.commandId, 'NO_ACCESS', `L’acteur n’est pas autorisé à consommer l’intrant ${inputItem.id}.`);
+    }
+  }
+  const toolWearByItem = new Map<string, number>();
+  if (recipe.requiredToolTags?.length) {
+    const toolContainer = workstation.toolContainerId ? state.containers[workstation.toolContainerId] : inputContainer;
+    if (!toolContainer) return fail(state, command.commandId, 'CONTAINER_NOT_FOUND', 'Conteneur d’outils introuvable.');
+    if (!canAccess(actor.id, toolContainer)) return fail(state, command.commandId, 'NO_ACCESS', 'Accès refusé au coffre à outils.');
+    if (toolContainer.position && distance(actor.position, toolContainer.position) > actor.interactionRangeMetres + EPSILON) {
+      return fail(state, command.commandId, 'OUT_OF_RANGE', 'Le coffre à outils est hors de portée.');
+    }
+    if (toolContainer.position && !context.hasLineOfSightToContainer(actor, toolContainer)) {
+      return fail(state, command.commandId, 'NO_LINE_OF_SIGHT', 'Le coffre à outils est masqué.');
+    }
+    const tools = toolContainer.itemIds
+      .map(id => state.items[id])
+      .filter((item): item is ItemEntity => !!item && item.condition > 0 && getReservedItemQuantity(state, item.id) < item.quantity)
+      .map(item => ({ item, definition: state.definitions[item.definitionId] }))
+      .filter((entry): entry is { item: ItemEntity; definition: NonNullable<typeof entry.definition> } => !!entry.definition)
+      .sort((a, b) => a.item.id.localeCompare(b.item.id));
+    for (const tag of recipe.requiredToolTags) {
+      const matching = tools.find(entry => entry.definition.tags.includes(tag));
+      if (!matching) return fail(state, command.commandId, 'MISSING_TOOL', `Outil nécessaire manquant ou usé: ${tag}.`);
+      const wear = Math.max(0, recipe.toolWearPerBatch ?? 0) * command.batchCount;
+      toolWearByItem.set(matching.item.id, Math.max(toolWearByItem.get(matching.item.id) ?? 0, wear));
+    }
+    for (const [toolId, wear] of toolWearByItem) {
+      const tool = state.items[toolId];
+      if (wear > tool.condition + EPSILON) return fail(state, command.commandId, 'MISSING_TOOL', `L’outil ${toolId} est trop usé pour cette production.`);
+      if (tool.ownerId && tool.ownerId !== actor.id && !context.canTransferOwnedItem?.(actor, tool, toolContainer)) return fail(state, command.commandId, 'NO_ACCESS', `L’acteur n’est pas autorisé à utiliser l’outil ${toolId}.`);
+    }
+  }
+  if (!recipe.outputs.length) return fail(state, command.commandId, 'INVALID_COMMAND', 'Une recette doit produire au moins une sortie.');
+  if (inputContainer.id === outputContainer.id) return fail(state, command.commandId, 'INVALID_COMMAND', 'Les buffers d’entrée et de sortie doivent être distincts.');
+  if (recipe.toolWearPerBatch !== undefined && (!Number.isFinite(recipe.toolWearPerBatch) || recipe.toolWearPerBatch < 0)) return fail(state, command.commandId, 'INVALID_COMMAND', 'Usure des outils invalide.');
+
+  let inputMassKg = 0;
+  for (const requirement of recipe.inputs) {
+    const def = state.definitions[requirement.definitionId];
+    if (!def) return fail(state, command.commandId, 'DEFINITION_NOT_FOUND', `Définition d’intrant absente: ${requirement.definitionId}`);
+    inputMassKg += def.unitMassKg * requirement.quantity * command.batchCount;
+  }
+  let outputMassKg = 0;
+  let outputVolumeLitres = 0;
+  let outputSlots = 0;
+  const outputPlans: { definitionId: string; quantity: number; stackIndex: number }[] = [];
+  let outputIndex = 0;
+  for (const requirement of recipe.outputs) {
+    const definition = state.definitions[requirement.definitionId];
+    if (!definition) return fail(state, command.commandId, 'DEFINITION_NOT_FOUND', `Définition de sortie absente: ${requirement.definitionId}`);
+    if (!Number.isSafeInteger(definition.maxStack) || definition.maxStack < 1
+        || !Number.isFinite(definition.unitMassKg) || definition.unitMassKg < 0
+        || !Number.isFinite(definition.unitVolumeLitres) || definition.unitVolumeLitres < 0) {
+      return fail(state, command.commandId, 'INVALID_COMMAND', `Définition de sortie invalide: ${requirement.definitionId}`);
+    }
+    if (!Number.isSafeInteger(requirement.quantity) || requirement.quantity < 1) return fail(state, command.commandId, 'INVALID_COMMAND', 'Quantité de sortie de recette invalide.');
+    const quantity = requirement.quantity * command.batchCount;
+    if (!Number.isSafeInteger(quantity)) return fail(state, command.commandId, 'INVALID_COMMAND', 'La quantité produite dépasse les limites numériques sûres.');
+    outputMassKg += definition.unitMassKg * quantity;
+    outputVolumeLitres += definition.unitVolumeLitres * quantity;
+    let remaining = quantity;
+    let stackIndex = 0;
+    while (remaining > 0) {
+      const stackQuantity = Math.min(remaining, definition.maxStack);
+      outputPlans.push({ definitionId: definition.id, quantity: stackQuantity, stackIndex: outputIndex++ });
+      stackIndex += 1;
+      remaining -= stackQuantity;
+    }
+    if (outputContainer.allowedTags?.length && !definition.tags.some(tag => outputContainer.allowedTags?.includes(tag))) {
+      return fail(state, command.commandId, 'TAG_NOT_ACCEPTED', `Le buffer de sortie refuse ${definition.id}.`);
+    }
+    outputSlots += stackIndex;
+  }
+  if (recipe.massBalance) {
+    if (!['conserved', 'documented-loss', 'documented-gain'].includes(recipe.massBalance.mode)) {
+      return fail(state, command.commandId, 'MASS_BALANCE_FAILED', 'Mode de bilan matière invalide.');
+    }
+    const declared = recipe.massBalance.declaredMassKg;
+    if (recipe.massBalance.mode !== 'conserved' && (!Number.isFinite(declared) || (declared ?? -1) < 0)) {
+      return fail(state, command.commandId, 'MASS_BALANCE_FAILED', 'Une perte ou un gain de matière doit déclarer une masse exacte.');
+    }
+    const declaredValue = declared ?? 0;
+    const delta = inputMassKg - outputMassKg;
+    const expected = recipe.massBalance.mode === 'conserved' ? 0
+      : recipe.massBalance.mode === 'documented-loss' ? declaredValue : -declaredValue;
+    if (Math.abs(delta - expected) > 1e-5) {
+      return fail(state, command.commandId, 'MASS_BALANCE_FAILED', `Bilan matière invalide: écart ${delta.toFixed(4)} kg, attendu ${expected.toFixed(4)} kg.`);
+    }
+  }
+  const outputLoad = getContainerLoad(state, outputContainer.id);
+  if (!outputLoad) return fail(state, command.commandId, 'WORLD_INVARIANT_FAILED', 'Buffer de sortie incohérent.');
+  if (outputLoad.massKg + outputMassKg > outputContainer.capacityMassKg + EPSILON
+      || outputLoad.volumeLitres + outputVolumeLitres > outputContainer.capacityVolumeLitres + EPSILON
+      || outputLoad.slots + outputSlots > outputContainer.maxSlots) {
+    return fail(state, command.commandId, 'OUTPUT_CAPACITY_EXCEEDED', 'Le buffer de sortie n’a pas la capacité nécessaire.');
+  }
+
+  const items: Record<string, ItemEntity> = { ...state.items };
+  const containers: Record<string, ContainerEntity> = { ...state.containers };
+  for (const [toolId, wear] of toolWearByItem) {
+    const tool = items[toolId];
+    items[toolId] = { ...tool, condition: Math.max(0, tool.condition - wear), version: tool.version + (wear > 0 ? 1 : 0) };
+  }
+  const inputItemIds = new Set(inputContainer.itemIds);
+  const reservations: Record<string, ItemReservation> = { ...(state.reservations ?? {}) };
+  const consumedIds: string[] = [];
+  let consumeIndex = 0;
+  for (const planned of allocation.allocations) {
+    for (const reserved of planned.reservationConsumption) {
+      const currentReservation = reservations[reserved.reservationId];
+      if (!currentReservation || currentReservation.itemId !== planned.sourceItemId || reserved.quantity > currentReservation.quantity) {
+        return fail(state, command.commandId, 'RESERVATION_MISMATCH', 'La réservation du job a changé avant le commit de la recette.');
+      }
+      const remainingReservation = currentReservation.quantity - reserved.quantity;
+      if (remainingReservation > 0) reservations[currentReservation.id] = { ...currentReservation, quantity: remainingReservation };
+      else delete reservations[currentReservation.id];
+    }
+    const source = items[planned.sourceItemId];
+    const sourceRemaining = source.quantity - planned.quantity;
+    const consumedId = sourceRemaining > 0 ? movedItemId(source, command.commandId, `consume-${consumeIndex}`) : source.id;
+    if (sourceRemaining > 0 && items[consumedId]) return fail(state, command.commandId, 'ITEM_ID_CONFLICT', 'Collision d’identifiant lors de la consommation de recette.');
+    if (sourceRemaining > 0) {
+      items[source.id] = { ...source, quantity: sourceRemaining, version: source.version + 1 };
+      items[consumedId] = {
+        ...source,
+        id: consumedId,
+        quantity: planned.quantity,
+        location: { kind: 'consumed', reason: `recipe:${recipe.id}` },
+        parentStackId: source.id,
+        version: 0,
+      };
+    } else {
+      items[source.id] = { ...source, location: { kind: 'consumed', reason: `recipe:${recipe.id}` }, version: source.version + 1 };
+      inputItemIds.delete(source.id);
+    }
+    consumedIds.push(consumedId);
+    consumeIndex += 1;
+  }
+
+  const outputIds: string[] = [];
+  for (const plan of outputPlans) {
+    const definition = state.definitions[plan.definitionId];
+    const id = derivedEntityId('crafted-item', command.commandId, 'output', plan.stackIndex);
+    if (items[id]) return fail(state, command.commandId, 'ITEM_ID_CONFLICT', 'L’identifiant déterministe de sortie existe déjà.');
+    items[id] = {
+      id,
+      definitionId: definition.id,
+      quantity: plan.quantity,
+      location: { kind: 'container', containerId: outputContainer.id },
+      condition: 100,
+      lotId: derivedEntityId('lot', command.commandId, 'recipe', plan.stackIndex),
+      provenance: [`recipe:${recipe.id}`, ...consumedIds.map(consumedId => `input:${consumedId}`)],
+      version: 0,
+    };
+    outputIds.push(id);
+  }
+  containers[inputContainer.id] = {
+    ...inputContainer,
+    itemIds: [...inputItemIds],
+    version: inputContainer.version + 1,
+  };
+  containers[outputContainer.id] = {
+    ...outputContainer,
+    itemIds: [...outputContainer.itemIds, ...outputIds],
+    version: outputContainer.version + 1,
+  };
+  const workstations = {
+    ...(state.workstations ?? {}),
+    [workstation.id]: { ...workstation, version: workstation.version + 1 },
+  };
+  return commit(state, command, {
+    type: 'RecipeCompleted', recipeId: recipe.id, jobId: command.jobId, batchCount: command.batchCount,
+    entityIds: [...consumedIds, ...outputIds, ...toolWearByItem.keys(), workstation.id, inputContainer.id, outputContainer.id],
+  }, { items, containers, workstations, reservations }, { affectedEntityIds: [...consumedIds, ...outputIds, ...toolWearByItem.keys()] });
+}
+
+export function executePhysicalWorldDomainCommand(
+  state: PhysicalWorldState,
+  command: PhysicalWorldDomainCommand,
+  context: PhysicalWorldDomainContext,
+): PhysicalWorldDomainResult {
+  if (!command || !['drop-item', 'consume-item', 'install-item', 'reserve-item', 'release-item-reservation', 'complete-recipe'].includes((command as { type?: string }).type ?? '')) {
+    const candidate = command as { commandId?: string } | undefined;
+    return fail(state, candidate?.commandId ?? 'invalid-command', 'INVALID_COMMAND', 'Type de commande de monde inconnu.');
+  }
+  switch (command.type) {
+    case 'drop-item': return executeDropItem(state, command, context);
+    case 'consume-item': return executeConsumeItem(state, command, context);
+    case 'install-item': return executeInstallItem(state, command, context);
+    case 'reserve-item': return executeReserveItem(state, command, context);
+    case 'release-item-reservation': return executeReleaseItemReservation(state, command, context);
+    case 'complete-recipe': return executeCompleteRecipe(state, command, context);
+  }
+}

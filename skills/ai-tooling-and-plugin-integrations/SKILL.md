@@ -24,3 +24,7 @@ Least privilege, entrées strictes, sorties non fiables, secrets hors Git, confi
 ## Livraison
 
 Manifeste, tests d'échec, fallback, désactivation, licence et ADR si le plugin ajoute une dépendance runtime.
+
+## Matrice universelle des items et automatisations
+
+Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. Les plugins peuvent assister l’agent de développement, jamais devenir une source cachée de vérité du jeu. Toute action externe reste hors simulation ; données importées passent par validation et un adaptateur déterministe.

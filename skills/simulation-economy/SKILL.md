@@ -31,3 +31,11 @@ Rapport J365 livré : 40 515/40 515 repas servis, 52 ventes, 9 clients uniques, 
 ## Développement
 
 Diagnostiquer le goulot avant de rééquilibrer. Éviter les subventions cachées, stocks gratuits, téléportation de marchandises et multiplicateurs qui masquent les causes. Tester les limites de trésorerie, ruptures, délais, stocks excédentaires, insolvabilité, reprise de sauvegarde et conservation monnaie/matière.
+
+## Une seule autorité sur les stocks et comptes
+
+Distinguer définitivement les stocks agrégés historiques, le ledger par emplacement et les ItemEntity/lots. Toute matière migrée doit quitter l'ancien propriétaire au même commit ; aucune double lecture ne peut additionner deux autorités. Transactions multi-matières et monnaie sont atomiques, équilibrées et idempotentes. Lire [authoritative-gameplay-backend](../authoritative-gameplay-backend/SKILL.md).
+
+## Matrice universelle des items et automatisations
+
+Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. Les totaux affichés sont dérivés des conteneurs d’une seule source autoritaire ; ventes, salaires, taxes, matières et pertes laissent des reçus équilibrés.

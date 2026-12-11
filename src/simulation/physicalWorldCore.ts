@@ -1,0 +1,760 @@
+/**
+ * Minimal authoritative physical-item core for Ganja Dynasty.
+ *
+ * This module is deliberately renderer/store independent. It is the first
+ * executable migration seam; it does not replace the legacy inventory or save
+ * schema until a world interaction has been migrated and verified end to end.
+ */
+
+export interface WorldVector3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface ItemDefinition {
+  id: string;
+  maxStack: number;
+  unitMassKg: number;
+  unitVolumeLitres: number;
+  tags: readonly string[];
+}
+
+export type ItemLocation =
+  | { kind: 'world'; zoneId: string; position: WorldVector3 }
+  | { kind: 'container'; containerId: string }
+  | { kind: 'installed'; targetEntityId: string; slotId: string }
+  | { kind: 'consumed'; reason: string }
+  | { kind: 'destroyed'; reason: string };
+
+export interface ItemEntity {
+  id: string;
+  definitionId: string;
+  quantity: number;
+  location: ItemLocation;
+  condition: number;
+  ownerId?: string;
+  lotId?: string;
+  parentStackId?: string;
+  provenance: readonly string[];
+  version: number;
+}
+
+export type ContainerAccess =
+  | { policy: 'open' }
+  | { policy: 'owner'; ownerId: string }
+  | { policy: 'allowlist'; actorIds: readonly string[] };
+
+export interface ContainerEntity {
+  id: string;
+  kind: 'backpack' | 'chest' | 'shelf' | 'basket' | 'cart' | 'workbench-input' | 'workbench-output' | 'market' | 'cargo' | 'generic';
+  itemIds: readonly string[];
+  capacityMassKg: number;
+  capacityVolumeLitres: number;
+  maxSlots: number;
+  access: ContainerAccess;
+  allowedTags?: readonly string[];
+  position?: WorldVector3;
+  version: number;
+}
+
+export interface PhysicalActor {
+  id: string;
+  position: WorldVector3;
+  interactionRangeMetres: number;
+}
+
+export interface PhysicalWorldEvent {
+  schemaVersion: 1;
+  eventId: string;
+  commandId: string;
+  sequence: number;
+  worldTick: number;
+  type: 'ItemPickedUp' | 'ItemTransferred' | 'ItemDropped' | 'ItemConsumed' | 'ItemInstalled'
+    | 'ItemReserved' | 'ItemReservationReleased' | 'RecipeCompleted' | 'WorkOrderStarted' | 'WorkOrderCancelled';
+  actorId: string;
+  itemId?: string;
+  quantity?: number;
+  entityIds?: readonly string[];
+  reservationId?: string;
+  recipeId?: string;
+  jobId?: string;
+  batchCount?: number;
+  from?: ItemLocation;
+  to?: ItemLocation;
+}
+
+export interface CommandReceipt {
+  commandId: string;
+  success: true;
+  eventIds: readonly string[];
+  resultingWorldVersion: number;
+  commandFingerprint: string;
+  movedItemId?: string;
+  movedQuantity?: number;
+  affectedEntityIds?: readonly string[];
+  replayed?: boolean;
+}
+
+export interface PhysicalInstallSocket {
+  id: string;
+  targetEntityId: string;
+  slotId: string;
+  position: WorldVector3;
+  requiredTags: readonly string[];
+  access: ContainerAccess;
+  installedItemId?: string;
+  version: number;
+}
+
+export interface PhysicalWorkstation {
+  id: string;
+  tags: readonly string[];
+  position: WorldVector3;
+  inputContainerId: string;
+  outputContainerId: string;
+  toolContainerId?: string;
+  access: ContainerAccess;
+  active: boolean;
+  condition: number;
+  version: number;
+}
+
+export interface PhysicalRecipeRequirement {
+  definitionId: string;
+  quantity: number;
+}
+
+export interface PhysicalRecipeDefinition {
+  id: string;
+  stationTags: readonly string[];
+  inputs: readonly PhysicalRecipeRequirement[];
+  outputs: readonly PhysicalRecipeRequirement[];
+  requiredToolTags?: readonly string[];
+  /** Durability points consumed from each selected tool per batch (0..100). */
+  toolWearPerBatch?: number;
+  durationTicks: number;
+  massBalance?: {
+    mode: 'conserved' | 'documented-loss' | 'documented-gain';
+    declaredMassKg?: number;
+  };
+}
+
+export interface PhysicalWorkOrder {
+  id: string;
+  status: 'running' | 'completed' | 'cancelled';
+  actorId: string;
+  workstationId: string;
+  recipeId: string;
+  batchCount: number;
+  startedTick: number;
+  dueTick: number;
+  inputReservationIds: readonly string[];
+  toolReservationIds: readonly string[];
+  outputContainerId: string;
+  reservedOutputMassKg: number;
+  reservedOutputVolumeLitres: number;
+  reservedOutputSlots: number;
+  version: number;
+}
+
+export interface PhysicalWorldState {
+  worldVersion: number;
+  worldTick: number;
+  definitions: Readonly<Record<string, ItemDefinition>>;
+  actors: Readonly<Record<string, PhysicalActor>>;
+  items: Readonly<Record<string, ItemEntity>>;
+  containers: Readonly<Record<string, ContainerEntity>>;
+  receipts: Readonly<Record<string, CommandReceipt>>;
+  events: readonly PhysicalWorldEvent[];
+  reservations?: Readonly<Record<string, ItemReservation>>;
+  installSockets?: Readonly<Record<string, PhysicalInstallSocket>>;
+  workstations?: Readonly<Record<string, PhysicalWorkstation>>;
+  recipes?: Readonly<Record<string, PhysicalRecipeDefinition>>;
+  workOrders?: Readonly<Record<string, PhysicalWorkOrder>>;
+}
+
+export interface TransferItemCommand {
+  type: 'transfer-item';
+  commandId: string;
+  actorId: string;
+  itemId: string;
+  quantity: number;
+  destinationContainerId: string;
+  expectedWorldVersion: number;
+  reservationId?: string;
+}
+
+export interface ItemReservation {
+  id: string;
+  itemId: string;
+  quantity: number;
+  actorId: string;
+  purpose: string;
+  createdTick: number;
+  jobId?: string;
+}
+
+/** Advances deterministic simulation time. A tick is a gameplay unit, never a render frame. */
+export function advancePhysicalWorldTick(state: PhysicalWorldState, ticks = 1): PhysicalWorldState {
+  if (!Number.isSafeInteger(ticks) || ticks < 1 || !Number.isSafeInteger(state.worldTick + ticks)
+      || !Number.isSafeInteger(state.worldVersion + 1)) return state;
+  return { ...state, worldTick: state.worldTick + ticks, worldVersion: state.worldVersion + 1 };
+}
+
+export function getReservedItemQuantity(state: PhysicalWorldState, itemId: string): number {
+  return Object.values(state.reservations ?? {}).reduce((total, reservation) =>
+    reservation.itemId === itemId ? total + reservation.quantity : total, 0);
+}
+
+export type PhysicalWorldErrorCode =
+  | 'INVALID_COMMAND'
+  | 'STALE_WORLD_VERSION'
+  | 'ACTOR_NOT_FOUND'
+  | 'ITEM_NOT_FOUND'
+  | 'DEFINITION_NOT_FOUND'
+  | 'CONTAINER_NOT_FOUND'
+  | 'ITEM_NOT_TRANSFERABLE'
+  | 'INVALID_QUANTITY'
+  | 'OUT_OF_RANGE'
+  | 'NO_LINE_OF_SIGHT'
+  | 'NO_ACCESS'
+  | 'TAG_NOT_ACCEPTED'
+  | 'CAPACITY_MASS_EXCEEDED'
+  | 'CAPACITY_VOLUME_EXCEEDED'
+  | 'CAPACITY_SLOTS_EXCEEDED'
+  | 'ITEM_ID_CONFLICT'
+  | 'COMMAND_ID_REUSED'
+  | 'WORLD_INVARIANT_FAILED'
+  | 'ITEM_RESERVED'
+  | 'RESERVATION_NOT_FOUND'
+  | 'RESERVATION_MISMATCH'
+  | 'SOCKET_NOT_FOUND'
+  | 'SOCKET_OCCUPIED'
+  | 'RECIPE_NOT_FOUND'
+  | 'WORKSTATION_NOT_FOUND'
+  | 'WORKSTATION_UNAVAILABLE'
+  | 'MISSING_INPUTS'
+  | 'MISSING_TOOL'
+  | 'OUTPUT_CAPACITY_EXCEEDED'
+  | 'MASS_BALANCE_FAILED'
+  | 'WORK_ORDER_NOT_READY'
+  | 'RESERVATION_ID_CONFLICT'
+  | 'WORK_ORDER_NOT_FOUND'
+  | 'WORK_ORDER_ID_CONFLICT';
+
+export interface PhysicalWorldFailure {
+  commandId: string;
+  success: false;
+  code: PhysicalWorldErrorCode;
+  message: string;
+}
+
+export type TransferItemResult =
+  | { ok: true; state: PhysicalWorldState; receipt: CommandReceipt }
+  | { ok: false; state: PhysicalWorldState; error: PhysicalWorldFailure };
+
+export interface TransferValidationContext {
+  /** Authoritative spatial/physics checks; these callbacks must never come from the client. */
+  hasLineOfSight: (actor: PhysicalActor, item: ItemEntity) => boolean;
+  hasLineOfSightToContainer: (actor: PhysicalActor, container: ContainerEntity) => boolean;
+  /** Optional explicit delegation/theft policy for items whose legal owner differs from the actor. */
+  canTransferOwnedItem?: (actor: PhysicalActor, item: ItemEntity, source?: ContainerEntity) => boolean;
+}
+
+const EPSILON = 1e-8;
+
+function finiteNonNegative(value: number): boolean {
+  return Number.isFinite(value) && value >= 0;
+}
+
+function validId(value: string): boolean {
+  return typeof value === 'string' && value.trim().length > 0 && value.length <= 160;
+}
+
+function validAccess(access: ContainerAccess): boolean {
+  if (!access || !['open', 'owner', 'allowlist'].includes(access.policy)) return false;
+  if (access.policy === 'owner') return validId(access.ownerId);
+  if (access.policy === 'allowlist') return Array.isArray(access.actorIds) && access.actorIds.length > 0
+    && access.actorIds.every(actorId => validId(actorId));
+  return true;
+}
+
+function stableHash(value: string): string {
+  let hash = 0xcbf29ce484222325n;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= BigInt(value.charCodeAt(index));
+    hash = BigInt.asUintN(64, hash * 0x100000001b3n);
+  }
+  return hash.toString(16).padStart(16, '0');
+}
+
+function validVector3(value: WorldVector3): boolean {
+  return value !== null && typeof value === 'object'
+    && Number.isFinite(value.x) && Number.isFinite(value.y) && Number.isFinite(value.z);
+}
+
+function distance(a: WorldVector3, b: WorldVector3): number {
+  return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+}
+
+function canAccess(actorId: string, access: ContainerAccess): boolean {
+  switch (access.policy) {
+    case 'open': return true;
+    case 'owner': return actorId === access.ownerId;
+    case 'allowlist': return access.actorIds.includes(actorId);
+    default: return false;
+  }
+}
+
+export interface ContainerLoad {
+  massKg: number;
+  volumeLitres: number;
+  slots: number;
+}
+
+export function getContainerLoad(state: PhysicalWorldState, containerId: string): ContainerLoad | null {
+  const container = state.containers[containerId];
+  if (!container) return null;
+
+  let massKg = 0;
+  let volumeLitres = 0;
+  let slots = 0;
+  for (const itemId of container.itemIds) {
+    const item = state.items[itemId];
+    const definition = item ? state.definitions[item.definitionId] : undefined;
+    if (!item || !definition || item.location.kind !== 'container' || item.location.containerId !== containerId) {
+      return null;
+    }
+    massKg += definition.unitMassKg * item.quantity;
+    volumeLitres += definition.unitVolumeLitres * item.quantity;
+    slots += 1;
+  }
+  return { massKg, volumeLitres, slots };
+}
+
+export function validatePhysicalWorldInvariants(state: PhysicalWorldState): string[] {
+  const errors: string[] = [];
+  const seenItemIds = new Set<string>();
+  if (!Number.isSafeInteger(state.worldVersion) || state.worldVersion < 0) errors.push('invalid world version');
+  if (!Number.isSafeInteger(state.worldTick) || state.worldTick < 0) errors.push('invalid world tick');
+
+  for (const [definitionId, definition] of Object.entries(state.definitions)) {
+    if (definition.id !== definitionId || !validId(definitionId)) errors.push(`invalid definition id: ${definitionId}`);
+    if (!Number.isSafeInteger(definition.maxStack) || definition.maxStack < 1) errors.push(`invalid maxStack: ${definitionId}`);
+    if (!finiteNonNegative(definition.unitMassKg)) errors.push(`invalid mass: ${definitionId}`);
+    if (!finiteNonNegative(definition.unitVolumeLitres)) errors.push(`invalid volume: ${definitionId}`);
+    if (!Array.isArray(definition.tags) || definition.tags.some(tag => typeof tag !== 'string' || !tag.trim())) errors.push(`invalid tags: ${definitionId}`);
+  }
+
+  for (const [containerId, container] of Object.entries(state.containers)) {
+    if (container.id !== containerId || !validId(containerId)) errors.push(`invalid container id: ${containerId}`);
+    if (!finiteNonNegative(container.capacityMassKg)) errors.push(`invalid mass capacity: ${containerId}`);
+    if (!finiteNonNegative(container.capacityVolumeLitres)) errors.push(`invalid volume capacity: ${containerId}`);
+    if (!Number.isSafeInteger(container.maxSlots) || container.maxSlots < 0) errors.push(`invalid slot capacity: ${containerId}`);
+    if (container.position && !validVector3(container.position)) errors.push(`invalid container position: ${containerId}`);
+    if (!validAccess(container.access)) errors.push(`invalid container access: ${containerId}`);
+    if (new Set(container.itemIds).size !== container.itemIds.length) errors.push(`duplicate item index in container: ${containerId}`);
+
+    for (const itemId of container.itemIds) {
+      if (seenItemIds.has(itemId)) errors.push(`item has multiple container parents: ${itemId}`);
+      seenItemIds.add(itemId);
+      const item = state.items[itemId];
+      if (!item) errors.push(`container references missing item: ${containerId}/${itemId}`);
+      else if (item.location.kind !== 'container' || item.location.containerId !== containerId) {
+        errors.push(`container/item location mismatch: ${containerId}/${itemId}`);
+      }
+    }
+
+    const load = getContainerLoad(state, containerId);
+    if (!load) errors.push(`unresolvable container load: ${containerId}`);
+    else {
+      if (load.massKg > container.capacityMassKg + EPSILON) errors.push(`mass capacity exceeded: ${containerId}`);
+      if (load.volumeLitres > container.capacityVolumeLitres + EPSILON) errors.push(`volume capacity exceeded: ${containerId}`);
+      if (load.slots > container.maxSlots) errors.push(`slot capacity exceeded: ${containerId}`);
+    }
+  }
+
+  for (const [actorId, actor] of Object.entries(state.actors)) {
+    if (actor.id !== actorId || !validId(actorId)) errors.push(`invalid actor id: ${actorId}`);
+    if (!validVector3(actor.position)) errors.push(`invalid actor position: ${actorId}`);
+    if (!Number.isFinite(actor.interactionRangeMetres) || actor.interactionRangeMetres < 0) errors.push(`invalid actor range: ${actorId}`);
+  }
+
+  for (const [itemId, item] of Object.entries(state.items)) {
+    if (item.id !== itemId || !validId(itemId)) errors.push(`invalid item id: ${itemId}`);
+    const definition = state.definitions[item.definitionId];
+    if (!definition) errors.push(`missing item definition: ${itemId}/${item.definitionId}`);
+    else if (!Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > definition.maxStack) {
+      errors.push(`invalid item quantity: ${itemId}`);
+    }
+    if (!Number.isFinite(item.condition) || item.condition < 0 || item.condition > 100) errors.push(`invalid item condition: ${itemId}`);
+    if (!Array.isArray(item.provenance) || item.provenance.some(entry => typeof entry !== 'string' || !entry.trim())) errors.push(`invalid item provenance: ${itemId}`);
+    if (item.ownerId !== undefined && !validId(item.ownerId)) errors.push(`invalid item owner: ${itemId}`);
+    if (item.lotId !== undefined && !validId(item.lotId)) errors.push(`invalid item lot: ${itemId}`);
+    if (item.parentStackId !== undefined && (!validId(item.parentStackId) || !state.items[item.parentStackId])) errors.push(`invalid parent stack: ${itemId}`);
+    switch (item.location.kind) {
+      case 'world':
+        if (!validId(item.location.zoneId) || !validVector3(item.location.position)) errors.push(`invalid world placement: ${itemId}`);
+        break;
+      case 'container':
+        if (!validId(item.location.containerId)) errors.push(`invalid container location: ${itemId}`);
+        break;
+      case 'installed':
+        if (!validId(item.location.targetEntityId) || !validId(item.location.slotId)) errors.push(`invalid installed location: ${itemId}`);
+        break;
+      case 'consumed':
+      case 'destroyed':
+        if (!validId(item.location.reason)) errors.push(`invalid terminal reason: ${itemId}`);
+        break;
+      default:
+        errors.push(`invalid item location kind: ${itemId}`);
+    }
+    if (!Number.isSafeInteger(item.version) || item.version < 0) errors.push(`invalid item version: ${itemId}`);
+    if (item.location.kind === 'container') {
+      if (!state.containers[item.location.containerId]) errors.push(`missing parent container: ${itemId}`);
+      if (!seenItemIds.has(itemId)) errors.push(`contained item missing from parent index: ${itemId}`);
+    } else if (seenItemIds.has(itemId)) {
+      errors.push(`non-container item listed in a container: ${itemId}`);
+    }
+  }
+
+  const reservedByItem = new Map<string, number>();
+  for (const [reservationId, reservation] of Object.entries(state.reservations ?? {})) {
+    if (reservation.id !== reservationId || !validId(reservationId)) errors.push(`invalid reservation id: ${reservationId}`);
+    if (!state.items[reservation.itemId]) errors.push(`reservation references missing item: ${reservationId}`);
+    if (!state.actors[reservation.actorId]) errors.push(`reservation references missing actor: ${reservationId}`);
+    if (!Number.isSafeInteger(reservation.quantity) || reservation.quantity < 1) errors.push(`invalid reservation quantity: ${reservationId}`);
+    if (!validId(reservation.purpose)) errors.push(`invalid reservation purpose: ${reservationId}`);
+    if (!Number.isSafeInteger(reservation.createdTick) || reservation.createdTick < 0) errors.push(`invalid reservation tick: ${reservationId}`);
+    if (reservation.jobId !== undefined && !validId(reservation.jobId)) errors.push(`invalid reservation job: ${reservationId}`);
+    if (state.items[reservation.itemId]?.location.kind !== 'container') errors.push(`reservation item is not physically contained: ${reservationId}`);
+    reservedByItem.set(reservation.itemId, (reservedByItem.get(reservation.itemId) ?? 0) + reservation.quantity);
+  }
+  for (const [itemId, quantity] of reservedByItem) {
+    if (quantity > (state.items[itemId]?.quantity ?? 0)) errors.push(`reservations exceed item quantity: ${itemId}`);
+  }
+
+  for (const [socketId, socket] of Object.entries(state.installSockets ?? {})) {
+    if (socket.id !== socketId || !validId(socketId)) errors.push(`invalid install socket id: ${socketId}`);
+    if (!validId(socket.targetEntityId) || !validId(socket.slotId) || !validVector3(socket.position)) errors.push(`invalid install socket target: ${socketId}`);
+    if (!validAccess(socket.access)) errors.push(`invalid install socket access: ${socketId}`);
+    if (socket.installedItemId) {
+      const item = state.items[socket.installedItemId];
+      if (!item) errors.push(`socket references missing installed item: ${socketId}`);
+      else if (item.location.kind !== 'installed' || item.location.targetEntityId !== socket.targetEntityId || item.location.slotId !== socket.slotId) {
+        errors.push(`socket/item install mismatch: ${socketId}`);
+      }
+    }
+    if (!Number.isSafeInteger(socket.version) || socket.version < 0) errors.push(`invalid socket version: ${socketId}`);
+  }
+
+  const eventIds = new Set<string>();
+  let previousSequence = 0;
+  for (const event of state.events) {
+    if (event.schemaVersion !== 1 || !validId(event.eventId) || !validId(event.commandId)) errors.push(`invalid event envelope: ${event.eventId}`);
+    if (eventIds.has(event.eventId)) errors.push(`duplicate event id: ${event.eventId}`);
+    eventIds.add(event.eventId);
+    if (!Number.isSafeInteger(event.sequence) || event.sequence <= previousSequence) errors.push(`invalid event sequence: ${event.eventId}`);
+    previousSequence = event.sequence;
+    if (!Number.isSafeInteger(event.worldTick) || event.worldTick < 0 || event.worldTick > state.worldTick) errors.push(`invalid event tick: ${event.eventId}`);
+    if (!state.actors[event.actorId]) errors.push(`event actor missing: ${event.eventId}`);
+    if (event.itemId && !state.items[event.itemId]) errors.push(`event item missing: ${event.eventId}`);
+    for (const entityId of event.entityIds ?? []) {
+      if (!state.items[entityId] && !state.containers[entityId] && !state.actors[entityId]
+          && !state.workstations?.[entityId] && !state.installSockets?.[entityId]) errors.push(`event entity missing: ${event.eventId}/${entityId}`);
+    }
+  }
+  for (const [commandId, receipt] of Object.entries(state.receipts)) {
+    if (receipt.commandId !== commandId || !validId(commandId)) errors.push(`invalid receipt id: ${commandId}`);
+    if (!receipt.success || typeof receipt.commandFingerprint !== 'string' || receipt.commandFingerprint.length === 0 || !Number.isSafeInteger(receipt.resultingWorldVersion)
+        || receipt.resultingWorldVersion < 1 || receipt.resultingWorldVersion > state.worldVersion) errors.push(`invalid receipt envelope: ${commandId}`);
+    for (const eventId of receipt.eventIds) if (!eventIds.has(eventId)) errors.push(`receipt event missing: ${commandId}/${eventId}`);
+  }
+
+  for (const [itemId, item] of Object.entries(state.items)) {
+    const location = item.location;
+    if (location.kind !== 'installed') continue;
+    const socket = Object.values(state.installSockets ?? {}).find(candidate =>
+      candidate.targetEntityId === location.targetEntityId && candidate.slotId === location.slotId);
+    if (!socket || socket.installedItemId !== itemId) errors.push(`installed item has no matching socket: ${itemId}`);
+  }
+
+  for (const [workstationId, workstation] of Object.entries(state.workstations ?? {})) {
+    if (workstation.id !== workstationId || !validId(workstationId)) errors.push(`invalid workstation id: ${workstationId}`);
+    if (!Array.isArray(workstation.tags) || workstation.tags.some(tag => !validId(tag))) errors.push(`invalid workstation tags: ${workstationId}`);
+    if (!validVector3(workstation.position)) errors.push(`invalid workstation position: ${workstationId}`);
+    if (!state.containers[workstation.inputContainerId] || !state.containers[workstation.outputContainerId]) errors.push(`workstation buffer missing: ${workstationId}`);
+    if (workstation.inputContainerId === workstation.outputContainerId) errors.push(`workstation input/output buffer collision: ${workstationId}`);
+    if (workstation.toolContainerId && !state.containers[workstation.toolContainerId]) errors.push(`workstation tool container missing: ${workstationId}`);
+    if (!validAccess(workstation.access)) errors.push(`invalid workstation access: ${workstationId}`);
+    if (typeof workstation.active !== 'boolean' || !Number.isFinite(workstation.condition) || workstation.condition < 0 || workstation.condition > 100) errors.push(`invalid workstation condition: ${workstationId}`);
+    if (!Number.isSafeInteger(workstation.version) || workstation.version < 0) errors.push(`invalid workstation version: ${workstationId}`);
+  }
+
+  for (const [recipeId, recipe] of Object.entries(state.recipes ?? {})) {
+    if (recipe.id !== recipeId || !validId(recipeId)) errors.push(`invalid recipe id: ${recipeId}`);
+    if (!Array.isArray(recipe.stationTags) || recipe.stationTags.some(tag => !validId(tag))) errors.push(`invalid recipe station tags: ${recipeId}`);
+    if (!Number.isSafeInteger(recipe.durationTicks) || recipe.durationTicks < 1) errors.push(`invalid recipe duration: ${recipeId}`);
+    if (!Array.isArray(recipe.inputs) || !Array.isArray(recipe.outputs) || recipe.outputs.length === 0) errors.push(`invalid recipe IO: ${recipeId}`);
+    for (const requirement of [...(recipe.inputs ?? []), ...(recipe.outputs ?? [])]) {
+      if (!state.definitions[requirement.definitionId] || !Number.isSafeInteger(requirement.quantity) || requirement.quantity < 1) errors.push(`invalid recipe requirement: ${recipeId}/${requirement.definitionId}`);
+    }
+    if (recipe.toolWearPerBatch !== undefined && !finiteNonNegative(recipe.toolWearPerBatch)) errors.push(`invalid recipe tool wear: ${recipeId}`);
+    if (recipe.massBalance && !['conserved', 'documented-loss', 'documented-gain'].includes(recipe.massBalance.mode)) errors.push(`invalid recipe mass balance mode: ${recipeId}`);
+    if (recipe.massBalance && recipe.massBalance.mode !== 'conserved' && !finiteNonNegative(recipe.massBalance.declaredMassKg ?? Number.NaN)) errors.push(`invalid recipe mass balance amount: ${recipeId}`);
+  }
+
+  for (const [jobId, job] of Object.entries(state.workOrders ?? {})) {
+    if (job.id !== jobId || !validId(jobId)) errors.push(`invalid work order id: ${jobId}`);
+    if (!['running', 'completed', 'cancelled'].includes(job.status)) errors.push(`invalid work order status: ${jobId}`);
+    if (!state.actors[job.actorId] || !state.workstations?.[job.workstationId] || !state.recipes?.[job.recipeId]) errors.push(`work order reference missing: ${jobId}`);
+    if (!Number.isSafeInteger(job.batchCount) || job.batchCount < 1 || !Number.isSafeInteger(job.startedTick) || job.startedTick < 0
+        || !Number.isSafeInteger(job.dueTick) || job.dueTick < job.startedTick || !Number.isSafeInteger(job.version) || job.version < 0) errors.push(`invalid work order timing: ${jobId}`);
+    if (!state.containers[job.outputContainerId]) errors.push(`work order output container missing: ${jobId}`);
+    if (!finiteNonNegative(job.reservedOutputMassKg) || !finiteNonNegative(job.reservedOutputVolumeLitres)
+        || !Number.isSafeInteger(job.reservedOutputSlots) || job.reservedOutputSlots < 0) errors.push(`invalid work order output reservation: ${jobId}`);
+    for (const reservationId of [...job.inputReservationIds, ...job.toolReservationIds]) {
+      const reservation = state.reservations?.[reservationId];
+      if (job.status === 'running' && (!reservation || reservation.jobId !== jobId || reservation.actorId !== job.actorId)) errors.push(`work order reservation missing: ${jobId}/${reservationId}`);
+      if (job.status !== 'running' && reservation) errors.push(`closed work order still holds reservation: ${jobId}/${reservationId}`);
+    }
+    if (job.status !== 'running' && (job.reservedOutputMassKg !== 0 || job.reservedOutputVolumeLitres !== 0 || job.reservedOutputSlots !== 0)) errors.push(`closed work order retains output capacity: ${jobId}`);
+  }
+
+  return errors;
+}
+
+function failure(
+  state: PhysicalWorldState,
+  commandId: string,
+  code: PhysicalWorldErrorCode,
+  message: string,
+): TransferItemResult {
+  return { ok: false, state, error: { commandId, success: false, code, message } };
+}
+
+function splitId(itemId: string, commandId: string): string {
+  return `${itemId.slice(0, 32)}::split::${stableHash(`${itemId}|${commandId}`)}`;
+}
+
+/**
+ * Atomically transfers an item/stack to a container.
+ * - Full transfer preserves the exact item ID.
+ * - Partial transfer creates one deterministic child stack and preserves provenance.
+ * - Failed commands never mutate the supplied world snapshot.
+ * - Successful command retries return the stored receipt without applying twice.
+ */
+export function executeTransferItem(
+  state: PhysicalWorldState,
+  command: TransferItemCommand,
+  context: TransferValidationContext,
+): TransferItemResult {
+  if (!command || command.type !== 'transfer-item' || !validId(command.commandId)
+      || !validId(command.actorId) || !validId(command.itemId) || !validId(command.destinationContainerId)
+      || !Number.isSafeInteger(command.quantity) || command.quantity < 1
+      || !Number.isSafeInteger(command.expectedWorldVersion) || command.expectedWorldVersion < 0) {
+    return failure(state, command?.commandId ?? 'invalid-command', 'INVALID_COMMAND', 'Commande de transfert invalide.');
+  }
+
+  const commandFingerprint = JSON.stringify([command.type, command.actorId, command.itemId, command.quantity, command.destinationContainerId, command.expectedWorldVersion, command.reservationId ?? null]);
+  const previousReceipt = state.receipts[command.commandId];
+  if (previousReceipt) {
+    if (previousReceipt.commandFingerprint !== commandFingerprint) {
+      return failure(state, command.commandId, 'COMMAND_ID_REUSED', 'Cette clé de commande a déjà été utilisée avec un autre contenu.');
+    }
+    return { ok: true, state, receipt: { ...previousReceipt, replayed: true } };
+  }
+
+  if (command.expectedWorldVersion !== state.worldVersion) {
+    return failure(state, command.commandId, 'STALE_WORLD_VERSION', 'La version du monde a changé ; la commande doit être recalculée.');
+  }
+
+  const actor = state.actors[command.actorId];
+  if (!actor) return failure(state, command.commandId, 'ACTOR_NOT_FOUND', 'Acteur introuvable.');
+
+  const item = state.items[command.itemId];
+  if (!item) return failure(state, command.commandId, 'ITEM_NOT_FOUND', 'Objet introuvable.');
+
+  const definition = state.definitions[item.definitionId];
+  if (!definition) return failure(state, command.commandId, 'DEFINITION_NOT_FOUND', 'Définition de catalogue absente.');
+  if (command.quantity > item.quantity) return failure(state, command.commandId, 'INVALID_QUANTITY', 'Quantité demandée indisponible.');
+  const reservedTotal = getReservedItemQuantity(state, item.id);
+  if (command.reservationId) {
+    const reservation = state.reservations?.[command.reservationId];
+    if (!reservation) return failure(state, command.commandId, 'RESERVATION_NOT_FOUND', 'Réservation introuvable.');
+    if (reservation.itemId !== item.id || reservation.actorId !== command.actorId || command.quantity > reservation.quantity) {
+      return failure(state, command.commandId, 'RESERVATION_MISMATCH', 'La réservation ne correspond pas à cet acteur, cet item ou cette quantité.');
+    }
+  } else if (command.quantity > item.quantity - reservedTotal) {
+    return failure(state, command.commandId, 'ITEM_RESERVED', 'Cette quantité est réservée à une autre tâche.');
+  }
+  if (command.quantity > definition.maxStack || (definition.maxStack === 1 && command.quantity !== 1)) {
+    return failure(state, command.commandId, 'INVALID_QUANTITY', 'La quantité ne respecte pas la règle d’empilement.');
+  }
+
+  const destination = state.containers[command.destinationContainerId];
+  if (!destination) return failure(state, command.commandId, 'CONTAINER_NOT_FOUND', 'Conteneur de destination introuvable.');
+  if (item.location.kind === 'installed' || item.location.kind === 'consumed' || item.location.kind === 'destroyed') {
+    return failure(state, command.commandId, 'ITEM_NOT_TRANSFERABLE', 'Cet objet est installé ou dans un état terminal.');
+  }
+  if (item.location.kind === 'container' && item.location.containerId === destination.id) {
+    return failure(state, command.commandId, 'ITEM_NOT_TRANSFERABLE', 'L’objet est déjà dans ce conteneur.');
+  }
+  if (!canAccess(command.actorId, destination.access)) {
+    return failure(state, command.commandId, 'NO_ACCESS', 'Accès refusé au conteneur de destination.');
+  }
+  if (destination.position && distance(actor.position, destination.position) > actor.interactionRangeMetres + EPSILON) {
+    return failure(state, command.commandId, 'OUT_OF_RANGE', 'Le conteneur de destination est hors de portée.');
+  }
+  if (destination.position && !context.hasLineOfSightToContainer(actor, destination)) {
+    return failure(state, command.commandId, 'NO_LINE_OF_SIGHT', 'La ligne de vue vers le conteneur est bloquée.');
+  }
+
+  let sourceContainer: ContainerEntity | undefined;
+  if (item.location.kind === 'world') {
+    const range = actor.interactionRangeMetres;
+    if (!Number.isFinite(range) || range < 0 || distance(actor.position, item.location.position) > range + EPSILON) {
+      return failure(state, command.commandId, 'OUT_OF_RANGE', 'L’objet est hors de portée.');
+    }
+    if (!context.hasLineOfSight(actor, item)) {
+      return failure(state, command.commandId, 'NO_LINE_OF_SIGHT', 'La ligne de vue vers l’objet est bloquée.');
+    }
+  } else {
+    sourceContainer = state.containers[item.location.containerId];
+    if (!sourceContainer) return failure(state, command.commandId, 'CONTAINER_NOT_FOUND', 'Conteneur source introuvable.');
+    if (!sourceContainer.itemIds.includes(item.id)) {
+      return failure(state, command.commandId, 'WORLD_INVARIANT_FAILED', 'Le conteneur source ne référence pas cet objet.');
+    }
+    if (!canAccess(command.actorId, sourceContainer.access)) {
+      return failure(state, command.commandId, 'NO_ACCESS', 'Accès refusé au conteneur source.');
+    }
+    if (sourceContainer.position && distance(actor.position, sourceContainer.position) > actor.interactionRangeMetres + EPSILON) {
+      return failure(state, command.commandId, 'OUT_OF_RANGE', 'Le conteneur source est hors de portée.');
+    }
+    if (sourceContainer.position && !context.hasLineOfSightToContainer(actor, sourceContainer)) {
+      return failure(state, command.commandId, 'NO_LINE_OF_SIGHT', 'La ligne de vue vers le conteneur source est bloquée.');
+    }
+  }
+
+  if (item.ownerId && item.ownerId !== actor.id
+      && !context.canTransferOwnedItem?.(actor, item, sourceContainer)) {
+    return failure(state, command.commandId, 'NO_ACCESS', 'Le transfert nécessite une délégation ou une autorisation explicite du propriétaire.');
+  }
+
+  if (destination.allowedTags?.length && !definition.tags.some(tag => destination.allowedTags?.includes(tag))) {
+    return failure(state, command.commandId, 'TAG_NOT_ACCEPTED', 'Le conteneur refuse cette catégorie d’objet.');
+  }
+
+  const destinationLoad = getContainerLoad(state, destination.id);
+  if (!destinationLoad) return failure(state, command.commandId, 'WORLD_INVARIANT_FAILED', 'Contenu de destination incohérent.');
+  const movedMass = definition.unitMassKg * command.quantity;
+  const movedVolume = definition.unitVolumeLitres * command.quantity;
+  if (destinationLoad.massKg + movedMass > destination.capacityMassKg + EPSILON) {
+    return failure(state, command.commandId, 'CAPACITY_MASS_EXCEEDED', 'La capacité de masse du conteneur est dépassée.');
+  }
+  if (destinationLoad.volumeLitres + movedVolume > destination.capacityVolumeLitres + EPSILON) {
+    return failure(state, command.commandId, 'CAPACITY_VOLUME_EXCEEDED', 'La capacité de volume du conteneur est dépassée.');
+  }
+  if (destinationLoad.slots + 1 > destination.maxSlots) {
+    return failure(state, command.commandId, 'CAPACITY_SLOTS_EXCEEDED', 'Le nombre d’emplacements du conteneur est dépassé.');
+  }
+
+  const isSplit = command.quantity < item.quantity;
+  const movedItemId = isSplit ? splitId(item.id, command.commandId) : item.id;
+  if (isSplit && (!validId(movedItemId) || state.items[movedItemId])) {
+    return failure(state, command.commandId, 'ITEM_ID_CONFLICT', 'L’identifiant déterministe de la pile fractionnée est invalide ou existe déjà.');
+  }
+
+  const nextItems: Record<string, ItemEntity> = { ...state.items };
+  const nextContainers: Record<string, ContainerEntity> = { ...state.containers };
+  const previousLocation: ItemLocation = item.location.kind === 'world'
+    ? { kind: 'world', zoneId: item.location.zoneId, position: { ...item.location.position } }
+    : { kind: 'container', containerId: item.location.containerId };
+
+  if (sourceContainer) {
+    if (isSplit) {
+      nextItems[item.id] = { ...item, quantity: item.quantity - command.quantity, version: item.version + 1 };
+    } else {
+      nextContainers[sourceContainer.id] = {
+        ...sourceContainer,
+        itemIds: sourceContainer.itemIds.filter(id => id !== item.id),
+        version: sourceContainer.version + 1,
+      };
+    }
+  } else if (isSplit) {
+    nextItems[item.id] = { ...item, quantity: item.quantity - command.quantity, version: item.version + 1 };
+  }
+
+  nextItems[movedItemId] = isSplit
+    ? {
+        ...item,
+        id: movedItemId,
+        quantity: command.quantity,
+        location: { kind: 'container', containerId: destination.id },
+        parentStackId: item.id,
+        version: 0,
+      }
+    : {
+        ...item,
+        quantity: command.quantity,
+        location: { kind: 'container', containerId: destination.id },
+        version: item.version + 1,
+      };
+
+  const currentDestination = nextContainers[destination.id];
+  nextContainers[destination.id] = {
+    ...currentDestination,
+    itemIds: [...currentDestination.itemIds, movedItemId],
+    version: currentDestination.version + 1,
+  };
+
+  const nextWorldVersion = state.worldVersion + 1;
+  const event: PhysicalWorldEvent = {
+    schemaVersion: 1,
+    eventId: `event:${command.commandId}:0`,
+    commandId: command.commandId,
+    sequence: state.events.length + 1,
+    worldTick: state.worldTick,
+    type: previousLocation.kind === 'world' ? 'ItemPickedUp' : 'ItemTransferred',
+    actorId: actor.id,
+    itemId: movedItemId,
+    quantity: command.quantity,
+    from: previousLocation,
+    to: { kind: 'container', containerId: destination.id },
+  };
+  const receipt: CommandReceipt = {
+    commandId: command.commandId,
+    success: true,
+    eventIds: [event.eventId],
+    resultingWorldVersion: nextWorldVersion,
+    commandFingerprint,
+    movedItemId,
+    movedQuantity: command.quantity,
+  };
+  const nextReservations: Record<string, ItemReservation> = { ...(state.reservations ?? {}) };
+  if (command.reservationId) {
+    const reservation = nextReservations[command.reservationId];
+    if (reservation) {
+      const remaining = reservation.quantity - command.quantity;
+      if (remaining > 0) nextReservations[command.reservationId] = { ...reservation, quantity: remaining };
+      else delete nextReservations[command.reservationId];
+    }
+  }
+  const nextState: PhysicalWorldState = {
+    ...state,
+    worldVersion: nextWorldVersion,
+    items: nextItems,
+    containers: nextContainers,
+    reservations: nextReservations,
+    receipts: { ...state.receipts, [command.commandId]: receipt },
+    events: [...state.events, event],
+  };
+
+  const invariantErrors = validatePhysicalWorldInvariants(nextState);
+  if (invariantErrors.length) {
+    return failure(state, command.commandId, 'WORLD_INVARIANT_FAILED', invariantErrors.join('; '));
+  }
+
+  return { ok: true, state: nextState, receipt };
+}

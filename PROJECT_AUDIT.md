@@ -1,56 +1,78 @@
-# Audit projet — preview.14
+# Audit projet — preview.15 et architecture backend
 
-## Portée
-Audit source et documentation de l’arbre de travail au 11 décembre 2026. Le laboratoire PlayCanvas 2.24.4 et la route d’entrée séparée ont été ajoutés, mais aucun build TSC/Vite ni runtime navigateur preview.14 n’a été exécuté dans cet environnement. Les états ci-dessous reflètent le code inspecté et les validateurs disponibles, pas une certification complète du jeu.
+## Portée et base
 
-## Composition
+Audit source réalisé sur `0.12.3-preview.15`, parent `a75fc09`, branche `feature/playcanvas-engine-migration-preview14`, le 11 décembre 2026. Cette tranche ajoute un noyau de transfert d’items pur TypeScript et des contrôles headless, mais ne branche pas encore cette brique au monde live. Aucun remplacement du renderer, backend serveur distant ou migration universelle des items n'a été exécuté.
+
+## Stack actuelle
+
 - React 19, TypeScript, Vite 7, Zustand 5.
-- Runtime principal historique : Three.js/R3F/Drei/Rapier.
-- Moteur candidat : PlayCanvas 2.24.4 derrière `?renderer=playcanvas-preview`.
-- Deux zones de jeu historiques : Serre 7 et Basse-Rive/zone verte.
-- Sauvegarde v14; A* et graphe routier conservés.
-- Index skills au moment de cet audit preview.14 : 17 compétences spécialisées. Le pack IA 1.0 a porté le registre à 24 skills; la revue mécanique de décembre 2026 ajoute `gameplay-fun-and-loop-design`, soit 25 skills canoniques actifs.
+- Jeu principal : Three.js 0.186, React Three Fiber 9.4, Drei 10.7, Rapier 2.2.
+- Candidat renderer : PlayCanvas Engine 2.24.4 derrière `?renderer=playcanvas-preview`; prototype isolé.
+- Simulation métier : modules TypeScript dans `src/simulation/`, actions globales dans `src/core/store.ts`.
+- Sauvegarde locale : `SAVE_VERSION=14`, `localStorage` et migrations successives.
+- Backend distant/multijoueur : absent ; le jeu reste solo/local.
 
-## Maturité par domaine
+## Maturité des systèmes
 
 | Domaine | État observé | Manque principal |
 |---|---|---|
-| RPG/HUD/dialogues/quêtes | Présent | progression, intégration et QA navigateur |
-| Monde 3D historique | Présent mais limité | modularité, terrain, assets et qualité constante |
-| PlayCanvas | Laboratoire de migration | runtime, shader, build, physique, UI, benchmark et test navigateur |
-| PBR | Sources PBR existantes + nouveau manifeste de 36 cartes | valider visuellement les cartes et leurs valeurs dans le moteur candidat |
-| Lumière/ombres | DynamicSky + IBL + CameraFrame dans le prototype | test visuel, shadow acne/peter-panning, coût cascades et cycle jour/nuit |
-| Zones/streaming | 2 zones jouables, preload session | world streaming/chunk HLOD à grande échelle |
-| PNJ/emplois | Systèmes présents et contrôles ciblés | simulation longue, crowd avoidance, rig/animation migration |
-| Navigation | réseau routier et A* local | navmesh/crowd Recast/Detour non intégré |
-| Economie/marchés | Simulation présente | calibrage et simulation distante à approfondir |
-| Ateliers/ordres | Commandes/recettes présentes | ledger physique et réservations pas généralisés |
-| Agriculture | Partielle | parcelles, rotations, sol, saison, météo, irrigation, récolte de qualité |
-| Filières chanvre | Plusieurs recettes fibre/textile/papier/matériaux/graines/huile | lots, coproducts, traçabilité globale et chaîne lab CBD |
-| Audio | Incomplet | pipeline spatial, soundscape, VFX/son travail |
-| Offline/PWA | Absent | CacheStorage/service worker versionné |
+| RPG/HUD/dialogues/quêtes | Actif partiel | quête générique à branches et objectifs d'interaction typés à construire. |
+| Monde 3D historique | Actif | profondeur et cohérence visuelle/physique à développer ; renderer principal Three/R3F. |
+| PlayCanvas | Prototype/laboratoire | monde gameplay, physics, colliders, PNJ, UI et mêmes tests que runtime historique non portés. |
+| Inventaire BUD | Actif historique | `InventoryStack { id, count }`, pas d'ID d'instance, capacité masse/volume ou lien universel avec la position monde. Le nouveau noyau n'est pas encore branché dessus. |
+| Ledger matière | Actif partiel | quantités par dépôt et réservations pour certains matériaux ; ne gère pas tout item/outil/objet du monde. |
+| Lots/provenance | Prototype pur | `materialLots.ts` valide les lots/transfos mais n'est pas l'autorité de toutes recettes, sauvegardes et chaînes logistiques. |
+| Interactions | Actif, spécifiques | ramassage/craft/réparation et interactions d'objets sont partiellement codés comme actions dédiées, pas via un CommandGateway/registre d'affordances générique. |
+| Store global | Actif | Zustand rassemble projections, états et actions métier spécifiques ; séparation domaine/commande à renforcer. |
+| Workforce/routines | Actif partiel | recrutement, postes, horaires, tâches et trajets sont présents ; capacité cargo, outils portés et transfert d'IDs ne sont pas universels sur tous les jobs. |
+| Bâtiments/ateliers | Actif partiel | bâtiments, recettes, commandes et quelques buffers existent ; définition de fonction/ports/sockets et cycle complet de tout objet non généralisés. |
+| Économie/marchés | Actif partiel | agrégats historiques et ledger physique coexistent ; une filière doit migrer avec tous ses lecteurs pour garder une seule autorité. |
+| Transport | Actif partiel | certaines exportations et mouvements de chariots sont transactionnels ; cargos ne couvrent pas encore tous les items et contrats. |
+| Persistance | Actif local v14 | ItemEntity/ContainerEntity universels et tâches/cargos détaillés ne sont pas encore persistés ; le prototype de transfert reste hors du save. |
+| Serveur authoritative | Absent | aucune room/instance de simulation distante ; ne pas confondre noyau autoritaire local et serveur réseau. |
 
-## Diagnostic moteur
+## Défauts architecturaux à résoudre
 
-Le routeur `src/main.tsx` sélectionne le renderer avant de charger le jeu : `?renderer=playcanvas-preview` évite les imports Three/R3F/Rapier et l’ancien App sur la route PlayCanvas. Le jeu par défaut n’a pas encore basculé.
-
-Preview.10 historique : 49.90 FPS moyen, médiane 19 ms, p95 21 ms sur 32.365 s; 40 PNJ; DPR mesuré 1.3 malgré tier low. La scène/route diffère de la capture preview.8, donc pas de gain comparatif direct. Le refus intermittent de création WebGL reste un problème séparé. Aucun benchmark PlayCanvas n'est encore disponible.
+1. **Identité objet insuffisante :** l'inventaire `id + count` ne distingue pas deux outils, qualités, usures, lots ou propriétaires différents.
+2. **Localisation non universelle :** une quantité dans un ledger n'est pas nécessairement reliée à l'objet/stack que BUD ou un PNJ peut ramasser et transporter.
+3. **Mutations spécifiques :** `GreenDistrict.tsx` et `store.ts` ont des appels dédiés à quelques scénarios ; toute nouvelle interaction risque de reproduire ce couplage.
+4. **Sources d'autorité mixtes :** économie agrégée, ledger et prototype de lots coexistent ; migration doit être faite domaine par domaine, jamais en double écriture.
+5. **Automation incomplète :** le worker choisit et exécute certains jobs, mais la prise réelle d'intrants, les outils, les conteneurs, la capacité de charge, les buffers et la livraison ne sont pas une règle générique unique.
+6. **Persistance locale historique :** localStorage v14 ne suffit pas à lui seul au modèle monde détaillé visé ; IndexedDB est une cible, non une technologie active aujourd'hui.
 
 ## Architecture retenue
 
-- PlayCanvas est le candidat moteur de rendu, avec WebGPU → WebGL2; Three/R3F/Rapier demeure le moteur principal jusqu'à acceptation.
-- React UI, simulation, emplois, économie, ledger, A*, transactions et sauvegarde v14 restent indépendants du renderer.
-- `DynamicSkyEffect` est requis par la scène pilote; 36 textures PNG PBR + 4 GLB sont préchargés; AGX/TAA/SSAO/bloom et ombres 1/2/4 cascades sont configurés.
-- Les assets procedural tree/hemp-field/cart sont des placeholders de démonstration; ils ne constituent pas les assets artistiques finaux.
+- Monolithe modulaire TypeScript côté navigateur, noyau métier local autoritaire en solo et testable hors React/renderer.
+- `CommandGateway` : commande typée, validation, transaction atomique, reçu idempotent, événements métier.
+- `ItemDefinition`, `ItemEntity`/stack, `ContainerEntity`, emplacement monde unique, lots et provenance ; mêmes IDs aux frontières du monde, sac, PNJ, machine, cargo et marché.
+- Scheduler déterministe indépendant de RAF ; les systèmes ont des cadences propres et simulation multi-échelle. LOD change la fréquence/présentation, pas les résultats économiques.
+- UI, HUD, audio et renderer sont des projections ; aucun clic ou mesh ne crée un item.
+- IndexedDB sera étudiée pour le monde persistant, après migration additive v14 et backup. Aucun serveur Colyseus/Nakama n'est requis en mode solo.
+- Ne pas ajouter bitECS avant benchmark et besoin démontré ; architecture data-oriented sans couplage prématuré.
 
-## Validation ciblée preview.14
+## Renderer et performance
 
-- PlayCanvas 42/42; contrat de version 5/5; 17 Agent Skills valides au snapshot preview.14; le registre actif actuel compte 25 skills. Les validations documentaires courantes sont consignées dans `CHECKS.md` et les rapports de tranche.
-- Préchargement 43; diagnostics 76; sécurité graphique 11; adaptation 28; budget animation 13.
-- Routage 296; géométrie des routes 900; trajets résidents 754; emploi 110; workforce autonome 78; correctifs bâtiment/charrette/PNJ/UI 12.
-- Audit capture F3 21; audit rapport runtime 14; 155 fichiers TS/TSX syntaxiquement transpilés avec 2160 vérifications.
-- Modèle cottage GLB : 8 matériaux, 24 PNG décodés (8 albedo, 8 normal, 8 roughness), 2418 triangles.
+Three/R3F reste le renderer principal; PlayCanvas est le candidat de migration. La capture preview.10 (~49.9 FPS moyens dans une configuration déterminée) a montré un pic de coût à l'apparition de 40 PNJ ; elle ne sert pas de benchmark comparatif entre moteurs. Toute décision doit utiliser même scène, caméra, viewport, durée, nombre d'IA et machine. WebGL2 reste le fallback matériel de référence.
 
-## Limites de validation
+## Matrice des automatisations cible
 
-Un audit statique du moteur ne prouve ni le rendu, ni la prise du backend WebGPU, ni les FPS, ni la mémoire. Il faut `npm ci`, build, tests Vitest, Netlify, navigateur Firefox/Chrome et captures comparables sur matériel cible. Voir `MEMORY.md`, `NEXT_TASK.md` et `TECHNICAL_RISKS.md`.
+`docs/architecture/world-item-automation-matrix.md` détaille, pour chaque domaine (ramassage, inventaire, loot, outils, récolte, agriculture, stockage, ateliers, construction, jobs PNJ, transport, marché, contrats, quêtes, ménages, recyclage, météo, simulation régionale), le déclencheur, les entités/IDs, les réservations, les flux physiques, les événements et les blocages/récupérations. La matrice est un contrat cible ; le code doit migrer domaine par domaine.
+
+## Données de contenu et intégrité des catalogues
+
+`docs/architecture/content-catalog-and-recipe-contracts.md` définit les contrats cibles `ItemDefinition`, `RecipeDefinition`, `BuildingDefinition/Instance`, `JobDefinition`, `InteractionProfile` et `Quest/Event`. Les définitions de catalogue ne créent pas de stock ; les items actifs ont une source, un usage/débouché explicite et une instance localisée. Les validations de catalogue correspondantes restent à implémenter.
+
+## Première verticale de migration
+
+`ferraille visible → pickup → sac ContainerEntity → réservation → craft au poste → kit physique → transfert → installation au relais → événement de quête/récompense`. Cette verticale doit prouver identité unique, portée/accès, capacité, transaction, idempotence, save/reload et rendu read-only avant de généraliser aux milliers de matériaux et aux jobs autonomes.
+
+## Preuves et limites
+
+- `npm run check:skills` : valide le frontmatter et les chemins des 28 skills canoniques après mise à jour.
+- Les validations docs, TypeScript strict simulation, tests ciblés, Vitest, build Vite, Netlify et navigateur doivent être listés séparément dans `CHECKS.md` après exécution réelle.
+- Les documents d'architecture, prompts et skills définissent une cible. Ils ne signifient pas que `ItemEntity`, `CommandGateway`, `IndexedDB` ou le serveur réseau sont déjà implémentés.
+
+### Première tranche exécutable ajoutée
+
+`src/simulation/physicalWorldCore.ts` et `src/simulation/physicalWorldCommands.ts` forment les premiers modules purs testés. Le noyau couvre les transferts (50 assertions) ; les commandes couvrent dépôt au sol, consommation, installation, réservations/libération et commit de recette (84 assertions). Ils ne remplacent pas l’inventaire BUD, le ledger ou le store et ne sont pas encore visibles dans le runtime du jeu.

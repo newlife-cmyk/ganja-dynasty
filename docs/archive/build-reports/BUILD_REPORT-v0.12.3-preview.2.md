@@ -1,9 +1,9 @@
 # Rapport de build — GANJA DYNASTY v0.12.3-preview.2
 
-**Date :** 10 décembre 2026  
-**Base :** `0.12.3-preview.1` (archive déployée par le joueur)  
-**Package :** `0.12.3-preview.2`  
-**Sauvegarde :** `SAVE_VERSION = 14` (inchangée)  
+**Date :** 10 décembre 2026
+**Base :** `0.12.3-preview.1` (archive déployée par le joueur)
+**Package :** `0.12.3-preview.2`
+**Sauvegarde :** `SAVE_VERSION = 14` (inchangée)
 **Canal :** preview — build Netlify de cette archive et test navigateur encore requis.
 
 ## 1. Analyse du fichier F8 fourni

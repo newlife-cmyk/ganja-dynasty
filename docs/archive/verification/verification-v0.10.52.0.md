@@ -1,7 +1,7 @@
 # Rapport de vérification — TÊTE DE BEUH : ORIGINES v0.10.52.0
 
-Date : 9 décembre 2026  
-Version : `0.10.52.0`  
+Date : 9 décembre 2026
+Version : `0.10.52.0`
 Schéma de sauvegarde : `SAVE_VERSION = 12` (inchangé)
 
 ## Résultat principal — audits économiques intégrés sur 120 et 365 jours

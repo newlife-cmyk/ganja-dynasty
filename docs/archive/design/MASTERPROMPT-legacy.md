@@ -1,9 +1,9 @@
 # GANJA DYNASTY — MASTERPROMPT DE DÉVELOPPEMENT ET DE DIRECTION PRODUIT
 
 > **Nature du document :** vision produit et cible d’architecture, pas inventaire des fonctionnalités actives. Pour l’état effectif du code v0.12.1-preview.1, lire `PROJECT_AUDIT.md`; pour la prochaine tâche unique, lire `NEXT_TASK.md`.
-**Base de code :** v0.10.61.0  
-**Horizon majeur :** v0.12.0+ (recrutement, autonomie et délégation)  
-**Genre :** RPG 3D, simulation villageoise, stratégie économique et civilisation industrielle botanique.  
+**Base de code :** v0.10.61.0
+**Horizon majeur :** v0.12.0+ (recrutement, autonomie et délégation)
+**Genre :** RPG 3D, simulation villageoise, stratégie économique et civilisation industrielle botanique.
 **Référence obligatoire :** le code et les tests de l'archive active priment sur ce document.
 
 ---

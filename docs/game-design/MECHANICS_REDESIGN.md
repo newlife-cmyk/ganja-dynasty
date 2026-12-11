@@ -1,6 +1,6 @@
 # Ganja Dynasty — refonte des mécaniques pour une expérience réellement fun
 
-**Version de conception :** 1.0 · **Audit de références :** 11 décembre 2026  
+**Version de conception :** 1.0 · **Audit de références :** 11 décembre 2026
 **Statut :** cible de design à valider par vertical slices; ce document ne décrit pas des systèmes déjà tous implémentés.
 
 **Référence technique liée :** [`../research/browser-open-world-engine-review-2026-12.md`](../research/browser-open-world-engine-review-2026-12.md). Le choix du moteur ne remplace jamais le travail sur les boucles de gameplay.
@@ -429,3 +429,15 @@ Un playtest observe les abandons, retours au menu, tâches répétées, erreurs 
 7. **Finition :** événements saisonniers, loisirs, personnalisation, audio, animation, UI, accessibilité et équilibrage.
 
 Ne pas commencer par construire une carte immense ou cinquante recettes. La première verticale doit être amusante avant d'être étendue.
+
+
+## Contrat universel des items et interactions
+
+Aucun objet manipulable n'est un simple compteur ou un mesh décoratif. Chaque objet/stack a une identité métier stable, un propriétaire et un emplacement unique ; un conteneur représente physiquement sac, coffre, poste, étal, machine ou cargo. Ramasser, porter, ranger, récolter, transformer, équiper, consommer, acheter et livrer sont des transitions réelles et sauvegardées. Le rendu et le HUD ne sont que des projections.
+
+La chaîne canonique est définie dans [`docs/architecture/physical-items-and-interactions.md`](../architecture/physical-items-and-interactions.md), le backend de commandes dans [`authoritative-gameplay-backend.md`](../architecture/authoritative-gameplay-backend.md) et les automatismes dans [`world-automation-and-job-runtime.md`](../architecture/world-automation-and-job-runtime.md). Ces documents distinguent la cible du code actuellement actif.
+
+
+## Matrice d’automatisation et d’objets réels
+
+Les workflows du domaine doivent se conformer à [`world-item-automation-matrix.md`](../architecture/world-item-automation-matrix.md) : les mêmes IDs/quantités passent du monde aux conteneurs, PNJ, machines, cargos, marchés et quêtes par des commandes transactionnelles.

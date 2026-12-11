@@ -1,8 +1,8 @@
 # Rapport de vérification — TÊTE DE BEUH : ORIGINES v0.10.55.0
 
-Date : 9 décembre 2026  
-Version : `0.10.55.0`  
-Sauvegarde : `SAVE_VERSION = 12` (inchangé)  
+Date : 9 décembre 2026
+Version : `0.10.55.0`
+Sauvegarde : `SAVE_VERSION = 12` (inchangé)
 Environnement : Node.js 22.16.0; TypeScript global 5.8.3; dépendances npm locales absentes.
 
 ## Synthèse

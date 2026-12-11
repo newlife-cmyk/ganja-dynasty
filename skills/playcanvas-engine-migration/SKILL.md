@@ -54,3 +54,11 @@ Lire la bible de production visuelle avant la création ou le remplacement d'un 
 - `npm run build`
 
 Le validateur migration est statique; il ne prouve ni le rendu, ni le backend GPU, ni le FPS. Les tests navigateur sont obligatoires pour la sortie renderer.
+
+## Frontière de simulation
+
+PlayCanvas n'est qu'un adaptateur de rendu. Aucun ECS PlayCanvas, script de mesh, component engine ou callback de frame ne devient propriétaire des inventaires, tâches, stocks, interactions ou sauvegardes. Les interactions remontent des `entityId` vers le Command Gateway partagé. Valider la parité à moteur remplacé. Lire [authoritative-gameplay-backend](../authoritative-gameplay-backend/SKILL.md).
+
+## Matrice universelle des items et automatisations
+
+Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. PlayCanvas lit des snapshots des entités métier ; `renderInstance → entityId` doit être conservé sans que le moteur devienne propriétaire des stocks/jobs.

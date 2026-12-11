@@ -2,10 +2,10 @@
 
 > **Archive historique :** ce rapport décrit la refonte documentaire de la base v0.10.61.0 vers la cible v0.11.00.0. Il ne décrit pas le dépôt courant v0.12.0. Pour l’état actuel, consulter `PROJECT_AUDIT.md`, `ARCHITECTURE.md`, `docs/architecture/current-system-map.md` et `CHECKS.md`.
 
-**Date :** 9 décembre 2026  
-**Archive source :** `ganja-dynasty-v0.10.61.0-ai-handoff.zip`  
-**Version code maintenue :** `0.10.61.0`  
-**Version de sauvegarde maintenue :** `12`  
+**Date :** 9 décembre 2026
+**Archive source :** `ganja-dynasty-v0.10.61.0-ai-handoff.zip`
+**Version code maintenue :** `0.10.61.0`
+**Version de sauvegarde maintenue :** `12`
 **Cible produit :** `0.11.00.0` (roadmap, pas une release de code)
 
 ## 1. Résultat

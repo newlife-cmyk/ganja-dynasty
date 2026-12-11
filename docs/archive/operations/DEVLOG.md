@@ -244,8 +244,8 @@ La priorité est de rendre les systèmes existants cohérents entre eux avant de
 
 ## LOT DOCUMENTAIRE DE PRÉPARATION v0.10.40.0 — 8 DÉCEMBRE 2026
 
-Base : archive vérifiée v0.10.39.0.  
-Nature du lot : documentation et architecture de référence uniquement.  
+Base : archive vérifiée v0.10.39.0.
+Nature du lot : documentation et architecture de référence uniquement.
 Version applicative conservée : `0.10.39.0`.
 
 Documents intégrés :

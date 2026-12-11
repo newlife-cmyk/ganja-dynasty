@@ -48,3 +48,15 @@ Pour chaque système dans les rapports, utiliser : `ACTIF ET VÉRIFIÉ`, `ACTIF 
 ## Modèle de données suggéré
 
 Privilégier des identifiants stables, enums discriminés, unités explicites, horodatages simulés, événements versionnés et relations sérialisables. Toute donnée qui peut être reconstruite ne doit pas être dupliquée dans plusieurs sources de vérité. Les choix définitifs de schéma suivent les patterns du code existant.
+
+
+## Contrat universel des items et interactions
+
+Aucun objet manipulable n'est un simple compteur ou un mesh décoratif. Chaque objet/stack a une identité métier stable, un propriétaire et un emplacement unique ; un conteneur représente physiquement sac, coffre, poste, étal, machine ou cargo. Ramasser, porter, ranger, récolter, transformer, équiper, consommer, acheter et livrer sont des transitions réelles et sauvegardées. Le rendu et le HUD ne sont que des projections.
+
+La chaîne canonique est définie dans [`docs/architecture/physical-items-and-interactions.md`](../architecture/physical-items-and-interactions.md), le backend de commandes dans [`authoritative-gameplay-backend.md`](../architecture/authoritative-gameplay-backend.md) et les automatismes dans [`world-automation-and-job-runtime.md`](../architecture/world-automation-and-job-runtime.md). Ces documents distinguent la cible du code actuellement actif.
+
+
+## Matrice d’automatisation et d’objets réels
+
+Les workflows du domaine doivent se conformer à [`world-item-automation-matrix.md`](../architecture/world-item-automation-matrix.md) : les mêmes IDs/quantités passent du monde aux conteneurs, PNJ, machines, cargos, marchés et quêtes par des commandes transactionnelles.

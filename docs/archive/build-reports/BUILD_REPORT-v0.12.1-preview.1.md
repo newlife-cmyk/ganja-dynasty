@@ -1,9 +1,9 @@
 # Rapport de build — GANJA DYNASTY v0.12.1-preview.1
 
-**Date :** 10 décembre 2026  
-**Version npm :** `0.12.1-preview.1` · **Sauvegarde :** `SAVE_VERSION = 14`  
-**Canal :** preview (build navigateur et Vitest complet non validés)  
-**Base source :** `ganja-dynasty-v0.12.0-audited-clean.zip`  
+**Date :** 10 décembre 2026
+**Version npm :** `0.12.1-preview.1` · **Sauvegarde :** `SAVE_VERSION = 14`
+**Canal :** preview (build navigateur et Vitest complet non validés)
+**Base source :** `ganja-dynasty-v0.12.0-audited-clean.zip`
 **SHA-256 de l’archive source :** `5b593c45c503a90651ec66c5a038e5760ec9bc110b6cfb920f74570de572eaf0`
 
 ## 1. Synthèse

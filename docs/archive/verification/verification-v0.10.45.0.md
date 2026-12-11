@@ -1,6 +1,6 @@
 # Vérification — TÊTE DE BEUH : ORIGINES v0.10.45.0
 
-Date : 9 décembre 2026  
+Date : 9 décembre 2026
 Base : `tete-de-beuh-origines-v0.10.44.0.zip`
 
 ## Changement livré

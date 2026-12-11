@@ -61,6 +61,9 @@ npm run assets:validate
 - `ARCHITECTURE.md` — architecture vivante.
 - `docs/architecture/current-system-map.md` — carte des sous-systèmes.
 - `docs/adr/0004-playcanvas-renderer-migration.md` — décision et critères de migration.
+- `docs/adr/0006-authoritative-physical-world-backend.md` — noyau de commandes et items physiques.
+- `docs/architecture/world-item-automation-matrix.md` — automatisation de chaque flux du monde.
+- `docs/architecture/content-catalog-and-recipe-contracts.md` — règles du catalogue, des recettes, bâtiments, jobs et interactions.
 - `docs/research/browser-engine-rendering-decision-2026-12.md` — veille moteur web.
 - `docs/design/hemp-value-chain-and-farming-gameplay.md` — gameplay agricole et industriel chanvre.
 - `skills/README.md` — index des compétences agent.
@@ -68,3 +71,9 @@ npm run assets:validate
 ## Pack de conception IA
 
 Le prompt maître, les prompts d'agents, les documents de vision gameplay et les skills spécialisés sont indexés dans [`AI_PRODUCTION_PACK.md`](AI_PRODUCTION_PACK.md). Ce pack décrit la cible de design et n'affirme pas que toutes les fonctions sont déjà codées.
+
+## Backend gameplay et objets du monde
+
+La cible est décrite dans [ADR 0006](docs/adr/0006-authoritative-physical-world-backend.md) et les contrats [backend autoritaire](docs/architecture/authoritative-gameplay-backend.md), [items physiques](docs/architecture/physical-items-and-interactions.md) et [automation des jobs](docs/architecture/world-automation-and-job-runtime.md). Chaque item manipulable doit avoir une identité et une localisation unique ; visuels 3D, HUD et animations projettent cet état sans créer de stock parallèle.
+
+Le dépôt ne possède pas encore ce backend universel : l'inventaire actuel reste `id + count`, le ledger est partiel, certains clics appellent des actions spécifiques de store et les lots ne sont pas universellement raccordés. Deux briques isolées `src/simulation/physicalWorldCore.ts` et `src/simulation/physicalWorldCommands.ts` prouvent les transferts, dépôts au sol, consommations, installations, réservations et fins de recette (50 + 84 assertions), mais ne sont pas encore branchées au jeu live. La première migration demandée est la verticale `ferraille → kit de réparation → relais`. Charger les deux skills `authoritative-gameplay-backend` et `physical-world-items-and-interactions` avant tout changement de ces systèmes.

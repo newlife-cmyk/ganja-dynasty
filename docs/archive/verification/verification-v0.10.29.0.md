@@ -1,6 +1,6 @@
 # Rapport de développement et de vérification — TÊTE DE BEUH : ORIGINES v0.10.29.0
 
-Date : 7 décembre 2026  
+Date : 7 décembre 2026
 Base de travail : reconstruction documentée de la v0.10.26, puis continuités v0.10.27.1, v0.10.28.0 et v0.10.29.0.
 
 > Note de provenance : l'archive source complète la plus récente récupérable dans les fichiers de projet était la v0.10.15. Les rapports v0.10.25 et v0.10.26 ont servi à reconstituer les systèmes et décisions documentés de la .26. Cette version est donc une reconstruction de continuité, pas une prétention de récupération d'un ZIP original .26 introuvable.

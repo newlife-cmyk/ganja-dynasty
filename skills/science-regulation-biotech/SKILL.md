@@ -30,3 +30,11 @@ Les procédés sont représentés par des étapes économiques/scientifiques abs
 ## Validation
 
 Tester les licences par territoire et période, les changements de règles, les lots non conformes, les analyses révoquées et les sauvegardes. Une hypothèse de gameplay ne doit pas être présentée comme une donnée scientifique ou une preuve clinique.
+
+## Produits réglementés comme lots physiques
+
+Un échantillon, matière d'analyse, produit botanique ou lot CBD simulé conserve ID, origine, qualité, statut d'inspection, propriété, emplacement et destinations autorisées. Les tests de conformité consomment/prélèvent des échantillons réels et émettent des certificats liés au lot. Ne jamais fabriquer une autorisation, un résultat ou un produit fini par simple bouton UI. Lire [physical-world-items-and-interactions](../physical-world-items-and-interactions/SKILL.md) et la politique pédagogique/réglementaire.
+
+## Matrice universelle des items et automatisations
+
+Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. Lots, origine connue/inconnue, chaîne de possession, analyses, conformité, stockage et destination restent liés ; ne pas produire de résultat analytique sans échantillon et procédure simulée.

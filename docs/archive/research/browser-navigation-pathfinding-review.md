@@ -1,7 +1,7 @@
 # Browser navigation and pathfinding review — Ganja Dynasty
 
-**Reviewed:** 10 December 2026  
-**Integrated baseline:** `0.12.3-preview.6`  
+**Reviewed:** 10 December 2026
+**Integrated baseline:** `0.12.3-preview.6`
 **Decision:** keep the existing road graph for inter-settlement travel; use a deterministic local A* layer for last-mile pedestrian movement; evaluate Recast Navigation JS as the next full 3D navmesh/crowd phase.
 
 ## GitHub projects reviewed

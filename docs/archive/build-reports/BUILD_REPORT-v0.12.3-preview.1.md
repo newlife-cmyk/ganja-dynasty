@@ -1,9 +1,9 @@
 # BUILD REPORT — GANJA DYNASTY v0.12.3-preview.1
 
-**Date:** 10 décembre 2026  
-**Baseline:** `ganja-dynasty-v0.12.2-preview.4.zip`  
-**Game package:** `0.12.3-preview.1`  
-**Save schema:** `SAVE_VERSION = 14` (unchanged)  
+**Date:** 10 décembre 2026
+**Baseline:** `ganja-dynasty-v0.12.2-preview.4.zip`
+**Game package:** `0.12.3-preview.1`
+**Save schema:** `SAVE_VERSION = 14` (unchanged)
 **Status:** preview — local static validation passed; Netlify build of this exact archive and browser/WebGL crash reproduction still required.
 
 ## Executive summary

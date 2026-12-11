@@ -1,14 +1,14 @@
 # Évaluation technique — Aholo Viewer et fluidité de Ganja Dynasty
 
-**Date de recherche :** 10 décembre 2026  
-**Build étudiée :** `0.12.1-preview.1`  
+**Date de recherche :** 10 décembre 2026
+**Build étudiée :** `0.12.1-preview.1`
 **Décision :** adopter certains principes de gestion du budget de rendu; ne pas remplacer le moteur actif.
 
 ## 1. Projet étudié
 
-Dépôt : <https://github.com/manycoretech/aholo-viewer>  
-Documentation : <https://aholojs.dev/>  
-Licence annoncée par le dépôt : MIT.  
+Dépôt : <https://github.com/manycoretech/aholo-viewer>
+Documentation : <https://aholojs.dev/>
+Licence annoncée par le dépôt : MIT.
 Version du package renderer repérée dans les releases au moment de cette étude : `@manycore/aholo-viewer 1.16.0`.
 
 Aholo Viewer est un renderer navigateur spécialisé dans le **3D Gaussian Splatting (3DGS)** et les meshes. Le dépôt le présente comme un renderer à streaming LOD par chunks pour grandes scènes. Il ne constitue pas un moteur de jeu complet ni un remplacement de la simulation, des collisions ou du système de sauvegarde.

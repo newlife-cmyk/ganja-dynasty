@@ -1,7 +1,7 @@
 # Rapport de vérification — TÊTE DE BEUH : ORIGINES v0.10.53.0
 
-Date : 9 décembre 2026  
-Version déclarée : `0.10.53.0`  
+Date : 9 décembre 2026
+Version déclarée : `0.10.53.0`
 Schéma de sauvegarde : `SAVE_VERSION = 12` (inchangé)
 
 ## 1. Résumé de la tranche

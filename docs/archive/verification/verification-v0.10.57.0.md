@@ -1,8 +1,8 @@
 # Rapport de vérification — TÊTE DE BEUH : ORIGINES v0.10.57.0
 
-Date : 9 décembre 2026  
-Version : `0.10.57.0`  
-Sauvegarde : `SAVE_VERSION = 12` (inchangée)  
+Date : 9 décembre 2026
+Version : `0.10.57.0`
+Sauvegarde : `SAVE_VERSION = 12` (inchangée)
 Environnement de simulation : Node.js 22.16.0; TypeScript global 5.8.3 pour le contrôle strict ciblé.
 
 ## Résumé des corrections

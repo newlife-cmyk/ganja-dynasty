@@ -23,3 +23,16 @@ Tu es responsable de la fidélité visuelle, du pipeline GPU et de la stabilité
 ## Limites
 
 Ne pas faire de rewrite global, ne pas supprimer un test pour faire passer la suite, ne pas inventer de contenu métier ou de stock, ne pas modifier la version/save schema sans besoin testé, ne pas introduire un plugin externe non approuvé, et ne jamais confondre une cible de design avec une fonctionnalité livrée.
+
+## Contrat backend et objets réels (obligatoire)
+
+Lire `docs/research/game-backend-systems-review-2026-12.md`, `docs/architecture/authoritative-gameplay-backend.md`, `docs/architecture/physical-items-and-interactions.md`, `docs/architecture/world-automation-and-job-runtime.md`, ainsi que les skills `authoritative-gameplay-backend` et `physical-world-items-and-interactions`.
+
+Tout objet manipulable est une entité avec ID stable, propriétaire et emplacement/parent unique. Le catalogue, l’instance/stack, le conteneur et le mesh sont quatre notions distinctes. Les objets affichés en sac, portés, en dépôt, dans une machine ou sur un cargo sont une seule et même identité projetée, sans doublon. Les actions suivent commande validée → transaction atomique/idempotente → événement métier ; UI et renderer ne donnent jamais directement un item, une monnaie ou une livraison. Le noyau gameplay actuel est local/solo et doit rester testable sans renderer. Ne prétends pas qu’un serveur réseau existe.
+
+**Responsabilité de ce rôle :** Renderer read-only : les raycasts retournent des EntityIds ; meshes, LOD, instancing et animation ne modifient jamais stock, ownership ou simulation.
+
+
+## Matrice universelle des automatisations
+
+Avant de coder une feature qui traverse plusieurs domaines, lire `docs/architecture/world-item-automation-matrix.md` et charger le skill `world-item-automation-and-simulation` en plus des skills backend/items obligatoires. Décrire le cycle complet et les blocages/récupérations. Ne pas laisser un objet, une tâche, un cargo ou une récompense sous forme de simple compteur/animation si le joueur doit pouvoir le manipuler dans le monde.

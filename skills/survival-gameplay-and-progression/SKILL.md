@@ -24,3 +24,11 @@ Les compétences récompensent des actions et ouvrent des choix concrets, pas un
 ## Équilibre
 
 Ajuster avec métriques de temps, pénuries, interruptions, morts et abandons de tâche. Ajouter difficulté configurable, tutoriel progressif et options accessibilité. Toute modification se teste sur boucle courte et longue et après sauvegarde/chargement.
+
+## Survie et équipement tangibles
+
+Nourriture, eau, vêtements, outils, médicaments fictifs, abri et équipement proviennent de vrais items/containers. Les consommations changent quantité/condition et publient un événement. L'équipement est une instance liée à un slot ; poids, chaleur, protection, durabilité et qualité sont dérivés de cette instance. Les besoins restent fun et tolérants, pas une punition répétitive. Lire [physical-world-items-and-interactions](../physical-world-items-and-interactions/SKILL.md).
+
+## Matrice universelle des items et automatisations
+
+Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. Les besoins consomment des aliments/eau/médicaments fictifs réellement présents dans les conteneurs et accessibles ; aucune satiété, réparation ou bonus ne vient d’un item fantôme.

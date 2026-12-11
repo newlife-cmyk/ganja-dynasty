@@ -31,3 +31,8 @@ Chaque plugin ajouté doit décrire :
 ## Politique
 
 Ne pas installer un plugin parce qu'il est populaire. Évaluer maintenance, provenance, dépendances, empreinte, licence, accès au système, surface réseau et possibilité de remplacer l'outil. Un plugin externe ne devient jamais une dépendance runtime de jeu sans ADR et benchmark. Les suggestions de services ne doivent pas être présentées comme des connexions déjà actives.
+
+
+## Frontière plugin / monde du jeu
+
+Les plugins décrits ici servent d'abord aux outils d'agent, de documentation, de CI ou d'import de données. Ils ne sont pas automatiquement des systèmes backend de Ganja Dynasty. Un connecteur Git, cloud, IA, commerce ou analytics ne peut pas écrire directement dans les stocks, inventaires, commandes, paiements, quêtes ou sauvegardes. Toute donnée externe est validée, versionnée, attribuée à sa source et intégrée par un adaptateur métier ; toute action de jeu reste un `CommandGateway` transactionnel. Aucun secret serveur ne doit être placé dans le bundle navigateur. Une fonctionnalité solo ne doit pas dépendre d'un plugin disponible seulement en ligne.

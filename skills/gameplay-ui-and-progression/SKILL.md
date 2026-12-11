@@ -54,3 +54,11 @@ Toute modification de quête, dialogue, interaction joueur, inventaire, recette 
 - [UI et HUD](../../docs/archive/legacy-skills/08-ui-hud.md)
 - [Audio](../../docs/archive/legacy-skills/10-audio.md)
 - [Sauvegarde](../../docs/archive/legacy-skills/09-save-load.md)
+
+## UI comme projection du backend
+
+L'inventaire, les coffres, tableaux de travail, étals et équipements affichent des conteneurs/entités autoritaires. Les boutons émettent des commandes ; ils ne changent pas directement quantité, propriété ou progression. Présenter l'origine, la condition, le poids, la capacité et la raison d'un refus lorsque cela aide la décision. Lire [authoritative-gameplay-backend](../authoritative-gameplay-backend/SKILL.md) et [physical-world-items-and-interactions](../physical-world-items-and-interactions/SKILL.md).
+
+## Matrice universelle des items et automatisations
+
+Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. L’inventaire, la hotbar, les recettes et les tableaux sont des projections des conteneurs/états ; la UI demande une commande et affiche le reçu ou la cause du refus.

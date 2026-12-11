@@ -1,6 +1,6 @@
 # Vérification — TÊTE DE BEUH : ORIGINES v0.10.37.0
 
-Date : 7 décembre 2026  
+Date : 7 décembre 2026
 Base : continuation directe de v0.10.36.0.
 
 ## Correction du personnage Bud

@@ -1,9 +1,9 @@
 # Build report — GANJA DYNASTY v0.12.2-preview.1
 
-**Date:** 10 décembre 2026  
-**Package:** `0.12.2-preview.1`  
-**Save schema:** `SAVE_VERSION = 14` (inchangé)  
-**Canal:** preview — non stable  
+**Date:** 10 décembre 2026
+**Package:** `0.12.2-preview.1`
+**Save schema:** `SAVE_VERSION = 14` (inchangé)
+**Canal:** preview — non stable
 **Base:** archive contrôlée `v0.12.1-preview.1`.
 
 ## 1. Objectif de cette livraison

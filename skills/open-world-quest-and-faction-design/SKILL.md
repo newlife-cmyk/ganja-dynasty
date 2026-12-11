@@ -28,3 +28,11 @@ Les événements mondiaux modifient simulation, routes, prix, besoins et quêtes
 ## Validation
 
 Tester chaîne de quête complète, objectifs invalides, échec, choix alternatifs, sauvegarde à chaque étape, changements de région, dialogue sans état et conséquences économiques. Ne jamais copier textes, lieux ou structures de quête de jeux référents.
+
+## Quêtes branchées aux entités et événements
+
+Les objectifs doivent vérifier des faits métier : interaction avec un `entityId`, récupération d'un lot, livraison d'un cargo, réparation d'un module, dialogue/choix, relation ou contrat. Les récompenses entrent via une transaction normale dans un conteneur réel. Ne pas utiliser un compteur de quête comme source de stock ou preuve de livraison. Lire [authoritative-gameplay-backend](../authoritative-gameplay-backend/SKILL.md).
+
+## Matrice universelle des items et automatisations
+
+Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. Les objectifs réagissent à des événements issus des commandes réelles (réparation, livraison, contrat, découverte) et récompensent par transaction unique.

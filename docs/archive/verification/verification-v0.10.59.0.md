@@ -1,8 +1,8 @@
 # Rapport de vérification — Ganja Dynasty v0.10.59.0
 
-Date : 9 décembre 2026  
-Version : `0.10.59.0`  
-Sauvegarde : `SAVE_VERSION = 12` (inchangée)  
+Date : 9 décembre 2026
+Version : `0.10.59.0`
+Sauvegarde : `SAVE_VERSION = 12` (inchangée)
 Nom de paquet : `ganja-dynasty`
 
 ## 1. Portée de cette livraison

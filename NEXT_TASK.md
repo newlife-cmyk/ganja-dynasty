@@ -1,58 +1,65 @@
-# NEXT TASK — priorité de conception : première boucle réellement fun
+# NEXT TASK — première verticale d'objets physiques réellement interactifs
 
-## Priorité 0 — vertical slice « La première récolte, le premier marché »
+## Priorité 0 — `ferraille → kit de réparation → relais`
 
-La revue du 11 décembre 2026 recommande de valider le fun et la lisibilité avant d'étendre encore l'inventaire de systèmes. Le prochain chantier visible joueur est une boucle courte et complète, construite sur les systèmes déjà présents sans les réécrire :
+La recherche backend et l'audit du code imposent de commencer par une verticale courte, visible et vérifiable. Elle prouve les contrats du futur backend sans big-bang rewrite.
 
-1. Auditer l'état réel des quêtes : `src/data/quests.ts` contient actuellement des objectifs/récompenses textuels et `src/core/store.ts` maintient des statuts simples et des actions spécifiques; ce n'est pas encore un graphe de quêtes générique multi-branches.
-2. Sélectionner une quête fondatrice avec deux approches crédibles (ex. réparation technique avec pièces récupérées ou aide d'un spécialiste/échange), sans ajouter de ressources fictives.
-3. Relier la quête à une décision agricole lisible, un poste de travail autonome, le stock réel, un choix de débouché local/contrat, puis une livraison et un reçu vérifiables.
-4. Ajouter un tutoriel contextuel, les feedbacks de monde/UI/audio et une conséquence visible dans Basse-Rive.
-5. Faire tester le parcours 20 minutes sans explication développeur; mesurer les répétitions, les incompréhensions, le rythme et la compréhension des blocages.
+### Résultat joueur attendu
 
-**Skills :** `gameplay-fun-and-loop-design` + un skill métier ciblé (`open-world-quest-and-faction-design`, `hemp-value-chain`, `npc-ai-and-navigation` ou `global-trade-network`).
+BUD découvre des pièces de ferraille dans Basse-Rive. Il les ramasse physiquement, les transporte dans son sac, les apporte à un établi, fabrique un kit de réparation, puis installe ce kit sur un relais endommagé. Le kit quitte son conteneur et devient le composant installé du relais. Le monde change visuellement, la quête reçoit un événement métier et une récompense validée. Chaque étape survit à la sauvegarde et au rechargement.
 
-**Documents :** `docs/game-design/MECHANICS_REDESIGN.md`, `REFERENCE_ANALYSIS.md`, `GAMEPLAY_LOOP_AND_PROGRESSION.md`, `ACCEPTANCE_GATES.md`.
+### Ce qui est déjà codé (base isolée)
 
-Cette priorité n'annule pas les tâches transactionnelles de l'industrie et du commerce déjà listées ci-dessous; elle fixe l'ordre joueur : valider une boucle amusante avec les systèmes présents, puis étendre les filières de façon compatible.
+- `src/simulation/physicalWorldCore.ts` : définitions d'items, entités, conteneurs, acteurs, transfert complet/partiel, reçu/événement, validation de portée/accès/capacité, split/ID et invariants (50 assertions).
+- `src/simulation/physicalWorldCommands.ts` : commandes isolées dépôt au sol, consommation, installation, réservations/libération et commit de recette avec outils, durée de work order, capacité, bilan matière, provenance et idempotence (84 assertions). Le check est `npm run check:physical-world-commands` et il est inclus dans `check:all`.
+- `npm run check:physical-world-core` : test headless autonome.
+- Ce noyau n'est pas branché au store, HUD, PNJ ni sauvegardes ; il doit être adapté/intégré dans la verticale ci-dessous sans inventaire parallèle.
 
----
+### Étapes techniques
 
-## Tâches techniques restantes — chaîne industrielle physique et commerce multi-produits
+1. Auditer les affordances et coordonnées actuelles dans `src/world/GreenDistrict.tsx`, les actions `collectDistrictScrap`, `craftRepairKit`, `repairRelay` dans `src/core/store.ts`, le catalogue de ressources et les fixtures de sauvegarde. Identifier les actions legacy à adapter, pas à dupliquer.
+2. Compléter le catalogue runtime réel : définitions items, usages/sources, profils visuels et interactions, recettes, slots d'atelier, bâtiments et jobs. Ajouter un validateur de contenu qui rejette les définitions orphelines, recipes incomplètes ou outputs sans destination. Les types de base ItemDefinition/ItemEntity/ContainerEntity sont déjà amorcés dans `physicalWorldCore.ts`.
+3. Étendre le transfert isolé vers un `CommandGateway` de domaine : `pickup`, `move/transfer`, `craft/transform`, `install/repair`, avec validation centrale. Préconditions : ID cible, portée, visibilité/accès, propriétaire, quantité libre, capacité, outils, état de cible, version attendue et `commandId` idempotent.
+4. Remplacer le ramassage scripté par un item/stack de ferraille placé dans le monde avec identifiant persistant et interaction. Au ramassage, déplacer le même ID (ou split identifié) vers le conteneur réel du sac ; aucun ajout arbitraire à `inventory`.
+5. Créer un buffer d'entrée/sortie d'établi. La recette réserve les intrants, consomme selon un contrat atomique et crée le kit de réparation comme sortie. Un échec ne doit rien consommer.
+6. Le kit est déplacé dans le même ID vers le relais, puis installé dans son slot ; le relais garde l'ID du composant consommable/installed record, la durabilité/état et les événements de réparation.
+7. React/HUD/raycast émettent uniquement une intention. Le domaine revalide portée et préconditions. Le mesh de ferraille, le sac, l'établi et le relais sont projections des IDs métier.
+8. Ajouter migration de sauvegarde additive (v15 seulement si nécessaire) avec backup/export, fixture v14, reprise et preuve qu'aucun item/provenance inconnu n'est inventé. Ne jamais augmenter `SAVE_VERSION` avant tests de migration et de downgrade/backup.
+9. Ajouter tests d'invariants : unicité parent/enfant, capacité, split/merge, conservation quantité/matière, interaction hors portée, item déjà pris, cible bloquée, double commande, retry, save/reload à chaque phase et renderer désactivé.
+10. Faire la même boucle en test headless puis dans navigateur avec BUD et objets visibles, et vérifier que l'écho UI/audio correspond au reçu métier. Inclure `npm run check:physical-world-core` dans les contrôles obligatoires.
 
-## État livré dans preview.15
+### Skills obligatoires
 
-La fibre, la poussière de teillage, le fil et la toile restent dans le registre physique sans duplication dans le stock agrégé. La chènevotte demeure dans le stock agrégé tant que le cycle écologique de compostage la consomme directement; la recette de papeterie combine donc chènevotte agrégée et poussière physique. L'audit économique déterministe de 120 jours doit rester à 13 320 repas et zéro pénurie. `SAVE_VERSION=14` est conservé.
+- `authoritative-gameplay-backend`
+- `physical-world-items-and-interactions`
+- `gameplay-fun-and-loop-design`
+- et, selon les mutations, `persistence-and-transactions`, `open-world-quest-and-faction-design`, `world-rendering-and-performance`.
 
-## Étape A — fermer les branches industrielles
+### Documents normatifs
 
-1. Migrer la consommation de chènevotte par `circularCycle` vers une transaction physique atomique (compost + matière organique), puis seulement basculer la sortie `chenevotte` dans le ledger; conserver l'audit 120 jours vert.
-2. Migrer la sortie `papier` vers le ledger uniquement après avoir raccordé ses consommateurs, stocks de marché, achats ménages, construction, transport et export; aucun double stock.
-3. Auditer et migrer ensuite les sorties `corde`, vêtements, huile/tourteau et matériaux de construction avec une verticale testée chacune.
-4. Garantir les allocations d'intrants physiques et agrégés explicites, réservation préalable, transfert, capacité, recette, reçu idempotent et sérialisation/reprise.
-5. Étendre le bilan matière avec quantités déclarées, coproduits et pertes, sans inventer des mesures de qualité ou la généalogie de lots qui n'existent pas.
-6. Préserver les données historiques et `SAVE_VERSION=14` tant qu'une migration de schéma n'est pas justifiée par une preuve et des tests de sauvegarde.
+- `docs/adr/0006-authoritative-physical-world-backend.md`
+- `docs/architecture/authoritative-gameplay-backend.md`
+- `docs/architecture/physical-items-and-interactions.md`
+- `docs/architecture/world-automation-and-job-runtime.md`
+- `docs/research/game-backend-systems-review-2026-12.md`
 
-## Étape B — commerce régional puis global
+## Priorité 1 — généraliser les objets et conteneurs
 
-1. Remplacer le cas codé en dur `basse_rive/toile` par une matrice déclarative des matières réellement ledger-backed, villages, acheteurs, réserves, quantités, fenêtres de marché et règles de prix.
-2. Ajouter contrats offre/demande, volumes, échéances, qualité, propriété, prix négociés, frais/taxes explicites, acompte/solde et états d'exécution.
-3. Faire passer les ventes par des lots réservés, des trajets de fret, réception et reçu de paiement; distinguer livraison, réception, transfert de propriété et règlement.
-4. Ajouter destinations/acheteurs externes par étapes, avec délais, capacités, risques et demandes déterministes; pas de marché mondial qui génère des ressources ou de l'argent.
-5. Tester concurrence entre ateliers, ménages et commandes, stocks insuffisants, trésorerie insolvabilité, retards, doublons et reprise après sauvegarde.
+Après acceptation de la verticale : inventaire de BUD/PNJ, coffres, étagères, outils équipés, caisses, paniers, chariots, buffers d'ateliers, étals, quais et cargos deviennent des conteneurs unifiés. Les matériaux existants migrent par filière et par consommateur avec bilan matière. Les agrégats historiques restent affichés uniquement comme projections calculées d'une source unique.
 
-## Étape C — moteur et monde 3D
+## Priorité 2 — automatisation universelle
 
-1. Rendre reproductible l'installation : revoir l'absence de lockfile, créer et vérifier `package-lock.json`, aligner Node local/Netlify.
-2. Exécuter Vitest, TSC/Vite et build Netlify pour preview.15; ouvrir le laboratoire `?renderer=playcanvas-preview` dans Firefox/Chrome, WebGPU puis WebGL2 fallback.
-3. Comparer les moteurs avec la même scène/caméra/viewport/durée/40 PNJ sur GTX 980 et machine moderne; aucune promesse de FPS avant mesure.
-4. Après critères renderer acceptés, porter un vrai quartier issu des données de zone : heightfield, bâtiments GLB, points d'accès, colliders séparés, charrettes et rigs partagés.
-5. Garder A* et graphe routier comme oracle/fallback; évaluer Recast/Detour/crowd sur une tâche séparée. Découpler Rapier de R3F avant décision physique.
+Généraliser le planificateur de jobs : besoin/demande → ordre → réservation → worker/outils → collecte → trajet → opération → buffer de sortie → transport → stockage/livraison → événement. Chaque blocage doit avoir une cause, un owner, un délai et une procédure de reprise. Les 40 résidents ne doivent pas être simulés à fréquence maximale à distance ; leurs cargos, tâches, délais et résultats restent cependant exacts.
 
-## Invariants non négociables
+## Priorité 3 — commerce physique et contrats
 
-- React reste propriétaire du HUD et des commandes; simulation/ledger sont propriétaires des stocks, métiers et transactions; renderer = projection visuelle.
-- Pas de logique économique ou pathfinding métier dans le render loop.
-- Pas de stock gratuit, téléportation de marchandises, paiement non financé, vente de stock réservé ou doublon agrégé/physique.
-- Pas de bascule PlayCanvas par défaut ni suppression Three/R3F/Rapier avant validation complète.
-- Tout livrable indique précisément les validateurs, tests, builds et parcours navigateur réellement exécutés.
+Généraliser les échanges multi-produits uniquement après migration des conteneurs et lots. Vente = réservation → préparation → chargement → transit → réception/inspection → transfert de propriété → règlement. La livraison et le paiement ne sont pas simultanés par magie. Tester stock insuffisant, délai, qualité, capacité, litiges et retries.
+
+## Garde-fous permanents
+
+- Le jeu reste solo/local ; aucun serveur cloud ou multijoueur n'est ajouté avant un besoin produit réel. `CommandGateway` reste compatible avec un adaptateur serveur futur.
+- `SAVE_VERSION=14` reste actif tant que le migrateur et les fixtures ne sont pas prêts.
+- Three/R3F/Rapier reste le renderer/physics runtime par défaut ; PlayCanvas reste laboratoire.
+- Ne pas installer un ECS externe avant benchmark ; commencer par des systèmes TS purs et mesurer.
+- Pas de stock, item, outil, argent, tâche ou trajet créé par le renderer ou par une simple animation.
+- Tout livrable distingue code actif, prototype, cible documentaire et tests réellement exécutés.

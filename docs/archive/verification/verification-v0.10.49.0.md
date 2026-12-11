@@ -1,6 +1,6 @@
 # Rapport de livraison — TÊTE DE BEUH : ORIGINES v0.10.49.0
 
-Date : 9 décembre 2026  
+Date : 9 décembre 2026
 Base de travail : archive de continuation v0.10.48.0, poursuivie en v0.10.49.0.
 
 ## Objectif de cette tranche

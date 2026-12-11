@@ -1,9 +1,9 @@
 # Rapport de build — GANJA DYNASTY v0.12.2-preview.2
 
-**Date :** 10 décembre 2026  
-**Package :** `0.12.2-preview.2`  
-**Sauvegarde :** `SAVE_VERSION = 14` (inchangée)  
-**Canal :** preview — non stable  
+**Date :** 10 décembre 2026
+**Package :** `0.12.2-preview.2`
+**Sauvegarde :** `SAVE_VERSION = 14` (inchangée)
+**Canal :** preview — non stable
 **Base :** source complète `v0.12.2-preview.1`.
 
 ## 1. Objectif de cette passe

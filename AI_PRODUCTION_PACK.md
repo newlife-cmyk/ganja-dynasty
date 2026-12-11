@@ -8,7 +8,7 @@ Ce pack équipe une ou plusieurs IA de développement pour faire évoluer Ganja 
 
 1. Ouvrir le dépôt exact et exécuter `git status --short --branch`, `git log -5 --oneline` et `npm run context`.
 2. Lire `MEMORY.md`, `NEXT_TASK.md`, `AGENTS.md`, puis `docs/game-design/VISION.md`, `PILLARS.md` et `MECHANICS_REDESIGN.md`.
-3. Charger `skills/project-onboarding/SKILL.md`, puis **un ou deux skills spécialisés au maximum**.
+3. Charger `skills/project-onboarding/SKILL.md`. Pour toute modification d’item/inventaire/interaction/job/production/transport/commerce/persistance, charger `authoritative-gameplay-backend` + `physical-world-items-and-interactions`. Si le flux relie plusieurs domaines, ajouter `world-item-automation-and-simulation`, puis au plus un skill métier spécialisé.
 4. Lire `prompts/MASTER_PROMPT_GANJA_DYNASTY.md` pour le mandat global; choisir ensuite un prompt d'agent de `prompts/agents/`.
 5. Transformer la demande en une tranche de développement finie : code, tests, preuves, mise à jour mémoire, commit Git.
 
@@ -20,7 +20,14 @@ Ce pack équipe une ou plusieurs IA de développement pour faire évoluer Ganja 
 | `prompts/agents/` | Prompts spécialisés par métier et système. |
 | `docs/game-design/` | Vision, piliers, progression, refonte des mécaniques fun, analyse des références, économie, monde, pédagogie, catalogue et critères. |
 | `docs/research/browser-open-world-engine-review-2026-12.md` | Revue des moteurs 3D web, projets open-world browser et protocole de benchmark. |
-| `skills/` | Skills canoniques sous forme de procédures opérationnelles. |
+| `docs/research/game-backend-systems-review-2026-12.md` | Recherche backend : ECS, autorité, inventaires, commandes, navigation, persistance et architecture cible. |
+| `docs/architecture/authoritative-gameplay-backend.md` | Noyau gameplay local autoritaire, commandes, transactions, événements et persistance. |
+| `docs/architecture/physical-items-and-interactions.md` | Identité des items, conteneurs, objets du monde et interactions universelles. |
+| `docs/architecture/world-automation-and-job-runtime.md` | Automatisation PNJ, bâtiments, ateliers, transports et commerce. |
+| `docs/architecture/world-item-automation-matrix.md` | Matrice complète des déclencheurs, IDs, cycles, automatisations, erreurs, événements et tests pour chaque système du monde. |
+| `docs/architecture/content-catalog-and-recipe-contracts.md` | Schémas vérifiables des items, sources/usages, recettes, bâtiments, jobs, interactions et quêtes. |
+| `src/simulation/physicalWorldCore.ts` + `physicalWorldCommands.ts` | Noyau pur isolé : transfert, drop, consume, install, reserve/release, commit recette ; 50 + 84 assertions. Non branché au runtime. |
+| `skills/` | Skills canoniques sous forme de procédures opérationnelles ; les skills backend/objets sont obligatoires pour les mécaniques interactives. |
 | `ai/AGENT_WORKFLOW.md` / `ai/MEMORY_PROTOCOL.md` | Coordination de plusieurs agents, intégration et continuité mémoire. |
 | `ai/plugins/` | Contrat de plugins/outils IA et registre des intégrations. |
 | `MEMORY.md`, `NEXT_TASK.md`, `AGENTS.md` | Mémoire vivante, tâche active et règles de dépôt. |
@@ -48,6 +55,13 @@ Le pack définit une **direction et une architecture cible**, pas une déclarati
 ## Liens principaux
 
 - [Prompt maître](prompts/MASTER_PROMPT_GANJA_DYNASTY.md)
+- [Revue des architectures backend de jeux](docs/research/game-backend-systems-review-2026-12.md)
+- [ADR 0006 — backend autoritaire](docs/adr/0006-authoritative-physical-world-backend.md)
+- [Contrat backend](docs/architecture/authoritative-gameplay-backend.md)
+- [Items et interactions physiques](docs/architecture/physical-items-and-interactions.md)
+- [Automation universelle des jobs](docs/architecture/world-automation-and-job-runtime.md)
+- [Matrice des items et automatisations](docs/architecture/world-item-automation-matrix.md)
+- [Contrats du catalogue et des recettes](docs/architecture/content-catalog-and-recipe-contracts.md)
 - [Vision du jeu](docs/game-design/VISION.md)
 - [Piliers gameplay](docs/game-design/PILLARS.md)
 - [Boucles et progression](docs/game-design/GAMEPLAY_LOOP_AND_PROGRESSION.md)
@@ -65,3 +79,8 @@ Le pack définit une **direction et une architecture cible**, pas une déclarati
 - [Protocole mémoire](ai/MEMORY_PROTOCOL.md)
 - [Index des prompts](prompts/README.md)
 - [Registre plugins IA](ai/plugins/PLUGIN_REGISTRY.md)
+
+
+## Nouvelle doctrine backend — items réels et automation
+
+Chaque item du jeu doit avoir une identité runtime et un emplacement unique. L’inventaire est un conteneur, le stock est une projection, le mesh est une représentation, le cargo est un déplacement réel. Les PNJ réservent, portent et déposent les mêmes IDs ; les ateliers consomment des lots réservés et placent les sorties dans des buffers ; les quêtes réagissent aux événements métier. Toute action passe par un command gateway avec validation et reçu idempotent. Lire les contrats `docs/architecture/authoritative-gameplay-backend.md`, `physical-items-and-interactions.md`, `world-automation-and-job-runtime.md`, `world-item-automation-matrix.md` et `content-catalog-and-recipe-contracts.md`. Les noyaux `src/simulation/physicalWorldCore.ts` et `physicalWorldCommands.ts` sont des preuves isolées (50 + 84 assertions), pas encore connectées au jeu.

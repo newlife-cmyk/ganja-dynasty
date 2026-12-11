@@ -37,3 +37,10 @@
 ## Conflit de mémoire
 
 Priorité : code/tests/config de la branche active → résultat des commandes de la session → ADR et NEXT_TASK → MEMORY et architecture → prompts et roadmaps → notes historiques. En cas de divergence, signaler la divergence et corriger le document; ne pas forcer le code à correspondre à un document obsolète.
+
+
+## Continuité des identités d’objets et de jobs
+
+Pour une verticale physique, noter dans `MEMORY.md` uniquement les contrats et états réellement actifs : IDs stables, conteneurs/parents, version de save, source d'autorité, tâches et migrations. Les règles longues restent dans `docs/architecture/physical-items-and-interactions.md`, `world-item-automation-matrix.md` et `content-catalog-and-recipe-contracts.md`. Ne pas enregistrer un item comme présent uniquement parce que sa définition catalogue existe. Un item en transit reste en transit après reprise ; ne pas le déplacer ou recréer dans la mémoire de l'agent.
+
+En reprise d'une feature multi-domaines, charger le trio `authoritative-gameplay-backend`, `physical-world-items-and-interactions`, `world-item-automation-and-simulation`, puis au plus un skill métier additionnel.

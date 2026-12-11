@@ -34,3 +34,11 @@ Introduire les lots par étapes et derrière une frontière claire. Convertir le
 ## Tests requis
 
 Copie/immutabilité, réservation/release, capacité, transfert, double exécution, split/merge, rollback, sérialisation, migration v13→v14, reprise des ordres par taskId et bilan matière.
+
+## Persistance des identités monde
+
+Sauvegarder IDs d'items/stacks, conteneurs/parents, propriétaires, transforms monde, état/condition, réservations, jobs, cargos, reçus idempotents, événements et versions de schéma. Valider référence orpheline, parent unique, somme des quantités, capacité, cohérence du cargo et absence de duplication avant commit. Les données legacy ont une provenance inconnue explicite. Lire [authoritative-gameplay-backend](../../docs/architecture/authoritative-gameplay-backend.md) et [physical-world-items-and-interactions](../../docs/architecture/physical-items-and-interactions.md).
+
+## Matrice universelle des items et automatisations
+
+Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. Sauvegarder IDs, parentages, réservations, tâches, buffers, cargaisons, états machine et événements nécessaires au replay ; restaurer sans perte ni duplication.

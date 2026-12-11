@@ -55,3 +55,7 @@ Toute modification de la silhouette, tête, visage, bouche, yeux, botanique, rig
 - [Expression faciale](../../docs/archive/legacy-skills/26-bud-facial-expression.md)
 - [Hoodie et transition](../../docs/archive/legacy-skills/27-bud-hoodie-and-safe-zone-transition.md)
 - [Rig épaules/bras](../../docs/archive/legacy-skills/30-shoulder-arm-rig.md)
+
+## Matrice universelle des items et automatisations
+
+Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. Chaque objet tenu, équipé ou porté par Bud doit être attaché au même `entityId`/slot que le conteneur métier ; l’animation ne peut ni donner ni retirer un item.

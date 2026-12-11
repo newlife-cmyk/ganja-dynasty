@@ -46,3 +46,17 @@ Chaque proposition indique : `Problem`, `Player value`, `Current evidence`, `Con
 ## Definition of done d'un agent
 
 Le code est cohérent, les tests ciblés passent ou les limites sont rapportées, le diff est relu, les docs spécifiques sont mises à jour et l'agent ne prétend pas avoir exécuté ce qu'il n'a pas exécuté.
+
+
+## Contrat d’intégration de flux physiques
+
+Les domaines gardent un propriétaire unique : items/containers, production, jobs, navigation, monnaie, quêtes et rendu ne modifient pas les mêmes données en parallèle. Une verticale multi-agent s'organise autour d'un ID de job et d'un contrat d'échange :
+
+- simulation/ledger : autorité sur réservations, quantités, lots et résultats ;
+- workforce/logistique : autorité sur assignation, route et cargo IDs, sans créditer les stocks ;
+- renderer/assets : projection de `entityId` et animation des états confirmés, sans mutation ;
+- UI : commandes et affichage des reçus/causes de blocage ;
+- quêtes/relations : écoute des DomainEvents confirmés, récompense via commande ;
+- QA : vérifie la même chaîne headless et en navigateur, les échecs et save/reload.
+
+Le document de référence est `docs/architecture/world-item-automation-matrix.md`. Aucun agent ne peut créer un stock de confort pour faire fonctionner sa partie ; un fournisseur/dépendance externe doit être déclaré dans `ai/plugins/PLUGIN_REGISTRY.md`, rester optionnel et respecter les permissions minimales.

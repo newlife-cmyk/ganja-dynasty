@@ -87,3 +87,66 @@ Tranche documentaire de recherche et de conception, sans changement runtime :
 - `NEXT_TASK.md` place désormais la verticale « La première récolte, le premier marché » comme priorité joueur, sans annuler les travaux techniques ledger/commerce restant.
 
 Les validateurs `check:skills`, `check:docs`, `git diff --check` et `npm run context` doivent être exécutés pour cette tranche. Aucun test navigateur, benchmark moteur, build Vite ou changement gameplay runtime n'est revendiqué par cette documentation.
+
+## Refonte backend métier et objets physiques — 11 décembre 2026
+
+Tranche de recherche, architecture, prompts et skills ; aucun code runtime ni `SAVE_VERSION` modifié.
+
+### Livrables
+
+- Recherche comparative des patterns : Unreal Mass Entity/Mass Gameplay, Colyseus/Nakama, PlayFab Economy, Recast/Detour, Rapier, IndexedDB et déterminisme Factorio dans `docs/research/game-backend-systems-review-2026-12.md`.
+- ADR 0006 : noyau gameplay local autoritaire en solo, `CommandGateway`, transactions, reçu idempotent et migration verticale ; pas de serveur distant ajouté.
+- Contrats : `docs/architecture/authoritative-gameplay-backend.md`, `physical-items-and-interactions.md`, `world-automation-and-job-runtime.md`.
+- Matrice universelle `docs/architecture/world-item-automation-matrix.md` : **23 domaines** de flux et d'automatisation, des objets au sol jusqu'à la simulation régionale.
+- Trois skills de base pour les workflows multi-domaines : `authoritative-gameplay-backend`, `physical-world-items-and-interactions`, `world-item-automation-and-simulation`. Les 28 skills et les 13 prompts agents référencent le contrat d'objets réels et la matrice.
+- `AGENTS.md`, `MEMORY.md`, `NEXT_TASK.md`, `PROJECT_AUDIT.md`, `ARCHITECTURE.md`, `PRESERVED_SYSTEMS.md`, `AI_PRODUCTION_PACK.md` et les documents game-design synchronisés.
+
+### État code constaté (pas une fonction livrée)
+
+- Inventaire BUD : `InventoryStack { id, count }`.
+- Ledger : quantités agrégées par dépôt pour un sous-ensemble des matières.
+- Lots : module `materialLots.ts` pur et isolé.
+- Interactions : plusieurs callbacks/actions spécifiques dans `src/world/*` et `src/core/store.ts`.
+- Sauvegarde : localStorage `SAVE_VERSION=14`.
+- Aucun backend réseau distant. Le backend autoritaire local est une cible architecturale.
+
+### Validations exécutées
+
+- `npm run check:skills` : **28 skills validés** (frontmatter, noms, chemins et liens locaux).
+- `npm run check:docs` : **206 liens locaux / 115 fichiers Markdown, zéro lien cassé**.
+- `npm run check:simulation-types` : TypeScript strict ciblé sur `src/simulation/*.ts` et `houseGeometry.ts` passé.
+- `npm run check:repair` : 15 861 assertions statiques passées.
+- `npm run check:roads` : routage 296 et géométrie 900 assertions passées.
+- `npm run check:residents` : 754 assertions, 40 liens domicile/travail routables.
+- `npm run check:village-employment` : 110 assertions passées.
+- `npm run check:autonomous-workforce` : 78 assertions passées.
+- `npm run check:workshops` : 47 assertions passées.
+- `npm run check:food-production` : 15 jours, 1 665 repas, zéro pénurie.
+- `npm run check:shipments` : 22 assertions passées.
+- `npm run check:trade` : 13 assertions passées.
+- `npm run check:workshop-ledger-selection` : 52 assertions passées.
+- `npm run check:textile-chain` : 39 assertions passées.
+- `npm run check:regional-exports` : 56 assertions passées.
+- `npm run check:version` : 5/5 et `npm run check:playcanvas-preview` : 42/42.
+- `git diff --check` : propre après normalisation des fins de fichier.
+
+### Validations incomplètes / non exécutées
+
+- `npm run audit:economy:annual` a atteint J180/365 puis a dépassé la limite d'exécution de la session ; audit annuel **incomplet**, pas un pass.
+- `node_modules/.bin/vitest`, `vite` et `tsc` locaux sont absents. Vitest complet et build Vite n'ont pas été exécutés pour cette tranche.
+- Aucun navigateur, test visuel, benchmark du renderer ou build Netlify exécuté.
+- À cette date, le modèle `ItemEntity`/`ContainerEntity` et le `CommandGateway` étaient uniquement documentaires ; la tranche de backend ajoutée ci-dessous introduit ensuite un prototype isolé de transfert, pas encore connecté au runtime ni au save.
+
+## Refonte backend et premier noyau items — vérification finale de la tranche
+
+- `npm run check:physical-world-core` : **50 assertions passées** (transferts complets/partiels, identité, provenance, portée, ligne de vue, droits source/destination, capacités masse/volume/slots, filtres tags, version attendue, retry, réutilisation de commandId avec payload différent, invariants parent/enfant).
+- `npm run check:physical-world-commands` : **84 assertions passées** (dépôt au sol partiel, placement/LOS, consommation avec motif, réservations own-job vs other-job, libération autorisée, commit recette avec outil/usure/provenance/bilan matière/capacité, durée de work order, installation socket, idempotence, stale version et payload commandId réutilisé). Ce check est inclus dans `check:all`.
+- Le vérificateur compile le module TypeScript vers un dossier temporaire avec `tsc`, puis exécute les scénarios headless ; il ne dépend pas du support expérimental de stripping TypeScript de Node.
+- `npm run check:simulation-types` : TypeScript strict ciblé sur `src/simulation/*.ts` et `houseGeometry.ts` passé.
+- `npm run check:skills` : **28 skills valides**.
+- `npm run check:docs` : **218 liens locaux sur 116 fichiers Markdown, zéro lien cassé**.
+- `git diff --check` : propre.
+- Tests de régression relancés : réparation 15 861 ; routage 296 ; géométrie route 900 ; trajets résidents 754 (40/40 routables) ; emploi 110 ; workforce 78 ; ateliers 47 ; production alimentaire 15 jours / 1 665 repas / zéro pénurie ; expéditions 22 ; marché 13 ; sélection du ledger atelier 52 ; filière textile 39 ; exports régionaux 56 ; contrat version 5/5 ; PlayCanvas 42/42.
+- `audit:economy:annual` : la tentative antérieure a atteint J180/365 avant dépassement de délai ; **audit annuel incomplet**.
+- Vitest et build Vite complets non exécutés faute des dépendances locales (`node_modules` absent). Aucun test navigateur, Netlify, rendu visuel ou benchmark moteur exécuté.
+- Aucun branchement runtime dans `store.ts`, HUD, renderer, PNJ ou sauvegarde ; `SAVE_VERSION=14` et `GAME_VERSION=0.12.3-preview.15` inchangés.

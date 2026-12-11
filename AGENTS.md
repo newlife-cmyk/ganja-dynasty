@@ -4,8 +4,9 @@
 1. `MEMORY.md`
 2. `NEXT_TASK.md`
 3. `npm run context` et `git status --short`
-4. Charger `skills/project-onboarding/SKILL.md`, puis au plus deux skills réellement nécessaires.
-5. Lire uniquement les modules et tests concernés.
+4. Charger `skills/project-onboarding/SKILL.md`, puis les skills réellement nécessaires.
+5. Pour toute modification d'inventaire, item, interaction monde, job, production, transport, commerce ou persistance : charger obligatoirement `skills/authoritative-gameplay-backend/SKILL.md` et `skills/physical-world-items-and-interactions/SKILL.md`, puis `skills/world-item-automation-and-simulation/SKILL.md` dès que le flux relie plusieurs domaines, et au plus un skill métier additionnel.
+6. Lire uniquement les modules et tests concernés.
 
 ## Règles moteur / rendu
 - `?renderer=playcanvas-preview` est le laboratoire PlayCanvas; le runtime Three/R3F demeure le jeu par défaut.
@@ -21,6 +22,10 @@
 - Préserver `SAVE_VERSION=14`; migration de sauvegarde seulement avec tests dédiés.
 - Simulation/économie/IA indépendantes du framerate et du moteur.
 - Aucun système automatique ne fabrique des stocks : réservations, transferts, transformation, sortie et stockage restent transactionnels.
+- Chaque objet manipulable possède une identité runtime et un emplacement unique. Les piles/lots homogènes sont des entités physiques en quantité, pas des nombres sans localisation.
+- Le rendu d'un item, son icône HUD, son attache à une main et son visuel dans une caisse sont des projections du même ID. Le nombre de meshes/rigid-bodies peut être inférieur au nombre d'unités via instancing/stacking, jamais au prix d'une perte d'identité métier.
+- Toute interaction passe par une commande métier validée; React, un raycast, une animation ou le renderer ne modifient jamais directement les stocks, items, bâtiments, monnaie ou quêtes.
+- Chaque item actif a un seul parent (conteneur, slot/socket, cargo) ou une transform monde; pas de copie entre sol/sac/stock/machine/charrette/marché.
 - Les bâtiments réservent leurs accès et restent reliés au réseau; les routes ne sont pas corrigées en supprimant des bâtiments.
 - A* actuel reste oracle/fallback tant que le navmesh/crowd n'est pas validé.
 - Ne pas retirer Three/R3F/Rapier avant que la migration graphique et gameplay entière soit validée; la route PlayCanvas doit rester bundle-isolée.
@@ -35,6 +40,7 @@
 
 ## Gestion mémoire / Git
 - `MEMORY.md` : tampon concis de l'état réel et des preuves, pas un journal brut.
+- Les contrats métier de référence sont `docs/architecture/authoritative-gameplay-backend.md`, `physical-items-and-interactions.md`, `world-automation-and-job-runtime.md`, `world-item-automation-matrix.md` et `content-catalog-and-recipe-contracts.md`; toute nouvelle feature doit être raccordée à eux ou documenter explicitement l'exception.
 - `NEXT_TASK.md` : uniquement la prochaine tranche.
 - `docs/archive/` : anciens rapports, prompts, journaux et vérifications; les garder pour historique mais ne pas les relire systématiquement.
 - `npm run context` : aperçu branche/commit/delta. Git donne le diff et l'historique.

@@ -1,8 +1,8 @@
 # GANJA DYNASTY — Notes de version v0.12.0-preview
 
-**Date :** 9 décembre 2026  
-**Statut :** aperçu de développement; build Vite et suite Vitest non exécutés avec succès dans l'environnement disponible.  
-**Provenance historique :** v0.10.61.0 · **Code courant :** v0.12.0-preview  
+**Date :** 9 décembre 2026
+**Statut :** aperçu de développement; build Vite et suite Vitest non exécutés avec succès dans l'environnement disponible.
+**Provenance historique :** v0.10.61.0 · **Code courant :** v0.12.0-preview
 **Sauvegarde :** v13 (migration additive v12 → v13)
 
 ## La promesse de cette version

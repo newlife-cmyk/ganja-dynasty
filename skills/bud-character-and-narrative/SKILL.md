@@ -24,3 +24,11 @@ Expressions, regard, posture et animation réagissent au contexte et aux émotio
 ## Livraison
 
 Tout nouvel arc a un résumé, des étapes, une carte de voix, des lignes localisées, un set d'animations requis et des tests de progression/sauvegarde. Assets et textes doivent être originaux.
+
+## Interaction narrative avec le monde réel
+
+Les choix de BUD peuvent inspecter, ramasser, utiliser, installer ou livrer des `entityId` existants. Une réplique ne doit jamais accorder directement un objet ; les récompenses passent par une transaction et un conteneur. Les conséquences de dialogue sont liées aux événements et relations persistés. Lire [physical-world-items-and-interactions](../physical-world-items-and-interactions/SKILL.md).
+
+## Matrice universelle des items et automatisations
+
+Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. Quêtes, dialogues et récompenses écoutent les événements métier confirmés ; toute récompense item/argent est une commande idempotente et un reçu.

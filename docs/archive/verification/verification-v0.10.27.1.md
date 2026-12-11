@@ -1,6 +1,6 @@
 # Vérification — TÊTE DE BEUH : ORIGINES v0.10.27.1
 
-Date : 7 décembre 2026  
+Date : 7 décembre 2026
 Base : continuation de `0.10.26-rebuild.1`, elle-même reconstruite à partir de la dernière archive source complète disponible et du rapport `v0.10.26`.
 
 ## Travail de cette version

@@ -73,3 +73,11 @@ Une quête importante présente plusieurs approches cohérentes (compétence, ex
 ## Critère de sortie
 
 Une mécanique est prête à être intégrée seulement si elle est compréhensible sans tableur obligatoire, propose un choix ou une expression, rend son résultat visible, se connecte à une autre boucle sans créer de grind, et conserve des états vérifiables et persistés.
+
+## Règle de physicalité du gameplay
+
+Toute récompense, récolte, recette, outil, objet de quête ou butin doit rejoindre un vrai conteneur ou un transform de monde, avec ID et feedback. Une quête ne crédite pas de nombres magiques. Décrire le cycle ramasser/porter/utiliser/ranger/vendre et le plaisir de chaque étape sans transformer le système en corvée. Lire [physical-world-items-and-interactions](../physical-world-items-and-interactions/SKILL.md) et [authoritative-gameplay-backend](../authoritative-gameplay-backend/SKILL.md).
+
+## Matrice universelle des items et automatisations
+
+Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. Chaque boucle doit relier action, objet réel, feedback, conséquence et récompense ; ne jamais remplacer l’action par un compteur abstrait ou une corvée répétée sans choix.

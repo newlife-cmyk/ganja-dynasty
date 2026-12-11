@@ -1,6 +1,6 @@
 # Vérification — TÊTE DE BEUH : ORIGINES v0.10.36.0
 
-Date : 7 décembre 2026  
+Date : 7 décembre 2026
 Base de code : continuation directe de la source v0.10.35.0 présente dans la session.
 
 ## Résumé des changements

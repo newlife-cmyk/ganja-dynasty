@@ -48,3 +48,18 @@
 - `SAVE_VERSION=14`; ne pas modifier sans migration.
 - Build TSC/Vite, Vitest complet, Netlify et navigateur PlayCanvas preview.15 ne sont pas encore validés.
 - Les scripts `check:playcanvas-preview`, skills, liens docs, asset validation et tests gameplay ciblés ne remplacent pas le build/runtime.
+
+## Backend métier autoritaire et objets réels
+
+Le jeu est aujourd'hui solo/local, sans serveur de simulation distant. La cible est un noyau métier TypeScript modulaire, déterministe et testable hors renderer. Toute mutation du monde passe par un `CommandGateway`, une validation, une transaction atomique, un reçu idempotent et des événements métier. Zustand devient progressivement une projection UI et non la source arbitraire de mutations.
+
+Chaque ressource manipulable est une entité unique ou une stack/lot identifiée, rangée dans un conteneur ou placée dans le monde. Le même ID est conservé à travers sac, PNJ, outil, atelier, buffer, chariot, étal et transfert au client. Les meshes sont des représentations en lecture seule; un lot peut être rendu sous forme de pile/caisse ou instancié sans créer une entité GPU coûteuse par unité.
+
+Contrats normatifs :
+- `docs/architecture/authoritative-gameplay-backend.md`
+- `docs/architecture/physical-items-and-interactions.md`
+- `docs/architecture/world-automation-and-job-runtime.md`
+- `docs/adr/0006-authoritative-physical-world-backend.md`
+- skills obligatoires : `authoritative-gameplay-backend` + `physical-world-items-and-interactions` pour toute feature interactive ou transactionnelle.
+
+Cette architecture est une cible progressive ; l'inventaire `id + count`, le ledger partiel et les actions spécifiques existantes ne sont pas encore remplacés. `SAVE_VERSION=14` reste inchangé tant que la première verticale n'a pas son migrateur et ses tests.

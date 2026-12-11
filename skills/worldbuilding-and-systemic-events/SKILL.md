@@ -24,3 +24,11 @@ Les ruines, bâtiments réparés, archives, objets et aménagements racontent le
 ## Tests
 
 Déterminisme seedé, chaîne de causes, conséquences différées, sauvegarde, changement de région et absence d'effets contradictoires.
+
+## Écologie et événements reliés au monde
+
+Les ressources, plantes, animaux, ruines, points d'eau et sites industriels sont des entités persistantes ou des agrégats déclarés explicitement. Les saisons/météo modifient leurs états ; récolte, mort, pollution, restauration et événement régional créent des faits métier avec bilan et conséquences. Un événement narratif ne crée pas de matière sans source. Lire [authoritative-gameplay-backend](../authoritative-gameplay-backend/SKILL.md).
+
+## Matrice universelle des items et automatisations
+
+Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. Les événements du monde modifient les entités via commandes/systèmes datés et seedés ; pas de loot, météo ou ressource apparaissant hors bilan.

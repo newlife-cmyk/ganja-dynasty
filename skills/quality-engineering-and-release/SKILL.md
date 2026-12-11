@@ -31,3 +31,11 @@ Toujours consulter `../../CHECKS.md` pour le dernier enregistrement, et relancer
 ## Release
 
 Vérifier version source, sauvegardes, tests, runtime, assets, archive et SHA-256. Exclure node_modules, dist et caches. Un fichier `.sha256` doit être recalculé sur l'archive finale. Ne jamais dire qu'une fonctionnalité, une image ou un test existe sans preuve directement liée à l'artefact livré.
+
+## Tests d'intégrité du monde physique
+
+Une feature qui touche à un item doit tester identité, parent unique, quantité, masse/volume, propriétaire, déplacement et save/reload. Un job doit tester réservations, outils, transport, blocages et reprise. Une chaîne économique doit tester bilans d'entrée/sortie, coproduits et monnaie. Vérifier le renderer en projection sans mutation d'autorité. Lire les contrats backend/objets avant la matrice de tests.
+
+## Matrice universelle des items et automatisations
+
+Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. Les tests de release vérifient identité unique, conservation, retries, save/reload, accès, capacités, LOD et renderer désactivé sur chaque verticale physique.

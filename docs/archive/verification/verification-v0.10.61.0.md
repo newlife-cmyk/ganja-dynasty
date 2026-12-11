@@ -1,8 +1,8 @@
 # Rapport de vérification — Ganja Dynasty v0.10.61.0
 
-Date : 9 décembre 2026  
-Nom du projet : `ganja-dynasty`  
-Version : `0.10.61.0`  
+Date : 9 décembre 2026
+Nom du projet : `ganja-dynasty`
+Version : `0.10.61.0`
 Schéma de sauvegarde : `SAVE_VERSION = 12` (inchangé)
 
 ## Résumé de la tranche
@@ -30,7 +30,7 @@ Le runner annuel reprend maintenant les checkpoints entre plusieurs invocations 
 
 Les 4 385 tentatives sans achat annuelles correspondent à des tentatives répétées (4 205 ruptures et 180 refus pour budget insuffisant), et non à un nombre de clients distincts. Les marchés restent sous-approvisionnés. La production textile neuve est de six vêtements sur l'année; Hautes-Tiges reste très peu commerçant. Ces limites ne sont pas masquées par l'injection de marchandises ou de monnaie.
 
-Le rapport J120 est `reports/audit-village-economy-120d-v0.10.61.0.json`.  
+Le rapport J120 est `reports/audit-village-economy-120d-v0.10.61.0.json`.
 Le rapport J365 est `reports/audit-village-economy-365d-v0.10.61.0.json`.
 
 L'audit J365 a simulé 365 jours / 8 760 heures, en 36 chunks cumulés sur quatre invocations. `runnerInvocations = 4`, `chunksInFinalInvocation = 1` et `executionChunks = 36`.

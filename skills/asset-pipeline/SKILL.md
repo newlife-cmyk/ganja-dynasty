@@ -25,3 +25,11 @@ KTX2/Basis Universal est une option de livraison, pas une obligation automatique
 ## Interdictions
 
 Ne pas déclarer « AAA » sur la base d'un nombre de polygones, d'un rendu conceptuel ou d'un GLB valide. Ne pas créer un atlas géant sans mesure de mémoire/streaming. Ne pas libérer des ressources partagées depuis un composant qui ne les possède pas.
+
+## Contrat runtime des assets d'objets
+
+Chaque modèle d'objet manipulable est référencé par un `visualProfileId` lié à un `entityId` runtime. Le GLB ne porte pas la vérité d'inventaire : son collider/raycast identifie une entité et émet une commande validée. Les modèles instanciés gardent le mapping instance graphique → IDs métier. Vérifier pivots, sockets, collision, LOD et variantes de stockage/portage. Lire [physical-world-items-and-interactions](../physical-world-items-and-interactions/SKILL.md).
+
+## Matrice universelle des items et automatisations
+
+Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. Chaque asset interactif doit posséder un `visualProfileId` stable relié au `definitionId` et à l’ID runtime ; GLB/collider/pivot/sockets ne créent aucun item ni stock.

@@ -53,3 +53,65 @@ F3 échantillonne les compteurs renderer (`calls`, triangles, géométries, text
 
 ## Non-régression
 La sauvegarde demeure `SAVE_VERSION=14`. Les systèmes gameplay doivent rester identiques pendant la migration visuelle. Un rendu ou un mesh ne crée jamais de stock, emploi ou transaction. Une bascule renderer exige TSC/Vite/Vitest, tests navigateur, WebGPU/WebGL2, physique, navigation et comparaison de captures identiques.
+
+## Backend métier et physicalité — audit au commit `a75fc09`
+
+Cette section documente les frontières réellement constatées avant la migration, pas la cible décrite dans les contrats.
+
+| Domaine | Code courant | Statut réel | Limite à résoudre |
+|---|---|---|---|
+| Inventaire de BUD | `src/systems/inventory/inventory.ts`, `SaveData.inventory` | Actif, historique | stacks `id + count`, sans ID d'instance, conteneur, position, masse/volume ou état par outil. |
+| Ledger matières | `src/simulation/materialLedger.ts` | Actif, partiel | quantités par dépôt/emplacement, pas encore tous les items/consommables du monde. |
+| Lots | `src/simulation/materialLots.ts` | Prototype pur isolé | pas raccordé à toutes recettes, sauvegardes, transports et ventes. |
+| Actions monde | `src/world/*`, `src/core/store.ts` | Actif, spécialisé | callbacks et actions dédiées par scénario, pas de registre d'affordances/Command Gateway universel. |
+| État global | `src/core/store.ts` | Actif | le store expose à la fois projections, actions UI et logique métier spécialisée. |
+| Jobs/PNJ | `src/simulation/npcRoutines.ts`, `workshopOrders.ts`, `workshopProduction.ts`, `residentTravel.ts` | Actif, partiel | autonomie, horaires et trajets existent ; objets portés/outils/capacité/cargos ne sont pas universels à tous les jobs. |
+| Ateliers | `src/simulation/workshop*`, `workshopLedgerBridge.ts` | Actif, partiel | quelques chaînes sont ledger-backed ; les autres sont agrégées/historiques. |
+| Économie | `src/simulation/economy.ts`, `villages.ts`, `materialLedger.ts` | Deux modèles coexistants | chaque filière doit migrer en une seule fois avec ses lecteurs/consommateurs pour éviter deux autorités. |
+| Sauvegarde | `src/systems/save/saveGame.ts` | Actif local | `SAVE_VERSION=14`, localStorage et migrations existantes ; pas encore de persistance universelle ItemEntity/ContainerEntity. |
+| Backend serveur | aucun service distant | Absent | jeu solo/local. L'autorité cible est un noyau TypeScript local ; réseau futur uniquement si un vrai mode en ligne est décidé. |
+
+### Règle de physicalité
+
+Chaque matière manipulable devient une instance de pile/lot identifiée ou un objet unique, avec quantité, état, propriétaire et un seul parent/emplacement. Une représentation visuelle peut montrer un tas, un ballot, un sac, une caisse ou un modèle instancié. Elle ne doit pas créer un deuxième stock. Un item peut être au sol, dans un conteneur, porté, équipé, réservé, en transit, installé, consommé ou détruit ; ces états sont des transitions métier sauvegardées.
+
+**Important :** une pile de 500 graines n'exige pas 500 meshes ni 500 rigid-bodies. Elle exige une entité de lot avec quantité/provenance/capacité et une représentation visible et interactive appropriée. Les outils et pièces uniques gardent une instance individuelle.
+
+### Cible backend
+
+Le flux cible est `Input/interaction → CommandGateway → validation → transaction atomique → événement métier → projection UI/rendu/audio/quête/persistance`. Le détail est dans `authoritative-gameplay-backend.md`, `physical-items-and-interactions.md`, `world-automation-and-job-runtime.md` et ADR 0006.
+
+## Backend métier et physicalité — audit au commit `a75fc09`
+
+Cette section documente les frontières réellement constatées avant la migration, pas la cible décrite dans les contrats.
+
+| Domaine | Code courant | Statut réel | Limite à résoudre |
+|---|---|---|---|
+| Inventaire de BUD | `src/systems/inventory/inventory.ts`, `SaveData.inventory` | Actif, historique | stacks `id + count`, sans ID d'instance, conteneur, position, masse/volume ou état par outil. |
+| Ledger matières | `src/simulation/materialLedger.ts` | Actif, partiel | quantités par dépôt/emplacement, pas encore tous les items/consommables du monde. |
+| Lots | `src/simulation/materialLots.ts` | Prototype pur isolé | pas raccordé à toutes recettes, sauvegardes, transports et ventes. |
+| Actions monde | `src/world/*`, `src/core/store.ts` | Actif, spécialisé | callbacks et actions dédiées par scénario, pas de registre d'affordances/Command Gateway universel. |
+| État global | `src/core/store.ts` | Actif | le store expose à la fois projections, actions UI et logique métier spécialisée. |
+| Jobs/PNJ | `src/simulation/npcRoutines.ts`, `workshopOrders.ts`, `workshopProduction.ts`, `residentTravel.ts` | Actif, partiel | autonomie, horaires et trajets existent ; objets portés/outils/capacité/cargos ne sont pas universels à tous les jobs. |
+| Ateliers | `src/simulation/workshop*`, `workshopLedgerBridge.ts` | Actif, partiel | quelques chaînes sont ledger-backed ; les autres sont agrégées/historiques. |
+| Économie | `src/simulation/economy.ts`, `villages.ts`, `materialLedger.ts` | Deux modèles coexistants | chaque filière doit migrer en une seule fois avec ses lecteurs/consommateurs pour éviter deux autorités. |
+| Sauvegarde | `src/systems/save/saveGame.ts` | Actif local | `SAVE_VERSION=14`, localStorage et migrations existantes ; pas encore de persistance universelle ItemEntity/ContainerEntity. |
+| Backend serveur | aucun service distant | Absent | jeu solo/local. L'autorité cible est un noyau TypeScript local ; réseau futur uniquement si un vrai mode en ligne est décidé. |
+
+### Règle de physicalité
+
+Chaque matière manipulable devient une instance de pile/lot identifiée ou un objet unique, avec quantité, état, propriétaire et un seul parent/emplacement. Une représentation visuelle peut montrer un tas, un ballot, un sac, une caisse ou un modèle instancié. Elle ne doit pas créer un deuxième stock. Un item peut être au sol, dans un conteneur, porté, équipé, réservé, en transit, installé, consommé ou détruit ; ces états sont des transitions métier sauvegardées.
+
+**Important :** une pile de 500 graines n'exige pas 500 meshes ni 500 rigid-bodies. Elle exige une entité de lot avec quantité/provenance/capacité et une représentation visible et interactive appropriée. Les outils et pièces uniques gardent une instance individuelle.
+
+### Cible backend
+
+Le flux cible est `Input/interaction → CommandGateway → validation → transaction atomique → événement métier → projection UI/rendu/audio/quête/persistance`. Le détail est dans `authoritative-gameplay-backend.md`, `physical-items-and-interactions.md`, `world-automation-and-job-runtime.md` et ADR 0006.
+
+## Première brique item exécutable (preview.15 backend tranche)
+
+- `src/simulation/physicalWorldCore.ts` ajoute un transfert TypeScript pur entre le monde et un conteneur, ou entre deux conteneurs.
+- Il vérifie portée, accès source/destination, ligne de vue via contexte spatial, tags acceptés, poids, volume, slots, version attendue et invariants.
+- Transfert complet : même ID ; transfert partiel : ID enfant déterministe + provenance ; retry réussi : reçu précédent, pas de double mouvement.
+- `npm run check:physical-world-core` exécute les tests headless via compilation TS temporaire.
+- Statut : **prototype exécutable isolé**, non branché sur `store.ts`, HUD, renderer, PNJ, inventaire v14 ni sauvegarde. La verticale ferraille → kit → relais reste à faire.

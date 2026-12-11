@@ -31,3 +31,11 @@ La scène est une projection de l'état simulé. Les étals, palettes, balles, c
 ## Validation visuelle
 
 Captures avant/après avec mêmes caméra, résolution, DPR et profil. Consigner draw calls, triangles, frame time, textures et limites appareil. Le validateur GLB ne remplace pas la capture navigateur. Si les dépendances ou GPU manquent, documenter la limite et ne pas revendiquer la performance.
+
+## Représentation des objets
+
+Les meshes manipulables sont des projections des entités de monde. Le raycast transmet un ID métier stable ; une mesh instanciée ne peut pas attribuer une ressource par son seul nom. Prévoir variantes au sol, en pile, en main, équipé, dans chariot et installé sans duplication. Lire [physical-world-items-and-interactions](../physical-world-items-and-interactions/SKILL.md).
+
+## Matrice universelle des items et automatisations
+
+Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. Tout mesh/instance interactif doit mapper sa sélection vers `entityId`; le rendu optimise par instancing/LOD sans déplacer ou muter l’état métier.

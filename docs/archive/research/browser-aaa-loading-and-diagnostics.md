@@ -1,8 +1,8 @@
 # Recherche technique — pipeline navigateur pour GANJA DYNASTY
 
-**Date de recherche :** 10 décembre 2026  
-**Base étudiée :** v0.12.2-preview.4 (build Netlify vérifiée)  
-**Cible de travail :** v0.12.3-preview.2  
+**Date de recherche :** 10 décembre 2026
+**Base étudiée :** v0.12.2-preview.4 (build Netlify vérifiée)
+**Cible de travail :** v0.12.3-preview.2
 **Moteur conservé :** React 19 + Three.js + React Three Fiber + Rapier + Vite
 
 ## Décision d'architecture

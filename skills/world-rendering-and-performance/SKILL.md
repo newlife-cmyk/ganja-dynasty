@@ -91,3 +91,11 @@ Ne pas déclarer une optimisation gagnante avec une simple inspection du code. C
 - [LOD et collisions de terrain](../../docs/archive/legacy-skills/29-town-lod-ground-collisions.md)
 - [Rendu ville et proxys](../../docs/archive/legacy-skills/30-city-render-and-workshop-proxies.md)
 - [Récupération runtime](../../docs/archive/legacy-skills/31-startup-resilience-and-asset-fallback.md), [démarrage runtime](../../docs/archive/legacy-skills/32-runtime-startup-and-recovery.md)
+
+## Le renderer n'est qu'une projection
+
+Chaque mesh interactif est associé à un `entityId`. Le rendu, l'instancing et le LOD peuvent changer la représentation, jamais le parent, le stock, la possession, le job ou le cargo. Un objet porté suit un socket et un conteneur métier ; un stockage peut être représenté par une pile instanciée avec mapping d'IDs. Aucun `useFrame` ne décide de consommation/production. Lire [authoritative-gameplay-backend](../authoritative-gameplay-backend/SKILL.md).
+
+## Matrice universelle des items et automatisations
+
+Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. Séparer simulation LOD et render LOD ; les représentations groupées des stacks gardent leur mapping ID et le world state reste correct si une zone est déchargée.

@@ -1,8 +1,8 @@
 # Rapport d'audit — GANJA DYNASTY v0.12.0-preview
 
-**Date :** 9 décembre 2026  
-**Version npm :** `0.12.0` · **Sauvegarde :** `SAVE_VERSION = 13`  
-**Provenance source :** base historique v0.10.61.0, mise à jour jusqu'au code courant v0.12.0  
+**Date :** 9 décembre 2026
+**Version npm :** `0.12.0` · **Sauvegarde :** `SAVE_VERSION = 13`
+**Provenance source :** base historique v0.10.61.0, mise à jour jusqu'au code courant v0.12.0
 **Verdict :** code source audité et contrôles autonomes ciblés exécutés; Vitest complet, build Vite et navigateur non validés. Cette archive reste une preview.
 
 ## 1. Objet de cette passe

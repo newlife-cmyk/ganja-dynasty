@@ -52,3 +52,7 @@ Pour une extension offline, évaluer `vite-plugin-pwa` + Workbox `injectManifest
 - `src/systems/assets/preloadGameAssets.ts`, `preloadWorldModules.ts`, `preloadDomAssets.ts`, `startupPreloader.ts`
 - `src/ui/App.tsx`, `src/ui/AssetLoadingScreen.tsx`
 - `tools/verify-startup-preload.mjs`, `tools/verify-runtime-diagnostics.mjs`
+
+## Matrice universelle des items et automatisations
+
+Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. Les manifests préchargent les assets des items réellement présents/proches ; cache et LOD ne modifient pas l’existence, la quantité ou la localisation métier.

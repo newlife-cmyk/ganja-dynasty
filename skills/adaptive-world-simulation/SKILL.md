@@ -51,3 +51,11 @@ metadata:
 - `../../NEXT_TASK.md` et `../../MEMORY.md`
 - `../../src/simulation/`
 - `../../src/core/store.ts`
+
+## Contrat backend et objets réels
+
+Tout changement de niveau de simulation doit préserver les `entityId`, conteneurs, lots, cargo, jobs et échéances. Les agents lointains peuvent être agrégés, jamais leurs ressources téléportées ou effacées. Valider Near → District → Region avec bilans identiques. Lire aussi [authoritative-gameplay-backend](../authoritative-gameplay-backend/SKILL.md) et [physical-world-items-and-interactions](../physical-world-items-and-interactions/SKILL.md).
+
+## Matrice universelle des items et automatisations
+
+Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. L’agrégation distante conserve identités, lots, cargo, horaires, réservations, échéances et résultats, même si les acteurs ne sont pas rendus.
