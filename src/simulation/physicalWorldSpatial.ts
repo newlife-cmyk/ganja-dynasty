@@ -70,6 +70,7 @@ export function createBasseRivePhysicalCommandContext(): PhysicalWorldDomainCont
     canTransferOwnedItem: (actor, item, source) => !item.ownerId || item.ownerId === actor.id
       || (actor.id.startsWith('resident:') && source?.kind === 'market' && item.ownerId.startsWith('market:'))
       || (actor.id.startsWith('resident:') && source?.access.policy === 'owner' && source.access.ownerId === actor.id && item.ownerId.startsWith('market:'))
+      || (actor.id.startsWith('resident:') && source?.id.startsWith('household-food-pantry:') === true && item.ownerId.startsWith('household-food:'))
       || (actor.id === REPAIR_BENCH_AUTOMATION_ACTOR_ID && source?.id === REPAIR_BENCH_INPUT_ID && item.ownerId === 'bud')
       || (actor.id.startsWith('automation:') && source?.id === `${actor.id.slice('automation:'.length)}-input`
         && (item.ownerId === 'bud' || item.ownerId.startsWith('market:'))),

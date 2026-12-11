@@ -43,14 +43,18 @@ const ACTIVE_PHASES = new Set(['to-source', 'to-destination', 'blocked']);
 const WORKER_CONTAINER_KINDS = new Set(['basket', 'backpack', 'cart']);
 const DEFAULT_SPEED = 3.4;
 
-function activeWorkers(state: PhysicalWorldState): Set<string> {
+function activeWorkers(state: PhysicalWorldState, unavailableResidentIds: readonly string[] = []): Set<string> {
   const haulingWorkers = Object.values(state.haulingJobs ?? {})
     .filter(job => ACTIVE_PHASES.has(job.phase))
     .map(job => job.workerActorId);
   const mealResidents = Object.values(state.householdFood?.residents ?? {})
     .filter(need => !!need.mealJourney)
     .map(need => `resident:${need.residentId}`);
-  return new Set([...haulingWorkers, ...mealResidents]);
+  const shoppingResidents = Object.values(state.householdFood?.households ?? {})
+    .filter(household => !!household.shoppingTrip)
+    .map(household => `resident:${household.shoppingTrip!.residentId}`);
+  const unavailableWorkers = unavailableResidentIds.map(id => id.startsWith('resident:') ? id : `resident:${id}`);
+  return new Set([...haulingWorkers, ...mealResidents, ...shoppingResidents, ...unavailableWorkers]);
 }
 
 function worldPath(points: readonly (readonly [number, number])[], y: number): WorldVector3[] {
@@ -68,6 +72,7 @@ export function dispatchPhysicalHaulingRequests(
   requests: readonly PhysicalHaulRequest[],
   context: PhysicalWorldDomainContext,
   maxAssignments = Number.MAX_SAFE_INTEGER,
+  unavailableResidentIds: readonly string[] = [],
 ): PhysicalHaulDispatchResult {
   let state = source;
   const assigned: { requestId: string; jobId: string; workerActorId: string; quantity: number }[] = [];
@@ -105,7 +110,7 @@ export function dispatchPhysicalHaulingRequests(
       continue;
     }
 
-    const busy = activeWorkers(state);
+    const busy = activeWorkers(state, unavailableResidentIds);
     const candidates = Object.values(state.actors)
       // The Basse-Rive dispatcher assigns autonomous residents, never the player avatar.
       // Player backpacks satisfy the generic capacity contract but are not workforce units.

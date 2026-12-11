@@ -85,6 +85,8 @@ export interface PhysicalHempMarketListing {
 export interface PhysicalHempCommerceTransaction {
   transactionId: string;
   kind: 'producer-sale' | 'market-purchase';
+  /** Household/organization account debited by a resident who physically completed the checkout. */
+  walletAccountId?: string;
   marketId: string;
   actorId: string;
   itemId: string;
@@ -170,8 +172,8 @@ export interface PhysicalWorldEvent {
   type: 'ItemPickedUp' | 'ItemTransferred' | 'ItemDropped' | 'ItemConsumed' | 'ItemInstalled'
     | 'ItemReserved' | 'ItemReservationReleased' | 'RecipeCompleted' | 'WorkOrderStarted' | 'WorkOrderCancelled' | 'HaulJobAssigned'
     | 'CropPlanted' | 'CropMatured' | 'CropHarvested' | 'CropWithered'
-    | 'MarketItemListed' | 'MarketItemPurchased' | 'FoodConsumed' | 'FoodSpoiled'
-    | 'ResidentMealStarted' | 'ResidentMealArrived' | 'ResidentMealMissed' | 'CompostApplied';
+    | 'MarketItemListed' | 'MarketItemPurchased' | 'HouseholdWalletFunded' | 'HouseholdFoodOrderStarted' | 'HouseholdFoodOrderFailed' | 'HouseholdFoodDelivered'
+    | 'FoodConsumed' | 'FoodSpoiled' | 'ResidentMealStarted' | 'ResidentMealArrived' | 'ResidentMealMissed' | 'CompostApplied';
   actorId: string;
   itemId?: string;
   quantity?: number;
@@ -184,6 +186,7 @@ export interface PhysicalWorldEvent {
   from?: ItemLocation;
   to?: ItemLocation;
   massBalance?: { mode: 'conserved' | 'documented-loss' | 'documented-gain'; inputMassKg: number; outputMassKg: number; deltaKg: number; reason?: string };
+  amountMinorUnits?: number;
 }
 
 export type PhysicalCropStage = 'seedling' | 'vegetative' | 'flowering' | 'mature' | 'withered' | 'harvested';
@@ -361,6 +364,20 @@ export interface PhysicalResidentMealJourney {
   eatUntilTick?: number;
 }
 
+export interface PhysicalHouseholdShoppingTrip {
+  status: 'to-market' | 'returning-home';
+  residentId: string;
+  listingId: string;
+  trayContainerId: string;
+  quantity: number;
+  path: readonly WorldVector3[];
+  pathIndex: number;
+  returnPath: readonly WorldVector3[];
+  startedTick: number;
+  itemId?: string;
+  totalPriceMinorUnits?: number;
+}
+
 export interface PhysicalFoodHousehold {
   id: string;
   villageId: string;
@@ -368,6 +385,14 @@ export interface PhysicalFoodHousehold {
   residentIds: readonly string[];
   pantryContainerId: string;
   position: WorldVector3;
+  /** Shared account is held by a persisted non-spatial household wallet actor. */
+  walletAccountId?: string;
+  walletFundingInitialized?: boolean;
+  walletOpeningBalanceMinorUnits?: number;
+  shoppingMode?: 'paid-market' | 'cooperative-ration';
+  allowCooperativeRations?: boolean;
+  lastShoppingAttemptTick?: number;
+  shoppingTrip?: PhysicalHouseholdShoppingTrip;
   version: number;
 }
 
@@ -752,6 +777,7 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     if (!Number.isSafeInteger(event.sequence) || event.sequence <= previousSequence) errors.push(`invalid event sequence: ${event.eventId}`);
     previousSequence = event.sequence;
     if (!Number.isSafeInteger(event.worldTick) || event.worldTick < 0 || event.worldTick > state.worldTick) errors.push(`invalid event tick: ${event.eventId}`);
+    if (event.amountMinorUnits !== undefined && (!Number.isSafeInteger(event.amountMinorUnits) || event.amountMinorUnits < 0)) errors.push(`invalid event money amount: ${event.eventId}`);
     if (!state.actors[event.actorId]) errors.push(`event actor missing: ${event.eventId}`);
     if (event.itemId && !state.items[event.itemId]) errors.push(`event item missing: ${event.eventId}`);
     if (event.haulingJobId && !state.haulingJobs?.[event.haulingJobId]) errors.push(`event hauling job missing: ${event.eventId}`);
@@ -759,7 +785,8 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
       if (!state.items[entityId] && !state.containers[entityId] && !state.actors[entityId]
           && !state.workstations?.[entityId] && !state.installSockets?.[entityId] && !state.workOrders?.[entityId]
           && !state.haulingJobs?.[entityId] && !state.agriculture?.plots[entityId] && !state.agriculture?.crops[entityId]
-          && !state.commerce?.markets[entityId] && !state.commerce?.listings[entityId]) {
+          && !state.commerce?.markets[entityId] && !state.commerce?.listings[entityId]
+          && !state.householdFood?.households[entityId]) {
         errors.push(`event entity missing: ${event.eventId}/${entityId}`);
       }
     }
@@ -971,6 +998,30 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
           || !Array.isArray(household.residentIds) || household.residentIds.length < 1) {
         errors.push(`invalid physical food household: ${householdId}`);
       }
+      if (household.walletAccountId !== undefined && !state.actors[household.walletAccountId]) errors.push(`household wallet actor missing: ${householdId}`);
+      if (household.walletFundingInitialized !== undefined && typeof household.walletFundingInitialized !== 'boolean') errors.push(`invalid household wallet funding flag: ${householdId}`);
+      if (household.walletOpeningBalanceMinorUnits !== undefined && (!Number.isSafeInteger(household.walletOpeningBalanceMinorUnits) || household.walletOpeningBalanceMinorUnits < 0)) errors.push(`invalid household opening wallet: ${householdId}`);
+      if (household.shoppingMode !== undefined && !['paid-market', 'cooperative-ration'].includes(household.shoppingMode)) errors.push(`invalid household shopping mode: ${householdId}`);
+      if (household.allowCooperativeRations !== undefined && typeof household.allowCooperativeRations !== 'boolean') errors.push(`invalid household ration fallback: ${householdId}`);
+      if (household.lastShoppingAttemptTick !== undefined && (!Number.isSafeInteger(household.lastShoppingAttemptTick) || household.lastShoppingAttemptTick < 0 || household.lastShoppingAttemptTick > state.worldTick)) errors.push(`invalid household shopping attempt tick: ${householdId}`);
+      if (household.shoppingTrip) {
+        const trip = household.shoppingTrip;
+        const shopper = household.residentIds.includes(trip.residentId) ? state.actors[`resident:${trip.residentId}`] : undefined;
+        const tray = state.containers[trip.trayContainerId];
+        const tripItem = trip.itemId ? state.items[trip.itemId] : undefined;
+        if (!shopper || !tray || tray.access.policy !== 'owner' || tray.access.ownerId !== shopper.id
+            || !validId(trip.listingId) || !Number.isSafeInteger(trip.quantity) || trip.quantity < 1
+            || !Number.isSafeInteger(trip.startedTick) || trip.startedTick < 0 || trip.startedTick > state.worldTick
+            || !Array.isArray(trip.path) || trip.path.length < 1 || trip.path.some(point => !validVector3(point))
+            || !Array.isArray(trip.returnPath) || trip.returnPath.length < 1 || trip.returnPath.some(point => !validVector3(point))
+            || !Number.isSafeInteger(trip.pathIndex) || trip.pathIndex < 0 || trip.pathIndex > trip.path.length
+            || !['to-market', 'returning-home'].includes(trip.status)
+            || (trip.status === 'returning-home' && (!trip.itemId || !tripItem
+              || tripItem.location.kind !== 'container' || tripItem.location.containerId !== tray.id))) {
+          errors.push(`invalid household shopping trip: ${householdId}`);
+        }
+        if (trip.totalPriceMinorUnits !== undefined && (!Number.isSafeInteger(trip.totalPriceMinorUnits) || trip.totalPriceMinorUnits < 0)) errors.push(`invalid household shopping price: ${householdId}`);
+      }
       for (const residentId of household.residentIds) {
         const need = householdFood.residents[residentId];
         if (!state.actors[`resident:${residentId}`] || !need || need.householdId !== householdId) {
@@ -1065,6 +1116,8 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     for (const [transactionId, transaction] of Object.entries(commerce.transactions)) {
       if (transaction.transactionId !== transactionId || !validId(transactionId)
           || !commerce.markets[transaction.marketId] || !state.actors[transaction.actorId]
+          || (transaction.walletAccountId !== undefined && (!state.actors[transaction.walletAccountId]
+            || !Number.isSafeInteger(commerce.walletsMinorUnits[transaction.walletAccountId])))
           || !state.items[transaction.itemId] || !validId(transaction.commandId)
           || !Number.isSafeInteger(transaction.quantity) || transaction.quantity < 1
           || !Number.isSafeInteger(transaction.totalPriceMinorUnits) || transaction.totalPriceMinorUnits < 0

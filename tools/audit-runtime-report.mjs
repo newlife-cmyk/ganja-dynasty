@@ -8,7 +8,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const DEFAULT_EXPECTED_VERSION = '0.12.3-preview.21';
+const DEFAULT_EXPECTED_VERSION = '0.12.3-preview.22';
 const isRecord = value => Boolean(value && typeof value === 'object' && !Array.isArray(value));
 const numberOrNull = value => Number.isFinite(value) ? Number(value) : null;
 
@@ -206,7 +206,7 @@ async function main(argv) {
       if (!expectedVersion) throw new Error('--expected-version requiert une valeur.');
       index += 1;
     } else if (args[index] === '--help' || args[index] === '-h') {
-      console.log('Usage: node tools/audit-runtime-report.mjs <f8-report.json> [--expected-version 0.12.3-preview.21]');
+      console.log('Usage: node tools/audit-runtime-report.mjs <f8-report.json> [--expected-version 0.12.3-preview.22]');
       return 0;
     } else if (!reportPath) reportPath = args[index];
     else throw new Error(`Argument inattendu : ${args[index]}`);

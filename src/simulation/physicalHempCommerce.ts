@@ -67,6 +67,9 @@ function addEvent(
   eventType: 'MarketItemListed' | 'MarketItemPurchased',
   itemId: string,
   market: PhysicalHempMarketEntity,
+  amountMinorUnits?: number,
+  walletAccountId?: string,
+  itemOwnerId?: string,
 ): PhysicalWorldState {
   const priorReceipt = transferred.state.receipts[commandId];
   const event: PhysicalWorldEvent = {
@@ -79,7 +82,8 @@ function addEvent(
     actorId,
     itemId,
     quantity: transferred.receipt.movedQuantity ?? 0,
-    entityIds: [itemId, market.id, market.stockContainerId],
+    entityIds: [itemId, market.id, market.stockContainerId, ...(walletAccountId ? [walletAccountId] : []), ...(itemOwnerId ? [itemOwnerId] : [])],
+    ...(amountMinorUnits !== undefined ? { amountMinorUnits } : {}),
   };
   const receipt: CommandReceipt = {
     ...priorReceipt,
@@ -249,6 +253,10 @@ export interface BuyPhysicalHempListingCommand {
   quantity: number;
   destinationContainerId: string;
   expectedWorldVersion: number;
+  /** Optional shared household wallet debited while actorId remains the physical shopper at the stall. */
+  walletAccountId?: string;
+  /** Optional legal owner for a shared household purchase; defaults to the shopper. */
+  itemOwnerId?: string;
 }
 
 /** Customer buys a listed lot. Transfer, purse debit and market credit are one deterministic transaction. */
@@ -269,8 +277,18 @@ export function buyPhysicalHempListing(
   const listing = commerce?.listings[command.listingId];
   const market = listing ? commerce?.markets[listing.marketId] : undefined;
   const item = listing ? source.items[listing.itemId] : undefined;
-  const wallet = commerce?.walletsMinorUnits[command.actorId] ?? 0;
+  const walletAccountId = command.walletAccountId ?? command.actorId;
+  const wallet = commerce?.walletsMinorUnits[walletAccountId] ?? 0;
   if (!commerce || !listing || !market || !item) return fail(source, commandId, 'MARKET_LISTING_NOT_FOUND', 'Cette annonce n’est plus disponible.');
+  const householdOwner = command.itemOwnerId ? source.householdFood?.households[command.itemOwnerId] : undefined;
+  const shopperResidentId = command.actorId.startsWith('resident:') ? command.actorId.slice('resident:'.length) : undefined;
+  const shopperBelongsToOwner = !!householdOwner && !!shopperResidentId && householdOwner.residentIds.includes(shopperResidentId);
+  const sharedHouseholdAccountAllowed = shopperBelongsToOwner && walletAccountId === householdOwner?.walletAccountId;
+  if (!source.actors[command.actorId] || !source.actors[walletAccountId]
+      || (command.itemOwnerId !== undefined && (!validId(command.itemOwnerId) || !shopperBelongsToOwner))
+      || (walletAccountId !== command.actorId && !sharedHouseholdAccountAllowed)) {
+    return fail(source, commandId, 'NO_ACCESS', 'Acheteur physique, compte partagé ou foyer propriétaire invalide.');
+  }
   if (command.quantity > listing.quantity || command.quantity > item.quantity) return fail(source, commandId, 'MARKET_OUT_OF_STOCK', 'Le comptoir ne possède plus cette quantité.');
   if (listing.sellerActorId === command.actorId) return fail(source, commandId, 'NO_ACCESS', 'Tu ne peux pas acheter ta propre annonce.');
   const total = listing.unitPriceMinorUnits * command.quantity;
@@ -296,17 +314,18 @@ export function buyPhysicalHempListing(
   if (remaining === 0) delete listings[listing.id];
   else listings[listing.id] = { ...listing, quantity: remaining, version: listing.version + 1 };
   const marketAfter: PhysicalHempMarketEntity = { ...market, treasuryMinorUnits: market.treasuryMinorUnits + total, version: market.version + 1 };
-  const next = addEvent(moved, commandId, command.actorId, 'MarketItemPurchased', movedItemId, marketAfter);
+  const next = addEvent(moved, commandId, command.actorId, 'MarketItemPurchased', movedItemId, marketAfter, total, walletAccountId, command.itemOwnerId);
   const finalState = withCommerce({
     ...next,
-    items: { ...next.items, [movedItemId]: { ...movedItem, ownerId: command.actorId, provenance: [...new Set([...movedItem.provenance, `purchased:${market.id}`])], version: movedItem.version + 1 } },
+    items: { ...next.items, [movedItemId]: { ...movedItem, ownerId: command.itemOwnerId ?? command.actorId, provenance: [...new Set([...movedItem.provenance, `purchased:${market.id}`, ...(command.walletAccountId ? [`wallet:${walletAccountId}`] : [])])], version: movedItem.version + 1 } },
   }, {
     ...commerce,
-    walletsMinorUnits: { ...commerce.walletsMinorUnits, [command.actorId]: wallet - total },
+    walletsMinorUnits: { ...commerce.walletsMinorUnits, [walletAccountId]: wallet - total },
     markets: { ...commerce.markets, [market.id]: marketAfter },
     listings,
     transactions: { ...commerce.transactions, [command.transactionId]: {
       transactionId: command.transactionId, kind: 'market-purchase', marketId: market.id, actorId: command.actorId,
+      ...(command.walletAccountId ? { walletAccountId } : {}),
       itemId: movedItemId, quantity: command.quantity, totalPriceMinorUnits: total, worldTick: source.worldTick, commandId,
       commandFingerprint: JSON.stringify(command),
     } },

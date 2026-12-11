@@ -8,11 +8,14 @@ import { executeTransferItem } from './physicalWorldCore';
 import { getResidentHomePoint } from './residentTravel';
 import { getPhysicalHouseholdPantryLayout } from './physicalHouseholdPantryLayout';
 import { getReservedItemQuantity, type ContainerEntity, type PhysicalHouseholdFoodNeed,
-  type PhysicalResidentMealJourney, type PhysicalWorldEvent, type PhysicalWorldState, type WorldVector3 } from './physicalWorldCore';
+  type PhysicalResidentMealJourney, type PhysicalHouseholdShoppingTrip, type PhysicalWorldEvent, type PhysicalWorldState, type WorldVector3 } from './physicalWorldCore';
 import type { PhysicalWorldDomainContext } from './physicalWorldCommands';
 import type { PhysicalHaulRequest } from './physicalHaulingScheduler';
 import { HEMP_SEED_GALETTE_ID, HEMP_SEED_KITCHEN_OUTPUT_ID, HEMP_LOGISTICS_DISPATCHER_ID } from './physicalHempIndustry';
-import { BASSE_RIVE_HEMP_MARKET_CONTAINER_ID } from './physicalHempCommerce';
+import {
+  BASSE_RIVE_HEMP_MARKET_CONTAINER_ID, BASSE_RIVE_HEMP_MARKET_ID, BASSE_RIVE_HEMP_MARKET_INTERACTION,
+  ensurePhysicalHempCommerceInfrastructure, getPhysicalHempMarketListings, buyPhysicalHempListing,
+} from './physicalHempCommerce';
 import { findPedestrianPath } from './localPedestrianNavigation';
 import { PHYSICAL_HOUSEHOLD_DINING_SEATS } from './physicalHouseholdDiningLayout';
 
@@ -25,6 +28,9 @@ const ACTIVE_HAUL_PHASES = new Set(['to-source', 'to-destination', 'blocked']);
 // each authoritative movement to make the walk visible between those ticks.
 const RESIDENT_MEAL_WALK_METRES_PER_TICK = 80;
 const RESIDENT_MEAL_EATING_TICKS = 1;
+const HOUSEHOLD_OPENING_WALLET_MINOR_UNITS = 800;
+const HOUSEHOLD_SHOPPING_RETRY_TICKS = 6;
+const HOUSEHOLD_SHOPPING_MAX_CARRY_MEALS = 2;
 
 export interface PhysicalFoodResidentSeed {
   id: string;
@@ -55,6 +61,7 @@ function slug(value: string): string {
 }
 function residentActorId(residentId: string): string { return `resident:${residentId}`; }
 function residentMealTrayId(residentId: string): string { return `resident-meal-tray:${slug(residentId)}`; }
+function householdWalletActorId(householdId: string): string { return `household-wallet:${slug(householdId)}`; }
 function spoiledFoodDefinitionId(definitionId: string): string {
   return definitionId === HEMP_SEED_GALETTE_ID ? PHYSICAL_FOOD_SPOILED_GALETTE_ID : `${SPOILED_FOOD_DEFINITION_PREFIX}${slug(definitionId)}`;
 }
@@ -71,11 +78,35 @@ function foodCount(state: PhysicalWorldState, containerId: string): number {
   }, 0);
 }
 
+function findAffordableHouseholdFoodListing(
+  state: PhysicalWorldState,
+  household: NonNullable<PhysicalWorldState['householdFood']>['households'][string],
+): { listingId: string; quantity: number; unitPriceMinorUnits: number; expiresAtTick: number } | null {
+  const wallet = household.walletAccountId ? state.commerce?.walletsMinorUnits[household.walletAccountId] ?? 0 : 0;
+  if (wallet < 1) return null;
+  return getPhysicalHempMarketListings(state, BASSE_RIVE_HEMP_MARKET_ID)
+    .flatMap(listing => {
+      const item = state.items[listing.itemId];
+      const definition = item ? state.definitions[item.definitionId] : undefined;
+      const availableQuantity = item ? item.quantity - getReservedItemQuantity(state, item.id) : 0;
+      if (!item || !definition?.tags.includes('food') || !definition.tags.includes('meal')
+          || !isUsableMeal(state, item.id) || availableQuantity < 1 || listing.unitPriceMinorUnits < 1
+          || listing.unitPriceMinorUnits > wallet) return [];
+      const affordableQuantity = Math.min(listing.quantity, availableQuantity,
+        Math.floor(wallet / listing.unitPriceMinorUnits), HOUSEHOLD_SHOPPING_MAX_CARRY_MEALS);
+      if (affordableQuantity < 1) return [];
+      return [{ listingId: listing.id, quantity: affordableQuantity, unitPriceMinorUnits: listing.unitPriceMinorUnits,
+        expiresAtTick: item.foodFreshness?.expiresAtTick ?? Number.MAX_SAFE_INTEGER }];
+    })
+    .sort((a, b) => a.unitPriceMinorUnits - b.unitPriceMinorUnits || a.expiresAtTick - b.expiresAtTick || a.listingId.localeCompare(b.listingId))[0] ?? null;
+}
+
 /** Additive/idempotent migration. It creates pantry containers and resident actors, never food. */
 export function ensurePhysicalHouseholdFoodInfrastructure(
-  source: PhysicalWorldState,
+  initial: PhysicalWorldState,
   residentSeeds: readonly PhysicalFoodResidentSeed[],
 ): PhysicalWorldState {
+  const source = ensurePhysicalHempCommerceInfrastructure(initial);
   const eligible = residentSeeds.filter(resident => resident.village === 'basse_rive'
     && !!resident.id && !!resident.home)
     .sort((a, b) => a.home.localeCompare(b.home, 'fr') || a.id.localeCompare(b.id, 'en'));
@@ -97,6 +128,9 @@ export function ensurePhysicalHouseholdFoodInfrastructure(
   }
   const households: Record<string, NonNullable<PhysicalWorldState['householdFood']>['households'][string]> = { ...(source.householdFood?.households ?? {}) };
   const residents: Record<string, PhysicalHouseholdFoodNeed> = { ...(source.householdFood?.residents ?? {}) };
+  const commerceWallets = { ...(source.commerce?.walletsMinorUnits ?? {}) };
+  const commerceMarkets = { ...(source.commerce?.markets ?? {}) };
+  const fundingEvents: PhysicalWorldEvent[] = [];
 
   for (const [homeName, members] of [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b, 'fr'))) {
     const householdId = `household-food:${slug(homeName)}`;
@@ -130,13 +164,56 @@ export function ensurePhysicalHouseholdFoodInfrastructure(
         changed = true;
       }
     }
-    if (!priorHousehold || priorHousehold.residentIds.join('|') !== memberIds.join('|')) {
-      households[householdId] = {
-        id: householdId, villageId: 'basse_rive', homeName, residentIds: memberIds,
-        pantryContainerId, position: { ...interactionPosition }, version: (priorHousehold?.version ?? -1) + 1,
-      };
+    const walletAccountId = priorHousehold?.walletAccountId ?? householdWalletActorId(householdId);
+    if (!actors[walletAccountId]) {
+      actors[walletAccountId] = { id: walletAccountId, position: { ...interactionPosition }, interactionRangeMetres: 1.2 };
       changed = true;
     }
+    let walletFundingInitialized = priorHousehold?.walletFundingInitialized === true;
+    let walletOpeningBalanceMinorUnits = priorHousehold?.walletOpeningBalanceMinorUnits;
+    if (!walletFundingInitialized) {
+      const existingWallet = commerceWallets[walletAccountId];
+      if (Number.isSafeInteger(existingWallet) && existingWallet >= 0) {
+        walletOpeningBalanceMinorUnits = walletOpeningBalanceMinorUnits ?? existingWallet;
+      } else {
+        const market = commerceMarkets[BASSE_RIVE_HEMP_MARKET_ID];
+        const funded = Math.min(HOUSEHOLD_OPENING_WALLET_MINOR_UNITS, Math.max(0, market?.treasuryMinorUnits ?? 0));
+        commerceWallets[walletAccountId] = funded;
+        walletOpeningBalanceMinorUnits = funded;
+        if (market && funded > 0) {
+          const nextMarket = { ...market, treasuryMinorUnits: market.treasuryMinorUnits - funded, version: market.version + 1 };
+          commerceMarkets[market.id] = nextMarket;
+          const commandId = `household-wallet:fund:${householdId}`;
+          const eventId = `event:${commandId}`;
+          if (!source.events.some(event => event.eventId === eventId)) fundingEvents.push({
+            schemaVersion: 1, eventId, commandId, sequence: source.events.length + fundingEvents.length + 1,
+            worldTick: source.worldTick, type: 'HouseholdWalletFunded', actorId: market.ownerActorId,
+            entityIds: [householdId, walletAccountId, market.id], amountMinorUnits: funded,
+          });
+        }
+      }
+      walletFundingInitialized = true;
+      changed = true;
+    }
+    if (!Number.isSafeInteger(commerceWallets[walletAccountId])) { commerceWallets[walletAccountId] = 0; changed = true; }
+    const nextHousehold = {
+      id: householdId, villageId: 'basse_rive', homeName, residentIds: memberIds,
+      pantryContainerId, position: { ...interactionPosition }, walletAccountId, walletFundingInitialized,
+      walletOpeningBalanceMinorUnits: walletOpeningBalanceMinorUnits ?? commerceWallets[walletAccountId],
+      shoppingMode: priorHousehold?.shoppingMode ?? 'paid-market' as const,
+      allowCooperativeRations: priorHousehold?.allowCooperativeRations ?? true,
+      ...(priorHousehold?.lastShoppingAttemptTick !== undefined ? { lastShoppingAttemptTick: priorHousehold.lastShoppingAttemptTick } : {}),
+      ...(priorHousehold?.shoppingTrip ? { shoppingTrip: priorHousehold.shoppingTrip } : {}),
+      version: priorHousehold?.version ?? 0,
+    };
+    const householdChanged = !priorHousehold || priorHousehold.residentIds.join('|') !== memberIds.join('|')
+      || priorHousehold.walletAccountId !== nextHousehold.walletAccountId
+      || priorHousehold.walletFundingInitialized !== nextHousehold.walletFundingInitialized
+      || priorHousehold.walletOpeningBalanceMinorUnits !== nextHousehold.walletOpeningBalanceMinorUnits
+      || priorHousehold.shoppingMode !== nextHousehold.shoppingMode
+      || priorHousehold.allowCooperativeRations !== nextHousehold.allowCooperativeRations;
+    households[householdId] = { ...nextHousehold, version: householdChanged ? (priorHousehold?.version ?? -1) + 1 : priorHousehold!.version };
+    if (householdChanged) changed = true;
     for (const member of members) {
       const actorId = residentActorId(member.id);
       if (!actors[actorId]) {
@@ -184,6 +261,8 @@ export function ensurePhysicalHouseholdFoodInfrastructure(
       && Object.keys(priorFood.residents).length === Object.keys(residents).length) return source;
   return {
     ...source, worldVersion: source.worldVersion + 1, definitions, actors, containers,
+    commerce: source.commerce ? { ...source.commerce, walletsMinorUnits: commerceWallets, markets: commerceMarkets } : source.commerce,
+    events: fundingEvents.length ? [...source.events, ...fundingEvents.map((event, index) => ({ ...event, sequence: source.events.length + index + 1 }))] : source.events,
     householdFood: { households, residents, lastServiceTick: priorFood?.lastServiceTick ?? source.worldTick },
   };
 }
@@ -230,7 +309,7 @@ function spoilExpiredMeals(source: PhysicalWorldState): { state: PhysicalWorldSt
   return { state: { ...source, worldVersion: source.worldVersion + 1, items, ...(commerce ? { commerce } : {}), events: [...source.events, ...events] }, spoiledItemIds: expired.map(item => item.id) };
 }
 
-/** Plans one or two real meal units for hungry households. This function only emits haul intentions. */
+/** Plans physical cooperative rations only when no affordable paid-market offer is available. Paid mode uses resident shopping trips. */
 export function buildPhysicalHouseholdFoodPlan(state: PhysicalWorldState): PhysicalHouseholdFoodPlan {
   const requests: PhysicalHaulRequest[] = [];
   const shortages: { householdId: string; missingMeals: number; availableMeals: number }[] = [];
@@ -247,7 +326,7 @@ export function buildPhysicalHouseholdFoodPlan(state: PhysicalWorldState): Physi
 
   for (const { household, needs, highestHunger } of households) {
     const pantry = state.containers[household.pantryContainerId];
-    if (!pantry?.position) continue;
+    if (!pantry?.position || household.shoppingTrip) continue;
     const hungryCount = needs.filter(need => need.hunger >= 35).length;
     const targetMeals = Math.max(1, Math.min(household.residentIds.length, hungryCount));
     const carriedMeals = household.residentIds.reduce((sum, residentId) => {
@@ -266,6 +345,12 @@ export function buildPhysicalHouseholdFoodPlan(state: PhysicalWorldState): Physi
     }, 0);
     let missing = Math.max(0, targetMeals - buffered - inbound);
     if (missing <= 0) continue;
+    const affordableListing = household.shoppingMode === 'paid-market' ? findAffordableHouseholdFoodListing(state, household) : null;
+    if (affordableListing) continue;
+    if (household.shoppingMode === 'paid-market' && household.allowCooperativeRations === false) {
+      shortages.push({ householdId: household.id, missingMeals: missing, availableMeals: 0 });
+      continue;
+    }
     const pantryApproach = pantry.interactionPosition ?? pantry.position!;
     const candidates = Object.values(state.items).flatMap(item => {
       const definition = state.definitions[item.definitionId];
@@ -275,6 +360,7 @@ export function buildPhysicalHouseholdFoodPlan(state: PhysicalWorldState): Physi
           || item.location.kind !== 'container') return [];
       const source = state.containers[item.location.containerId];
       if (!source || !['market', 'workbench-output'].includes(source.kind) || source.id === pantry.id || !source.position) return [];
+      if (source.kind === 'market' && Object.values(state.commerce?.listings ?? {}).some(listing => listing.itemId === item.id)) return [];
       return [{ item, source, position: source.interactionPosition ?? source.position }];
     }).sort((a, b) => Math.hypot(a.position.x - pantryApproach.x, a.position.z - pantryApproach.z)
       - Math.hypot(b.position.x - pantryApproach.x, b.position.z - pantryApproach.z) || a.item.id.localeCompare(b.item.id));
@@ -301,6 +387,189 @@ export function buildPhysicalHouseholdFoodPlan(state: PhysicalWorldState): Physi
   return { requests, shortages };
 }
 
+function updatePhysicalHousehold(
+  source: PhysicalWorldState,
+  householdId: string,
+  update: (household: NonNullable<PhysicalWorldState['householdFood']>['households'][string]) => NonNullable<PhysicalWorldState['householdFood']>['households'][string],
+): PhysicalWorldState {
+  const service = source.householdFood;
+  const current = service?.households[householdId];
+  if (!service || !current) return source;
+  const next = update(current);
+  if (next === current) return source;
+  return { ...source, worldVersion: source.worldVersion + 1,
+    householdFood: { ...service, households: { ...service.households, [householdId]: next }, lastServiceTick: source.worldTick } };
+}
+
+/** Residents make a real market trip, pay from their shared household purse, carry the purchased ItemEntity home and stock the pantry. */
+function advanceExistingHouseholdShoppingTrips(
+  source: PhysicalWorldState,
+  context: PhysicalWorldDomainContext,
+): PhysicalWorldState {
+  let state = source;
+  const householdIds = Object.keys(state.householdFood?.households ?? {}).sort((a, b) => a.localeCompare(b));
+  for (const householdId of householdIds) {
+    let household = state.householdFood?.households[householdId];
+    let trip = household?.shoppingTrip;
+    if (!household || !trip) continue;
+    const actorId = residentActorId(trip.residentId);
+    const actor = state.actors[actorId];
+    const tray = state.containers[trip.trayContainerId];
+    const market = state.commerce?.markets[BASSE_RIVE_HEMP_MARKET_ID];
+    const pantry = state.containers[household.pantryContainerId];
+    if (!actor || !tray || !market || !pantry) {
+      state = updatePhysicalHousehold(state, householdId, current => ({ ...current, shoppingTrip: undefined, version: current.version + 1 }));
+      continue;
+    }
+
+    if (trip.status === 'to-market') {
+      const moved = moveAlongPath(state, trip.residentId, trip.trayContainerId, trip.path, trip.pathIndex);
+      state = moved.state;
+      const advancedTrip: PhysicalHouseholdShoppingTrip = { ...trip, pathIndex: moved.pathIndex };
+      state = updatePhysicalHousehold(state, householdId, current => ({ ...current, shoppingTrip: advancedTrip, version: current.version + 1 }));
+      if (!moved.arrived) continue;
+      household = state.householdFood!.households[householdId];
+      trip = household.shoppingTrip!;
+      const transactionId = `household-food-order:${householdId}:${trip.startedTick}:${trip.listingId}`;
+      const bought = buyPhysicalHempListing(state, {
+        transactionId, actorId, walletAccountId: household.walletAccountId,
+        itemOwnerId: household.id, listingId: trip.listingId, quantity: trip.quantity,
+        destinationContainerId: trip.trayContainerId, expectedWorldVersion: state.worldVersion,
+      }, context);
+      if (!bought.ok) {
+        state = updatePhysicalHousehold(state, householdId, current => ({ ...current,
+          shoppingTrip: undefined, lastShoppingAttemptTick: state.worldTick, version: current.version + 1 }));
+        state = appendSystemFoodEvent(state, 'HouseholdFoodOrderFailed', `household-food-order-failed:${householdId}:${trip.startedTick}`,
+          actorId, undefined, [householdId, trip.listingId]);
+        continue;
+      }
+      const movedItemId = bought.receipt.movedItemId ?? state.commerce?.transactions[transactionId]?.itemId;
+      if (!movedItemId) {
+        state = updatePhysicalHousehold(bought.state, householdId, current => ({ ...current,
+          shoppingTrip: undefined, lastShoppingAttemptTick: bought.state.worldTick, version: current.version + 1 }));
+        continue;
+      }
+      state = bought.state;
+      const returnTrip: PhysicalHouseholdShoppingTrip = {
+        ...trip, status: 'returning-home', itemId: movedItemId, path: trip.returnPath, pathIndex: 1,
+        totalPriceMinorUnits: state.commerce?.transactions[transactionId]?.totalPriceMinorUnits ?? trip.quantity * (state.commerce?.listings[trip.listingId]?.unitPriceMinorUnits ?? 0),
+      };
+      state = updatePhysicalHousehold(state, householdId, current => ({ ...current, shoppingTrip: returnTrip, version: current.version + 1 }));
+      continue;
+    }
+
+    const returningTrip = trip;
+    const moved = moveAlongPath(state, returningTrip.residentId, returningTrip.trayContainerId, returningTrip.path, returningTrip.pathIndex);
+    state = moved.state;
+    state = updatePhysicalHousehold(state, householdId, current => ({ ...current,
+      shoppingTrip: { ...returningTrip, pathIndex: moved.pathIndex }, version: current.version + 1 }));
+    if (!moved.arrived) continue;
+    household = state.householdFood!.households[householdId];
+    trip = household.shoppingTrip!;
+    const item = trip.itemId ? state.items[trip.itemId] : undefined;
+    if (!item || item.location.kind !== 'container' || item.location.containerId !== trip.trayContainerId) {
+      state = updatePhysicalHousehold(state, householdId, current => ({ ...current, shoppingTrip: undefined, version: current.version + 1 }));
+      continue;
+    }
+    const delegatedContext: PhysicalWorldDomainContext = {
+      ...context,
+      canTransferOwnedItem: (candidateActor, candidateItem, sourceContainer) =>
+        (candidateActor.id === actorId && candidateItem.ownerId === household.id && sourceContainer?.id === trip!.trayContainerId)
+        || context.canTransferOwnedItem?.(candidateActor, candidateItem, sourceContainer) === true,
+    };
+    // The item-location invariant requires a returning trip to retain its parcel in the tray.
+    // Clear the journey synchronously around the atomic tray→pantry transaction, then restore it
+    // unchanged if the transfer cannot commit (for example, a temporarily full pantry).
+    const transferSnapshot = state;
+    const transferState = updatePhysicalHousehold(state, householdId, current => ({ ...current, shoppingTrip: undefined, version: current.version + 1 }));
+    const delivered = executeTransferItem(transferState, {
+      type: 'transfer-item', commandId: `household-food-deliver:${householdId}:${trip.startedTick}:${item.id}`,
+      actorId, itemId: item.id, quantity: item.quantity, destinationContainerId: pantry.id,
+      expectedWorldVersion: transferState.worldVersion,
+    }, delegatedContext);
+    if (!delivered.ok) {
+      state = updatePhysicalHousehold(transferSnapshot, householdId, current => ({ ...current, shoppingTrip: trip, version: current.version + 1 }));
+      continue;
+    }
+    state = delivered.state;
+    state = appendSystemFoodEvent(state, 'HouseholdFoodDelivered', `household-food-delivered:${householdId}:${trip.startedTick}:${item.id}`,
+      actorId, item.id, [householdId, pantry.id, trip.trayContainerId], delivered.receipt.movedQuantity ?? item.quantity);
+  }
+  return state;
+}
+
+function scheduleHouseholdShoppingTrips(source: PhysicalWorldState, unavailableResidentIds: readonly string[] = []): PhysicalWorldState {
+  let state = source;
+  const households = Object.values(state.householdFood?.households ?? {})
+    .filter(household => household.shoppingMode === 'paid-market' && !household.shoppingTrip)
+    .sort((a, b) => a.id.localeCompare(b.id));
+  const plannedListingQuantities = new Map<string, number>();
+  const unavailableResidents = new Set(unavailableResidentIds);
+  for (const initialHousehold of households) {
+    const household = state.householdFood?.households[initialHousehold.id];
+    if (!household || household.shoppingTrip || household.walletAccountId === undefined) continue;
+    if (state.worldTick - (household.lastShoppingAttemptTick ?? -HOUSEHOLD_SHOPPING_RETRY_TICKS) < HOUSEHOLD_SHOPPING_RETRY_TICKS) continue;
+    const pantry = state.containers[household.pantryContainerId];
+    const market = state.commerce?.markets[BASSE_RIVE_HEMP_MARKET_ID];
+    if (!pantry?.position || !market) continue;
+    const needs = household.residentIds.map(id => state.householdFood?.residents[id]).filter((need): need is PhysicalHouseholdFoodNeed => !!need);
+    const hungryCount = needs.filter(need => need.hunger >= 35).length;
+    if (hungryCount < 1) continue;
+    const targetMeals = Math.min(HOUSEHOLD_SHOPPING_MAX_CARRY_MEALS, Math.max(1, hungryCount));
+    const inbound = Object.values(state.haulingJobs ?? {}).reduce((sum, job) => {
+      if (job.destinationContainerId !== pantry.id || !ACTIVE_HAUL_PHASES.has(job.phase)) return sum;
+      const item = state.items[job.itemId];
+      return item && state.definitions[item.definitionId]?.tags.includes('meal') ? sum + job.quantity : sum;
+    }, 0);
+    const available = foodCount(state, pantry.id) + inbound;
+    const missing = Math.max(0, targetMeals - available);
+    if (missing < 1) continue;
+    const listing = findAffordableHouseholdFoodListing(state, household);
+    if (!listing) continue;
+    const alreadyPlanned = plannedListingQuantities.get(listing.listingId) ?? 0;
+    const quantity = Math.min(missing, listing.quantity - alreadyPlanned, HOUSEHOLD_SHOPPING_MAX_CARRY_MEALS);
+    if (quantity < 1) continue;
+    const shoppers = household.residentIds.map(residentId => {
+      const actorId = residentActorId(residentId);
+      const need = state.householdFood!.residents[residentId];
+      const actor = state.actors[actorId];
+      const tray = state.containers[residentMealTrayId(residentId)];
+      const busy = Object.values(state.haulingJobs ?? {}).some(job => job.workerActorId === actorId && ACTIVE_HAUL_PHASES.has(job.phase));
+      return { residentId, actorId, need, actor, tray, busy };
+    }).filter(candidate => !!candidate.need && !!candidate.actor && !!candidate.tray && !candidate.busy
+      && !unavailableResidents.has(candidate.residentId)
+      && !candidate.need.mealJourney && candidate.tray.itemIds.length === 0)
+      .sort((a, b) => a.need!.hunger - b.need!.hunger || a.residentId.localeCompare(b.residentId));
+    const shopper = shoppers[0];
+    if (!shopper?.actor || !shopper.tray) continue;
+    const item = state.items[state.commerce!.listings[listing.listingId].itemId];
+    const definition = item ? state.definitions[item.definitionId] : undefined;
+    if (!item || !definition) continue;
+    const carryQuantity = Math.min(quantity,
+      Math.floor(shopper.tray.capacityMassKg / definition.unitMassKg),
+      Math.floor(shopper.tray.capacityVolumeLitres / definition.unitVolumeLitres));
+    if (carryQuantity < 1) continue;
+    const outbound = worldPath(shopper.actor.position, BASSE_RIVE_HEMP_MARKET_INTERACTION);
+    const returnPath = worldPath(BASSE_RIVE_HEMP_MARKET_INTERACTION, pantry.interactionPosition ?? pantry.position!);
+    if (!outbound || !returnPath || outbound.length < 1 || returnPath.length < 1) {
+      state = updatePhysicalHousehold(state, household.id, current => ({ ...current, lastShoppingAttemptTick: state.worldTick, version: current.version + 1 }));
+      continue;
+    }
+    const trip: PhysicalHouseholdShoppingTrip = {
+      status: 'to-market', residentId: shopper.residentId, listingId: listing.listingId,
+      trayContainerId: shopper.tray.id, quantity: carryQuantity, path: outbound, pathIndex: 1,
+      returnPath, startedTick: state.worldTick,
+    };
+    state = updatePhysicalHousehold(state, household.id, current => ({ ...current,
+      shoppingTrip: trip, lastShoppingAttemptTick: state.worldTick, version: current.version + 1 }));
+    state = appendSystemFoodEvent(state, 'HouseholdFoodOrderStarted',
+      `household-food-order-start:${household.id}:${state.worldTick}:${listing.listingId}`,
+      shopper.actorId, undefined, [household.id, listing.listingId, pantry.id, market.id]);
+    plannedListingQuantities.set(listing.listingId, alreadyPlanned + carryQuantity);
+  }
+  return state;
+}
+
 function appendSystemFoodEvent(
   source: PhysicalWorldState,
   type: PhysicalWorldEvent['type'],
@@ -308,13 +577,14 @@ function appendSystemFoodEvent(
   actorId: string,
   itemId?: string,
   entityIds: readonly string[] = [],
+  quantity = 1,
 ): PhysicalWorldState {
   const eventId = `event:${commandId}`;
   if (source.events.some(event => event.eventId === eventId)) return source;
   const event: PhysicalWorldEvent = {
     schemaVersion: 1, eventId, commandId, sequence: source.events.length + 1,
     worldTick: source.worldTick, type, actorId,
-    ...(itemId ? { itemId, quantity: 1 } : {}),
+    ...(itemId ? { itemId, quantity } : {}),
     ...(entityIds.length ? { entityIds } : {}),
   };
   return { ...source, worldVersion: source.worldVersion + 1, events: [...source.events, event] };
@@ -579,10 +849,16 @@ function advanceExistingResidentMealJourneys(
       const consumeState = updateResidentFoodNeed(state, residentId, current => ({
         ...current, mealJourney: undefined, version: current.version + 1,
       }));
+      const householdConsumeContext: PhysicalWorldDomainContext = {
+        ...context,
+        canTransferOwnedItem: (candidateActor, candidateItem, sourceContainer) =>
+          (candidateActor.id === actorId && candidateItem.ownerId === need.householdId && sourceContainer?.id === journey.trayContainerId)
+          || context.canTransferOwnedItem?.(candidateActor, candidateItem, sourceContainer) === true,
+      };
       const result = executeConsumeItem(consumeState, {
         type: 'consume-item', commandId, actorId, itemId: item.id, sourceContainerId: journey.trayContainerId,
         quantity: 1, reason: 'household-meal-at-communal-table', expectedWorldVersion: consumeState.worldVersion,
-      }, context);
+      }, householdConsumeContext);
       if (!result.ok) {
         state = markResidentMealMissed(state, residentId, `meal-consume-rejected:${result.error.message}`);
         const returnJourney = { ...journey, status: 'returning-home' as const, path: journey.returnPath, pathIndex: 1 };
@@ -650,13 +926,15 @@ function scheduleResidentMeals(
     const pantryAccess = pantry?.interactionPosition ?? pantry?.position;
     if (!pantry || !pantryAccess) continue;
     for (const need of [...needs].sort((a, b) => b.hunger - a.hunger || a.residentId.localeCompare(b.residentId))) {
-      if (need.hunger < 30 || need.mealJourney) continue;
+      const shoppingResident = Object.values(state.householdFood?.households ?? {}).some(candidate => candidate.shoppingTrip?.residentId === need.residentId);
+      if (need.hunger < 30 || need.mealJourney || shoppingResident) continue;
       const actorId = residentActorId(need.residentId);
       const actor = state.actors[actorId];
       const trayId = residentMealTrayId(need.residentId);
       const tray = state.containers[trayId];
       const workerBusy = Object.values(state.haulingJobs ?? {}).some(job => job.workerActorId === actorId && ACTIVE_HAUL_PHASES.has(job.phase));
-      if (!actor || !tray || workerBusy) continue;
+      const shoppingBusy = Object.values(state.householdFood?.households ?? {}).some(candidate => candidate.shoppingTrip?.residentId === need.residentId);
+      if (!actor || !tray || workerBusy || shoppingBusy) continue;
       const candidate = pantry.itemIds.map(id => state.items[id]).filter((item): item is NonNullable<typeof item> => !!item)
         .filter(item => item.location.kind === 'container' && item.location.containerId === pantry.id && isUsableMeal(state, item.id)
           && item.quantity - getReservedItemQuantity(state, item.id) - (activeMealItems.get(item.id) ?? 0) > 0)
@@ -708,6 +986,7 @@ export function advancePhysicalHouseholdFood(
   source: PhysicalWorldState,
   context: PhysicalWorldDomainContext,
   worldHourOfDay?: number,
+  unavailableResidentIds: readonly string[] = [],
 ): PhysicalHouseholdFoodTickResult {
   if (!source.householdFood) return { state: source, consumedItemIds: [], spoiledItemIds: [], missedMealResidentIds: [] };
   let state = source;
@@ -722,6 +1001,8 @@ export function advancePhysicalHouseholdFood(
   }
   state = { ...state, worldVersion: state.worldVersion + 1, householdFood: { ...foodService, residents, lastServiceTick: state.worldTick } };
 
+  state = advanceExistingHouseholdShoppingTrips(state, context);
+  state = scheduleHouseholdShoppingTrips(state, unavailableResidentIds);
   const beforeConsumed = new Set(state.events.filter(event => event.type === 'FoodConsumed').map(event => event.eventId));
   state = advanceExistingResidentMealJourneys(state, context);
   for (const event of state.events) if (event.type === 'FoodConsumed' && event.itemId && !beforeConsumed.has(event.eventId)) consumedItemIds.push(event.itemId);

@@ -42,7 +42,7 @@ Exécuter `npm run check:physical-hemp-market`, `npm run check:physical-hemp-see
 
 - Implémenté : étal physique coopératif Basse-Rive, caisse, bourse BUD, tarifs achat/vente de produits graines, ventes depuis la sacoche, achats depuis l'étal, split/ownership/provenance, transaction idempotente, rendu d'un vrai stand et panneau d'économie physique.
 - Implémenté : cuisine chanvrière avec recette galette + résidus organiques, approvisionnement depuis les stocks du marché par Mireille, production automatique et collecte BUD.
-- Pas encore implémenté : clients villageois achetant eux-mêmes et contrats de vente multi-région. Le service coopératif des repas aux ménages, la consommation PNJ, la péremption et le compostage physique sont livrés ; ne pas présenter les foyers comme acheteurs payants tant que leurs portefeuilles individuels ne sont pas branchés.
+- Pas encore implémenté : clients villageois hors foyer achetant eux-mêmes et contrats de vente multi-région. Les ménages de Basse-Rive ont en preview.22 un portefeuille partagé par foyer et une course physique payée ; ne pas les décrire comme des portefeuilles individuels par résident.
 
 
 ## Service alimentaire des ménages et déchets organiques — preview.21
@@ -54,7 +54,7 @@ Exécuter `npm run check:physical-hemp-market`, `npm run check:physical-hemp-see
 - Les `ItemDefinition` peuvent déclarer `shelfLifeTicks` et `nutrition`. Le work order copie une date de production et d'expiration dans le `ItemEntity`. Une galette expirée devient `galette_chanvre_perimee_compost` en conservant le même itemId/lot/provenance et ajoute `FoodSpoiled`.
 - `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` restent inchangés ; `householdFood`, fraîcheur, garde-manger et matière organique du sol sont des extensions optionnelles compatibles avec les anciennes sauvegardes.
 - Preview.21 ajoute `physicalOrganicCompost.ts` : les déchets de galette et coproduits de graines sont collectés par le même dispatcher, transformés via cinq recettes alternatives, puis le compost physique peut amender une parcelle via une commande idempotente.
-- Limites à ne pas masquer : la journey physique et la pose procédurale de repas sont livrées en preview.20, mais l'animation d'assise complète et le portefeuille autonome/achat payé par chaque ménage restent à construire. Le composteur physique et l'application d'amendement à la parcelle sont livrés en preview.21. La distribution actuelle est coopérative.
+- Limites à ne pas masquer : la journey physique est livrée en preview.20, mais l'animation d'assise complète reste à construire. Le composteur physique et l'application d'amendement à la parcelle sont livrés en preview.21. Les achats payés par portefeuille partagé de foyer sont livrés en preview.22 ; la coopérative reste un secours explicite lorsque l'offre ou le budget manque.
 
 ### Tests obligatoires supplémentaires
 
@@ -68,4 +68,4 @@ Exécuter `npm run check:physical-hemp-market`, `npm run check:physical-hemp-see
 - `E` à l'approche de la porte appelle `openPhysicalHouseholdPantry`; le store vérifie le foyer, le conteneur shelf et la portée. Le HUD est en lecture seule. Ouverture/fermeture n'ajoute, ne déplace et ne consomme rien.
 - Le test `check:physical-household-food-store` vérifie les IDs invalides, la portée, l'ouverture, les lots du conteneur, aucune mutation des stocks, la fermeture et les projections 3D/HUD.
 - Le trajet vers le service de repas et la table commune sont livrés en preview.20 ; lire `physical-household-pantries-and-meal-service/SKILL.md` pour les phases de journey et les validations.
-- Pas encore livré : retrait manuel de nourriture du garde-manger, vraie animation d'assise, portefeuille individuel des foyers, achat autonome et portefeuille individuel/achat autonome payé. Le compostage physique est désormais raccordé en preview.21.
+- Pas encore livré : retrait manuel de nourriture du garde-manger, vraie animation d'assise/lever, clients PNJ hors foyer et économies autonomes multi-régions. Le compostage physique est raccordé en preview.21 et les achats ménages payants en preview.22.

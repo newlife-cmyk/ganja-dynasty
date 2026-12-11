@@ -111,7 +111,7 @@ interface GameState {
   depositHempIndustryInput: (workstationId: string, position?: PlayerPosition) => boolean;
   plantHempSeed: (position?: PlayerPosition) => boolean; harvestHempCrop: (position?: PlayerPosition) => boolean; applyCompostToHempPlot: (position?: PlayerPosition) => boolean; collectHempStalks: (position?: PlayerPosition) => boolean;
   collectDistrictScrap: (position?: PlayerPosition) => boolean; craftRepairKit: (position?: PlayerPosition) => boolean; craftAtWorkshop: (workshop: WorkshopId, transactionId: string) => boolean;
-  openPhysicalHouseholdPantry: (containerId: string, position?: PlayerPosition) => boolean; closePhysicalHouseholdPantry: () => void; setFlag: (id: string, value: boolean) => void; signVillagePact: (id: VillageKey) => boolean; constructEmploymentOffice: (village: VillageKey) => boolean; hireResidentForPost: (village: VillageKey, postId: string) => boolean; hireResidentAutomatically: (village: VillageKey) => boolean; setWorkPriority: (residentId: string, priority: number) => boolean; createWorkshopOrder: (residentId: string, recipeId: string, targetBatches: number, priority: number) => boolean; setWorkshopOrderAction: (orderId: string, action: WorkshopOrderAction) => boolean; meetResident:(id:string)=>void; chooseResident:(choice:VillageChoice)=>void; tradeVillage:(transactionId:string,village:VillageKey,good:Material,side:'buy'|'sell')=>boolean;
+  openPhysicalHouseholdPantry: (containerId: string, position?: PlayerPosition) => boolean; closePhysicalHouseholdPantry: () => void; setHouseholdShoppingMode: (containerId: string, mode: 'paid-market' | 'cooperative-ration') => boolean; setFlag: (id: string, value: boolean) => void; signVillagePact: (id: VillageKey) => boolean; constructEmploymentOffice: (village: VillageKey) => boolean; hireResidentForPost: (village: VillageKey, postId: string) => boolean; hireResidentAutomatically: (village: VillageKey) => boolean; setWorkPriority: (residentId: string, priority: number) => boolean; createWorkshopOrder: (residentId: string, recipeId: string, targetBatches: number, priority: number) => boolean; setWorkshopOrderAction: (orderId: string, action: WorkshopOrderAction) => boolean; meetResident:(id:string)=>void; chooseResident:(choice:VillageChoice)=>void; tradeVillage:(transactionId:string,village:VillageKey,good:Material,side:'buy'|'sell')=>boolean;
   depositVillageStock:(transactionId:string,village:VillageKey,locationId:string,material:Material,amount:number)=>boolean;
   withdrawVillageStock:(transactionId:string,village:VillageKey,locationId:string,material:Material,amount:number)=>boolean;
   reservePhysicalMaterial:(reservationId:string,locationId:string,material:Material,amount:number,purpose:string)=>boolean;
@@ -387,6 +387,32 @@ export const useGameStore = create<GameState>((set, get) => ({
     return opened;
   },
   closePhysicalHouseholdPantry: () => set({ activePhysicalPantryId: null }),
+  setHouseholdShoppingMode: (containerId, mode) => {
+    let updated = false;
+    set(s => {
+      if (s.activePhysicalPantryId !== containerId || !s.physicalWorld.householdFood) return {};
+      const household = Object.values(s.physicalWorld.householdFood.households).find(candidate => candidate.pantryContainerId === containerId);
+      if (!household || household.shoppingMode === mode) return {};
+      if (household.shoppingTrip) {
+        return { message: `${household.homeName} · une course physique est déjà en cours ; le mode changera une fois le résident revenu au foyer.` };
+      }
+      updated = true;
+      return {
+        physicalWorld: {
+          ...s.physicalWorld,
+          worldVersion: s.physicalWorld.worldVersion + 1,
+          householdFood: { ...s.physicalWorld.householdFood, households: {
+            ...s.physicalWorld.householdFood.households,
+            [household.id]: { ...household, shoppingMode: mode, version: household.version + 1 },
+          } },
+        },
+        message: mode === 'paid-market'
+          ? `${household.homeName} · achats autonomes activés. Les habitants paieront leurs commandes avec la bourse commune.`
+          : `${household.homeName} · ration coopérative activée. Les livraisons disponibles seront distribuées sans débit du foyer.`,
+      };
+    });
+    return updated;
+  },
   plantHempSeed: position => {
     let planted = false;
     set(s => {
@@ -913,7 +939,11 @@ export const useGameStore = create<GameState>((set, get) => ({
   advanceWorldHour: () => set(s => {
     const activeQuestIds = Object.entries(s.quests).filter(([, status]) => status === 'active').map(([questId]) => questId);
     const nextHour = (s.economy.hour + 1) % 24;
-    const automation = advancePhysicalWorldWithAutomation(s.physicalWorld, physicalContext, { activeQuestIds, worldHourOfDay: nextHour });
+    const unavailableResidentIds = s.economy.community.residents.filter(resident =>
+      resident.lifeStage === 'enfant' || !!resident.workTask
+      || ['commuting', 'working', 'hauling', 'waiting_inputs', 'waiting_order', 'blocked', 'paused', 'recovering'].includes(resident.workforceState ?? 'unassigned'),
+    ).map(resident => resident.id);
+    const automation = advancePhysicalWorldWithAutomation(s.physicalWorld, physicalContext, { activeQuestIds, worldHourOfDay: nextHour, unavailableResidentIds });
     const economyAdvanced = advanceEconomyHour(s.economy, undefined, { physicalFoodVillages: ['basse_rive'] });
     const newDay = economyAdvanced.day > s.economy.day;
     const courierJob = Object.values(automation.state.haulingJobs ?? {}).find(job => job.id === 'basse-rive-scrap-courier-job');

@@ -36,6 +36,8 @@ export interface PhysicalAutomationOptions {
   activeQuestIds?: readonly string[];
   /** Current in-game hour, used by the resident meal schedule; render frames never drive it. */
   worldHourOfDay?: number;
+  /** Residents already on shift, commuting, assigned to work or children who cannot be assigned household shopping trips. */
+  unavailableResidentIds?: readonly string[];
 }
 
 function hasAvailableRecipeInputs(state: PhysicalWorldState, workstationId: string, recipeId: string): boolean {
@@ -147,7 +149,7 @@ export function advancePhysicalWorldWithAutomation(
     byDispatcher.set(dispatcherId, group);
   }
   for (const [dispatcherId, requests] of [...byDispatcher.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-    const dispatched = dispatchPhysicalHaulingRequests(state, dispatcherId, requests, context);
+    const dispatched = dispatchPhysicalHaulingRequests(state, dispatcherId, requests, context, Number.MAX_SAFE_INTEGER, options.unavailableResidentIds);
     state = dispatched.state;
     if (dispatched.assigned.length > 0) {
       const destinationByRequestId = new Map(requests.map(request => [request.id, request.destinationContainerId]));
@@ -202,7 +204,7 @@ export function advancePhysicalWorldWithAutomation(
     completedJobIds.push(job.id);
   }
 
-  const foodTick = advancePhysicalHouseholdFood(state, context, options.worldHourOfDay);
+  const foodTick = advancePhysicalHouseholdFood(state, context, options.worldHourOfDay, options.unavailableResidentIds);
   state = foodTick.state;
 
   return {

@@ -68,6 +68,17 @@ exports.create = function (initializer) {
   equal(useGameStore.getState().activePhysicalPantryId, pantry.id, 'the opened UI panel points to the real pantry ContainerEntity');
   equal(useGameStore.getState().physicalWorld.containers[pantry.id].itemIds.length, pantry.itemIds.length,
     'opening and inspecting the pantry never creates or removes food');
+  const openingHouseholdBalance = useGameStore.getState().physicalWorld.commerce.walletsMinorUnits[household.walletAccountId];
+  check(Number.isSafeInteger(openingHouseholdBalance) && openingHouseholdBalance === 800, 'each household has a shared integer-minor-unit purse funded at world initialization');
+  const activeTripWorld = { ...useGameStore.getState().physicalWorld, worldVersion: useGameStore.getState().physicalWorld.worldVersion + 1, householdFood: { ...useGameStore.getState().physicalWorld.householdFood, households: { ...useGameStore.getState().physicalWorld.householdFood.households, [household.id]: { ...useGameStore.getState().physicalWorld.householdFood.households[household.id], shoppingTrip: { status: 'to-market', residentId, listingId: 'test-active-trip', trayContainerId: `resident-meal-tray:${residentId}`, quantity: 1, path: [approach], pathIndex: 0, returnPath: [approach], startedTick: useGameStore.getState().physicalWorld.worldTick } } } } };
+  useGameStore.setState({ physicalWorld: activeTripWorld });
+  equal(useGameStore.getState().setHouseholdShoppingMode(pantry.id, 'cooperative-ration'), false, 'the provisioning mode cannot change during an active market trip');
+  const noTripHouseholdWorld = { ...useGameStore.getState().physicalWorld, worldVersion: useGameStore.getState().physicalWorld.worldVersion + 1, householdFood: { ...useGameStore.getState().physicalWorld.householdFood, households: { ...useGameStore.getState().physicalWorld.householdFood.households, [household.id]: { ...useGameStore.getState().physicalWorld.householdFood.households[household.id], shoppingTrip: undefined } } } };
+  useGameStore.setState({ physicalWorld: noTripHouseholdWorld });
+  equal(useGameStore.getState().setHouseholdShoppingMode(pantry.id, 'cooperative-ration'), true, 'BUD can switch an idle household to cooperative ration mode');
+  equal(useGameStore.getState().physicalWorld.householdFood.households[household.id].shoppingMode, 'cooperative-ration', 'the household provisioning mode is persisted in the physical world');
+  equal(useGameStore.getState().setHouseholdShoppingMode(pantry.id, 'paid-market'), true, 'BUD can restore autonomous paid-market purchases');
+  equal(useGameStore.getState().physicalWorld.commerce.walletsMinorUnits[household.walletAccountId], openingHouseholdBalance, 'switching the mode never changes or refills the household balance');
   useGameStore.getState().closePhysicalHouseholdPantry();
   equal(useGameStore.getState().activePhysicalPantryId, null, 'closing the pantry panel clears the active container');
   const greenDistrictSource = await readFile(fileURLToPath(new URL('../src/world/GreenDistrict.tsx', import.meta.url)), 'utf8');
@@ -86,6 +97,7 @@ exports.create = function (initializer) {
     'the in-world pantry has an inspect/open affordance wired to the store command');
   check(hudSource.includes('activePantryItems.map') && hudSource.includes('item.lotId??item.id'),
     'the pantry dialog displays actual stock lots from its active physical container');
+  check(hudSource.includes('activeHouseholdWallet/100') && hudSource.includes('setHouseholdShoppingMode') && hudSource.includes('disabled={!!activePantryHousehold.shoppingTrip}'), 'the pantry HUD exposes the current household purse and disables mode changes while a physical market trip is active');
   check(greenDistrictSource.includes('function CooperativeDiningTable') && greenDistrictSource.includes('PHYSICAL_HOUSEHOLD_DINING_TABLE_POSITION'),
     'the dining hall table is a visible 3D prop sourced from the same shared layout as navigation and physics');
   check(greenDistrictSource.includes('mealJourney.status') && greenDistrictSource.includes('mealActor.position'),
