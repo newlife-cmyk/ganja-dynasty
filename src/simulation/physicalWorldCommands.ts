@@ -1022,8 +1022,8 @@ export function executeCompleteRecipe(
       return fail(state, command.commandId, 'MASS_BALANCE_FAILED', 'Mode de bilan matière invalide.');
     }
     const declared = recipe.massBalance.declaredMassKg;
-    if (recipe.massBalance.mode !== 'conserved' && (!Number.isFinite(declared) || (declared ?? -1) < 0)) {
-      return fail(state, command.commandId, 'MASS_BALANCE_FAILED', 'Une perte ou un gain de matière doit déclarer une masse exacte.');
+    if (recipe.massBalance.mode !== 'conserved' && (!Number.isFinite(declared) || (declared ?? -1) < 0 || !(recipe.massBalance.reason ?? '').trim())) {
+      return fail(state, command.commandId, 'MASS_BALANCE_FAILED', 'Une perte ou un gain de matière doit déclarer une masse exacte et sa raison.');
     }
     const declaredValue = declared ?? 0;
     const delta = inputMassKg - outputMassKg;
@@ -1085,6 +1085,19 @@ export function executeCompleteRecipe(
   }
 
   const outputIds: string[] = [];
+  const consumedParents = consumedIds.map(id => items[id]).filter((item): item is ItemEntity => !!item);
+  const qualityValues = consumedParents.map(item => item.quality).filter((value): value is number => Number.isFinite(value));
+  const inheritedQuality = qualityValues.length
+    ? recipe.outputQualityMode === 'none' ? undefined
+      : recipe.outputQualityMode === 'minimum-input' ? Math.min(...qualityValues)
+        : recipe.outputQualityMode === 'maximum-input' ? Math.max(...qualityValues)
+          : Math.round(qualityValues.reduce((sum, value) => sum + value, 0) / qualityValues.length)
+    : undefined;
+  const inheritedProvenance = [...new Set(consumedParents.flatMap(item => item.provenance))];
+  if (recipe.outputMoisturePercent !== undefined
+      && (!Number.isFinite(recipe.outputMoisturePercent) || recipe.outputMoisturePercent < 0 || recipe.outputMoisturePercent > 100)) {
+    return fail(state, command.commandId, 'INVALID_COMMAND', 'Humidité de sortie invalide.');
+  }
   for (const plan of outputPlans) {
     const definition = state.definitions[plan.definitionId];
     const id = derivedEntityId('crafted-item', command.commandId, 'output', plan.stackIndex);
@@ -1095,8 +1108,10 @@ export function executeCompleteRecipe(
       quantity: plan.quantity,
       location: { kind: 'container', containerId: outputContainer.id },
       condition: 100,
+      ...(inheritedQuality !== undefined ? { quality: inheritedQuality } : {}),
+      ...(recipe.outputMoisturePercent !== undefined ? { moisturePercent: recipe.outputMoisturePercent } : {}),
       lotId: derivedEntityId('lot', command.commandId, 'recipe', plan.stackIndex),
-      provenance: [`recipe:${recipe.id}`, ...consumedIds.map(consumedId => `input:${consumedId}`)],
+      provenance: [...new Set([`recipe:${recipe.id}`, ...consumedIds.map(consumedId => `input:${consumedId}`), ...inheritedProvenance])],
       version: 0,
     };
     outputIds.push(id);
@@ -1123,6 +1138,7 @@ export function executeCompleteRecipe(
   return commit(state, command, {
     type: 'RecipeCompleted', recipeId: recipe.id, jobId: command.jobId, batchCount: command.batchCount,
     entityIds: [...consumedIds, ...outputIds, ...toolWearByItem.keys(), workstation.id, inputContainer.id, outputContainer.id, workOrder.id],
+    ...(recipe.massBalance ? { massBalance: { mode: recipe.massBalance.mode, inputMassKg, outputMassKg, deltaKg: inputMassKg - outputMassKg, ...(recipe.massBalance.reason ? { reason: recipe.massBalance.reason } : {}) } } : {}),
   }, { items, containers, workstations, reservations, workOrders }, { affectedEntityIds: [...consumedIds, ...outputIds, ...toolWearByItem.keys(), workOrder.id] });
 }
 

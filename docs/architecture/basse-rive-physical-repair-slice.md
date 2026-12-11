@@ -1,7 +1,7 @@
 # Basse-Rive — première verticale physique intégrée
 
 - **État :** intégrée dans le store, les sauvegardes et les projections du monde ; validation navigateur encore requise.
-- **Version applicative :** `0.12.3-preview.15`.
+- **Version applicative :** `0.12.3-preview.16`.
 - **Save version :** `14` (extension additive `physicalWorld.schemaVersion = 1`).
 - **Modules :** `physicalWorldCore.ts`, `physicalWorldCommands.ts`, `physicalWorldFactory.ts`, `physicalWorldSpatial.ts`.
 

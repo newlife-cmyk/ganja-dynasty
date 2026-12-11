@@ -1,6 +1,15 @@
 import type { InventoryStack } from '../systems/inventory/inventory';
 import type { PhysicalWorldState, ItemEntity, ItemDefinition, PhysicalInstallSocket, ContainerEntity, WorldVector3 } from './physicalWorldCore';
 import { getResidentHomePoint } from './residentTravel';
+import {
+  createDefaultPhysicalAgricultureState,
+  ensurePhysicalAgricultureInfrastructure,
+  HEMP_FRESH_STALK_DEFINITION_ID,
+  HEMP_SEED_DEFINITION_ID,
+  HEMP_SEED_POSITION,
+  HEMP_SEED_WORLD_ITEM_ID,
+} from './physicalAgriculture';
+import { ensurePhysicalHempIndustryInfrastructure } from './physicalHempIndustry';
 // Keep this authored world position aligned with WORLD_SURFACE_Y in scaleContract.
 const WORLD_SURFACE_Y = -0.08;
 
@@ -50,6 +59,8 @@ export interface PhysicalWorldMigrationResult {
 const definitions: Record<string, ItemDefinition> = {
   ferraille: { id: 'ferraille', maxStack: 20, unitMassKg: 1, unitVolumeLitres: 0.5, tags: ['material', 'metal', 'salvage'] },
   capsule_graines: { id: 'capsule_graines', maxStack: 20, unitMassKg: 0.2, unitVolumeLitres: 0.2, tags: ['bio', 'seed', 'repair-input'] },
+  [HEMP_SEED_DEFINITION_ID]: { id: HEMP_SEED_DEFINITION_ID, maxStack: 30, unitMassKg: 0.025, unitVolumeLitres: 0.035, tags: ['bio', 'seed', 'hemp', 'agriculture-input'] },
+  [HEMP_FRESH_STALK_DEFINITION_ID]: { id: HEMP_FRESH_STALK_DEFINITION_ID, maxStack: 12, unitMassKg: 0.45, unitVolumeLitres: 0.85, tags: ['material', 'bio', 'hemp', 'fresh-biomass', 'harvest'] },
   kit_reparation: { id: 'kit_reparation', maxStack: 1, unitMassKg: 2.2, unitVolumeLitres: 1.2, tags: ['component', 'relay-repair'] },
   cle_mecanique: { id: 'cle_mecanique', maxStack: 1, unitMassKg: 0.9, unitVolumeLitres: 1.1, tags: ['tool', 'tool:repair'] },
 } as const;
@@ -83,7 +94,13 @@ export function ensureBasseRiveCourierInfrastructure(source: PhysicalWorldState)
   const hasSupplyPolicy = !!repairWorkstation?.autoSupply;
   const inputContainer = source.containers[REPAIR_BENCH_INPUT_ID];
   const hasInputInteractionPoint = !!inputContainer?.interactionPosition;
-  if (hasActor && hasDispatcher && hasBasket && hasJobMap && hasSupplyPolicy && hasInputInteractionPoint) return source;
+  const agricultureReady = !!source.agriculture?.plots?.['basse-rive-hemp-pilot-plot']
+    && !!source.definitions[HEMP_SEED_DEFINITION_ID]
+    && !!source.definitions[HEMP_FRESH_STALK_DEFINITION_ID]
+    && source.agriculture.seedSourceItemId === HEMP_SEED_WORLD_ITEM_ID;
+  if (hasActor && hasDispatcher && hasBasket && hasJobMap && hasSupplyPolicy && hasInputInteractionPoint && agricultureReady) {
+    return ensurePhysicalHempIndustryInfrastructure(ensurePhysicalAgricultureInfrastructure(source));
+  }
   const actorPosition = source.actors[BASSE_RIVE_COURIER_ACTOR_ID]?.position ?? courierHomePosition();
   const nextContainers: Record<string, ContainerEntity> = {
     ...source.containers,
@@ -95,9 +112,26 @@ export function ensureBasseRiveCourierInfrastructure(source: PhysicalWorldState)
   if (inputContainer) nextContainers[REPAIR_BENCH_INPUT_ID] = {
     ...inputContainer, interactionPosition: inputContainer.interactionPosition ?? { x: 3.5, y: WORLD_SURFACE_Y, z: 2 },
   };
-  return {
-    ...source,
+  const migrated = {
+    ...ensurePhysicalAgricultureInfrastructure({ ...source,
     worldVersion: source.worldVersion + 1,
+    definitions: { ...source.definitions, ...Object.fromEntries(Object.entries(definitions).filter(([id]) => id === HEMP_SEED_DEFINITION_ID || id === HEMP_FRESH_STALK_DEFINITION_ID)) },
+    items: source.items[HEMP_SEED_WORLD_ITEM_ID] || source.agriculture !== undefined ? source.items : { ...source.items, [HEMP_SEED_WORLD_ITEM_ID]: {
+      id: HEMP_SEED_WORLD_ITEM_ID, definitionId: HEMP_SEED_DEFINITION_ID, quantity: 6,
+      location: { kind: 'world' as const, zoneId: 'zone_verte', position: { ...HEMP_SEED_POSITION } },
+      interactionPosition: { x: HEMP_SEED_POSITION.x, y: WORLD_SURFACE_Y, z: HEMP_SEED_POSITION.z + 0.72 },
+      condition: 100, quality: 78, lotId: 'lot:basse-rive:starter-hemp-seed',
+      provenance: ['quest-supply:basse-rive-hemp-seed-sack', 'cultivar:fibre-val-morne-01'], version: 0,
+    } },
+    agriculture: {
+      seedSourceItemId: source.agriculture?.seedSourceItemId ?? HEMP_SEED_WORLD_ITEM_ID,
+      plots: {
+        ...createDefaultPhysicalAgricultureState().plots,
+        ...(source.agriculture?.plots ?? {}),
+      },
+      crops: source.agriculture?.crops ?? {},
+    },
+    }),
     actors: {
       ...source.actors,
       [BASSE_RIVE_COURIER_ACTOR_ID]: source.actors[BASSE_RIVE_COURIER_ACTOR_ID]
@@ -116,6 +150,7 @@ export function ensureBasseRiveCourierInfrastructure(source: PhysicalWorldState)
       },
     } } } : {}),
   };
+  return ensurePhysicalHempIndustryInfrastructure(migrated);
 }
 
 /**
@@ -216,7 +251,16 @@ export function createBasseRivePhysicalWorld(options: PhysicalWorldMigrationOpti
       [BASSE_RIVE_COURIER_ACTOR_ID]: { id: BASSE_RIVE_COURIER_ACTOR_ID, position: courierHomePosition(), interactionRangeMetres: 1.8 },
       [BASSE_RIVE_LOGISTICS_DISPATCHER_ID]: { id: BASSE_RIVE_LOGISTICS_DISPATCHER_ID, position: { ...BASSE_RIVE_REPAIR_POSITIONS.bench }, interactionRangeMetres: 4 },
     },
-    items,
+    items: {
+      ...items,
+      [HEMP_SEED_WORLD_ITEM_ID]: {
+        id: HEMP_SEED_WORLD_ITEM_ID, definitionId: HEMP_SEED_DEFINITION_ID, quantity: 6,
+        location: { kind: 'world', zoneId: 'zone_verte', position: { ...HEMP_SEED_POSITION } },
+        interactionPosition: { x: HEMP_SEED_POSITION.x, y: WORLD_SURFACE_Y, z: HEMP_SEED_POSITION.z + 0.72 },
+        condition: 100, quality: 78, lotId: 'lot:basse-rive:starter-hemp-seed',
+        provenance: ['world-node:basse-rive-hemp-seed-sack', 'cultivar:fibre-val-morne-01'], version: 0,
+      },
+    },
     containers: {
       [BUD_BACKPACK_ID]: {
         id: BUD_BACKPACK_ID, kind: 'backpack', itemIds: backpackItemIds,
@@ -272,8 +316,10 @@ export function createBasseRivePhysicalWorld(options: PhysicalWorldMigrationOpti
     },
     workOrders: {},
     haulingJobs: {},
+    agriculture: createDefaultPhysicalAgricultureState(),
   };
-  return { state, remainingLegacyInventory };
+  const withAgriculture = ensurePhysicalAgricultureInfrastructure(state);
+  return { state: ensurePhysicalHempIndustryInfrastructure(withAgriculture), remainingLegacyInventory };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -290,6 +336,10 @@ export function isValidPhysicalWorldState(value: unknown): value is PhysicalWorl
       || !Number.isSafeInteger(value.worldTick) || Number(value.worldTick) < 0) return false;
   for (const optionalMap of ['reservations', 'installSockets', 'workstations', 'recipes', 'workOrders', 'haulingJobs'] as const) {
     if (value[optionalMap] !== undefined && !isRecord(value[optionalMap])) return false;
+  }
+  if (value.agriculture !== undefined) {
+    if (!isRecord(value.agriculture) || typeof value.agriculture.seedSourceItemId !== 'string'
+        || !isRecord(value.agriculture.plots) || !isRecord(value.agriculture.crops)) return false;
   }
   return true;
 }

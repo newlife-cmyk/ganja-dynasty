@@ -1,6 +1,6 @@
 # GANJA DYNASTY
 
-**Version source :** `0.12.3-preview.15`
+**Version source :** `0.12.3-preview.16`
 **État :** PlayCanvas reste expérimental; première verticale d’objets physiques capsule/ferraille → sac → établi → kit → relais intégrée au runtime et au save v14; build navigateur non certifié.
 
 Ganja Dynasty est un RPG médiéval de construction de village et de filières agricoles/industrielles autour du chanvre. La simulation, les métiers, l'économie, les commandes d'atelier, les routes et les sauvegardes doivent rester indépendants du framerate et du moteur de rendu.

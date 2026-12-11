@@ -103,7 +103,9 @@ export function dispatchPhysicalHaulingRequests(
 
     const busy = activeWorkers(state);
     const candidates = Object.values(state.actors)
-      .filter(actor => actor.id !== dispatcherActorId && !busy.has(actor.id))
+      // The Basse-Rive dispatcher assigns autonomous residents, never the player avatar.
+      // Player backpacks satisfy the generic capacity contract but are not workforce units.
+      .filter(actor => actor.id.startsWith('resident:') && actor.id !== dispatcherActorId && !busy.has(actor.id))
       .map(actor => {
         const container = Object.values(state.containers).find(candidate =>
           WORKER_CONTAINER_KINDS.has(candidate.kind) && candidate.access.policy === 'owner' && candidate.access.ownerId === actor.id);

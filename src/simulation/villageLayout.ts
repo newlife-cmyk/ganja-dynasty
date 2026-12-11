@@ -5,6 +5,7 @@ import { getBuildingRoadAccess, type BuildingRoadAccess } from './buildingRoadAc
 import { getRoadVisualShoulder } from './roadRouting';
 import { roadPointToWorld } from './worldRegions';
 import { COTTAGE_GEOMETRY } from '../world/architecture/houseGeometry';
+import { HEMP_SEED_PROCESSING_LAYOUT } from './physicalHempIndustryLayout';
 
 export interface VillageBuildingPlacement { id: string; village: VillageRoadId; position: RoadPoint; scale: number; kind: 'home' | 'teilleuse' | 'drying' | 'paper' | 'hemp-lime'; yaw: number; frontage: BuildingRoadAccess | null; }
 export interface VillagePlotPlacement { id: string; village: VillageRoadId; center: RoadPoint; rows: number; columns: number; }
@@ -137,6 +138,11 @@ const LOCAL_BASSE_RIVE_SOLID_OBSTACLES: readonly VillageSolidObstacle[] = [
   { id: 'br-workshop-barrel', position: [3.8, -5.6], halfWidth: .62, halfDepth: .62, halfHeight: .325, centerYOffset: .325 },
   { id: 'br-hemp-roll-rack', position: [10, 3.5], halfWidth: 1.2, halfDepth: .28, halfHeight: .26, centerYOffset: .26 },
   { id: 'br-relay-post', position: [9, 0], halfWidth: .225, halfDepth: .225, halfHeight: 1.15, centerYOffset: 1.15 },
+  ...HEMP_SEED_PROCESSING_LAYOUT.flatMap(station => [
+    { id: `${station.id}-machine-solid`, position: station.position as RoadPoint, halfWidth: station.machineHalfWidth, halfDepth: station.machineHalfDepth, halfHeight: .42, centerYOffset: .42 },
+    { id: `${station.id}-input-solid`, position: station.input.position as RoadPoint, halfWidth: station.input.halfWidth, halfDepth: station.input.halfDepth, halfHeight: .20, centerYOffset: .20 },
+    { id: `${station.id}-output-solid`, position: station.output.position as RoadPoint, halfWidth: station.output.halfWidth, halfDepth: station.output.halfDepth, halfHeight: .20, centerYOffset: .20 },
+  ]),
 ];
 
 export const BASSE_RIVE_SOLID_OBSTACLES: readonly VillageSolidObstacle[] = LOCAL_BASSE_RIVE_SOLID_OBSTACLES.map(obstacle => ({

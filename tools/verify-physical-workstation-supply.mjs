@@ -45,7 +45,8 @@ const noSourceItems = { ...world.items }; delete noSourceItems[scrapId];
 const noSourceWorld = { ...world, items:noSourceItems, containers:{ ...world.containers, [stockId]:{ ...storage, itemIds:[] } } };
 const shortagePlan = supply.buildPhysicalWorkstationSupplyPlan(noSourceWorld, new Set(['district_relay']));
 assert.equal(shortagePlan.requests.length, 0, 'missing physical material never creates a supply request for a nonexistent item');
-assert.equal(shortagePlan.shortages[0]?.missingQuantity, 2, 'unavailable source is reported as an explicit two-unit shortage');
+const repairShortage = shortagePlan.shortages.find(shortage => shortage.workstationId === factory.REPAIR_BENCH_ID);
+assert.equal(repairShortage?.missingQuantity, 2, 'unavailable repair input is reported as an explicit two-unit shortage despite other idle hemp stations');
 
 let tick = automation.advancePhysicalWorldWithAutomation(world, context, { activeQuestIds:['district_relay'] });
 world = tick.state;

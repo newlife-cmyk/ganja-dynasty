@@ -126,3 +126,8 @@ Charger aussi [`autonomous-physical-logistics`](../autonomous-physical-logistics
 - `ItemEntity.interactionPosition` et `ContainerEntity.interactionPosition` sont des points d'accès sûrs, distincts du centre du mesh. Portée, A*, LOS et interactions doivent viser ce point lorsqu'il est défini.
 - Une source rangée doit référencer l'item dans `itemIds`, avoir une position de monde, autoriser le worker et passer les règles de propriété/permission. Un item ne peut pas rester référencé dans le coffre après prélèvement.
 - Les piles fractionnées suivent le child ID dans le job ; le reliquat reste à la source. Le validateur d'invariants doit vérifier l'emplacement précis d'une course `to-source` et du cargo `to-destination`.
+
+
+## Stations de transformation du chanvre
+
+Les buffers d'entrée et de sortie des machines sont des conteneurs physiques. Les meshes d'items utilisent l'`entityId` métier correspondant. BUD peut déposer un ingrédient compatible depuis son sac dans l'input buffer via interaction station, et ramasser un output ItemEntity via interaction. Les commandes vérifient portée, capacité, identité, localisation, recette et provenance ; ne pas faire un simple decrement de compteur.

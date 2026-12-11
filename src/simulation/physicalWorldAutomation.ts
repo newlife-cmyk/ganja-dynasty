@@ -3,6 +3,7 @@ import { executePhysicalWorldDomainCommand, type PhysicalWorldDomainContext } fr
 import { advancePhysicalHaulingJobs } from './physicalWorldHauling';
 import { dispatchPhysicalHaulingRequests } from './physicalHaulingScheduler';
 import { buildPhysicalWorkstationSupplyPlan } from './physicalWorkstationSupply';
+import { advancePhysicalAgriculture } from './physicalAgriculture';
 
 export interface PhysicalAutomationFailure {
   jobId: string;
@@ -19,6 +20,8 @@ export interface PhysicalAutomationTickResult {
   pickedUpItemIds: readonly string[];
   failures: readonly PhysicalAutomationFailure[];
   assignedHaulJobIds: readonly string[];
+  /** Supply requests waiting for a free resident courier; recalculated on the next tick. */
+  deferredHaulRequestIds: readonly string[];
   startedWorkOrderIds: readonly string[];
   supplyShortages: readonly { workstationId: string; recipeId: string; definitionId: string; missingQuantity: number; availablePhysicalQuantity: number }[];
 }
@@ -109,8 +112,10 @@ export function advancePhysicalWorldWithAutomation(
 ): PhysicalAutomationTickResult {
   let state = advancePhysicalWorldTick(source, 1);
   if (state === source) {
-    return { state: source, advanced: false, completedJobIds: [], completedHaulJobIds: [], movedHaulJobIds: [], pickedUpItemIds: [], failures: [], assignedHaulJobIds: [], startedWorkOrderIds: [], supplyShortages: [] };
+    return { state: source, advanced: false, completedJobIds: [], completedHaulJobIds: [], movedHaulJobIds: [], pickedUpItemIds: [], failures: [], assignedHaulJobIds: [], deferredHaulRequestIds: [], startedWorkOrderIds: [], supplyShortages: [] };
   }
+
+  state = advancePhysicalAgriculture(state);
 
   const completedJobIds: string[] = [];
   const failures: PhysicalAutomationFailure[] = [];
@@ -120,6 +125,7 @@ export function advancePhysicalWorldWithAutomation(
 
   const supplyPlan = buildPhysicalWorkstationSupplyPlan(state, options.activeQuestIds ? new Set(options.activeQuestIds) : undefined);
   const assignedHaulJobIds: string[] = [];
+  const deferredHaulRequestIds: string[] = [];
   const byDispatcher = new Map<string, typeof supplyPlan.requests[number][]>();
   for (const request of supplyPlan.requests) {
     const dispatcherId = request.dispatcherActorId;
@@ -132,7 +138,10 @@ export function advancePhysicalWorldWithAutomation(
     const dispatched = dispatchPhysicalHaulingRequests(state, dispatcherId, requests, context);
     state = dispatched.state;
     for (const assignment of dispatched.assigned) assignedHaulJobIds.push(assignment.jobId);
-    for (const failure of dispatched.failures) failures.push({ jobId: failure.requestId, code: failure.code, message: failure.message });
+    for (const failure of dispatched.failures) {
+      if (failure.code === 'NO_WORKER') deferredHaulRequestIds.push(failure.requestId);
+      else failures.push({ jobId: failure.requestId, code: failure.code, message: failure.message });
+    }
   }
 
   const autoStarted = startAutomaticWorkOrders(state, context, options.activeQuestIds);
@@ -168,5 +177,5 @@ export function advancePhysicalWorldWithAutomation(
     completedJobIds.push(job.id);
   }
 
-  return { state, advanced: true, completedJobIds, completedHaulJobIds: hauling.deliveredJobIds, movedHaulJobIds: hauling.movedJobIds, pickedUpItemIds: hauling.pickedUpItemIds, failures, assignedHaulJobIds, startedWorkOrderIds: autoStarted.startedJobIds, supplyShortages: supplyPlan.shortages };
+  return { state, advanced: true, completedJobIds, completedHaulJobIds: hauling.deliveredJobIds, movedHaulJobIds: hauling.movedJobIds, pickedUpItemIds: hauling.pickedUpItemIds, failures, assignedHaulJobIds, deferredHaulRequestIds, startedWorkOrderIds: autoStarted.startedJobIds, supplyShortages: supplyPlan.shortages };
 }

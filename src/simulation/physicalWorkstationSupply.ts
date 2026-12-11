@@ -30,7 +30,15 @@ export function buildPhysicalWorkstationSupplyPlan(
 ): PhysicalSupplyPlan {
   const requests: PhysicalHaulRequest[] = [];
   const shortages: PhysicalSupplyPlan['shortages'][number][] = [];
-  const workstations = Object.values(state.workstations ?? {}).sort((a, b) => a.id.localeCompare(b.id));
+  const workstations = Object.values(state.workstations ?? {}).sort((a, b) =>
+    (b.autoSupply?.priority ?? 0) - (a.autoSupply?.priority ?? 0)
+      || (a.lastSupplyRequestedTick ?? -1) - (b.lastSupplyRequestedTick ?? -1)
+      || a.id.localeCompare(b.id));
+  // One ItemEntity can own only one active source reservation at a time.
+  // Avoid producing competing requests for the same stack during one planning pass.
+  const plannedSourceItemIds = new Set<string>();
+  const activeHaulItemIds = new Set(Object.values(state.haulingJobs ?? {})
+    .filter(job => ACTIVE_HAUL_PHASES.has(job.phase)).map(job => job.itemId));
 
   for (const workstation of workstations) {
     const policy = workstation.autoSupply;
@@ -62,7 +70,8 @@ export function buildPhysicalWorkstationSupplyPlan(
       if (missing <= 0) continue;
 
       const candidates = Object.values(state.items).flatMap(item => {
-        if (item.definitionId !== requirement.definitionId || getReservedItemQuantity(state, item.id) > 0) return [];
+        if (item.definitionId !== requirement.definitionId || getReservedItemQuantity(state, item.id) > 0
+            || activeHaulItemIds.has(item.id) || plannedSourceItemIds.has(item.id)) return [];
         if (item.location.kind === 'world') {
           return [{ item, sourceContainerId: undefined as string | undefined, position: item.interactionPosition ?? item.location.position }];
         }
@@ -77,13 +86,16 @@ export function buildPhysicalWorkstationSupplyPlan(
         return distanceA - distanceB || a.item.id.localeCompare(b.item.id);
       });
 
-      let availablePhysicalQuantity = 0;
+      const reserveFloor = Math.max(0, Math.floor(policy.sourceReserveByDefinitionId?.[requirement.definitionId] ?? 0));
+      let totalSourceQuantity = candidates.reduce((sum, candidate) => sum + candidate.item.quantity, 0);
+      let consumableSourceQuantity = Math.max(0, totalSourceQuantity - reserveFloor);
+      let availablePhysicalQuantity = totalSourceQuantity;
       for (const candidate of candidates) {
-        if (missing <= 0) break;
-        const quantity = Math.min(missing, candidate.item.quantity, definition.maxStack);
+        if (missing <= 0 || consumableSourceQuantity <= 0) break;
+        const quantity = Math.min(missing, candidate.item.quantity, definition.maxStack, consumableSourceQuantity);
         if (quantity < 1) continue;
-        availablePhysicalQuantity += candidate.item.quantity;
         const requestId = `supply:${workstation.id}:${requirement.definitionId}:${candidate.item.id}:${state.worldTick}`;
+        plannedSourceItemIds.add(candidate.item.id);
         requests.push({
           id: requestId,
           jobId: `haul:${requestId}`,
@@ -100,6 +112,7 @@ export function buildPhysicalWorkstationSupplyPlan(
           dispatcherActorId: policy.dispatcherActorId,
         });
         missing -= quantity;
+        consumableSourceQuantity -= quantity;
       }
       if (missing > 0) shortages.push({
         workstationId: workstation.id,

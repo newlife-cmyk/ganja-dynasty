@@ -77,7 +77,7 @@
 
 .game-loading-actions{display:grid;gap:8px;margin-top:18px}.game-loading-actions button{min-height:40px;padding:10px 12px;border:1px solid #718a65;border-radius:4px;background:#1a3020;color:#e8eee8;font:9px 'DM Mono',monospace;letter-spacing:.08em;cursor:pointer}.game-loading-actions .game-loading-retry{background:transparent;border-color:#485c49;color:#b8c5b3}.game-loading-actions button:hover{border-color:#b4d797;background:#28432b}
 
-/* v0.12.3-preview.15 — physical teillage co-products / PlayCanvas migration / settlement HUD */
+/* v0.12.3-preview.16 — physical teillage co-products / PlayCanvas migration / settlement HUD */
 :root{
   --hud-ink:#e7e4d3;
   --hud-muted:#a5ad99;

@@ -14,10 +14,12 @@ import { advancePhysicalWorldWithAutomation } from '../simulation/physicalWorldA
 import { assignBasseRiveScrapCourier } from '../simulation/physicalWorldHauling';
 import { executePhysicalWorldDomainCommand } from '../simulation/physicalWorldCommands';
 import { createBasseRivePhysicalWorld, BUD_ACTOR_ID, BUD_BACKPACK_ID, GREENHOUSE_CAPSULE_WORLD_ITEM_ID, REPAIR_BENCH_ID, REPAIR_BENCH_INPUT_ID, REPAIR_BENCH_OUTPUT_ID, REPAIR_RECIPE_ID, REPAIR_RELAY_SOCKET_ID, REPAIR_WORK_ORDER_ID, SCRAP_WORLD_ITEM_ID } from '../simulation/physicalWorldFactory';
+import { harvestPhysicalCrop, HEMP_CULTIVAR_ID, HEMP_FRESH_STALK_DEFINITION_ID, HEMP_PLOT_ID, HEMP_RAW_SEED_DEFINITION_ID, HEMP_CLEANED_SEED_DEFINITION_ID, HEMP_SEED_CHAFF_DEFINITION_ID, HEMP_SEED_DEFINITION_ID, HEMP_SEED_WORLD_ITEM_ID, plantPhysicalCrop } from '../simulation/physicalAgriculture';
 import { createBasseRivePhysicalCommandContext } from '../simulation/physicalWorldSpatial';
+import { HEMP_SEED_HEARTS_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_CAKE_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_HULL_FLOUR_ID, HEMP_SEED_PROCESSING_FINES_ID } from '../simulation/physicalHempIndustry';
 type PlayerPosition = readonly [number, number, number];
 const physicalContext = createBasseRivePhysicalCommandContext();
-const PHYSICAL_WORLD_ITEM_DEFINITIONS = new Set(['ferraille', 'capsule_graines', 'kit_reparation']);
+const PHYSICAL_WORLD_ITEM_DEFINITIONS = new Set(['ferraille', 'capsule_graines', 'kit_reparation', HEMP_SEED_DEFINITION_ID, HEMP_RAW_SEED_DEFINITION_ID, HEMP_CLEANED_SEED_DEFINITION_ID, HEMP_SEED_CHAFF_DEFINITION_ID, HEMP_FRESH_STALK_DEFINITION_ID, HEMP_SEED_HEARTS_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_CAKE_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_HULL_FLOUR_ID, HEMP_SEED_PROCESSING_FINES_ID]);
 
 function movePhysicalActor(world: PhysicalWorldState, position?: PlayerPosition): PhysicalWorldState {
   if (!position || position.length !== 3 || !position.every(Number.isFinite)) return world;
@@ -87,6 +89,10 @@ interface GameState {
   activeResident: string | null; flags: Record<string, boolean>; dialogue: string | null; message: string;
   addItem: (id: string, count?: number) => void; removeItem: (id: string, count?: number) => void;
   collectGreenhouseCapsule: (position?: PlayerPosition) => boolean; activateGreenhouseValve: () => boolean;
+  collectHempSeeds: (position?: PlayerPosition) => boolean; collectHarvestedHempSeeds: (position?: PlayerPosition) => boolean;
+  collectHempIndustryProduct: (workstationId: string, position?: PlayerPosition) => boolean;
+  depositHempIndustryInput: (workstationId: string, position?: PlayerPosition) => boolean;
+  plantHempSeed: (position?: PlayerPosition) => boolean; harvestHempCrop: (position?: PlayerPosition) => boolean; collectHempStalks: (position?: PlayerPosition) => boolean;
   collectDistrictScrap: (position?: PlayerPosition) => boolean; craftRepairKit: (position?: PlayerPosition) => boolean; craftAtWorkshop: (workshop: WorkshopId, transactionId: string) => boolean;
   setFlag: (id: string, value: boolean) => void; signVillagePact: (id: VillageKey) => boolean; constructEmploymentOffice: (village: VillageKey) => boolean; hireResidentForPost: (village: VillageKey, postId: string) => boolean; hireResidentAutomatically: (village: VillageKey) => boolean; setWorkPriority: (residentId: string, priority: number) => boolean; createWorkshopOrder: (residentId: string, recipeId: string, targetBatches: number, priority: number) => boolean; setWorkshopOrderAction: (orderId: string, action: WorkshopOrderAction) => boolean; meetResident:(id:string)=>void; chooseResident:(choice:VillageChoice)=>void; tradeVillage:(transactionId:string,village:VillageKey,good:Material,side:'buy'|'sell')=>boolean;
   depositVillageStock:(transactionId:string,village:VillageKey,locationId:string,material:Material,amount:number)=>boolean;
@@ -139,6 +145,176 @@ export const useGameStore = create<GameState>((set, get) => ({
         quests: { ...s.quests, premiers_reperes: 'complete' },
         message: `Capsule de graines récupérée · ${capsule.quantity} unités réelles dans la sacoche · Objectif accompli.`,
       };
+    });
+    return collected;
+  },
+  collectHempSeeds: position => {
+    let collected = false;
+    set(s => {
+      let world = movePhysicalActor(s.physicalWorld, position);
+      const seeds = world.items[HEMP_SEED_WORLD_ITEM_ID];
+      if (!seeds || seeds.location.kind !== 'world') return { physicalWorld: world, message: 'Le sac de semences a déjà été récupéré. Vérifie ta sacoche.' };
+      const result = executeTransferItem(world, {
+        type: 'transfer-item', commandId: nextPhysicalCommandId(world, 'collect-hemp-seeds'), actorId: BUD_ACTOR_ID,
+        itemId: seeds.id, quantity: seeds.quantity, destinationContainerId: BUD_BACKPACK_ID, expectedWorldVersion: world.worldVersion,
+      }, physicalContext);
+      if (!result.ok) return { physicalWorld: world, message: `Impossible de récupérer les semences : ${result.error.message}` };
+      collected = true;
+      return { physicalWorld: result.state, message: `Semences de chanvre récupérées · ${seeds.quantity} graines physiques dans la sacoche. Approche-toi de la parcelle pilote pour en planter une.` };
+    });
+    return collected;
+  },
+  collectHarvestedHempSeeds: position => {
+    let collected = false;
+    set(s => {
+      let world = movePhysicalActor(s.physicalWorld, position);
+      const actor = world.actors[BUD_ACTOR_ID];
+      const candidates = Object.values(world.items).filter(item => item.definitionId === HEMP_RAW_SEED_DEFINITION_ID && item.location.kind === 'world')
+        .map(item => ({ item, point: item.interactionPosition ?? (item.location.kind === 'world' ? item.location.position : actor.position) }))
+        .sort((a, b) => Math.hypot(a.point.x - actor.position.x, a.point.z - actor.position.z) - Math.hypot(b.point.x - actor.position.x, b.point.z - actor.position.z) || a.item.id.localeCompare(b.item.id));
+      const candidate = candidates.find(entry => Math.hypot(entry.point.x - actor.position.x, entry.point.z - actor.position.z) <= actor.interactionRangeMetres + 0.035);
+      if (!candidate) return { physicalWorld: world, message: 'Aucun lot de graines brutes à portée. Les graines peuvent aussi être ramassées automatiquement par la logistique.' };
+      const transfer = executeTransferItem(world, {
+        type: 'transfer-item', commandId: nextPhysicalCommandId(world, `collect-hemp-grain:${candidate.item.id}`),
+        actorId: BUD_ACTOR_ID, itemId: candidate.item.id, quantity: candidate.item.quantity,
+        destinationContainerId: BUD_BACKPACK_ID, expectedWorldVersion: world.worldVersion,
+      }, physicalContext);
+      if (!transfer.ok) return { physicalWorld: world, message: `Les graines ne peuvent pas être transportées : ${transfer.error.message}` };
+      collected = true;
+      world = transfer.state;
+      return { physicalWorld: world, message: `Graines de chanvre récupérées · ${candidate.item.quantity} unités brutes, lot ${candidate.item.lotId ?? 'sans identifiant'}. Elles doivent être séchées et nettoyées avant le pressage ou le semis.` };
+    });
+    return collected;
+  },
+  depositHempIndustryInput: (workstationId, position) => {
+    let deposited = false;
+    set(s => {
+      let world = movePhysicalActor(s.physicalWorld, position);
+      const workstation = world.workstations?.[workstationId];
+      const input = workstation ? world.containers[workstation.inputContainerId] : undefined;
+      const recipe = workstation ? world.recipes[workstation.recipeId] : undefined;
+      if (!workstation || !input || !recipe) return { physicalWorld: world, message: 'Atelier ou recette introuvable.' };
+      const activeOrder = Object.values(world.workOrders ?? {}).find(order => order.workstationId === workstationId
+        && order.status !== 'completed' && order.status !== 'cancelled');
+      if (activeOrder) return { physicalWorld: world, message: `Un ordre ${activeOrder.status} réserve déjà cette machine.` };
+      for (const requirement of recipe.inputs) {
+        const buffered = input.itemIds.reduce((sum, id) => {
+          const item = world.items[id];
+          return sum + (item?.definitionId === requirement.definitionId && item.location.kind === 'container' && item.location.containerId === input.id ? item.quantity : 0);
+        }, 0);
+        const inbound = Object.values(world.haulingJobs ?? {}).reduce((sum, job) => {
+          if (job.destinationContainerId !== input.id || !['to-source', 'to-destination', 'blocked'].includes(job.phase)) return sum;
+          const reservedItem = world.items[job.itemId];
+          return sum + (reservedItem?.definitionId === requirement.definitionId ? job.quantity : 0);
+        }, 0);
+        const missing = Math.max(0, requirement.quantity - buffered - inbound);
+        if (missing <= 0) continue;
+        const itemId = world.containers[BUD_BACKPACK_ID]?.itemIds.find(id => world.items[id]?.definitionId === requirement.definitionId);
+        if (!itemId) continue;
+        const item = world.items[itemId];
+        const quantity = Math.min(item.quantity, missing);
+        const transfer = executeTransferItem(world, {
+          type: 'transfer-item', commandId: nextPhysicalCommandId(world, `deposit-hemp-input:${workstationId}:${itemId}`),
+          actorId: BUD_ACTOR_ID, itemId, quantity, destinationContainerId: input.id, expectedWorldVersion: world.worldVersion,
+        }, physicalContext);
+        if (!transfer.ok) return { physicalWorld: world, message: `Dépôt refusé : ${transfer.error.message}` };
+        deposited = true;
+        world = transfer.state;
+        return { physicalWorld: world, message: `Intrant livré à l'atelier · ${item.definitionId} × ${quantity}. Le contrôleur démarrera la recette si tous les ingrédients et les capacités sont disponibles.` };
+      }
+      const requested = recipe.inputs.map(requirement => {
+        const total = input.itemIds.reduce((sum, id) => sum + (world.items[id]?.definitionId === requirement.definitionId ? world.items[id].quantity : 0), 0);
+        return `${requirement.definitionId}: ${Math.max(0, requirement.quantity - total)} manquant(s)`;
+      }).join(' · ');
+      return { physicalWorld: world, message: `Aucun intrant compatible dans ta sacoche ou les besoins sont déjà couverts. ${requested}` };
+    });
+    return deposited;
+  },
+  collectHempIndustryProduct: (workstationId, position) => {
+    let collected = false;
+    set(s => {
+      let world = movePhysicalActor(s.physicalWorld, position);
+      const workstation = world.workstations?.[workstationId];
+      const output = workstation ? world.containers[workstation.outputContainerId] : undefined;
+      if (!workstation || !output) return { physicalWorld: world, message: 'Atelier de transformation introuvable.' };
+      const itemId = output.itemIds.find(id => {
+        const item = world.items[id];
+        return !!item && item.location.kind === 'container' && item.location.containerId === output.id;
+      });
+      if (!itemId) {
+        const running = Object.values(world.workOrders ?? {}).find(order => order.workstationId === workstationId && order.status === 'running');
+        const pending = world.containers[workstation.inputContainerId]?.itemIds.length ?? 0;
+        return { physicalWorld: world, message: running
+          ? `Machine en production · échéance dans ${Math.max(0, running.dueTick - world.worldTick)} ticks de simulation.`
+          : pending ? 'La matière est dans le bac d’entrée ; le contrôleur va démarrer la recette si les outils et la capacité de sortie sont disponibles.'
+            : 'Aucun produit fini. La machine attend la matière première ou un transporteur.' };
+      }
+      const item = world.items[itemId];
+      const transfer = executeTransferItem(world, {
+        type: 'transfer-item', commandId: nextPhysicalCommandId(world, `collect-hemp-product:${workstationId}:${itemId}`),
+        actorId: BUD_ACTOR_ID, itemId, quantity: item.quantity,
+        destinationContainerId: BUD_BACKPACK_ID, expectedWorldVersion: world.worldVersion,
+      }, physicalContext);
+      if (!transfer.ok) return { physicalWorld: world, message: `Produit non récupéré : ${transfer.error.message}` };
+      collected = true;
+      return { physicalWorld: transfer.state, message: `Produit physique récupéré · ${item.definitionId} × ${item.quantity} · lot ${item.lotId ?? 'sans lot'} conservé dans ta sacoche.` };
+    });
+    return collected;
+  },
+  plantHempSeed: position => {
+    let planted = false;
+    set(s => {
+      const world = movePhysicalActor(s.physicalWorld, position);
+      const seedId = world.containers[BUD_BACKPACK_ID]?.itemIds.find(id => {
+        const item = world.items[id];
+        return (item?.definitionId === HEMP_SEED_DEFINITION_ID || item?.definitionId === HEMP_CLEANED_SEED_DEFINITION_ID)
+          && item.location.kind === 'container' && item.location.containerId === BUD_BACKPACK_ID;
+      });
+      if (!seedId) return { physicalWorld: world, message: 'Aucune semence de chanvre utilisable dans ta sacoche. Récupère le sachet de départ ou nettoie un lot de graines récoltées.' };
+      const result = plantPhysicalCrop(world, {
+        type: 'plant-physical-crop', commandId: nextPhysicalCommandId(world, 'plant-hemp-seed'), actorId: BUD_ACTOR_ID,
+        plotId: HEMP_PLOT_ID, seedItemId: seedId, sourceContainerId: BUD_BACKPACK_ID,
+        cultivarId: HEMP_CULTIVAR_ID, expectedWorldVersion: world.worldVersion,
+      }, physicalContext);
+      if (!result.ok) return { physicalWorld: world, message: `Plantation impossible : ${result.error.message}` };
+      planted = true;
+      return { physicalWorld: result.state, message: 'Semence plantée dans la parcelle pilote · la graine a été consommée et la plante possède maintenant son identité, sa provenance, sa qualité et sa croissance persistantes.' };
+    });
+    return planted;
+  },
+  harvestHempCrop: position => {
+    let harvested = false;
+    set(s => {
+      const world = movePhysicalActor(s.physicalWorld, position);
+      const result = harvestPhysicalCrop(world, {
+        type: 'harvest-physical-crop', commandId: nextPhysicalCommandId(world, 'harvest-hemp-crop'),
+        actorId: BUD_ACTOR_ID, plotId: HEMP_PLOT_ID, expectedWorldVersion: world.worldVersion,
+      }, physicalContext);
+      if (!result.ok) return { physicalWorld: world, message: `Récolte impossible : ${result.error.message}` };
+      harvested = true;
+      return { physicalWorld: result.state, message: `Récolte effectuée · ${result.receipt.movedQuantity ?? 0} unités de tiges fraîches déposées au sol. Elles peuvent maintenant être ramassées ou prises en charge par la logistique.` };
+    });
+    return harvested;
+  },
+  collectHempStalks: position => {
+    let collected = false;
+    set(s => {
+      let world = movePhysicalActor(s.physicalWorld, position);
+      const actor = world.actors[BUD_ACTOR_ID];
+      const candidates = Object.values(world.items).filter(item => item.definitionId === HEMP_FRESH_STALK_DEFINITION_ID && item.location.kind === 'world')
+        .map(item => ({ item, point: item.interactionPosition ?? (item.location.kind === 'world' ? item.location.position : actor.position) }))
+        .sort((a, b) => Math.hypot(a.point.x - actor.position.x, a.point.z - actor.position.z) - Math.hypot(b.point.x - actor.position.x, b.point.z - actor.position.z) || a.item.id.localeCompare(b.item.id));
+      const candidate = candidates.find(entry => Math.hypot(entry.point.x - actor.position.x, entry.point.z - actor.position.z) <= actor.interactionRangeMetres + 0.035);
+      if (!candidate) return { physicalWorld: world, message: 'Aucune botte de tiges fraîches à portée.' };
+      const transfer = executeTransferItem(world, {
+        type: 'transfer-item', commandId: nextPhysicalCommandId(world, `collect-hemp-stalks:${candidate.item.id}`),
+        actorId: BUD_ACTOR_ID, itemId: candidate.item.id, quantity: candidate.item.quantity,
+        destinationContainerId: BUD_BACKPACK_ID, expectedWorldVersion: world.worldVersion,
+      }, physicalContext);
+      if (!transfer.ok) return { physicalWorld: world, message: `La botte ne peut pas être transportée : ${transfer.error.message}` };
+      collected = true;
+      world = transfer.state;
+      return { physicalWorld: world, message: `Botte récupérée · ${candidate.item.quantity} tiges fraîches et leur lot de qualité sont maintenant dans la sacoche.` };
     });
     return collected;
   },

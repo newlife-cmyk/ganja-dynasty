@@ -13,7 +13,7 @@ description: "À utiliser pour concevoir, auditer ou implémenter les chaînes d
 
 ## Modèle du végétal
 
-Distinguer au minimum graines, tiges, fibres, chènevotte, poussières, matières florales et résidus. Chaque fraction a sa propre qualité, sa capacité de stockage, sa durée de conservation et ses débouchés. Ne pas agréger une fraction dans une catégorie générique si cette opération efface une propriété utile.
+Distinguer au minimum semences de replantation, graines brutes, graines nettoyées, cœurs, coques, huile de graines, tourteau, farines, tiges fraîches/sèches, fibres longues/courtes, chènevotte, poussières, feuilles/fleurs et résidus. Chaque fraction a sa propre qualité, humidité, capacité de stockage, durée de conservation, lot et débouchés. Ne pas agréger une fraction si cela efface une propriété utile. L'huile fixe de graines n'est jamais l'huile CBD de la branche florale.
 
 ## Bilan matière
 
@@ -28,15 +28,29 @@ Pour toute transformation : entrées = produits + coproduits + pertes déclarée
 
 ## Domaines aval
 
-Les graines alimentaires restent séparées des fleurs/cannabinoïdes. Textile, papier, corde et construction réutilisent les fractions appropriées. Une chaîne de production doit avoir ses intrants réels, capacité, temps, personnel, énergie, maintenance, sorties et coproduits.
+### Graines et alimentation
+
+Appliquer le graphe réel : graines récoltées → séchage/nettoyage → graines nettoyées → réserve de semence → décorticage → cœurs + coques → pressage (huile + tourteau) OU broyage alimentaire (beurre/purée) ; tourteau → farine protéinée ; coques → farine fibreuse ; menue paille et fines vers compost/valorisation. Le beurre est une pâte à tartiner de graines décortiquées, pas du beurre laitier. Les usages huile (assaisonnement, cosmétique/soin, savon, usages techniques) exigent des recettes aval et des consommateurs réels.
+
+Une réserve de semences est un plancher physique ou une quantité exclue par la policy ; elle doit rester un vrai stack localisé et pouvoir retourner au semis. Le planner ne doit traiter que le surplus. Le semis depuis graine propre exige que la provenance conserve le cultivar autorisé.
+
+### Tiges et fibres
+
+Garder distincts : tige fraîche, tige sèche, fibre longue/courte, chènevotte, poussières/fines. Les teillages créent plusieurs coproduits avec bilan matière vérifié. Le textile, la corde, le papier, la construction, la litière et le compost sont des branches différentes ; chaque sortie doit avoir un consommateur ou une règle de rebut.
+
+### Feuilles/fleurs et conformité
+
+Garder matière florale et cannabinoïdes séparés des graines alimentaires et de l'huile de graines. Toute production/vente botanique ou CBD dépend d'une licence, d'une analyse de lot, d'un certificat et du territoire/date d'effet. Les étapes de laboratoire restent abstraites et ne formulent pas de bénéfice médical.
+
+Une chaîne de production doit avoir ses intrants réels, capacité, temps, personnel, énergie, maintenance, sorties, coproduits, pertes et consommateurs.
 
 ## Livraison
 
-Ajouter tests de conservation, split/merge, réservations, transfert, sauvegarde et migration. Lire `../../docs/quality/acceptance-matrix.md`. Un système planifié reste étiqueté CIBLE tant que les contrôles d'intégration et de persistance ne passent pas.
+Ajouter tests de conservation, split/merge, réservations, transfert, sauvegarde, migration, lot parent → lots enfants, qualité héritée, humidité, pertes motivées et réserve de semences. Pour la branche physique courante, exécuter `npm run check:physical-hemp-seed-chain` et `npm run check:physical-agriculture-store`. Lire `../../docs/quality/acceptance-matrix.md`. Un système planifié reste étiqueté CIBLE tant que les contrôles d'intégration et de persistance ne passent pas.
 
 ## Traçabilité objet/lot obligatoire
 
-Chaque récolte et produit transformé doit exister comme lot/stack localisé. Une recette réserve des lots parents, documente quantité, masse, qualité, pertes et coproduits, puis crée des lots enfants dans le buffer réel de la machine. Ne pas annoncer une filière complète tant que ses intrants, sorties, stocks, transporteurs, marchés et consommateurs ne partagent pas la même autorité. Lire [physical-world-items-and-interactions](../physical-world-items-and-interactions/SKILL.md).
+Chaque récolte et produit transformé doit exister comme lot/stack localisé. Une recette réserve des lots parents, documente quantité, masse, qualité, pertes et coproduits, puis crée des lots enfants dans le buffer réel de la machine. Ne pas annoncer une filière complète tant que ses intrants, sorties, stocks, transporteurs, marchés, cuisines et consommateurs ne partagent pas la même autorité. Dans la verticale actuelle, les produits graines existent en ItemEntity et sont transportés entre six machines ; leur intégration marché/cuisine/legacy reste à faire. Lire [physical-world-items-and-interactions](../physical-world-items-and-interactions/SKILL.md).
 
 ## Matrice universelle des items et automatisations
 

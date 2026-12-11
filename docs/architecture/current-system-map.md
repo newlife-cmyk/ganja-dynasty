@@ -1,6 +1,6 @@
 # Cartographie système — état courant
 
-**Version :** `0.12.3-preview.15` — laboratoire PlayCanvas en migration progressive; runtime Three/R3F toujours par défaut. Les descriptions indiquent le code présent, pas la cible à terme.
+**Version :** `0.12.3-preview.16` — laboratoire PlayCanvas en migration progressive; runtime Three/R3F toujours par défaut. Les descriptions indiquent le code présent, pas la cible à terme.
 
 ## Arbre des responsabilités
 

@@ -47,3 +47,15 @@ Les profils analytiques affichés dans le jeu doivent être présentés comme do
 ## Gestion des sources
 
 Avant de modifier une règle sensible, vérifier la page officielle actuelle, sa date d'effet, la juridiction et la catégorie de produit. Consigner l'URL et la date de consultation dans une entrée de changement. Les articles de revue servent au contexte scientifique, pas à définir une licence ou une règle de commercialisation.
+
+## Références de transformation des graines et de la plante entière — revue de la filière
+
+- Purdue Agriculture, [Grain Hemp Processing](https://ag.purdue.edu/hemp-project/processing/grain.html) — récolte du grain, séchage rapide, nettoyage, humidité de stockage souhaitable de 8–9 %, pressage à froid, huile, tourteau, protéines et cœurs décortiqués. Le réglage à 9 % du prototype est une valeur de simulation cohérente avec cette référence, pas une consigne opérationnelle.
+- Burton et al., *Industrial hemp seed: from the field to value-added food ingredients*, Journal of Cannabis Research (2022), [PMC full text](https://pmc.ncbi.nlm.nih.gov/articles/PMC9338676/) — cœurs décortiqués, huile, tourteau, meal/farine, coques et ingrédients protéiques ; distingue les flux de transformation.
+- UF/IFAS, [Uses of Raw Products Obtained from Hemp: Fiber, Seed, and Cannabinoids](https://ask.ifas.ufl.edu/publication/ag459) — graines entières/décortiquées, huile, farine, composants protéiques et utilisations ; les ratios varient selon variété et système.
+- USDA Economic Research Service, [Harvesting, Retting, and Fiber Separation](https://www.ers.usda.gov/media/11743/harvesting-retting-and-fiber-separation.pdf?v=16785#page=3) — diagramme historique des fractions et débouchés de graines (cœurs, coques, huile, tourteau) et de tiges (fibres, étoupe, chènevotte, poussières).
+- *The Emerging Hemp Industry: A Review of Industrial Hemp Materials and Product Manufacturing*, Agriculture (2024), [MDPI](https://www.mdpi.com/2624-7402/6/3/167) — préparation des tiges, rouissage/teillage, fractions bast/hurd/dust et familles d'applications en textile, papier, construction, biocomposites et emballage.
+- Penn State Extension, [Industrial Hemp Production](https://extension.psu.edu/industrial-hemp-production) — aperçu des utilisations alimentaires, fibres, produits personnels et coproduits ; les débouchés d'alimentation animale sont soumis à des restrictions spécifiques, notamment aux États-Unis.
+- Purdue, [Hemp Products Utilization Consortium](https://ag.purdue.edu/department/foodsci/hemp-consortium.html) — applications des fibres bast, huiles, protéines, tourteaux et coproduits alimentaires.
+
+**Règle de traduction gameplay :** utiliser ces sources pour nommer les fractions et vérifier que les débouchés sont plausibles. Ne pas copier un taux de rendement fixe dans le jeu. Les masses, ratios, durées, coûts et prix restent paramétrés par variété, qualité du lot, technologie, climat et équilibre ludique. Distinguer systématiquement l'huile fixe des graines et les cannabinoïdes issus de la matière florale ; ne pas attribuer de bénéfices médicaux aux produits.

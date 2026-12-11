@@ -37,6 +37,9 @@ export interface ItemEntity {
   condition: number;
   ownerId?: string;
   lotId?: string;
+  /** Lot properties survive physical transfers and are inherited by processing outputs. */
+  quality?: number;
+  moisturePercent?: number;
   parentStackId?: string;
   provenance: readonly string[];
   version: number;
@@ -107,7 +110,8 @@ export interface PhysicalWorldEvent {
   sequence: number;
   worldTick: number;
   type: 'ItemPickedUp' | 'ItemTransferred' | 'ItemDropped' | 'ItemConsumed' | 'ItemInstalled'
-    | 'ItemReserved' | 'ItemReservationReleased' | 'RecipeCompleted' | 'WorkOrderStarted' | 'WorkOrderCancelled' | 'HaulJobAssigned';
+    | 'ItemReserved' | 'ItemReservationReleased' | 'RecipeCompleted' | 'WorkOrderStarted' | 'WorkOrderCancelled' | 'HaulJobAssigned'
+    | 'CropPlanted' | 'CropMatured' | 'CropHarvested' | 'CropWithered';
   actorId: string;
   itemId?: string;
   quantity?: number;
@@ -119,6 +123,49 @@ export interface PhysicalWorldEvent {
   batchCount?: number;
   from?: ItemLocation;
   to?: ItemLocation;
+  massBalance?: { mode: 'conserved' | 'documented-loss' | 'documented-gain'; inputMassKg: number; outputMassKg: number; deltaKg: number; reason?: string };
+}
+
+export type PhysicalCropStage = 'seedling' | 'vegetative' | 'flowering' | 'mature' | 'withered' | 'harvested';
+
+export interface PhysicalCropPlot {
+  id: string;
+  zoneId: string;
+  position: WorldVector3;
+  interactionPosition: WorldVector3;
+  soilQuality: number;
+  moisturePercent: number;
+  cropId?: string;
+  version: number;
+}
+
+export interface PhysicalCropEntity {
+  id: string;
+  plotId: string;
+  cultivarId: string;
+  seedItemId: string;
+  plantedByActorId: string;
+  plantedTick: number;
+  lastGrowthTick: number;
+  growthTicks: number;
+  stressTicks: number;
+  stage: PhysicalCropStage;
+  quality: number;
+  yieldQuantity: number;
+  /** Harvestable seed units from a dual-purpose fibre/grain cultivar. */
+  seedYieldQuantity: number;
+  maturedAtTick?: number;
+  harvestedItemId?: string;
+  harvestedSeedItemId?: string;
+  harvestedTick?: number;
+  version: number;
+}
+
+export interface PhysicalAgricultureState {
+  /** The one authored quest-supply stack from which the parcel's seed units are drawn. */
+  seedSourceItemId: string;
+  plots: Readonly<Record<string, PhysicalCropPlot>>;
+  crops: Readonly<Record<string, PhysicalCropEntity>>;
 }
 
 export interface CommandReceipt {
@@ -155,6 +202,8 @@ export interface PhysicalWorkstationSupplyPolicy {
   inputDefinitionIds?: readonly string[];
   /** Storage kinds eligible for automatic pickup; world drops are always eligible. */
   sourceContainerKinds?: readonly ContainerEntity['kind'][];
+  /** Minimum total unreserved stock of each definition to leave across eligible source stores. */
+  sourceReserveByDefinitionId?: Readonly<Record<string, number>>;
   /** Optional quest gate. The store supplies enabled workstation IDs at each tick. */
   activationQuestId?: string;
   autoStart: boolean;
@@ -191,7 +240,12 @@ export interface PhysicalRecipeDefinition {
   massBalance?: {
     mode: 'conserved' | 'documented-loss' | 'documented-gain';
     declaredMassKg?: number;
+    reason?: string;
   };
+  /** New lots inherit quality from their consumed parent items unless explicitly disabled. */
+  outputQualityMode?: 'weighted-average' | 'minimum-input' | 'maximum-input' | 'none';
+  /** Explicit process output moisture (for example, cleaned seed at storage moisture). */
+  outputMoisturePercent?: number;
 }
 
 export interface PhysicalWorkOrder {
@@ -229,6 +283,8 @@ export interface PhysicalWorldState {
   recipes?: Readonly<Record<string, PhysicalRecipeDefinition>>;
   workOrders?: Readonly<Record<string, PhysicalWorkOrder>>;
   haulingJobs?: Readonly<Record<string, PhysicalHaulingJob>>;
+  /** Persisted physical crop entities; omitted by pre-agriculture v14 saves. */
+  agriculture?: PhysicalAgricultureState;
 }
 
 export interface TransferItemCommand {
@@ -485,6 +541,8 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
       errors.push(`invalid item quantity: ${itemId}`);
     }
     if (!Number.isFinite(item.condition) || item.condition < 0 || item.condition > 100) errors.push(`invalid item condition: ${itemId}`);
+    if (item.quality !== undefined && (!Number.isFinite(item.quality) || item.quality < 0 || item.quality > 100)) errors.push(`invalid item quality: ${itemId}`);
+    if (item.moisturePercent !== undefined && (!Number.isFinite(item.moisturePercent) || item.moisturePercent < 0 || item.moisturePercent > 100)) errors.push(`invalid item moisture: ${itemId}`);
     if (!Array.isArray(item.provenance) || item.provenance.some(entry => typeof entry !== 'string' || !entry.trim())) errors.push(`invalid item provenance: ${itemId}`);
     if (item.ownerId !== undefined && !validId(item.ownerId)) errors.push(`invalid item owner: ${itemId}`);
     if (item.lotId !== undefined && !validId(item.lotId)) errors.push(`invalid item lot: ${itemId}`);
@@ -570,7 +628,9 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     for (const entityId of event.entityIds ?? []) {
       if (!state.items[entityId] && !state.containers[entityId] && !state.actors[entityId]
           && !state.workstations?.[entityId] && !state.installSockets?.[entityId] && !state.workOrders?.[entityId]
-          && !state.haulingJobs?.[entityId]) errors.push(`event entity missing: ${event.eventId}/${entityId}`);
+          && !state.haulingJobs?.[entityId] && !state.agriculture?.plots[entityId] && !state.agriculture?.crops[entityId]) {
+        errors.push(`event entity missing: ${event.eventId}/${entityId}`);
+      }
     }
   }
   for (const [commandId, receipt] of Object.entries(state.receipts)) {
@@ -598,12 +658,14 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     if (!validAccess(workstation.access)) errors.push(`invalid workstation access: ${workstationId}`);
     if (typeof workstation.active !== 'boolean' || !Number.isFinite(workstation.condition) || workstation.condition < 0 || workstation.condition > 100) errors.push(`invalid workstation condition: ${workstationId}`);
     if (!Number.isSafeInteger(workstation.version) || workstation.version < 0) errors.push(`invalid workstation version: ${workstationId}`);
+    if (workstation.lastSupplyRequestedTick !== undefined && (!Number.isSafeInteger(workstation.lastSupplyRequestedTick) || workstation.lastSupplyRequestedTick < 0)) errors.push(`invalid workstation last supply tick: ${workstationId}`);
     if (workstation.autoSupply) {
       const policy = workstation.autoSupply;
       if (typeof policy.enabled !== 'boolean' || typeof policy.autoStart !== 'boolean'
           || !state.recipes?.[policy.recipeId] || !state.actors[policy.dispatcherActorId]
           || !Number.isSafeInteger(policy.targetBatches) || policy.targetBatches < 1 || policy.targetBatches > 999
           || !Number.isFinite(policy.priority) || (policy.inputDefinitionIds ?? []).some(id => !state.definitions[id])
+          || Object.entries(policy.sourceReserveByDefinitionId ?? {}).some(([id, quantity]) => !state.definitions[id] || !Number.isSafeInteger(quantity) || quantity < 0)
           || (policy.sourceContainerKinds ?? []).some(kind => !['backpack', 'chest', 'shelf', 'basket', 'cart', 'workbench-input', 'workbench-output', 'market', 'cargo', 'generic'].includes(kind))) {
         errors.push(`invalid workstation auto-supply policy: ${workstationId}`);
       }
@@ -621,6 +683,7 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     if (recipe.toolWearPerBatch !== undefined && !finiteNonNegative(recipe.toolWearPerBatch)) errors.push(`invalid recipe tool wear: ${recipeId}`);
     if (recipe.massBalance && !['conserved', 'documented-loss', 'documented-gain'].includes(recipe.massBalance.mode)) errors.push(`invalid recipe mass balance mode: ${recipeId}`);
     if (recipe.massBalance && recipe.massBalance.mode !== 'conserved' && !finiteNonNegative(recipe.massBalance.declaredMassKg ?? Number.NaN)) errors.push(`invalid recipe mass balance amount: ${recipeId}`);
+    if (recipe.massBalance && recipe.massBalance.mode !== 'conserved' && !(recipe.massBalance.reason ?? '').trim()) errors.push(`documented recipe mass delta needs a reason: ${recipeId}`);
   }
 
   for (const [reservationId, reservation] of Object.entries(state.reservations ?? {})) {
@@ -717,6 +780,46 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     if (job.status !== 'running' && (job.inputReservationIds.length > 0 || job.toolReservationIds.length > 0
         || job.reservedOutputMassKg !== 0 || job.reservedOutputVolumeLitres !== 0 || job.reservedOutputSlots !== 0)) errors.push(`closed work order retains reservations: ${jobId}`);
     if (job.status === 'running' && job.reservedOutputSlots < 1) errors.push(`running work order has no reserved output slot: ${jobId}`);
+  }
+
+  if (state.agriculture) {
+    if (!validId(state.agriculture.seedSourceItemId) || !state.items[state.agriculture.seedSourceItemId]) {
+      errors.push('agriculture seed source item missing');
+    }
+  }
+  for (const [plotId, plot] of Object.entries(state.agriculture?.plots ?? {})) {
+    if (plot.id !== plotId || !validId(plotId)) errors.push(`invalid crop plot id: ${plotId}`);
+    if (!validId(plot.zoneId) || !validVector3(plot.position) || !validVector3(plot.interactionPosition)) errors.push(`invalid crop plot position: ${plotId}`);
+    if (!Number.isFinite(plot.soilQuality) || plot.soilQuality < 0 || plot.soilQuality > 100) errors.push(`invalid crop plot soil quality: ${plotId}`);
+    if (!Number.isFinite(plot.moisturePercent) || plot.moisturePercent < 0 || plot.moisturePercent > 100) errors.push(`invalid crop plot moisture: ${plotId}`);
+    if (!Number.isSafeInteger(plot.version) || plot.version < 0) errors.push(`invalid crop plot version: ${plotId}`);
+    if (plot.cropId) {
+      const crop = state.agriculture?.crops[plot.cropId];
+      if (!crop || crop.plotId !== plotId || crop.stage === 'harvested' || crop.stage === 'withered') errors.push(`crop plot occupancy mismatch: ${plotId}`);
+    }
+  }
+  for (const [cropId, crop] of Object.entries(state.agriculture?.crops ?? {})) {
+    if (crop.id !== cropId || !validId(cropId)) errors.push(`invalid crop id: ${cropId}`);
+    if (!state.agriculture?.plots[crop.plotId]) errors.push(`crop references missing plot: ${cropId}`);
+    if (!state.items[crop.seedItemId] || state.items[crop.seedItemId].location.kind !== 'consumed') errors.push(`crop seed provenance is not consumed: ${cropId}`);
+    if (!state.actors[crop.plantedByActorId]) errors.push(`crop planter actor missing: ${cropId}`);
+    if (!validId(crop.cultivarId) || !['seedling', 'vegetative', 'flowering', 'mature', 'withered', 'harvested'].includes(crop.stage)) errors.push(`invalid crop state: ${cropId}`);
+    if (!Number.isSafeInteger(crop.plantedTick) || crop.plantedTick < 0 || crop.plantedTick > state.worldTick) errors.push(`invalid crop planting tick: ${cropId}`);
+    if (!Number.isSafeInteger(crop.lastGrowthTick) || crop.lastGrowthTick < crop.plantedTick || crop.lastGrowthTick > state.worldTick) errors.push(`invalid crop growth tick: ${cropId}`);
+    if (!Number.isSafeInteger(crop.growthTicks) || crop.growthTicks < 0 || !Number.isSafeInteger(crop.stressTicks) || crop.stressTicks < 0) errors.push(`invalid crop growth counters: ${cropId}`);
+    if (!Number.isFinite(crop.quality) || crop.quality < 0 || crop.quality > 100) errors.push(`invalid crop quality: ${cropId}`);
+    if (!Number.isSafeInteger(crop.yieldQuantity) || crop.yieldQuantity < 1) errors.push(`invalid crop yield: ${cropId}`);
+    if (!Number.isSafeInteger(crop.seedYieldQuantity) || crop.seedYieldQuantity < 0) errors.push(`invalid crop seed yield: ${cropId}`);
+    if (crop.maturedAtTick !== undefined && (!Number.isSafeInteger(crop.maturedAtTick) || crop.maturedAtTick < crop.plantedTick || crop.maturedAtTick > state.worldTick)) errors.push(`invalid crop maturity tick: ${cropId}`);
+    if (crop.harvestedTick !== undefined && (!Number.isSafeInteger(crop.harvestedTick) || crop.harvestedTick < crop.plantedTick || crop.harvestedTick > state.worldTick)) errors.push(`invalid crop harvest tick: ${cropId}`);
+    if (crop.stage === 'harvested') {
+      const harvestedItem = crop.harvestedItemId ? state.items[crop.harvestedItemId] : undefined;
+      if (!harvestedItem || !harvestedItem.provenance.includes(`crop:${cropId}`)) errors.push(`harvested crop output missing provenance: ${cropId}`);
+      if (crop.harvestedSeedItemId) {
+        const seedItem = state.items[crop.harvestedSeedItemId];
+        if (!seedItem || !seedItem.provenance.includes(`crop:${cropId}`)) errors.push(`harvested crop seed output missing provenance: ${cropId}`);
+      }
+    }
   }
 
   return errors;

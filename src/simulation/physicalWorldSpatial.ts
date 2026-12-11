@@ -4,6 +4,7 @@ import { isPedestrianSegmentClear } from './localPedestrianNavigation';
 const WORLD_SURFACE_Y = -0.08;
 import { OPEN_WORLD_BOUNDS } from './worldRegions';
 import { BASSE_RIVE_LOGISTICS_DISPATCHER_ID, REPAIR_BENCH_AUTOMATION_ACTOR_ID, REPAIR_BENCH_INPUT_ID, SCRAP_WORLD_ITEM_ID } from './physicalWorldFactory';
+import { PHYSICAL_HEMP_HAUL_DESTINATION_IDS } from './physicalHempIndustry';
 import type { PhysicalWorldDomainContext } from './physicalWorldCommands';
 import type { ItemEntity, PhysicalActor, PhysicalInstallSocket, PhysicalWorkstation, WorldVector3 } from './physicalWorldCore';
 
@@ -32,8 +33,14 @@ function targetObstacleForItem(item: ItemEntity): string | undefined {
 }
 
 function lineOfSightToContainer(actor: PhysicalActor, container: { id: string; position?: WorldVector3; interactionPosition?: WorldVector3 }): boolean {
+  const controllerStationId = actor.id.startsWith('automation:') ? actor.id.slice('automation:'.length) : undefined;
+  if (controllerStationId && container.id.startsWith(`${controllerStationId}-`)) return true;
+  if (actor.id === REPAIR_BENCH_AUTOMATION_ACTOR_ID) return true;
   const interactionPosition = container.interactionPosition ?? container.position;
-  return !interactionPosition || lineOfSightClear(actor.position, interactionPosition, 'br-repair-workbench');
+  if (!interactionPosition) return true;
+  const ignoredObstacleId = container.id === REPAIR_BENCH_INPUT_ID || container.id.toLowerCase().includes('repair')
+    ? 'br-repair-workbench' : `${container.id}-solid`;
+  return lineOfSightClear(actor.position, interactionPosition, ignoredObstacleId);
 }
 
 /**
@@ -53,19 +60,22 @@ export function createBasseRivePhysicalCommandContext(): PhysicalWorldDomainCont
     hasLineOfSightToSocket: (actor, socket: PhysicalInstallSocket) =>
       lineOfSightClear(actor.position, socket.position, 'br-relay-post'),
     hasLineOfSightToWorkstation: (actor, workstation: PhysicalWorkstation) =>
-      lineOfSightClear(actor.position, workstation.position, 'br-repair-workbench'),
+      lineOfSightClear(actor.position, workstation.position, workstation.id === 'basse-rive-repair-bench'
+        ? 'br-repair-workbench' : `${workstation.id}-machine-solid`),
     canManageReservation: (actor, reservation) => reservation.actorId === actor.id,
     canManageWorkOrder: (actor, workOrder) => workOrder.actorId === actor.id
-      || (actor.id === `automation:${workOrder.workstationId}` && workOrder.workstationId === 'basse-rive-repair-bench'),
+      || actor.id === `automation:${workOrder.workstationId}`,
     canCommitWorkOrder: (_jobId, actor, workstation, _recipe, worldTick) =>
-      (actor.id === 'bud' || (actor.id === `automation:${workstation.id}` && actor.id === REPAIR_BENCH_AUTOMATION_ACTOR_ID)) && worldTick >= 0,
+      (actor.id === 'bud' || actor.id === `automation:${workstation.id}` || actor.id === REPAIR_BENCH_AUTOMATION_ACTOR_ID) && worldTick >= 0,
     canTransferOwnedItem: (actor, item, source) => !item.ownerId || item.ownerId === actor.id
-      || (actor.id === REPAIR_BENCH_AUTOMATION_ACTOR_ID && source?.id === REPAIR_BENCH_INPUT_ID && item.ownerId === 'bud'),
+      || (actor.id === REPAIR_BENCH_AUTOMATION_ACTOR_ID && source?.id === REPAIR_BENCH_INPUT_ID && item.ownerId === 'bud')
+      || (actor.id.startsWith('automation:') && source?.id === `${actor.id.slice('automation:'.length)}-input` && item.ownerId === 'bud'),
     canAssignHaulJob: (dispatcher, worker, item, workerContainer, destination, sourcePath, destinationPath, sourceContainer) => {
       if (dispatcher.id !== BASSE_RIVE_LOGISTICS_DISPATCHER_ID || !worker.id.startsWith('resident:')
           || workerContainer.access.policy !== 'owner' || workerContainer.access.ownerId !== worker.id
           || !['basket', 'backpack', 'cart'].includes(workerContainer.kind)
-          || destination.id !== REPAIR_BENCH_INPUT_ID || (item.location.kind !== 'world' && item.location.kind !== 'container')) return false;
+          || (destination.id !== REPAIR_BENCH_INPUT_ID && !PHYSICAL_HEMP_HAUL_DESTINATION_IDS.has(destination.id))
+          || (item.location.kind !== 'world' && item.location.kind !== 'container')) return false;
       const pathIsClear = (path: readonly WorldVector3[]) => path.length >= 2
         && path.slice(1).every((point, index) => isPedestrianSegmentClear(
           [path[index].x, path[index].z], [point.x, point.z], 0.34, 0.12));

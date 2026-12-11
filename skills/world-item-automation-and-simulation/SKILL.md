@@ -108,3 +108,10 @@ Le test `npm run check:physical-courier-store` traverse le vrai store : dispatch
 - Migration additive : les anciens états physiques reçoivent la politique de l'établi de réparation et son point d'approche ; `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` ne changent pas.
 - Preuve headless `check:physical-workstation-supply` : 27 assertions sur gating quête, source coffre, identité, réservation anti-duplicate, livraison, transfert capsule, auto-start, commit output et round-trip JSON.
 - Portée réellement active : seule la réparation de Basse-Rive auto-approvisionne la ferraille. La capsule demeure apportée par BUD ; les autres ateliers, le chanvre, marchés, charrettes et 40 PNJ ne sont pas encore raccordés.
+
+
+## Filière chanvre — preuve runtime graines
+
+La récolte duale produit un stack de tiges et un stack de graines brutes. `physicalHempIndustry.ts` configure la chaîne graines brutes → nettoyage/séchage → graine nettoyée + menue paille → décorticage → cœurs + coques → huile + tourteau ou beurre → farines. Les sorties intermédiaires dans `workbench-output` sont des sources des prochaines machines. Le planner protège une unité de graine nettoyée pour replantation via `sourceReserveByDefinitionId`; cette unité reste un ItemEntity.
+
+La sélection des postes se fait par priorité avant l'allocation de source, et une même pile source ne peut être demandée deux fois lors d'une passe. Un transport sans worker libre est différé (pas d'erreur, pas de téléport, pas de stock). Les travailleurs autonomes sont résidents; BUD reste le joueur. Vérification : `npm run check:physical-hemp-seed-chain`.

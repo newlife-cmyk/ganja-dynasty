@@ -62,7 +62,8 @@ Une recette versionnée déclare :
 - outils, compétence, effectif, énergie/carburant et durée ;
 - capacité d'entrée/sortie, ordre de réservation et moment de consommation ;
 - produits, coproduits, sous-produits, déchets et pertes documentées ;
-- profil de qualité, provenance des sorties, conditions météo/saison éventuelles ;
+- profil de qualité (`outputQualityMode`), humidité de sortie éventuelle (`outputMoisturePercent`), provenance parentale propagée, conditions météo/saison éventuelles ;
+- bilan matière avec mode, masse déclarée et raison obligatoire pour toute perte/gain (`massBalance.reason`) ; événement `RecipeCompleted` écrit entrée, sortie, delta et motif ;
 - états d'incident, annulation et remboursement/restitution ;
 - jobs nécessaires au prélèvement, transport, opération et évacuation.
 
@@ -90,6 +91,7 @@ Une définition de job identifie :
 - type d'acteur/compétences/priorités ;
 - source et destination sous forme d'IDs/ports ;
 - `requiredToolTags`/tool IDs ;
+- `sourceReserveByDefinitionId` facultatif : plancher de stock physique qui doit rester hors des demandes d'approvisionnement (par exemple semence propre à replanter) ;
 - réservations/quantités et capacité de charge ;
 - sous-jobs, checkpoints et états persistés ;
 - navigation target, accès de façade et interaction point ;
@@ -140,3 +142,7 @@ Pour chaque nouvelle feature, fournir au minimum :
 10. les tests sauvegarde/reprise, double commande et conservation.
 
 Une fiche de catalogue sans cycle de vie n'est pas une fonctionnalité livrée.
+
+## Exemple runtime : graines de chanvre
+
+Voir [`physical-hemp-seed-industry.md`](physical-hemp-seed-industry.md). La chaîne démontre une recette multi-sorties, un bilan de séchage avec perte d'eau déclarée, l'héritage de la qualité et de la provenance, un plancher de réserve et des buffers d'atelier réutilisés comme sources de transport.

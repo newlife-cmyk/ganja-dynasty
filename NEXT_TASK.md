@@ -1,75 +1,63 @@
-# NEXT TASK — migrer une première filière chanvre au réseau d’items physiques
+# NEXT TASK — compléter l'économie du chanvre avec des items physiques de bout en bout
 
-## Base réellement reprise
+**Build de continuation courant :** `0.12.3-preview.16` (branche de travail issue de la dernière preview.15).
 
-- Archive de départ : `ganja-dynasty-v0.12.3-preview.15-physical-npc-courier-with-git.zip`.
-- Commit de base : `3f317646` ; branche : `feature/playcanvas-engine-migration-preview14`.
-- Après la tranche courante, le code doit être sur la même branche, avec `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` et version applicative `0.12.3-preview.15` conservés.
+## Base de travail
 
-## État runtime vérifié à cette tranche
+- Reprise exacte : `ganja-dynasty-v0.12.3-preview.15-workstation-supply-with-git.zip`.
+- Parent Git : `bca693eba172a868fa9ea1aea50589a6f92e521e`.
+- Branche : `feature/playcanvas-engine-migration-preview14`.
+- `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` ; changements de cette tranche additifs.
 
-Le noyau logistique possède désormais ces capacités :
+## Verticale déjà codée dans la tranche courante
 
-- Le dispatcher trie les demandes par priorité/tick/ID et sélectionne un travailleur libre avec conteneur de portage possédé.
-- Un transport peut commencer à un item au sol ou à un item physiquement rangé dans un `ContainerEntity`; `PhysicalHaulingJob.sourceContainerId` conserve la source exacte.
-- `ItemEntity.interactionPosition` et `ContainerEntity.interactionPosition` définissent un accès sûr différent du centre du mesh, utilisé par les contrôles de portée/LOS/A*.
-- L'affectation réserve la source et la capacité destination (masse, volume, slots). Le pickup, le portage et le dépôt utilisent `executeTransferItem`; un split crée un enfant déterministe et le job suit le bon ID.
-- `PhysicalWorkstation.autoSupply` déclare la recette à alimenter, le nombre de batches cible, la priorité, les sources acceptées, les inputs automatisables, le dispatcher et le gating de quête.
-- `buildPhysicalWorkstationSupplyPlan` compare le buffer réel et le cargo entrant (`to-source`, `to-destination`, `blocked`) à la demande de recette. Il n'émet une demande que pour le déficit et ne crée jamais de stock.
-- Le tick `advancePhysicalWorldWithAutomation` fait progresser les transports, dispatch les besoins configurés puis peut démarrer automatiquement un `PhysicalWorkOrder` si les matières/outils sont physiquement disponibles.
-- L'établi de Basse-Rive est le seul bâtiment configuré en runtime : il auto-approvisionne la ferraille depuis le sol ou un stockage et auto-démarre la recette. La capsule reste apportée par BUD.
-- Le store transmet les quêtes actives, donc l'approvisionnement de réparation est inactif avant `district_relay`.
-- Migration additive `ensureBasseRiveCourierInfrastructure`; `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` inchangés.
+- Une parcelle interactive plante une semence réelle, croît sur ticks logiques et peut dépérir avec la sécheresse.
+- La récolte crée deux ItemEntity distincts : tige fraîche et lot de graines brutes, avec provenance, qualité, humidité, quantité et positions.
+- Les graines brutes sont ramassables par BUD ou par le dispatcher ; nettoyage/séchage produit graines nettes + menue paille.
+- Réserve minimum d'une graine nettoyée protégée pour replantation ; les graines nettes gardent le cultivar dans leur provenance et peuvent être semées à nouveau.
+- Six stations et six recettes physiques : nettoyeur, décortiqueuse, presse à huile, broyeur beurre, moulin tourteau/protéines, moulin de coques.
+- Produits actuels : cœurs, coques, huile de graines, tourteau, beurre/purée de graines, farine protéinée, farine fibreuse, menue paille et fines. Les mêmes `ItemEntity` passent entre buffers et transports Mireille.
+- Qualité, humidité, lot, provenance parentale et bilan de masse sont propagés ; perte de séchage déclarée et événement journalisé.
+- Dispatch par priorité et rotation selon dernier tick de ravitaillement, anti-double demande sur ItemEntity source, détection des items en transport, et demandes différées quand aucun résident n'est libre. Les corps de machines et bacs sont partagés avec les obstacles A*/Rapier via `physicalHempIndustryLayout.ts`. BUD n'est pas un worker.
+- BUD peut ramasser les graines de récolte et récupérer les outputs des machines via `E` ; les proxies 3D exposent `entityId` des entités métier.
 
-## Validations ciblées exécutées
+## Vérifications ciblées à rejouer
 
-- `check:physical-workstation-supply` — 23 assertions : gating de quête, prélèvement dans un coffre réel, conservation du même item, réservation anti-doublon, trajet/livraison, transfert capsule par BUD, auto-start machine, commit du kit dans le buffer de sortie et JSON round-trip.
-- `check:physical-hauling-scheduler` — 11 assertions : priorité, deux workers, capacité entrante réservée, refus sur un slot et absence de doublon.
-- `check:physical-courier` — 62 assertions : non-régression world-pickup, blocage, reprise, split, save JSON et livraison.
-- `check:physical-courier-store` — 23 assertions sur la boucle store complète.
-- `check:physical-world-core` — 50 assertions.
-- `check:physical-world-commands` — 142 assertions.
-- `check:simulation-types` — TypeScript strict simulation.
-- Skills et liens docs à revalider après édition documentaire ; les anciennes validations métier/rendu doivent être rejouées après migration.
+- `npm run check:physical-hemp-seed-chain` — 30 assertions de la récolte duale à l'huile/beurre/farines et replantation.
+- `npm run check:physical-agriculture-store` — 25 assertions du store, ramassage graines/tiges et collecte d'un output.
+- `npm run check:physical-agriculture`, `check:physical-workstation-supply`, `check:physical-hauling-scheduler`, `check:physical-courier`, `check:physical-courier-store`, `check:physical-world-core`, `check:physical-world-commands`, `check:simulation-types`.
+- `npm run check:skills`, `npm run check:docs`, `npm run check:version`, puis build Vite/Netlify et tests navigateur si dépendances disponibles.
 
-## Priorité 0 — environnement de build et runtime navigateur
+## Priorité 1 — rendre l'huile et le beurre utilisables et vendables
 
-1. Restaurer les dépendances Node depuis un lockfile de projet validé, sans générer un lockfile partiel ou improvisé.
-2. Faire passer `npm test`, `npm run build` et `npm run build:netlify`.
-3. Jouer dans le navigateur la course de Mireille, la source coffre, les interactions de BUD et l'auto-start machine ; inspecter les transitions et les erreurs de console.
-4. Vérifier sauvegarde/rechargement pour `to-source` depuis coffre, `to-destination`, `blocked`, `completed`, work order running et kit sortie.
+1. Créer la première interaction de marché physique : étal avec backroom/stock ItemEntity, demande, prix, achat/vente, transfert de propriété, paiement débité/crédité et reçu idempotent.
+2. Vendre d'abord `huile_chanvre_physique` et `beurre_graines_chanvre` en conservant les IDs/lots ; aucun `stock.chanvre_graine`/`huile_chanvre` legacy ne doit être crédité silencieusement.
+3. Brancher une cuisine simple : huile + farine/cœurs/beurre → plat réel, service à un ménage/restaurant, consommation et déchets/compost. Chaque étape doit consommer les intrants et produire l'output dans un vrai conteneur.
+4. Migrer les usages savon/baume/soins de l'huile vers ces ItemEntity ou définir un pont transactionnel temporaire explicite ; ne pas faire coexister deux sources de vérité pour l'huile.
+5. Ajouter save/reload, achat concurrent, étal vide, article réservé, monnaie insuffisante, remboursement, qualité et périmption.
 
-## Priorité 1 — première filière chanvre entièrement physique
+## Priorité 2 — transformer toute la tige
 
-Construire une boucle d'abord étroite mais de bout en bout :
+` tige_chanvre_fraiche → séchoir/rouissage → tige_chanvre_seche → teillage → fibre_longue + fibre_courte + chènevotte + poussière/fines `.
 
-`plant entity → semence réelle en parcelle → croissance/saison → récolte réelle → panier/caisse → séchage → lot de tige → teilleuse → fibre + chènevotte + poussière → buffers physiques → transport vers atelier/marché`.
+- Construire les machines et buffers physiques ; Mireille ou un autre résident transporte les vrais ballots.
+- Valoriser la fibre longue en fil/toile/corde/vêtement, la fibre courte en papier/non-tissé, la chènevotte en isolation/chaux-chanvre/panneaux/litière/substrat, les poussières en papier/compost/biomasse selon grade.
+- Préserver le bilan matière, qualité, humidité et généalogie de lot.
+- Auditer `hemp_breaking`, `materialLedger`, `circularCycle` et tous les consommateurs avant de retirer la sortie legacy fibre/chènevotte/poussière. Migrer les usages du compostage dans la même tranche.
 
-- Ne pas confondre les lots physiques du ledger existant et des quantités agrégées legacy.
-- Préserver `circularCycle` : migrer compostage et tous les consommateurs avant de migrer la chènevotte hors de l'agrégat.
-- La fibre et la poussière déjà physicalisées dans une verticale ne doivent pas être recréées ; identifier la source de vérité et les consumers à migrer.
-- Utiliser le même dispatcher/auto-supply pour les besoins d'intrants ; les machines doivent produire des outputs/coproducts dans des buffers réels.
-- Ajouter une matrice de tests conservation, provenance, qualité, masse/volume, stockage, transport, blocage et save/reload.
+## Priorité 3 — plantes, récolte et industrie généralistes
 
-## Priorité 2 — automatisation universelle PNJ et logistique
+- Variétés distinctes (fibre, graine, mixte, botanique) avec profils/rendements différents ; rotation, saisons, météo, irrigation, fertilité, ravageurs, outils et compétences.
+- Récolte PNJ à la demande, horaires, capacité de travail, fatigue, animation, chariots multi-load, trajets et reprise après blocage.
+- Branches papier, textile, corde, construction, emballage, compost et biomasse ; toute fraction possède ses consommateurs et une règle de rejet/valorisation.
+- Filière fleurs/CBD abstraite et légalement versionnée par région, avec analyses, lots, certification, rappels et aucune allégation médicale.
 
-- Remplacer progressivement les jobs spécifiques du système workforce historique par des `JobOrder` raccordés au même item/lot/container/job authority.
-- Intégrer compétence, outil, shift, fatigue, besoins, priorité métier, distance, engagement minimal/hystérésis et préemption.
-- Ajouter cycle retour poste/domicile, plusieurs missions, tournées et reprise de travail.
-- Étendre `canAssignHaulJob` à des règles par district/faction/droits, puis navmesh/chunk streaming sans casser A*.
-- Ajouter charrette/attelage comme vraie capacité cargo avec masse, volume, stabilité, accès et collisions. Pas de deuxième stock `cartInventory`.
+## Garde-fous
 
-## Priorité 3 — commerce vivant
-
-`demande ménage/étal → backroom physique → job de réassort → vitrine réelle → achat → argent débité/crédité → ItemEntity transféré → reçu/journal → contrat régional → cargaison/route/réception/inspection/règlement`.
-
-Commencer par un marché local avec un seul produit physique, puis étendre au commerce régional et mondial. Ne pas présenter l'export de toile existant comme commerce multi-produits complet.
-
-## Garde-fous permanents
-
-- Aucun stock magique, aucun téléport, aucune mutation métier dans le renderer/HUD.
-- Un seul parent physique par item ; identité conservée durant le transfert ; split/merge testés.
-- Transactions idempotentes, réservations atomiques, sorties réelles et event log.
-- Simulation déterministe, tick logique séparé des FPS ; LOD ne change pas les bilans.
-- Three/R3F/Rapier restent le renderer/physics de production; PlayCanvas reste candidat en laboratoire tant que la parité fonctionnelle n'est pas testée.
-- Toujours distinguer tests headless ciblés, Vitest, build production, déploiement et runtime navigateur.
+- Aucun stock magique, aucun téléport, aucune mutation économique dans le renderer.
+- Une seule autorité par produit ; une transition de legacy vers ItemEntity se fait avec tous ses consommateurs et l'UI dans le même chantier.
+- Un item vivant a un ID et une seule localisation ; une transformation consomme ses intrants et produit des lots enfants/provenance.
+- Pas de recette sans bilan, outil/compétence, capacité, temps, machine et sortie réelle.
+- Les demandes sans worker libre sont différées ; le joueur BUD n'est pas un worker autonome.
+- Les niveaux LOD n'altèrent pas les résultats économiques, les identifiants ou les réservations.
+- Distinguer toujours tests headless, tests du store, build Vite, Netlify et test navigateur réel.
