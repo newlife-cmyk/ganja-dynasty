@@ -60,6 +60,10 @@ export interface ItemEntity {
 /** Physical hemp marketplace ledger. Money is stored in integer minor units. */
 export interface PhysicalHempMarketEntity {
   id: string;
+  /** Optional market specialization; omitted by legacy hemp-market saves. */
+  marketKind?: 'hemp' | 'household-goods';
+  /** Fixed preserves legacy pricing; quality-seasonal snapshots an integer quote at listing time. */
+  pricingPolicy?: 'fixed' | 'quality-seasonal';
   ownerActorId: string;
   stockContainerId: string;
   position: WorldVector3;
@@ -73,6 +77,12 @@ export interface PhysicalHempMarketEntity {
 
 export interface PhysicalHempMarketListing {
   id: string;
+  category?: 'tools' | 'clothing' | 'materials' | 'hemp-derived';
+  baseUnitPriceMinorUnits?: number;
+  qualityPercent?: number;
+  season?: 'spring' | 'summer' | 'autumn' | 'winter';
+  qualityModifierBasisPoints?: number;
+  seasonModifierBasisPoints?: number;
   marketId: string;
   itemId: string;
   sellerActorId: string;
@@ -88,6 +98,14 @@ export interface PhysicalHempCommerceTransaction {
   /** Household/organization account debited by a resident who physically completed the checkout. */
   walletAccountId?: string;
   marketId: string;
+  listingId?: string;
+  category?: 'tools' | 'clothing' | 'materials' | 'hemp-derived';
+  unitPriceMinorUnits?: number;
+  baseUnitPriceMinorUnits?: number;
+  qualityPercent?: number;
+  qualityModifierBasisPoints?: number;
+  seasonModifierBasisPoints?: number;
+  season?: 'spring' | 'summer' | 'autumn' | 'winter';
   actorId: string;
   itemId: string;
   quantity: number;
@@ -173,6 +191,7 @@ export interface PhysicalWorldEvent {
     | 'ItemReserved' | 'ItemReservationReleased' | 'RecipeCompleted' | 'WorkOrderStarted' | 'WorkOrderCancelled' | 'HaulJobAssigned'
     | 'CropPlanted' | 'CropMatured' | 'CropHarvested' | 'CropWithered'
     | 'MarketItemListed' | 'MarketItemPurchased' | 'HouseholdWalletFunded' | 'HouseholdFoodOrderStarted' | 'HouseholdFoodOrderFailed' | 'HouseholdFoodDelivered'
+    | 'HouseholdGoodsOrderStarted' | 'HouseholdGoodsOrderFailed' | 'HouseholdGoodsDelivered'
     | 'FoodConsumed' | 'FoodSpoiled' | 'ResidentMealStarted' | 'ResidentMealArrived' | 'ResidentMealMissed' | 'CompostApplied';
   actorId: string;
   itemId?: string;
@@ -402,6 +421,38 @@ export interface PhysicalHouseholdFoodState {
   lastServiceTick: number;
 }
 
+
+export type PhysicalHouseholdGoodsCategory = 'tools' | 'clothing' | 'materials' | 'hemp-derived';
+export type PhysicalHouseholdGoodsSeason = 'spring' | 'summer' | 'autumn' | 'winter';
+
+export interface PhysicalHouseholdGoodsTrip {
+  status: 'to-market' | 'returning-home';
+  residentId: string;
+  listingId: string;
+  category: PhysicalHouseholdGoodsCategory;
+  bagContainerId: string;
+  storageContainerId: string;
+  quantity: number;
+  path: readonly WorldVector3[];
+  pathIndex: number;
+  returnPath: readonly WorldVector3[];
+  startedTick: number;
+  itemId?: string;
+  totalPriceMinorUnits?: number;
+}
+
+export interface PhysicalHouseholdGoodsHome {
+  householdId: string;
+  storageContainerId: string;
+  lastShoppingAttemptTick?: number;
+  shoppingTrip?: PhysicalHouseholdGoodsTrip;
+  version: number;
+}
+
+export interface PhysicalHouseholdGoodsState {
+  households: Readonly<Record<string, PhysicalHouseholdGoodsHome>>;
+}
+
 export interface PhysicalWorldState {
   /** Additive persisted sub-schema; save-file version remains independently managed. */
   schemaVersion?: number;
@@ -425,6 +476,8 @@ export interface PhysicalWorldState {
   commerce?: PhysicalHempCommerceState;
   /** Additive physically-backed household meal service; older saves omit it. */
   householdFood?: PhysicalHouseholdFoodState;
+  /** Additive, physical non-food household storage and autonomous market journeys. */
+  householdGoods?: PhysicalHouseholdGoodsState;
 }
 
 export interface TransferItemCommand {
@@ -1076,6 +1129,48 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     }
   }
 
+  const householdGoods = state.householdGoods;
+  if (householdGoods) {
+    if (!householdFood) errors.push('physical household goods require household food homes');
+    for (const [householdId, home] of Object.entries(householdGoods.households)) {
+      const household = householdFood?.households[householdId];
+      const storage = state.containers[home.storageContainerId];
+      if (home.householdId !== householdId || !validId(householdId) || !household
+          || !storage || storage.kind !== 'chest'
+          || !Number.isSafeInteger(home.version) || home.version < 0) {
+        errors.push(`invalid physical household goods home: ${householdId}`);
+      }
+      if (home.lastShoppingAttemptTick !== undefined && (!Number.isSafeInteger(home.lastShoppingAttemptTick)
+          || home.lastShoppingAttemptTick < 0 || home.lastShoppingAttemptTick > state.worldTick)) {
+        errors.push(`invalid household goods attempt tick: ${householdId}`);
+      }
+      if (home.shoppingTrip) {
+        const trip = home.shoppingTrip;
+        const actorId = `resident:${trip.residentId}`;
+        const actor = household?.residentIds.includes(trip.residentId) ? state.actors[actorId] : undefined;
+        const bag = state.containers[trip.bagContainerId];
+        const item = trip.itemId ? state.items[trip.itemId] : undefined;
+        const listing = state.commerce?.listings[trip.listingId];
+        if (!actor || !bag || bag.kind !== 'basket' || bag.access.policy !== 'owner' || bag.access.ownerId !== actorId
+            || trip.storageContainerId !== home.storageContainerId || trip.category === undefined
+            || !['tools', 'clothing', 'materials', 'hemp-derived'].includes(trip.category)
+            || !validId(trip.listingId) || !Number.isSafeInteger(trip.quantity) || trip.quantity < 1
+            || !Number.isSafeInteger(trip.startedTick) || trip.startedTick < 0 || trip.startedTick > state.worldTick
+            || !Array.isArray(trip.path) || trip.path.length < 1 || trip.path.length > 512 || !trip.path.every(validVector3)
+            || !Array.isArray(trip.returnPath) || trip.returnPath.length < 1 || trip.returnPath.length > 512 || !trip.returnPath.every(validVector3)
+            || !Number.isSafeInteger(trip.pathIndex) || trip.pathIndex < 0 || trip.pathIndex > trip.path.length
+            || !['to-market', 'returning-home'].includes(trip.status)
+            || (listing && listing.marketId !== 'basse-rive-household-goods-market')
+            || (trip.status === 'returning-home' && (!trip.itemId || !item || item.location.kind !== 'container' || item.location.containerId !== bag.id))) {
+          errors.push(`invalid physical household goods trip: ${householdId}`);
+        }
+        if (trip.totalPriceMinorUnits !== undefined && (!Number.isSafeInteger(trip.totalPriceMinorUnits) || trip.totalPriceMinorUnits < 0)) {
+          errors.push(`invalid household goods trip price: ${householdId}`);
+        }
+      }
+    }
+  }
+
   const commerce = state.commerce;
   if (commerce) {
     for (const [actorId, balance] of Object.entries(commerce.walletsMinorUnits)) {
@@ -1091,6 +1186,8 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
           || !Number.isSafeInteger(market.version) || market.version < 0) {
         errors.push(`invalid physical hemp market: ${marketId}`);
       }
+      if (market.marketKind !== undefined && !['hemp', 'household-goods'].includes(market.marketKind)) errors.push(`invalid physical market kind: ${marketId}`);
+      if (market.pricingPolicy !== undefined && !['fixed', 'quality-seasonal'].includes(market.pricingPolicy)) errors.push(`invalid physical market pricing policy: ${marketId}`);
       for (const [definitionId, price] of Object.entries(market.buyPricesMinorUnits)) {
         if (!state.definitions[definitionId] || !Number.isSafeInteger(price) || price < 0) errors.push(`invalid market buy price: ${marketId}/${definitionId}`);
       }
@@ -1110,6 +1207,12 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
           || !Number.isSafeInteger(listing.version) || listing.version < 0) {
         errors.push(`invalid physical market listing: ${listingId}`);
       }
+      if (listing.category !== undefined && !['tools', 'clothing', 'materials', 'hemp-derived'].includes(listing.category)) errors.push(`invalid market listing category: ${listingId}`);
+      if (listing.baseUnitPriceMinorUnits !== undefined && (!Number.isSafeInteger(listing.baseUnitPriceMinorUnits) || listing.baseUnitPriceMinorUnits < 1)) errors.push(`invalid market listing base price: ${listingId}`);
+      if (listing.qualityPercent !== undefined && (!Number.isFinite(listing.qualityPercent) || listing.qualityPercent < 0 || listing.qualityPercent > 100)) errors.push(`invalid market listing quality: ${listingId}`);
+      if (listing.season !== undefined && !['spring', 'summer', 'autumn', 'winter'].includes(listing.season)) errors.push(`invalid market listing season: ${listingId}`);
+      if (listing.qualityModifierBasisPoints !== undefined && (!Number.isSafeInteger(listing.qualityModifierBasisPoints) || listing.qualityModifierBasisPoints < 0)) errors.push(`invalid market listing quality modifier: ${listingId}`);
+      if (listing.seasonModifierBasisPoints !== undefined && (!Number.isSafeInteger(listing.seasonModifierBasisPoints) || listing.seasonModifierBasisPoints < 0)) errors.push(`invalid market listing season modifier: ${listingId}`);
       if (listedItems.has(listing.itemId)) errors.push(`item is listed more than once: ${listing.itemId}`);
       listedItems.add(listing.itemId);
     }
@@ -1126,6 +1229,14 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
           || !['producer-sale', 'market-purchase'].includes(transaction.kind)) {
         errors.push(`invalid physical commerce transaction: ${transactionId}`);
       }
+      if (transaction.listingId !== undefined && !validId(transaction.listingId)) errors.push(`invalid commerce listing audit id: ${transactionId}`);
+      if (transaction.category !== undefined && !['tools', 'clothing', 'materials', 'hemp-derived'].includes(transaction.category)) errors.push(`invalid commerce category: ${transactionId}`);
+      if (transaction.unitPriceMinorUnits !== undefined && (!Number.isSafeInteger(transaction.unitPriceMinorUnits) || transaction.unitPriceMinorUnits < 1)) errors.push(`invalid commerce unit price: ${transactionId}`);
+      if (transaction.baseUnitPriceMinorUnits !== undefined && (!Number.isSafeInteger(transaction.baseUnitPriceMinorUnits) || transaction.baseUnitPriceMinorUnits < 1)) errors.push(`invalid commerce base unit price: ${transactionId}`);
+      if (transaction.qualityPercent !== undefined && (!Number.isFinite(transaction.qualityPercent) || transaction.qualityPercent < 0 || transaction.qualityPercent > 100)) errors.push(`invalid commerce quality: ${transactionId}`);
+      if (transaction.qualityModifierBasisPoints !== undefined && (!Number.isSafeInteger(transaction.qualityModifierBasisPoints) || transaction.qualityModifierBasisPoints < 1)) errors.push(`invalid commerce quality modifier: ${transactionId}`);
+      if (transaction.seasonModifierBasisPoints !== undefined && (!Number.isSafeInteger(transaction.seasonModifierBasisPoints) || transaction.seasonModifierBasisPoints < 1)) errors.push(`invalid commerce season modifier: ${transactionId}`);
+      if (transaction.season !== undefined && !['spring', 'summer', 'autumn', 'winter'].includes(transaction.season)) errors.push(`invalid commerce season: ${transactionId}`);
     }
   }
 

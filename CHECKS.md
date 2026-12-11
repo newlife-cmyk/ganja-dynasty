@@ -308,3 +308,13 @@ Tout objet physique contenant de la nourriture doit déclarer les tags `food` et
 - `npm run check:physical-hauling-scheduler` : 11 assertions ; worker, réservation de capacité et concurrence.
 - `npm run check:simulation-types`, `check:version`, `check:skills` et `check:docs` passent.
 - Le build Vite, Vitest complet et le rendu en navigateur ne sont pas certifiés : `node_modules/` demeure absent de l'archive de départ.
+
+## Preview.24 — commerce physique des biens des foyers
+
+- `node tools/verify-physical-household-goods.mjs` : 45 assertions ; calendrier saisonnier, arrondis entiers, coefficients qualité/saison, classification des objets réels (dont huile pressée), catalogue sans fabrication de stock, infrastructures cinq foyers/sacs, financement depuis la trésorerie existante, ventes producteur et snapshot d'audit, demande par taille de foyer, wallet partagé, checkout après arrivée A*, trajet retour, conservation de l'ItemEntity, dépôt coffre, sauvegarde JSON et idempotence.
+- `node tools/verify-physical-household-goods-store.mjs` : 16 assertions ; compilation stricte store/save, démarrage avec étal vide, conteneurs et paniers, action BUD vers le bon marché, projection de l'étal/coffres, interaction `E`, terminal HUD et historique.
+- `node tools/verify-physical-agriculture-store.mjs` : 41 assertions ; culture, récolte, huile réelle de presse, vente de la même instance au magasin des foyers, portefeuille et sauvegarde.
+- Régressions ciblées passées : achats foyer 39, repas 142, store repas 37, marché chanvrier 39, scheduler transport 11, compost 29, agriculture 47, filière graines 33, pose repas 105.
+- TypeScript strict des modules simulation ; transpilation/syntaxe TSX `HUD.tsx` et `GreenDistrict.tsx` ; contrat version 5/5 ; 34 skills valides ; 243 liens Markdown valides ; intégrité Three.js 43 ; adaptation graphique 28 ; budget animations 13 ; migration PlayCanvas 42/42.
+- Un test agricole-store a d'abord révélé une attente obsolète (ancienne destination du produit huile) : elle a été mise à jour pour refléter explicitement le nouveau marché biens, puis ses 41 assertions ont passé.
+- Limites : `node_modules/` absent. Le test Vitest complet, le build Vite/Netlify et le parcours réel navigateur ne sont pas déclarés validés. Les catégories cataloguées n'ont pas toutes leurs chaînes de production ; aucun article n'est injecté pour combler ce manque.

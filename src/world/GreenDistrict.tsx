@@ -25,6 +25,7 @@ import { BUD_BACKPACK_ID, BASSE_RIVE_COURIER_ACTOR_ID, BASSE_RIVE_COURIER_BASKET
 import { HEMP_FRESH_STALK_DEFINITION_ID, HEMP_PLOT_ID, HEMP_RAW_SEED_DEFINITION_ID, HEMP_SEED_WORLD_ITEM_ID } from '../simulation/physicalAgriculture';
 import { HEMP_SEED_PROCESSING_POSITIONS, HEMP_SEED_CLEANER_ID, HEMP_SEED_DEHULLER_ID, HEMP_SEED_OIL_PRESS_ID, HEMP_SEED_BUTTER_MILL_ID, HEMP_SEED_PROTEIN_MILL_ID, HEMP_SEED_HULL_MILL_ID, HEMP_SEED_KITCHEN_ID, HEMP_SEED_OIL_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_GALETTE_ID } from '../simulation/physicalHempIndustry';
 import { BASSE_RIVE_HEMP_MARKET_CONTAINER_ID, BASSE_RIVE_HEMP_MARKET_POSITION } from '../simulation/physicalHempCommerce';
+import { BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_CONTAINER_ID, BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_POSITION } from '../simulation/physicalHouseholdGoods';
 import { getHempSeedStationLayout } from '../simulation/physicalHempIndustryLayout';
 import { PHYSICAL_COMPOST_ITEM_ID, PHYSICAL_COMPOST_STATION_ID } from '../simulation/physicalOrganicCompost';
 import { getPhysicalHouseholdPantryLayout } from '../simulation/physicalHouseholdPantryLayout';
@@ -472,6 +473,11 @@ export function GreenDistrict({ playerPosition, onReturn }: { playerPosition: Mu
       openPhysicalHouseholdPantry(nearbyPantry.container.id, playerPosition.current);
       return;
     }
+    if (Math.hypot(x - BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_POSITION.x, z - BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_POSITION.z) < 2.0) {
+      setFlag('physical_household_goods_market_open', true);
+      setMessage('Magasin des foyers ouvert · outils, vêtements, matériaux et dérivés du chanvre.');
+      return;
+    }
     if (Math.hypot(x - BASSE_RIVE_HEMP_MARKET_POSITION.x, z - BASSE_RIVE_HEMP_MARKET_POSITION.z) < 2.0) {
       setFlag('physical_hemp_market_open', true);
       setMessage('Comptoir coopératif ouvert · les produits déposés ici restent des lots physiques vendables et traçables.');
@@ -595,7 +601,9 @@ export function GreenDistrict({ playerPosition, onReturn }: { playerPosition: Mu
     <BudBanner/>
     <MarketStall/>
     <PhysicalHempMarketStall world={physicalWorld} />
+    <PhysicalHouseholdGoodsMarketStall world={physicalWorld} />
     <PhysicalHouseholdPantries world={physicalWorld} />
+    <PhysicalHouseholdGoodsChests world={physicalWorld} />
     <HempWorkshopProps/>
     <PhysicalHempSeedIndustryProps world={physicalWorld} />
     <group position={[0, WORLD_SURFACE_Y, -8]} userData={{ cameraOccluder: true }}>
@@ -781,6 +789,41 @@ function PhysicalHouseholdPantries({ world }: { world: ReturnType<typeof useGame
   </group>;
 }
 
+/** Visible household storage chests are a projection of their real ContainerEntity inventories. */
+function PhysicalHouseholdGoodsChests({ world }: { world: ReturnType<typeof useGameStore.getState>['physicalWorld'] }) {
+  return <group>
+    {Object.values(world.householdGoods?.households ?? {}).map(home => {
+      const chest = world.containers[home.storageContainerId];
+      const position = chest?.position;
+      if (!chest || !position) return null;
+      const items = chest.itemIds.map(id => world.items[id]).filter((item): item is NonNullable<typeof item> => !!item
+        && item.location.kind === 'container' && item.location.containerId === chest.id);
+      return <group key={home.householdId} position={[position.x, WORLD_SURFACE_Y, position.z]}
+        userData={{ entityId: home.householdId, containerId: chest.id, affordances: ['inspect', 'open'], label: 'Coffre des biens du foyer' }}>
+        <mesh castShadow receiveShadow position={[0, .28, 0]}><boxGeometry args={[.68, .48, .48]} /><meshStandardMaterial color="#64472f" roughness={.95} /></mesh>
+        <mesh castShadow position={[0, .55, -.015]} rotation={[-.035, 0, 0]}><boxGeometry args={[.72, .12, .53]} /><meshStandardMaterial color="#805c3b" roughness={.9} /></mesh>
+        <mesh position={[0, .31, .245]}><boxGeometry args={[.16, .22, .018]} /><meshStandardMaterial color="#b08b4d" metalness={.42} roughness={.57} /></mesh>
+        {[-.24, .24].map(x => <mesh key={x} position={[x, .29, .251]}><boxGeometry args={[.035, .42, .022]} /><meshStandardMaterial color="#a58b5d" metalness={.48} roughness={.55} /></mesh>)}
+        {items.slice(0, 5).map((item, index) => {
+          const tags = world.definitions[item.definitionId]?.tags ?? [];
+          const x = -.23 + (index % 3) * .23;
+          const z = -.16 + Math.floor(index / 3) * .27;
+          return <group key={item.id} position={[x, .66, z]} userData={{ entityId: item.id, affordances: ['inspect'] }}>
+            {tags.includes('tool')
+              ? <><mesh castShadow rotation={[0, 0, -.2]}><boxGeometry args={[.055, .23, .055]} /><meshStandardMaterial color="#94754e" roughness={.91} /></mesh><mesh castShadow position={[.055, .10, 0]} rotation={[0, 0, -.2]}><boxGeometry args={[.17, .055, .07]} /><meshStandardMaterial color="#858b8a" metalness={.62} roughness={.46} /></mesh></>
+              : tags.includes('clothing')
+                ? <mesh castShadow><boxGeometry args={[.16, .075, .15]} /><meshStandardMaterial color="#72836a" roughness={.96} /></mesh>
+                : tags.includes('hemp-derived')
+                  ? <><mesh castShadow><cylinderGeometry args={[.045, .05, .13, 8]} /><meshStandardMaterial color="#71834b" roughness={.4} /></mesh><mesh position={[0, .075, 0]}><cylinderGeometry args={[.025, .025, .025, 8]} /><meshStandardMaterial color="#b69b6b" /></mesh></>
+                  : <mesh castShadow><boxGeometry args={[.14, .10, .13]} /><meshStandardMaterial color="#b29a70" roughness={.97} /></mesh>}
+          </group>;
+        })}
+        {items.length > 0 && <mesh position={[0, .77, .23]}><boxGeometry args={[.12, .045, .012]} /><meshStandardMaterial color="#d7c69a" roughness={.94} /></mesh>}
+      </group>;
+    })}
+  </group>;
+}
+
 /** Visible cooperative stall backed by the persisted physical stock container. */
 function PhysicalHempMarketStall({ world }: { world: ReturnType<typeof useGameStore.getState>['physicalWorld'] }) {
   const stock = world.containers[BASSE_RIVE_HEMP_MARKET_CONTAINER_ID];
@@ -799,5 +842,37 @@ function PhysicalHempMarketStall({ world }: { world: ReturnType<typeof useGameSt
     </group>)}
     <mesh position={[0, 1.07, .475]}><boxGeometry args={[.92, .20, .035]} /><meshStandardMaterial color="#314c31" roughness={.9} /></mesh>
     <pointLight position={[0, 1.85, 0]} color="#d6bd82" intensity={.6} distance={4} />
+  </group>;
+}
+
+
+/** Separate tools-and-household-goods stall backed only by its real market stock container. */
+function PhysicalHouseholdGoodsMarketStall({ world }: { world: ReturnType<typeof useGameStore.getState>['physicalWorld'] }) {
+  const stock = world.containers[BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_CONTAINER_ID];
+  const items = (stock?.itemIds ?? []).map(id => world.items[id]).filter((item): item is NonNullable<typeof item> => !!item
+    && item.location.kind === 'container' && item.location.containerId === BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_CONTAINER_ID);
+  return <group position={[BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_POSITION.x, WORLD_SURFACE_Y, BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_POSITION.z]}
+    userData={{ entityId: 'basse-rive-household-goods-market', containerId: BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_CONTAINER_ID,
+      affordances: ['inspect', 'trade'], label: 'Magasin des foyers · outils, vêtements, matériaux et dérivés du chanvre' }}>
+    <mesh castShadow receiveShadow position={[0, .78, 0]}><boxGeometry args={[1.48, .13, .98]} /><primitive object={agedWoodMaterial} attach="material" /></mesh>
+    {[-.64, .64].map(x => <mesh key={x} castShadow position={[x, .39, 0]}><boxGeometry args={[.11, .78, .11]} /><primitive object={agedWoodMaterial} attach="material" /></mesh>)}
+    <mesh castShadow position={[0, 1.46, -.02]} rotation={[0, 0, .02]}><boxGeometry args={[1.74, .13, 1.12]} /><meshStandardMaterial color="#7b6044" roughness={.94} /></mesh>
+    <mesh castShadow position={[0, 1.56, -.03]}><coneGeometry args={[.94, .25, 4]} /><meshStandardMaterial color="#806044" roughness={.98} /></mesh>
+    <mesh position={[0, 1.06, .51]}><boxGeometry args={[1.04, .23, .035]} /><meshStandardMaterial color="#3d5138" roughness={.91} /></mesh>
+    <mesh position={[0, 1.06, .534]}><boxGeometry args={[.82, .025, .012]} /><meshStandardMaterial color="#d1be91" roughness={.94} /></mesh>
+    {items.slice(0, 8).map((item, index) => {
+      const tags = world.definitions[item.definitionId]?.tags ?? [];
+      return <group key={item.id} position={[-.55 + (index % 4) * .36, .94, -.25 + Math.floor(index / 4) * .38]}
+        userData={{ entityId: item.id, affordances: ['inspect', 'trade'], label: item.definitionId.replaceAll('_', ' ') }}>
+        {tags.includes('tool')
+          ? <><mesh castShadow rotation={[0, 0, -.16]}><boxGeometry args={[.055, .28, .055]} /><meshStandardMaterial color="#98764c" roughness={.9} /></mesh><mesh castShadow position={[.06, .12, 0]} rotation={[0, 0, -.16]}><boxGeometry args={[.19, .06, .075]} /><meshStandardMaterial color="#8a9290" metalness={.68} roughness={.4} /></mesh></>
+          : tags.includes('clothing')
+            ? <mesh castShadow><boxGeometry args={[.20, .09, .16]} /><meshStandardMaterial color="#6e8068" roughness={.96} /></mesh>
+            : tags.includes('hemp-derived')
+              ? <><mesh castShadow><cylinderGeometry args={[.065, .07, .18, 9]} /><meshStandardMaterial color="#76814d" roughness={.4} /></mesh><mesh position={[0, .10, 0]}><cylinderGeometry args={[.032, .032, .03, 8]} /><meshStandardMaterial color="#c2a876" /></mesh></>
+              : <mesh castShadow><boxGeometry args={[.18, .13, .15]} /><meshStandardMaterial color="#b59a6c" roughness={.97} /></mesh>}
+      </group>;
+    })}
+    <pointLight position={[0, 1.85, 0]} color="#e0c18c" intensity={.48} distance={4.5} />
   </group>;
 }

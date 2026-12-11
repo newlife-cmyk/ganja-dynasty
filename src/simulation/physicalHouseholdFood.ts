@@ -534,7 +534,8 @@ function scheduleHouseholdShoppingTrips(source: PhysicalWorldState, unavailableR
       const need = state.householdFood!.residents[residentId];
       const actor = state.actors[actorId];
       const tray = state.containers[residentMealTrayId(residentId)];
-      const busy = Object.values(state.haulingJobs ?? {}).some(job => job.workerActorId === actorId && ACTIVE_HAUL_PHASES.has(job.phase));
+      const busy = Object.values(state.haulingJobs ?? {}).some(job => job.workerActorId === actorId && ACTIVE_HAUL_PHASES.has(job.phase))
+        || Object.values(state.householdGoods?.households ?? {}).some(candidate => candidate.shoppingTrip?.residentId === residentId);
       return { residentId, actorId, need, actor, tray, busy };
     }).filter(candidate => !!candidate.need && !!candidate.actor && !!candidate.tray && !candidate.busy
       && !unavailableResidents.has(candidate.residentId)
@@ -946,14 +947,16 @@ function scheduleResidentMeals(
     const pantryAccess = pantry?.interactionPosition ?? pantry?.position;
     if (!pantry || !pantryAccess) continue;
     for (const need of [...needs].sort((a, b) => b.hunger - a.hunger || a.residentId.localeCompare(b.residentId))) {
-      const shoppingResident = Object.values(state.householdFood?.households ?? {}).some(candidate => candidate.shoppingTrip?.residentId === need.residentId);
+      const shoppingResident = Object.values(state.householdFood?.households ?? {}).some(candidate => candidate.shoppingTrip?.residentId === need.residentId)
+        || Object.values(state.householdGoods?.households ?? {}).some(candidate => candidate.shoppingTrip?.residentId === need.residentId);
       if (need.hunger < 30 || need.mealJourney || shoppingResident) continue;
       const actorId = residentActorId(need.residentId);
       const actor = state.actors[actorId];
       const trayId = residentMealTrayId(need.residentId);
       const tray = state.containers[trayId];
       const workerBusy = Object.values(state.haulingJobs ?? {}).some(job => job.workerActorId === actorId && ACTIVE_HAUL_PHASES.has(job.phase));
-      const shoppingBusy = Object.values(state.householdFood?.households ?? {}).some(candidate => candidate.shoppingTrip?.residentId === need.residentId);
+      const shoppingBusy = Object.values(state.householdFood?.households ?? {}).some(candidate => candidate.shoppingTrip?.residentId === need.residentId)
+        || Object.values(state.householdGoods?.households ?? {}).some(candidate => candidate.shoppingTrip?.residentId === need.residentId);
       if (!actor || !tray || workerBusy || shoppingBusy) continue;
       const candidate = pantry.itemIds.map(id => state.items[id]).filter((item): item is NonNullable<typeof item> => !!item)
         .filter(item => item.location.kind === 'container' && item.location.containerId === pantry.id && isUsableMeal(state, item.id)

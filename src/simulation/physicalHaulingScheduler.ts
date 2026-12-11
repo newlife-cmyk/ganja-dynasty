@@ -53,8 +53,11 @@ function activeWorkers(state: PhysicalWorldState, unavailableResidentIds: readon
   const shoppingResidents = Object.values(state.householdFood?.households ?? {})
     .filter(household => !!household.shoppingTrip)
     .map(household => `resident:${household.shoppingTrip!.residentId}`);
+  const goodsShoppingResidents = Object.values(state.householdGoods?.households ?? {})
+    .filter(home => !!home.shoppingTrip)
+    .map(home => `resident:${home.shoppingTrip!.residentId}`);
   const unavailableWorkers = unavailableResidentIds.map(id => id.startsWith('resident:') ? id : `resident:${id}`);
-  return new Set([...haulingWorkers, ...mealResidents, ...shoppingResidents, ...unavailableWorkers]);
+  return new Set([...haulingWorkers, ...mealResidents, ...shoppingResidents, ...goodsShoppingResidents, ...unavailableWorkers]);
 }
 
 function worldPath(points: readonly (readonly [number, number])[], y: number): WorldVector3[] {

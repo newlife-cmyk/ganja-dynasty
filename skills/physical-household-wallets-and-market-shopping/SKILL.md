@@ -1,6 +1,6 @@
 ---
 name: physical-household-wallets-and-market-shopping
-description: "À utiliser pour les portefeuilles partagés des foyers, les commandes alimentaires autonomes, les achats physiques au marché, les paiements idempotents et le transport de la marchandise jusqu’au garde-manger dans Ganja Dynasty."
+description: "À utiliser pour les portefeuilles partagés des foyers, les achats autonomes de nourriture et de biens non alimentaires, les prix qualité/saison, les paiements idempotents et le transport physique vers le garde-manger ou le coffre du foyer dans Ganja Dynasty."
 ---
 
 # Portefeuilles de foyers et achats autonomes
@@ -9,9 +9,11 @@ description: "À utiliser pour les portefeuilles partagés des foyers, les comma
 
 - `PhysicalFoodHousehold` porte `walletAccountId`, `shoppingMode`, la politique de ration de secours, le dernier essai et la journey d'achat persistée.
 - `PhysicalHempCommerceState.walletsMinorUnits` est l'unique registre des soldes en unités monétaires mineures. Ne jamais garder un deuxième solde ménage dans `householdFood` ou dans l'économie legacy.
-- `PhysicalHempMarketListing` référence un vrai `ItemEntity` localisé dans le conteneur `market` ; prix, quantité et propriété sont validés par `physicalHempCommerce.ts`.
+- `PhysicalHempMarketListing` référence un vrai `ItemEntity` localisé dans le conteneur `market` ; prix, quantité et propriété sont validés par `physicalHempCommerce.ts`. Le marché chanvrier conserve sa politique fixe ; le magasin des foyers utilise `marketKind=household-goods` et `pricingPolicy=quality-seasonal`.
+- `PhysicalHouseholdGoodsHome` relie chaque foyer à un coffre `ContainerEntity` et `PhysicalHouseholdGoodsTrip` persiste le résident shopper, le listing, le sac personnel, le chemin A* aller/retour, la quantité, la catégorie et l'item acheté.
 - `PhysicalHouseholdShoppingTrip` garde le résident, l'annonce, la quantité, le plateau, le chemin aller/retour, le tick de départ et l'ID de l'item acheté.
 - `physicalHouseholdFood.ts` choisit le foyer et le résident disponibles, calcule A*, progresse la journey, paie à l'arrivée au marché puis livre au garde-manger.
+- `physicalHouseholdGoods.ts` applique les besoins par taille du foyer (outils, vêtements, matériaux, dérivés chanvriers), évite les résidents déjà occupés par les repas, courses alimentaires ou transports, puis livre le même `ItemEntity` au coffre physique.
 - Le HUD du garde-manger affiche le solde partagé et permet de basculer entre `paid-market` et `cooperative-ration` par une action du store validée.
 
 ## Contrat de financement et migration
@@ -37,12 +39,16 @@ description: "À utiliser pour les portefeuilles partagés des foyers, les comma
 - En mode payant, une offre abordable empêche le planificateur de détourner gratuitement la même denrée depuis la cuisine.
 - Les annonces listées ne peuvent jamais être prises comme rations gratuites. Si aucune annonce abordable n'existe, `allowCooperativeRations` autorise seulement les stocks non listés du marché ou les buffers coopératifs de cuisine ; le réglage peut désactiver ce secours.
 - Le dispatcher exclut un résident déjà en journey de marché ou en repas. Les `unavailableResidentIds` issus du store excluent aussi les travailleurs, navetteurs et enfants. Un résident ne peut pas faire simultanément une course et un transport de travail.
-- Le panier doit être vide avant départ ; les quantités sont limitées par l'annonce, le solde, le poids, le volume et les emplacements.
+- Le plateau alimentaire et le panier de biens doivent être vides avant départ ; les quantités sont limitées par l'annonce, le solde, le poids, le volume et les emplacements.
+- Le magasin non alimentaire est un deuxième comptoir autonome. Les définitions catalogue (outils, vêtements, matériaux, huile, savon, baume) n'ajoutent aucun `ItemEntity` au stock : une annonce ne peut apparaître qu'après vente d'un véritable lot produit ou déposé.
+- La quote qualité/saison est figée sur l'annonce au moment de la vente producteur et sauvegarde qualité, catégorie, saison, prix de base, prix unitaire et modificateurs en points de base ; tout montant reste un entier d'unités mineures.
 - Les reprises d'un `transactionId` identique ne peuvent pas débiter deux fois ; réutiliser un identifiant avec un fingerprint différent est refusé.
 - Une migration ne funde jamais un compte déjà initialisé, même après rechargement. Si la trésorerie ne permet pas l'ouverture complète, seul le montant disponible est attribué et tracé.
 
 ## Tests obligatoires
 
-- `npm run check:physical-household-purchases` : 39 assertions de la tranche initiale, financement du marché, migration idempotente, route de la maison au marché, achat au comptoir, débit/crédit exact, portage du même `ItemEntity`, livraison du garde-manger et ration de secours.
+- `npm run check:physical-household-purchases` : 39 assertions du marché alimentaire, du financement/idempotence, du trajet de la maison au comptoir, de l'achat après arrivée, du débit/crédit, du portage et de la livraison réelle au garde-manger.
+- `npm run check:physical-household-goods` : 45 assertions headless sur prix/qualité/saison, migration vide/idempotente, ventes producteur, planification par catégories et taille du foyer, séparation du compte partagé, achat après arrivée, trajet retour, livraison du même item, audit et replay.
+- `npm run check:physical-household-goods-store` : 16 assertions ; compilation stricte store/save, infrastructure réelle vide, cinq coffres et sacs, vente BUD vers le bon marché, projection du nouvel étal, ouverture E, terminal HUD et historique.
 - `npm run check:physical-household-food` et `npm run check:physical-household-food-store` : régression du besoin, repas, UI, sauvegarde et migrations.
 - `npm run check:physical-hemp-market`, `npm run check:physical-hauling-scheduler`, `npm run check:residents`, `npm run check:simulation-types`, `npm run check:skills`, `npm run check:docs` et `npm run check:version`.

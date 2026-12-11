@@ -7,13 +7,14 @@ import { executeTransferItem, type TransferValidationContext } from './physicalW
 import type {
   CommandReceipt, ContainerEntity, PhysicalHempCommerceState, PhysicalHempMarketEntity,
   PhysicalHempMarketListing, PhysicalWorldEvent, PhysicalWorldFailure, PhysicalWorldState,
-  TransferItemResult, WorldVector3,
+  TransferItemResult, WorldVector3, PhysicalHouseholdGoodsCategory,
 } from './physicalWorldCore';
 import {
   HEMP_SEED_BUTTER_ID, HEMP_SEED_CAKE_ID, HEMP_SEED_HEARTS_ID, HEMP_SEED_HULL_FLOUR_ID,
   HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_PROCESSING_FINES_ID, HEMP_SEED_PROTEIN_FLOUR_ID,
   HEMP_SEED_GALETTE_ID,
 } from './physicalHempIndustry';
+import { getPhysicalHouseholdGoodsCategory, quotePhysicalHouseholdGoods } from './physicalHouseholdGoodsPricing';
 
 export const BASSE_RIVE_HEMP_MARKET_ID = 'basse-rive-hemp-market';
 export const BASSE_RIVE_HEMP_MARKET_OWNER_ID = 'market:basse-rive-cooperative';
@@ -174,6 +175,8 @@ export interface SellPhysicalHempItemCommand {
   sourceContainerId: string;
   marketId: string;
   expectedWorldVersion: number;
+  /** One-based in-game day for explicit seasonal pricing; omitted legacy commands stay fixed-price. */
+  dayOfYear?: number;
 }
 
 /** Producer sells a real stack to the cooperative; the market pays and lists the exact moved lot. */
@@ -199,8 +202,13 @@ export function sellPhysicalHempItem(
   if (!actor || !item || item.location.kind !== 'container' || item.location.containerId !== command.sourceContainerId) {
     return fail(source, commandId, 'ITEM_NOT_FOUND', 'Le produit n’est pas présent dans le conteneur source.');
   }
-  const unitPrice = market.buyPricesMinorUnits[item.definitionId];
-  if (!Number.isSafeInteger(unitPrice) || unitPrice < 1) return fail(source, commandId, 'MARKET_OUT_OF_STOCK', 'Le comptoir ne rachète pas cette catégorie de produit.');
+  const baseBuyPrice = market.buyPricesMinorUnits[item.definitionId];
+  if (!Number.isSafeInteger(baseBuyPrice) || baseBuyPrice < 1) return fail(source, commandId, 'MARKET_OUT_OF_STOCK', 'Le comptoir ne rachète pas cette catégorie de produit.');
+  const dayOfYear = command.dayOfYear ?? Math.floor(source.worldTick / 24) + 1;
+  const qualityQuote = market.pricingPolicy === 'quality-seasonal'
+    ? quotePhysicalHouseholdGoods(item, source.definitions[item.definitionId], baseBuyPrice, dayOfYear) : null;
+  if (market.pricingPolicy === 'quality-seasonal' && !qualityQuote) return fail(source, commandId, 'MARKET_OUT_OF_STOCK', 'Ce comptoir n’accepte pas cette catégorie de biens.');
+  const unitPrice = qualityQuote?.unitPriceMinorUnits ?? baseBuyPrice;
   if (command.quantity > item.quantity) return fail(source, commandId, 'INVALID_QUANTITY', 'La quantité à vendre dépasse le lot physique.');
   const available = item.quantity - Object.values(source.reservations ?? {}).filter(reservation => reservation.itemId === item.id)
     .reduce((sum, reservation) => sum + reservation.quantity, 0);
@@ -222,9 +230,15 @@ export function sellPhysicalHempItem(
   const movedItem = moved.state.items[movedItemId];
   if (!movedItem) return fail(source, commandId, 'WORLD_INVARIANT_FAILED', 'Le lot transféré n’existe pas dans le stock du marché.');
   const listingId = `hemp-listing:${stableHash(`${market.id}|${command.transactionId}|${movedItemId}`)}`;
+  const baseListingPrice = market.sellPricesMinorUnits[item.definitionId] ?? Math.max(1, unitPrice);
+  const listingQuote = market.pricingPolicy === 'quality-seasonal'
+    ? quotePhysicalHouseholdGoods(item, source.definitions[item.definitionId], baseListingPrice, dayOfYear) : null;
   const listing: PhysicalHempMarketListing = {
     id: listingId, marketId: market.id, itemId: movedItemId, sellerActorId: market.ownerActorId,
-    quantity: command.quantity, unitPriceMinorUnits: market.sellPricesMinorUnits[item.definitionId] ?? Math.max(1, unitPrice),
+    quantity: command.quantity, unitPriceMinorUnits: listingQuote?.unitPriceMinorUnits ?? baseListingPrice,
+    ...(listingQuote ? { category: listingQuote.category, baseUnitPriceMinorUnits: listingQuote.baseUnitPriceMinorUnits,
+      qualityPercent: listingQuote.qualityPercent, season: listingQuote.season,
+      qualityModifierBasisPoints: listingQuote.qualityModifierBasisPoints, seasonModifierBasisPoints: listingQuote.seasonModifierBasisPoints } : {}),
     createdTick: source.worldTick, version: 0,
   };
   const marketAfter: PhysicalHempMarketEntity = { ...market, treasuryMinorUnits: market.treasuryMinorUnits - total, version: market.version + 1 };
@@ -238,8 +252,11 @@ export function sellPhysicalHempItem(
     markets: { ...commerce.markets, [market.id]: marketAfter },
     listings: { ...commerce.listings, [listing.id]: listing },
     transactions: { ...commerce.transactions, [command.transactionId]: {
-      transactionId: command.transactionId, kind: 'producer-sale', marketId: market.id, actorId: command.actorId,
+      transactionId: command.transactionId, kind: 'producer-sale', marketId: market.id, listingId: listing.id, actorId: command.actorId,
       itemId: movedItemId, quantity: command.quantity, totalPriceMinorUnits: total, worldTick: source.worldTick, commandId,
+      ...(qualityQuote ? { category: qualityQuote.category, unitPriceMinorUnits: unitPrice, baseUnitPriceMinorUnits: baseBuyPrice,
+        qualityPercent: qualityQuote.qualityPercent, qualityModifierBasisPoints: qualityQuote.qualityModifierBasisPoints,
+        seasonModifierBasisPoints: qualityQuote.seasonModifierBasisPoints, season: qualityQuote.season } : {}),
       commandFingerprint: JSON.stringify(command),
     } },
   });
@@ -326,6 +343,9 @@ export function buyPhysicalHempListing(
     transactions: { ...commerce.transactions, [command.transactionId]: {
       transactionId: command.transactionId, kind: 'market-purchase', marketId: market.id, actorId: command.actorId,
       ...(command.walletAccountId ? { walletAccountId } : {}),
+      ...(listing.category ? { listingId: listing.id, category: listing.category, unitPriceMinorUnits: listing.unitPriceMinorUnits,
+        baseUnitPriceMinorUnits: listing.baseUnitPriceMinorUnits, qualityPercent: listing.qualityPercent,
+        qualityModifierBasisPoints: listing.qualityModifierBasisPoints, seasonModifierBasisPoints: listing.seasonModifierBasisPoints, season: listing.season } : {}),
       itemId: movedItemId, quantity: command.quantity, totalPriceMinorUnits: total, worldTick: source.worldTick, commandId,
       commandFingerprint: JSON.stringify(command),
     } },

@@ -8,6 +8,7 @@ import { createDefaultMaterialLedger, isMaterialLedgerState } from '../../simula
 import { createBasseRivePhysicalWorld, ensureBasseRiveCourierInfrastructure, isValidPhysicalWorldState } from '../../simulation/physicalWorldFactory';
 import { validatePhysicalWorldInvariants } from '../../simulation/physicalWorldCore';
 import { ensurePhysicalHouseholdFoodInfrastructure } from '../../simulation/physicalHouseholdFood';
+import { ensurePhysicalHouseholdGoodsInfrastructure } from '../../simulation/physicalHouseholdGoods';
 
 export const SAVE_VERSION = 14;
 export const SAVE_KEY = `tdbo-save-v${SAVE_VERSION}`;
@@ -297,9 +298,10 @@ export function migrateSave(input: unknown): SaveData | null {
       if (!isValidPhysicalWorldState(data.physicalWorld)) return null;
       const courierReadyWorld = ensureBasseRiveCourierInfrastructure(data.physicalWorld, Math.floor(clamp(data.currency, 0, 999_999, 8) * 100));
       const foodReadyWorld = ensurePhysicalHouseholdFoodInfrastructure(courierReadyWorld, economy.community.residents);
-      const physicalErrors = validatePhysicalWorldInvariants(foodReadyWorld);
+      const goodsReadyWorld = ensurePhysicalHouseholdGoodsInfrastructure(foodReadyWorld);
+      const physicalErrors = validatePhysicalWorldInvariants(goodsReadyWorld);
       if (physicalErrors.length > 0) return null;
-      physicalWorld = foodReadyWorld;
+      physicalWorld = goodsReadyWorld;
     } catch {
       // A malformed nested map must not crash the load/recovery path.
       return null;
@@ -324,7 +326,7 @@ export function migrateSave(input: unknown): SaveData | null {
       playerPosition: { x: player.x, y: player.y, z: player.z },
       startingBudBalanceMinorUnits: Math.floor(clamp(data.currency, 0, 999_999, 8) * 100),
     });
-    physicalWorld = ensurePhysicalHouseholdFoodInfrastructure(migration.state, economy.community.residents);
+    physicalWorld = ensurePhysicalHouseholdGoodsInfrastructure(ensurePhysicalHouseholdFoodInfrastructure(migration.state, economy.community.residents));
     inventory = migration.remainingLegacyInventory;
   }
 

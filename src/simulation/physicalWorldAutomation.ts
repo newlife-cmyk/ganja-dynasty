@@ -5,6 +5,7 @@ import { dispatchPhysicalHaulingRequests } from './physicalHaulingScheduler';
 import { buildPhysicalWorkstationSupplyPlan } from './physicalWorkstationSupply';
 import { advancePhysicalAgriculture } from './physicalAgriculture';
 import { advancePhysicalHouseholdFood, buildPhysicalHouseholdFoodPlan } from './physicalHouseholdFood';
+import { advancePhysicalHouseholdGoods, buildPhysicalHouseholdGoodsPlan } from './physicalHouseholdGoods';
 
 export interface PhysicalAutomationFailure {
   jobId: string;
@@ -26,6 +27,8 @@ export interface PhysicalAutomationTickResult {
   startedWorkOrderIds: readonly string[];
   supplyShortages: readonly { workstationId: string; recipeId: string; definitionId: string; missingQuantity: number; availablePhysicalQuantity: number }[];
   householdFoodShortages: readonly { householdId: string; missingMeals: number; availableMeals: number }[];
+  householdGoodsShortages: ReturnType<typeof buildPhysicalHouseholdGoodsPlan>['shortages'];
+  deliveredHouseholdGoodsItemIds: readonly string[];
   consumedFoodItemIds: readonly string[];
   spoiledFoodItemIds: readonly string[];
   missedMealResidentIds: readonly string[];
@@ -124,7 +127,7 @@ export function advancePhysicalWorldWithAutomation(
 ): PhysicalAutomationTickResult {
   let state = advancePhysicalWorldTick(source, 1);
   if (state === source) {
-    return { state: source, advanced: false, completedJobIds: [], completedHaulJobIds: [], movedHaulJobIds: [], pickedUpItemIds: [], failures: [], assignedHaulJobIds: [], deferredHaulRequestIds: [], startedWorkOrderIds: [], supplyShortages: [], householdFoodShortages: [], consumedFoodItemIds: [], spoiledFoodItemIds: [], missedMealResidentIds: [] };
+    return { state: source, advanced: false, completedJobIds: [], completedHaulJobIds: [], movedHaulJobIds: [], pickedUpItemIds: [], failures: [], assignedHaulJobIds: [], deferredHaulRequestIds: [], startedWorkOrderIds: [], supplyShortages: [], householdFoodShortages: [], householdGoodsShortages: [], deliveredHouseholdGoodsItemIds: [], consumedFoodItemIds: [], spoiledFoodItemIds: [], missedMealResidentIds: [] };
   }
 
   state = advancePhysicalAgriculture(state);
@@ -206,12 +209,15 @@ export function advancePhysicalWorldWithAutomation(
 
   const foodTick = advancePhysicalHouseholdFood(state, context, options.worldHourOfDay, options.unavailableResidentIds);
   state = foodTick.state;
+  const goodsTick = advancePhysicalHouseholdGoods(state, context, options.unavailableResidentIds);
+  state = goodsTick.state;
 
   return {
     state, advanced: true, completedJobIds, completedHaulJobIds: hauling.deliveredJobIds,
     movedHaulJobIds: hauling.movedJobIds, pickedUpItemIds: hauling.pickedUpItemIds, failures,
     assignedHaulJobIds, deferredHaulRequestIds, startedWorkOrderIds: autoStarted.startedJobIds,
     supplyShortages: supplyPlan.shortages, householdFoodShortages: householdFoodPlan.shortages,
+    householdGoodsShortages: goodsTick.shortages, deliveredHouseholdGoodsItemIds: goodsTick.deliveredItemIds,
     consumedFoodItemIds: foodTick.consumedItemIds, spoiledFoodItemIds: foodTick.spoiledItemIds,
     missedMealResidentIds: foodTick.missedMealResidentIds,
   };

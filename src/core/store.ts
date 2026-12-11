@@ -20,6 +20,8 @@ import { createBasseRivePhysicalCommandContext } from '../simulation/physicalWor
 import { BASSE_RIVE_HEMP_MARKET_ID, buyPhysicalHempListing, getPhysicalHempMarketBalance, sellPhysicalHempItem } from '../simulation/physicalHempCommerce';
 import { HEMP_SEED_HEARTS_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_CAKE_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_HULL_FLOUR_ID, HEMP_SEED_PROCESSING_FINES_ID, HEMP_SEED_GALETTE_ID } from '../simulation/physicalHempIndustry';
 import { ensurePhysicalHouseholdFoodInfrastructure } from '../simulation/physicalHouseholdFood';
+import { ensurePhysicalHouseholdGoodsInfrastructure, BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_ID } from '../simulation/physicalHouseholdGoods';
+import { getPhysicalHouseholdGoodsCategory } from '../simulation/physicalHouseholdGoodsPricing';
 type PlayerPosition = readonly [number, number, number];
 const physicalContext = createBasseRivePhysicalCommandContext();
 const PHYSICAL_WORLD_ITEM_DEFINITIONS = new Set(['ferraille', 'capsule_graines', 'kit_reparation', HEMP_SEED_DEFINITION_ID, HEMP_RAW_SEED_DEFINITION_ID, HEMP_CLEANED_SEED_DEFINITION_ID, HEMP_SEED_CHAFF_DEFINITION_ID, HEMP_FRESH_STALK_DEFINITION_ID, HEMP_SEED_HEARTS_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_CAKE_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_HULL_FLOUR_ID, HEMP_SEED_PROCESSING_FINES_ID, HEMP_SEED_GALETTE_ID, PHYSICAL_COMPOST_ITEM_ID]);
@@ -123,7 +125,8 @@ interface GameState {
   setMessage: (message: string) => void; hydrate: (data: Partial<GameState>) => void;
 }
 const initialEconomyState = initialEconomy();
-const initialPhysicalWorld = ensurePhysicalHouseholdFoodInfrastructure(createBasseRivePhysicalWorld().state, initialEconomyState.community.residents);
+const initialFoodWorld = ensurePhysicalHouseholdFoodInfrastructure(createBasseRivePhysicalWorld().state, initialEconomyState.community.residents);
+const initialPhysicalWorld = ensurePhysicalHouseholdGoodsInfrastructure(initialFoodWorld);
 
 export const useGameStore = create<GameState>((set, get) => ({
   stress: 12, satiety: 70, currency: 8, zone: 'serre7', economy: initialEconomyState, conquest:{influence:0,allied:{val_morne:false,basse_rive:false,hautes_tiges:false}}, npcBonds: defaultBonds(), activeNpc: null, activeNpcMood: null, activeNpcLine: '', attributes: { densite: 1, aura: 1, vivacite: 1, empathie: 1, debrouillardise: 1 }, inventory: [], physicalWorld: initialPhysicalWorld, transactionReceipts: [],
@@ -288,19 +291,23 @@ export const useGameStore = create<GameState>((set, get) => ({
     let sold = false;
     set(s => {
       const world = movePhysicalActor(s.physicalWorld, position);
+      const category = getPhysicalHouseholdGoodsCategory(world.definitions[world.items[itemId]?.definitionId ?? '']);
+      const marketId = category ? BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_ID : BASSE_RIVE_HEMP_MARKET_ID;
       const result = sellPhysicalHempItem(world, {
         transactionId: nextPhysicalCommandId(world, `market-sell:${itemId}`),
         actorId: BUD_ACTOR_ID,
         itemId,
         quantity,
         sourceContainerId: BUD_BACKPACK_ID,
-        marketId: BASSE_RIVE_HEMP_MARKET_ID,
+        marketId,
         expectedWorldVersion: world.worldVersion,
+        dayOfYear: s.economy.day,
       }, physicalContext);
       if (!result.ok) return { physicalWorld: world, message: `Vente refusée : ${result.error.message}` };
       sold = true;
       const balance = getPhysicalHempMarketBalance(result.state, BUD_ACTOR_ID);
-      return { physicalWorld: result.state, currency: balance / 100, message: `Vente physique enregistrée · ${result.receipt.movedQuantity ?? quantity} unité(s) · ${(balance / 100).toFixed(2)} jetons disponibles. Le même lot est maintenant sur l’étal coopératif.` };
+      const marketLabel = category ? 'le magasin des foyers' : 'le comptoir coopératif du chanvre';
+      return { physicalWorld: result.state, currency: balance / 100, message: `Vente physique enregistrée · ${result.receipt.movedQuantity ?? quantity} unité(s) · ${(balance / 100).toFixed(2)} jetons disponibles. Le même lot est maintenant sur ${marketLabel}.` };
     });
     return sold;
   },
@@ -1016,5 +1023,5 @@ export const useGameStore = create<GameState>((set, get) => ({
     }
     else set({ dialogue: null });
   },
-  hydrate: data => set(s => { const economy = data.economy ?? s.economy; const physicalWorld = ensurePhysicalHouseholdFoodInfrastructure(data.physicalWorld ?? s.physicalWorld, economy.community.residents); return { ...s, ...data, dialogue: null, activeResident:null, activePhysicalPantryId: null, economy, npcBonds: data.npcBonds ?? s.npcBonds, conquest:data.conquest ?? s.conquest, transactionReceipts:data.transactionReceipts ?? s.transactionReceipts, physicalWorld }; }),
+  hydrate: data => set(s => { const economy = data.economy ?? s.economy; const foodReadyWorld = ensurePhysicalHouseholdFoodInfrastructure(data.physicalWorld ?? s.physicalWorld, economy.community.residents); const physicalWorld = ensurePhysicalHouseholdGoodsInfrastructure(foodReadyWorld); return { ...s, ...data, dialogue: null, activeResident:null, activePhysicalPantryId: null, economy, npcBonds: data.npcBonds ?? s.npcBonds, conquest:data.conquest ?? s.conquest, transactionReceipts:data.transactionReceipts ?? s.transactionReceipts, physicalWorld }; }),
 }));

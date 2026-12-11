@@ -12,6 +12,8 @@ Le terme « AAA navigateur » décrit une ambition qualitative, pas une garantie
 ## Pilier B — communauté autonome
 - PNJ identifiables, besoins, compétences, humeur, relations, horaires et routines.
 - Bâtiments publiant postes et ordres; planificateur affecte, réserve, planifie, déplace, fabrique, stocke et livre.
+- [x] Portefeuilles partagés et achats autonomes nourriture/biens par PNJ, marché physique, prix qualité/saison, transport A* et coffre foyer.
+- [ ] Chaînes de production physiques pour l’ensemble du catalogue outils/vêtements/matériaux ; besoins de remplacement et gestion des budgets multi-foyers.
 - Chemins garantis praticables, portes réservées, congestion gérée, priorités et évitement local.
 - Simulation basse fréquence hors écran; détails complets près du joueur.
 

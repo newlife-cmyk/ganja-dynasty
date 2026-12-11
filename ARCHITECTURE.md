@@ -1,6 +1,6 @@
 # Architecture vivante — Ganja Dynasty
 
-**Version documentée :** `0.12.3-preview.23` — laboratoire PlayCanvas expérimental, runtime Three.js/R3F historique encore par défaut.
+**Version documentée :** `0.12.3-preview.24` — laboratoire PlayCanvas expérimental, runtime Three.js/R3F historique encore par défaut.
 
 ## Stack
 - Application/HUD : React 19, TypeScript strict, Vite 7.
@@ -38,6 +38,13 @@
 - Commandes d'atelier persistantes, recettes, stocks, marchés, commerce, caravanes et incidents.
 - Ledger physique autoritaire pour un sous-ensemble des matières et recettes; lots, réservations, pertes et coproducts doivent être généralisés.
 - Filières chanvre fibre/textile/papier/matériaux/graines et huiles partielles; chaîne CBD/laboratoire/conformité territoriale à construire.
+
+
+## Marchés physiques et achats des foyers — preview.24
+
+Le marché chanvrier/coopératif alimentaire et le magasin des biens du foyer sont deux `PhysicalHempMarketEntity` séparés avec leurs propres `ContainerEntity`, propriétaires, stocks et trésoreries. Le magasin des foyers utilise la politique `quality-seasonal` ; sa cotation en unités monétaires mineures combine prix de base, qualité et saison, et fige les modificateurs en points de base dans l'annonce et les transactions. Les cinq coffres et les paniers PNJ sont des conteneurs physiques persistés. Le planificateur dimensionne les besoins par taille de foyer et n'autorise le paiement qu'après l'arrivée réelle du shopper par A*. La même instance `ItemEntity` est rapportée et déposée dans le coffre ; les visuels de l'étal et des coffres ne font que projeter les contenus.
+
+Le magasin démarre volontairement sans marchandise inventée. Le catalogue et les prix ne sont pas un stock : une annonce exige une vraie instance produite ou déposée. L'huile issue de la presse physique de graines est reconnue comme premier dérivé chanvrier éligible. Les chaînes de production pour les autres outils, vêtements, textiles et matériaux restent à développer. La sous-structure `householdGoods` est additive et `SAVE_VERSION=14` / `physicalWorld.schemaVersion=1` ne changent pas. Voir `skills/physical-household-wallets-and-market-shopping/SKILL.md` et `RELEASE_NOTES-v0.12.3-preview.24-household-goods-commerce.md`.
 
 ## Assets et art direction cible
 - PBR : albedo en sRGB; normal/roughness en data; matériaux pierre, torchis chanvre, bois ancien, bois sombre, chaume, fer, verre, toile/argile, terre, gravier, service track et pavés.

@@ -1,8 +1,8 @@
 # Next task — Ganja Dynasty continuation
 
-**Current app build:** `0.12.3-preview.23`
+**Current app build:** `0.12.3-preview.24`
 **Current branch:** `feature/playcanvas-engine-migration-preview14`
-**Parent:** preview.22 paid autonomous household market shopping, commit `abf5945c4d13c3016c75cba93c1b807c4645b50a`.
+**Parent:** preview.23 resident meal seating, commit `511e4dba3d02aa15d4add35530fe60c38ac9e284`.
 
 ## Mandatory continuation rules
 
@@ -32,15 +32,27 @@
 - The return journey picks the tray back up through the existing authoritative path movement; the exact meal item is consumed only through `executeConsumeItem`.
 - `SAVE_VERSION=14` and `physicalWorld.schemaVersion=1` remain unchanged.
 
+## Completed in preview.24
+
+- Added a second physical market, `household-goods`, separate from the cooperative food/hemp counter. The new stall accepts only actual `ItemEntity` lots and stores them in its own `ContainerEntity`; it starts empty.
+- Added catalogue classification and integer producer/shelf prices for tools, clothing, materials and hemp-derived goods. Price quotes snapshot quality and the 120-day season (four 30-day seasons), with auditable basis-point modifiers and whole minor-unit amounts.
+- Added five household storage chests and per-resident shopping baskets as real containers. Household demand is sized by resident count and category; one available resident walks A* to the stall, pays from the shared household wallet only after arrival, carries the same item home and deposits it in the household chest.
+- Added scheduling exclusions so a shopper cannot simultaneously perform a meal journey, food-shopping trip or active haul. Checkout remains idempotent and item ownership transfers to the household.
+- Connected BUD's physical sell action, a separate HUD market/history panel, an `E` interaction and a 3D stall/chest projection. The existing physical seed-press oil co-product (`huile_chanvre_physique`) is now recognized as a hemp-derived good and can enter this market without duplication.
+- Added a 45-assertion domain test and a 16-assertion store/save/scene integration test. Agriculture-store test now explicitly expects the real oil ItemEntity in the household-goods stall.
+- The catalogue does not fabricate stock. Tool/clothing/material production chains are not yet all implemented; until a real producer or player supplies the matching ItemEntity, those shelves remain empty.
+- `SAVE_VERSION=14` and `physicalWorld.schemaVersion=1` remain unchanged; `householdGoods` is an optional additive sub-state.
+
 ## Next priorities
 
-1. Extend household commerce beyond food: a resident-owned physical household goods store, price/quality/season rules, transparent purchase history, quantity planning by household size, and autonomous purchasing of tools, clothing, materials and hemp-derived goods using the same physical ownership and wallet contracts.
-2. Enrich compost operations with moisture, turning, maturity and contamination grades; expand inputs and distribution to multiple villages.
-3. Expand the stalk/fibre chain: field cutting, retting, controlled drying, breaking, scutching, hackling, long/short fibre, shives, dust and residual biomass, each as real co-products with automated supply/transport.
-4. Validate the same scenario in an actual browser build after dependencies are restored; profile actor counts, draw calls, mesh/material reuse, collision and path costs.
+1. Enrich compost operations with moisture, turning, maturity, contamination grades, equipment and worker actions; extend inputs and distribution beyond Basse-Rive while retaining real lots and mass balance.
+2. Expand the stalk/fibre chain: field cutting, retting, controlled drying, breaking, scutching, hackling, long/short fibre, shives, dust and residual biomass as traceable physical co-products with autonomous supply/transport.
+3. Add real production/work orders and supply for the remaining household-goods catalogue (tools, clothing, textiles, building materials and hemp-derived products); do not prefill the new market.
+4. Validate the same scenarios in an actual browser build after dependencies are restored; profile actor counts, draw calls, mesh/material reuse, collision and path costs.
 
-## Preview.22 verification
+## Preview.24 verification
 
-- `check:physical-household-purchases`: wallet funding/idempotence, route to market, purchase after arrival, account separation, exact debit/credit, physical carry, pantry delivery and cooperative fallback.
-- Household food/store, physical market, hauling scheduler, workstation supply, compost, agriculture, courier, resident travel, workforce, simulation TypeScript, skills, docs and version checks must remain green.
-- Full Vite/Netlify/browser validation is not certified while React/Zustand/Three/Vite dependencies are not installed.
+- `check:physical-household-goods` (45) and `check:physical-household-goods-store` (16): pricing, physical listings, household chest/basket, A* checkout/delivery, save path, HUD/E/3D integration and real seed-oil sale.
+- `check:physical-household-purchases` (39), household food (142), food store (37), agriculture store (41), seed chain (33), physical market (39), hauling scheduler (11), compost (29), agriculture (47) and meal pose (105) passed in targeted runs.
+- Simulation TypeScript strict compile; HUD/GreenDistrict TSX parse; version contract (5/5), skills (34), Markdown links (243), render integrity (43), adaptive graphics (28), animation budget (13) and PlayCanvas migration (42/42) passed.
+- Full Vitest, Vite/Netlify build and browser runtime remain unverified while `node_modules/` is absent.

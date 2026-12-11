@@ -144,11 +144,11 @@ try {
   state = useGameStore.getState();
   equal(state.satiety, 71.75, 'satiety decays with simulation hours rather than render frames');
 
-  const market = require(join(buildDir, 'simulation', 'physicalHempCommerce.js'));
-  check(state.sellPhysicalHempItem(oilItemId, 1, [market.BASSE_RIVE_HEMP_MARKET_INTERACTION.x, market.BASSE_RIVE_HEMP_MARKET_INTERACTION.y, market.BASSE_RIVE_HEMP_MARKET_INTERACTION.z]),
-    'BUD can sell the same press oil ItemEntity at the physical cooperative stand');
+  const market = require(join(buildDir, 'simulation', 'physicalHouseholdGoods.js'));
+  check(state.sellPhysicalHempItem(oilItemId, 1, [market.BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_INTERACTION.x, market.BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_INTERACTION.y, market.BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_INTERACTION.z]),
+    'BUD can sell the same press oil ItemEntity at the physical household-goods stand');
   state = useGameStore.getState();
-  equal(state.physicalWorld.items[oilItemId].location.containerId, market.BASSE_RIVE_HEMP_MARKET_CONTAINER_ID, 'market sale moves the real oil lot into the stall stock');
+  equal(state.physicalWorld.items[oilItemId].location.containerId, market.BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_CONTAINER_ID, 'market sale moves the real oil lot into the household-goods stall stock');
   equal(state.currency, state.physicalWorld.commerce.walletsMinorUnits[factory.BUD_ACTOR_ID] / 100, 'legacy display currency mirrors the authoritative physical purse');
   check(Object.values(state.physicalWorld.commerce.listings).some(listing => listing.itemId === oilItemId), 'market sale creates an offer for the exact physical lot');
 

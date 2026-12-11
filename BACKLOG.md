@@ -48,6 +48,13 @@
 - [ ] Instancing de végétation/props, batching par chunk/matériau, culling spatial.
 - [ ] Cache hors-ligne CacheStorage/PWA versionné et activation update sans perte de save.
 
+## P1 — marchés et besoins des foyers
+- [x] Séparer le comptoir alimentaire/chanvrier du magasin de biens non alimentaires ; stocks indépendants et stock initial vide.
+- [x] Prix entiers qualité/saison, historique transactionnel, portefeuille foyer partagé et achat autonome A* avec livraison de l'ItemEntity exact dans un coffre physique.
+- [x] Projeter le nouvel étal, les coffres et le terminal HUD à partir des seuls contenus physiques.
+- [ ] Ajouter les vrais work orders et les flux de production d'outils, vêtements, textile, matériaux et produits dérivés pour alimenter le catalogue sans stock fictif.
+- [ ] Développer les besoins d'entretien/remplacement, durabilité, tailles, saisonnalité des vêtements et budgets de foyer.
+
 ## P1 — commerce global
 - [ ] Étendre l'export physique unique de toile à des contrats multi-matières/multi-acheteurs pour les seuls stocks ledger-backed.
 - [ ] Ajouter demande, qualité, échéance, fret, réception, transfert de propriété, règlement et frais/taxes; aucune création de stock/argent.
