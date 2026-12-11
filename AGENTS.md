@@ -42,3 +42,9 @@
 
 ## Honnêteté des tests
 Toujours différencier assertions statiques, validation asset, tests unitaires, build de production, déploiement et runtime navigateur. Ne pas annoncer un FPS sans capture comparable et ne pas annoncer un build réussi sans commande complète réussie.
+
+## Mandat gameplay et orchestration
+- Pour la vision globale, lire `AI_PRODUCTION_PACK.md` et `prompts/MASTER_PROMPT_GANJA_DYNASTY.md`.
+- Les documents `docs/game-design/` décrivent la cible; vérifier chaque fonctionnalité dans le code avant de l'annoncer active.
+- Pour plusieurs agents, appliquer `ai/AGENT_WORKFLOW.md`; un orchestrateur intègre les changements et un seul propriétaire édite les fichiers partagés.
+- Les outils externes/plugins sont facultatifs; suivre `ai/plugins/PLUGIN_REGISTRY.md`. Aucun service absent ne doit devenir dépendance essentielle du jeu.

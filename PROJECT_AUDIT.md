@@ -9,7 +9,7 @@ Audit source et documentation de l’arbre de travail au 11 décembre 2026. Le l
 - Moteur candidat : PlayCanvas 2.24.4 derrière `?renderer=playcanvas-preview`.
 - Deux zones de jeu historiques : Serre 7 et Basse-Rive/zone verte.
 - Sauvegarde v14; A* et graphe routier conservés.
-- Index skills à 17 compétences spécialisées.
+- Index skills au moment de cet audit preview.14 : 17 compétences spécialisées. Le pack documentaire ajouté après preview.15 porte le registre actif à 24 skills canoniques.
 
 ## Maturité par domaine
 

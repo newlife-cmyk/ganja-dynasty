@@ -1,6 +1,6 @@
 # Format Agent Skills — convention canonique
 
-**État du dépôt :** 16 compétences canoniques, chacune dans `skills/<nom>/SKILL.md`.
+**État du dépôt :** index évolutif des compétences canoniques, chacune dans `skills/<nom>/SKILL.md`.
 
 ## Contrat
 
@@ -30,3 +30,5 @@ Les compétences doivent être atomiques, orientées tâches, testables et assez
 
 - [Agent Skills — specification](https://agentskills.io/specification)
 - [Microsoft Skills — structure et divulgation progressive](https://github.com/microsoft/skills/blob/main/.github/docs/skills.md)
+
+Les plugins/outils d’agents sont documentés séparément dans [`../../ai/plugins/PLUGIN_REGISTRY.md`](../../ai/plugins/PLUGIN_REGISTRY.md); ils ne sont pas des dépendances obligatoires du runtime.

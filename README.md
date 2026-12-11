@@ -64,3 +64,7 @@ npm run assets:validate
 - `docs/research/browser-engine-rendering-decision-2026-12.md` — veille moteur web.
 - `docs/design/hemp-value-chain-and-farming-gameplay.md` — gameplay agricole et industriel chanvre.
 - `skills/README.md` — index des compétences agent.
+
+## Pack de conception IA
+
+Le prompt maître, les prompts d'agents, les documents de vision gameplay et les skills spécialisés sont indexés dans [`AI_PRODUCTION_PACK.md`](AI_PRODUCTION_PACK.md). Ce pack décrit la cible de design et n'affirme pas que toutes les fonctions sont déjà codées.

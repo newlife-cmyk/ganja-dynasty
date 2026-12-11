@@ -27,8 +27,23 @@
 - [`quality/acceptance-matrix.md`](quality/acceptance-matrix.md) — critères de preuve par domaine.
 - [`adr/`](adr/) — décisions architecturales adoptées et décisions en attente.
 - [`ai/AGENT_SKILLS_FORMAT.md`](ai/AGENT_SKILLS_FORMAT.md) — format des compétences agents.
-- [`../skills/README.md`](../skills/README.md) — index des 16 skills canoniques.
+- [`../skills/README.md`](../skills/README.md) — index des skills canoniques (voir `skills/README.md`).
 - [`../CHECKS.md`](../CHECKS.md), [`../TECHNICAL_RISKS.md`](../TECHNICAL_RISKS.md), [`../BACKLOG.md`](../BACKLOG.md) — vérification, risques et tâches.
 
 ## Historique
 `archive/` contient les anciens builds, rapports, prompts, journaux et notes historiques. Ils sont conservés comme preuve, mais ne sont pas des instructions actives. En cas de divergence, suivre le code courant, Git, `MEMORY.md` et les ADR actifs.
+
+## Pack de conception
+- [`../AI_PRODUCTION_PACK.md`](../AI_PRODUCTION_PACK.md) — index maître du pack IA.
+- [`game-design/VISION.md`](game-design/VISION.md) — pitch, promesse et univers.
+- [`game-design/PILLARS.md`](game-design/PILLARS.md) — piliers et critères de design.
+- [`game-design/GAMEPLAY_LOOP_AND_PROGRESSION.md`](game-design/GAMEPLAY_LOOP_AND_PROGRESSION.md) — boucles et progression.
+- [`game-design/HEMP_VALUE_CHAIN_AND_GLOBAL_TRADE.md`](game-design/HEMP_VALUE_CHAIN_AND_GLOBAL_TRADE.md) — maison à l'assiette et commerce global.
+- [`game-design/EDUCATIONAL_DESIGN.md`](game-design/EDUCATIONAL_DESIGN.md) — pédagogie et conformité.
+- [`../prompts/MASTER_PROMPT_GANJA_DYNASTY.md`](../prompts/MASTER_PROMPT_GANJA_DYNASTY.md) — prompt maître.
+- [`../ai/AGENT_WORKFLOW.md`](../ai/AGENT_WORKFLOW.md) — orchestration multi-agents.
+
+- [`game-design/CONTENT_BLUEPRINT.md`](game-design/CONTENT_BLUEPRINT.md) — catalogue des bâtiments, métiers, ressources et contenus.
+- [`../ai/MEMORY_PROTOCOL.md`](../ai/MEMORY_PROTOCOL.md) — protocole de continuité des agents.
+- [`../prompts/README.md`](../prompts/README.md) — index des prompts spécialisés.
+- [`game-design/ROADMAP_VERTICAL_SLICES.md`](game-design/ROADMAP_VERTICAL_SLICES.md) — ordre de réalisation avec sorties testables.

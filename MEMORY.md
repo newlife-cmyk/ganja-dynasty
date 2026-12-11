@@ -51,6 +51,17 @@ Deux zones jouables (Serre 7, Basse-Rive/zone verte); React HUD; sauvegardes; é
 - `npm run check:simulation-types` passe (TypeScript strict sur les modules simulation ciblés).
 - Dépendances locales absentes et aucun lockfile présent : Vitest et build Vite complets tentés mais bloqués faute de dépendances locales; build Netlify non exécuté. Pas de runtime navigateur PlayCanvas.
 
+## Pack de conception et d'agents IA
+
+- `AI_PRODUCTION_PACK.md` : index du pack de prompts, gameplay et outils agents.
+- `prompts/MASTER_PROMPT_GANJA_DYNASTY.md` : mandat global RPG 3D open-world.
+- `prompts/agents/` : prompts spécialisés (production, audit, monde, économie, PNJ, RPG, Bud, rendu, UI, assets, QA, pédagogie et plugins).
+- `docs/game-design/` : vision, piliers, progression, monde, économie chanvre/commerce global, catalogue, pédagogie et portes d'acceptation.
+- `ai/AGENT_WORKFLOW.md`, `ai/MEMORY_PROTOCOL.md` et `ai/plugins/` : coordination multi-agents, continuité mémoire et contrat des outils externes.
+- `docs/game-design/CONTENT_BLUEPRINT.md` : catalogue-cible des ressources, bâtiments, métiers, objets et récits; aucun contenu n’est considéré actif sans implémentation et test.
+- Skills canoniques : consulter `skills/README.md`; le pack ajoute des compétences quest/factions, survie, commerce global, narration Bud, audio, plugin tooling et worldbuilding.
+- Ce pack est documentaire : il ne change pas `package.json`, `SAVE_VERSION=14` ni le renderer actif.
+
 ## Reprise minimale
 
 1. `git status --short` et `npm run context`.
