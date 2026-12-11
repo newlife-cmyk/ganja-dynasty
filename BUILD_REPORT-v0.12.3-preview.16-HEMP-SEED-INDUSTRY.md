@@ -61,3 +61,5 @@ The broad `npm run check:all` run exceeded the 120-second execution window durin
 ## Acceptance rule
 
 A hemp line is not considered end-to-end until the same authoritative items flow from field to physical processing, buffers, NPC transport, market transaction, kitchen/household use, save/load and 3D representation, with byproducts and mass balances accounted for.
+
+Implementation commit: `c89e0034ffb33d53054e8da1ddfd017424b1eacc`
