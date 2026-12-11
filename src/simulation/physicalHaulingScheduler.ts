@@ -44,9 +44,13 @@ const WORKER_CONTAINER_KINDS = new Set(['basket', 'backpack', 'cart']);
 const DEFAULT_SPEED = 3.4;
 
 function activeWorkers(state: PhysicalWorldState): Set<string> {
-  return new Set(Object.values(state.haulingJobs ?? {})
+  const haulingWorkers = Object.values(state.haulingJobs ?? {})
     .filter(job => ACTIVE_PHASES.has(job.phase))
-    .map(job => job.workerActorId));
+    .map(job => job.workerActorId);
+  const mealResidents = Object.values(state.householdFood?.residents ?? {})
+    .filter(need => !!need.mealJourney)
+    .map(need => `resident:${need.residentId}`);
+  return new Set([...haulingWorkers, ...mealResidents]);
 }
 
 function worldPath(points: readonly (readonly [number, number])[], y: number): WorldVector3[] {

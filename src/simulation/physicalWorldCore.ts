@@ -170,7 +170,8 @@ export interface PhysicalWorldEvent {
   type: 'ItemPickedUp' | 'ItemTransferred' | 'ItemDropped' | 'ItemConsumed' | 'ItemInstalled'
     | 'ItemReserved' | 'ItemReservationReleased' | 'RecipeCompleted' | 'WorkOrderStarted' | 'WorkOrderCancelled' | 'HaulJobAssigned'
     | 'CropPlanted' | 'CropMatured' | 'CropHarvested' | 'CropWithered'
-    | 'MarketItemListed' | 'MarketItemPurchased' | 'FoodConsumed' | 'FoodSpoiled';
+    | 'MarketItemListed' | 'MarketItemPurchased' | 'FoodConsumed' | 'FoodSpoiled'
+    | 'ResidentMealStarted' | 'ResidentMealArrived' | 'ResidentMealMissed';
   actorId: string;
   itemId?: string;
   quantity?: number;
@@ -336,7 +337,24 @@ export interface PhysicalHouseholdFoodNeed {
   missedMeals: number;
   lastMealTick: number;
   lastMealItemId?: string;
+  /** Persisted physical journey; renderer only interpolates the authoritative resident actor. */
+  mealJourney?: PhysicalResidentMealJourney;
   version: number;
+}
+
+export interface PhysicalResidentMealJourney {
+  status: 'to-pantry' | 'to-table' | 'eating' | 'returning-home';
+  itemId: string;
+  trayContainerId: string;
+  seatId: string;
+  /** Obstacle-audited world-space path, calculated outside the renderer. */
+  path: readonly WorldVector3[];
+  pathIndex: number;
+  /** Prevalidated pantry→seat and seat→original-position corridors. */
+  tablePath: readonly WorldVector3[];
+  returnPath: readonly WorldVector3[];
+  startedTick: number;
+  eatUntilTick?: number;
 }
 
 export interface PhysicalFoodHousehold {
@@ -961,6 +979,41 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
           || !Number.isSafeInteger(need.version) || need.version < 0) {
         errors.push(`invalid physical resident food need: ${residentId}`);
       }
+      if (need.mealJourney) {
+        const journey = need.mealJourney;
+        const actor = state.actors[`resident:${residentId}`];
+        const tray = state.containers[journey.trayContainerId];
+        const item = state.items[journey.itemId];
+        const household = householdFood.households[need.householdId];
+        const itemLocationValid = journey.status === 'to-pantry'
+          ? item?.location.kind === 'container' && item.location.containerId === household?.pantryContainerId
+          : journey.status === 'returning-home'
+            ? true
+            : item?.location.kind === 'container' && item.location.containerId === tray?.id;
+        if (!actor || !tray || tray.kind !== 'generic' || tray.access.policy !== 'owner' || tray.access.ownerId !== actor.id
+            || !item || !itemLocationValid
+            || !validId(journey.seatId) || !['to-pantry', 'to-table', 'eating', 'returning-home'].includes(journey.status)
+            || !Array.isArray(journey.path) || journey.path.length < 1 || journey.path.length > 256
+            || !journey.path.every(validVector3) || !Number.isSafeInteger(journey.pathIndex)
+            || journey.pathIndex < 1 || journey.pathIndex > journey.path.length
+            || !Array.isArray(journey.tablePath) || journey.tablePath.length < 2 || journey.tablePath.length > 256
+            || !journey.tablePath.every(validVector3) || !Array.isArray(journey.returnPath)
+            || journey.returnPath.length < 2 || journey.returnPath.length > 512 || !journey.returnPath.every(validVector3)
+            || !Number.isSafeInteger(journey.startedTick) || journey.startedTick < 0 || journey.startedTick > state.worldTick
+            || (journey.eatUntilTick !== undefined && (!Number.isSafeInteger(journey.eatUntilTick) || journey.eatUntilTick < journey.startedTick))) {
+          errors.push(`invalid physical resident meal journey: ${residentId}`);
+        }
+      }
+    }
+    const activeMealSeats = Object.values(householdFood.residents).flatMap(need => need.mealJourney ? [need.mealJourney.seatId] : []);
+    if (new Set(activeMealSeats).size !== activeMealSeats.length) errors.push('physical resident meal seats are double-booked');
+    const reservedMealQuantities = new Map<string, number>();
+    for (const need of Object.values(householdFood.residents)) if (need.mealJourney) {
+      const itemId = need.mealJourney.itemId;
+      reservedMealQuantities.set(itemId, (reservedMealQuantities.get(itemId) ?? 0) + 1);
+    }
+    for (const [itemId, quantity] of reservedMealQuantities) {
+      if ((state.items[itemId]?.quantity ?? 0) < quantity) errors.push(`physical resident meal reservations exceed item quantity: ${itemId}`);
     }
   }
 

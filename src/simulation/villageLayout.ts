@@ -6,6 +6,7 @@ import { getRoadVisualShoulder } from './roadRouting';
 import { roadPointToWorld } from './worldRegions';
 import { COTTAGE_GEOMETRY } from '../world/architecture/houseGeometry';
 import { HEMP_SEED_PROCESSING_LAYOUT } from './physicalHempIndustryLayout';
+import { PHYSICAL_HOUSEHOLD_DINING_BENCHES, PHYSICAL_HOUSEHOLD_DINING_TABLE_BOUNDS, PHYSICAL_HOUSEHOLD_DINING_TABLE_POSITION } from './physicalHouseholdDiningLayout';
 
 export interface VillageBuildingPlacement { id: string; village: VillageRoadId; position: RoadPoint; scale: number; kind: 'home' | 'teilleuse' | 'drying' | 'paper' | 'hemp-lime'; yaw: number; frontage: BuildingRoadAccess | null; }
 export interface VillagePlotPlacement { id: string; village: VillageRoadId; center: RoadPoint; rows: number; columns: number; }
@@ -126,6 +127,11 @@ export interface VillageSolidObstacle {
 }
 
 const LOCAL_BASSE_RIVE_SOLID_OBSTACLES: readonly VillageSolidObstacle[] = [
+  { id: 'br-cooperative-dining-table', position: [PHYSICAL_HOUSEHOLD_DINING_TABLE_POSITION.x, PHYSICAL_HOUSEHOLD_DINING_TABLE_POSITION.z],
+    halfWidth: PHYSICAL_HOUSEHOLD_DINING_TABLE_BOUNDS.halfWidth, halfDepth: PHYSICAL_HOUSEHOLD_DINING_TABLE_BOUNDS.halfDepth,
+    halfHeight: PHYSICAL_HOUSEHOLD_DINING_TABLE_BOUNDS.halfHeight, centerYOffset: PHYSICAL_HOUSEHOLD_DINING_TABLE_BOUNDS.centerYOffset },
+  ...PHYSICAL_HOUSEHOLD_DINING_BENCHES.map(bench => ({ id: bench.id, position: [bench.position.x, bench.position.z] as RoadPoint,
+    halfWidth: bench.halfWidth, halfDepth: bench.halfDepth, halfHeight: bench.halfHeight, centerYOffset: bench.centerYOffset })),
   { id: 'br-tavern-south-wall', position: [0, -9.55], halfWidth: 2.1, halfDepth: .07, halfHeight: 1.35, centerYOffset: 1.35 },
   { id: 'br-tavern-west-wall', position: [-2.05, -8], halfWidth: .07, halfDepth: 1.6, halfHeight: 1.35, centerYOffset: 1.35 },
   { id: 'br-tavern-east-wall', position: [2.05, -8], halfWidth: .07, halfDepth: 1.6, halfHeight: 1.35, centerYOffset: 1.35 },
@@ -158,7 +164,7 @@ export const RESIDENT_STATIONS: Readonly<Record<VillageRoadId, readonly Resident
     [-18.75, 25], [-21.5, 16.75], [-58, 1], [-53.64, 33.65], [-42, 5.75], [-30, 33.75],
   ].map(([x, z], index) => ({ id: `vm-station-${index + 1}`, village: 'val_morne', position: roadPointToWorld('val_morne', [x, z]), heading: (index % 4) * Math.PI / 2 })),
   basse_rive: [
-    [-30, -27], [-22, -27], [-12, -28], [-0.62, -22.51], [13.46, -23.85], [23, -24], [32, -6.75],
+    [-30, -27], [-22, -27], [-12, -28], [4, -26], [13.46, -23.85], [23, -24], [32, -6.75],
     [26.75, 1.25], [24, 4.65], [22, 25], [10, 29], [-2, 29], [-15, 26], [-29, 13.75],
   ].map(([x, z], index) => ({ id: `br-station-${index + 1}`, village: 'basse_rive', position: roadPointToWorld('basse_rive', [x, z]), heading: (index % 4) * Math.PI / 2 })),
   hautes_tiges: [

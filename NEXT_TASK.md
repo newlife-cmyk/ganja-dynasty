@@ -1,50 +1,40 @@
-# NEXT TASK — faire marcher les habitants jusqu'aux repas, puis relier les foyers à l'économie
+# Next task — Ganja Dynasty continuation
 
-**Build de continuation courant :** `0.12.3-preview.19`.
+**Current app build:** `0.12.3-preview.20`
+**Current branch:** `feature/playcanvas-engine-migration-preview14`
+**Parent:** preview.19 physical household pantries, commit `e1eecabbab3c5566f925442757414aee6fdb543e`.
+**Current work in this continuation:** physical resident meal journeys, shared dining table, A* seat routing, and a resident work-slot clearance correction.
 
-## Base exacte
+## Mandatory continuation rules
 
-- Archive parent : `ganja-dynasty-v0.12.3-preview.18-physical-household-food-with-git.zip`.
-- Parent de la tranche : `ed291c13582f6c71c50517002366532f4ee4833a`. HEAD courant : preview.19, commit `feat: add physical household pantries and inspection`, sur `feature/playcanvas-engine-migration-preview14`.
-- Reprendre cette HEAD preview.19 ; préserver `.git`, la branche et les commits. Ne pas repartir d'une ancienne archive ni réinitialiser le dépôt.
-- `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`; aucun bump de format n'est nécessaire. `ensurePhysicalHouseholdFoodInfrastructure` met à jour de façon additive et idempotente les positions legacy de conteneurs, sans toucher aux stocks.
+- Continue from the current Git HEAD and preserve every existing commit, branch and `.git` metadata.
+- Do not rebuild from an earlier ZIP or use the AI prompt pack as a substitute for auditing actual runtime code.
+- Every commodity remains a real `ItemEntity`; every stock remains a `ContainerEntity`; no counters or deliveries may silently create stock.
+- Renderer animation is a projection of authoritative simulation state. Never advance needs, move physical actors or consume items inside `useFrame`.
+- Run the physical household, commerce, logistics, navigation, save and invariant checks after changes.
+- Keep `SAVE_VERSION=14` and `physicalWorld.schemaVersion=1` until a non-additive migration is truly required.
 
-## Verticale exécutée — garde-manger 3D inspectable
+## Completed through preview.20
 
-- `PhysicalHouseholdPantries` dans `src/world/GreenDistrict.tsx` projette cinq meubles dans les cottages de Basse-Rive. La maison est résolue par `homeName` et `VILLAGE_BUILDINGS` ; le pivot et l'échelle sont partagés avec le cottage.
-- Chaque meuble expose `entityId` foyer, `containerId` physique et affordances `inspect/open`. Les meshes de denrées sont produits à partir des `itemIds` du vrai `ContainerEntity` et conservent le `entityId` du vrai `ItemEntity`.
-- `E` à proximité de l'approche de la porte appelle `openPhysicalHouseholdPantry(containerId, position)`. La commande vérifie l'appartenance à `householdFood`, `kind === 'shelf'` et la portée de BUD.
-- Le HUD affiche les résidents, faim/santé, repas consommés/manqués, ItemEntity, quantités, lots, qualité, condition et fraîcheur. Escape, clic extérieur ou × ferment le panneau. Ouvrir/fermer ne touche à aucun stock.
-- `check:physical-household-food-store` inclut des tests d'ID invalide, portée, ouverture, lecture sans mutation, fermeture et projections GreenDistrict/HUD.
+- Five Basse-Rive household pantries, physical pantry inspection and additive v14 migration.
+- Per-resident owner-only meal tray containers.
+- Persistent meal phases `to-pantry` → `to-table` → `eating` → `returning-home`.
+- A* route calculation during simulation ticks, movement of the persisted resident actor, transfer of the same food item into the resident tray, and consumption only after arrival at an authored seat.
+- Sixteen unique seats around a 3D communal table with two benches; one shared coordinate authority feeds rendering, Rapier collision and pedestrian navigation.
+- Resident render projection follows the physical actor and uses a procedural eating gesture; active meal journeys are excluded from haul-worker assignment.
+- Fixed blocked Basse-Rive resident work slot `br-station-4`, previously overlapping the hemp protein mill.
 
-## Priorité A — trajet et consommation des habitants en 3D
+## Next priorities
 
-1. Ajouter une state machine par résident (`home`, `to-meal`, `eating`, `to-work`, `working`, `to-home`) planifiée sur le tick/horloge simulée ; l'avatar ne peut pas consommer tant qu'il n'a pas atteint un point d'approche accessible.
-2. Réutiliser A* piéton et les points d'accès bâtiment/table/garde-manger ; aucune navigation dans `useFrame`. Le renderer interpole un plan déjà validé, comme le trajet travail actuel.
-3. Raccorder chaque résidence à une position d'approche du meuble, puis ajouter taverne/table de repas comme destinations alternatives. Réserver place/portion afin d'éviter que plusieurs PNJ consomment le même objet.
-4. L'événement `FoodConsumed` doit provenir de l'arrivée et de la commande autoritaire, pas de l'animation. Si route bloquée, absence ou table pleine : repas manqué journalisé, nourriture conservée.
-5. Ajouter animations de prise, assise et consommation comme projections du state métier, sans modifier la faim dans le renderer.
+1. Complete physical food waste collection: spoiled food and kitchen scraps must be collected into real containers, transported and processed by a compost station, then returned as a real compost ItemEntity for agriculture.
+2. Add per-household wallets and paid autonomous food purchasing with idempotent transactions, while retaining the cooperative ration mode as a distinct fallback.
+3. Add a true seated/standing meal animation synchronized to arrival/consumption, and expose manual pantry withdrawal through validated commands (never direct itemIds mutation).
+4. Expand the stalk/fibre value chain: field cut, retting, drying, breaking, scutching, hackling, long/short fibre, shives, dust and residual biomass, with physical co-products and automated supply/transport.
+5. Validate the same scenario in the actual browser build after dependencies are restored; profile actor counts, draw calls, mesh/material reuse, collision and path costs.
 
-## Priorité B — économie réelle des foyers
+## Preview.20 verification
 
-- Portefeuille par foyer, budget quotidien, demande alimentaire pondérée par faim, âge, préférence, prix et qualité.
-- Commande d'achat ou contrat de ration, réservation des items et du budget, paiement entier minor units idempotent, transfert de propriété et livraison depuis marché/cuisine.
-- Maintenir l'aide coopérative comme politique explicite de foyer ; ne jamais nourrir gratuitement en plus des quantités déjà livrées.
-
-## Priorité C — recyclage et filière des tiges
-
-- Relier `galette_chanvre_perimee_compost` et `residu_organique_cuisine` à un composteur physique : buffers, contamination, rapport C/N abstrait, durée, pertes, maturation et sortie amendement ItemEntity.
-- Développer la branche tiges `fraîche → séchage/rouissage → sèche → teillage → fibre longue + fibre courte + chènevotte + poussières/fines`.
-- Brancher les sorties au textile, corde, papier, matériaux, isolation, litière, substrat, compost et marchés avec la même autorité ItemEntity.
-
-## Tests requis à chaque tranche
-
-`check:physical-household-food`, `check:physical-household-food-store`, `check:physical-hemp-market`, `check:physical-hemp-seed-chain`, `check:physical-agriculture-store`, `check:physical-workstation-supply`, `check:physical-hauling-scheduler`, `check:physical-world-core`, `check:physical-world-commands`, `check:simulation-types`, `check:skills`, `check:docs`, `check:version` et Vitest/build/runtime navigateur quand les dépendances seront restaurées.
-
-## Garde-fous
-
-- Pas de stock magique, de repas gratuits implicites, de téléportation ou de double consommation.
-- L'ouverture d'un meuble est une commande vérifiée ; HUD et meshes ne modifient jamais directement le monde.
-- Un résident ne mange qu'après arrivée à un point de repas réservé ; `useFrame` n'avance ni besoins, ni recettes, ni paiements.
-- Toute dégradation/perte possède un bilan matière et un événement ; déchets et coproduits restent traçables.
-- Ne pas déclarer build de production ou runtime navigateur certifié sur tests headless seuls.
+- `check:physical-household-food`: now validates resident trip, same-item tray pickup, table arrival before consumption, return path, and 80 accessible home-to-seat paths.
+- `check:physical-household-food-store`: checks store integration and 3D dining/render hooks.
+- `check:residents`: checks all 40 resident home-to-work routes and confirms the repaired work slot.
+- Continue with the complete physical and economy regression set plus strict simulation TypeScript.

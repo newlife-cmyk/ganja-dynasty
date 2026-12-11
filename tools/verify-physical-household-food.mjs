@@ -23,6 +23,9 @@ try {
   const economy = require(join(buildDir, 'simulation/economy.js'));
   const industry = require(join(buildDir, 'simulation/physicalHempIndustry.js'));
   const food = require(join(buildDir, 'simulation/physicalHouseholdFood.js'));
+  const dining = require(join(buildDir, 'simulation/physicalHouseholdDiningLayout.js'));
+  const navigation = require(join(buildDir, 'simulation/localPedestrianNavigation.js'));
+  const residentTravel = require(join(buildDir, 'simulation/residentTravel.js'));
   const automation = require(join(buildDir, 'simulation/physicalWorldAutomation.js'));
   const pantryLayout = require(join(buildDir, 'simulation/physicalHouseholdPantryLayout.js'));
   const spatial = require(join(buildDir, 'simulation/physicalWorldSpatial.js'));
@@ -43,6 +46,16 @@ try {
   }), 'all five pantry ContainerEntity positions match their visible shelf transforms and keep a separate door interaction point');
   check(Object.keys(world.householdFood.residents).length === community.residents.filter(r => r.village === 'basse_rive').length, 'every Basse-Rive resident receives a persisted physical food need record');
   check(Object.values(world.householdFood.households).every(h => world.containers[h.pantryContainerId]?.kind === 'shelf'), 'every household pantry is a real shelf container');
+  const representativeHomes = [...new Map(community.residents.filter(resident => resident.village === 'basse_rive').map(resident => [resident.home, resident])).values()];
+  for (const resident of representativeHomes) {
+    const start = residentTravel.getResidentHomePoint({ id: resident.id, home: resident.home, village: 'basse_rive' });
+    for (const seat of dining.PHYSICAL_HOUSEHOLD_DINING_SEATS) {
+      const route = navigation.findPedestrianPath(start, [seat.position.x, seat.position.z], { clearance: .34, cellSize: .5, maxCells: 24_000, searchMargin: 8 });
+      check(!!route && route.points.length >= 1, `${resident.home} has a clear A* route to ${seat.id} around the authored dining table and benches`);
+    }
+  }
+  check(dining.PHYSICAL_HOUSEHOLD_DINING_SEATS.length >= Object.keys(world.householdFood.residents).length,
+    'the shared dining layout has enough uniquely reservable seats for all Basse-Rive residents');
   check(core.validatePhysicalWorldInvariants(world).length === 0, `household infrastructure preserves physical invariants: ${core.validatePhysicalWorldInvariants(world).join('; ')}`);
   check(food.ensurePhysicalHouseholdFoodInfrastructure(world, community.residents) === world, 'household infrastructure migration is idempotent');
 
@@ -85,7 +98,7 @@ try {
   check(tick.state.items[galetteId].location.kind === 'container' && tick.state.items[galetteId].location.containerId === output.id, 'dispatch reserves the same source ItemEntity before the courier starts walking');
   let current = tick.state;
   const startTick = current.worldTick;
-  for (let i = 0; i < 28; i += 1) {
+  for (let i = 0; i < 40; i += 1) {
     current = automation.advancePhysicalWorldWithAutomation(current, ctx, { worldHourOfDay: 8 }).state;
     const job = Object.values(current.haulingJobs ?? {}).find(candidate => candidate.itemId === galetteId);
     if (job?.phase === 'completed') break;
@@ -95,16 +108,91 @@ try {
   check(current.items[galetteId].location.kind === 'container' && current.items[galetteId].location.containerId === targetHousehold.pantryContainerId, 'the exact same item reaches the household pantry');
   check(current.worldTick > startTick, 'physical meal logistics advances with simulation ticks, not render frames');
 
-  // Service the actual pantry at a scheduled meal hour; if the courier arrived after 13:00,
-  // call the pure service tick at the next meal window.
+  // A meal is now a persisted trip: reserve a real food item, pick it into the resident tray,
+  // walk to an authored canteen seat, eat only after arrival, then return to the original point.
+  const residentActorId = `resident:${hungryResidentId}`;
+  const originalResidentPosition = { ...current.actors[residentActorId].position };
   const mealTick = food.advancePhysicalHouseholdFood(current, ctx, 19);
   current = mealTick.state;
-  check(mealTick.consumedItemIds.length === 1 && mealTick.consumedItemIds[0] === galetteId, 'a resident consumes the exact delivered ItemEntity');
+  const scheduledJourney = current.householdFood.residents[hungryResidentId].mealJourney;
+  check(!!scheduledJourney && scheduledJourney.status === 'to-pantry' && scheduledJourney.itemId === galetteId,
+    'meal hour creates a persisted resident journey which claims the actual delivered item');
+  check(current.items[galetteId].location.kind === 'container' && current.items[galetteId].location.containerId === targetHousehold.pantryContainerId,
+    'meal scheduling does not teleport food out of the pantry before the resident reaches it');
+  const tableSeat = dining.PHYSICAL_HOUSEHOLD_DINING_SEATS.find(seat => seat.id === scheduledJourney.seatId);
+  check(!!tableSeat, 'resident meal journey reserves one authored communal dining seat');
+  let reachedTable = false;
+  let returnedHome = false;
+  for (let i = 0; i < 12; i += 1) {
+    current = automation.advancePhysicalWorldWithAutomation(current, ctx, { worldHourOfDay: 20 }).state;
+    const needNow = current.householdFood.residents[hungryResidentId];
+    const actorNow = current.actors[residentActorId];
+    if (needNow.mealJourney?.status === 'eating') {
+      reachedTable = Math.hypot(actorNow.position.x - tableSeat.position.x, actorNow.position.z - tableSeat.position.z) < .06;
+    }
+    if (!needNow.mealJourney && current.items[galetteId].location.kind === 'consumed') {
+      returnedHome = Math.hypot(actorNow.position.x - originalResidentPosition.x, actorNow.position.z - originalResidentPosition.z) < .06;
+      break;
+    }
+  }
+  check(reachedTable, 'resident actor physically reaches its reserved table seat before eating');
+  check(current.items[galetteId].location.kind === 'consumed', 'resident consumes the exact delivered ItemEntity only after reaching the table');
+  check(returnedHome, 'resident physically returns to the original home/work point after the meal');
   check(current.items[galetteId].location.kind === 'consumed', 'consumed meal leaves the pantry and receives a terminal physical location');
   const need = current.householdFood.residents[hungryResidentId];
   check(need.mealsConsumed === 1 && need.hunger < 88, 'resident hunger and meal history update from physical consumption');
   check(current.events.some(event => event.type === 'FoodConsumed' && event.itemId === galetteId), 'FoodConsumed event records the real item and resident meal');
   check(core.validatePhysicalWorldInvariants(current).length === 0, `delivered and consumed meal preserves invariants: ${core.validatePhysicalWorldInvariants(current).join('; ')}`);
+
+  // Simultaneous family service: every resident receives one real unit from a
+  // shared pantry stack, reserves a unique table seat, and keeps the split IDs.
+  let groupWorld = food.ensurePhysicalHouseholdFoodInfrastructure(factory.createBasseRivePhysicalWorld().state, community.residents);
+  const groupBatchIds = [];
+  const groupItems = { ...groupWorld.items };
+  const groupContainers = { ...groupWorld.containers };
+  const groupResidents = { ...groupWorld.householdFood.residents };
+  for (const household of Object.values(groupWorld.householdFood.households)) {
+    const pantry = groupContainers[household.pantryContainerId];
+    const batchId = `test-family-galette-batch:${household.id}`;
+    groupBatchIds.push(batchId);
+    groupItems[batchId] = { id: batchId, definitionId: HEMP_SEED_GALETTE_ID, quantity: household.residentIds.length,
+      location: { kind: 'container', containerId: pantry.id }, condition: 100, quality: 79,
+      lotId: `lot:${batchId}`, foodFreshness: { producedTick: groupWorld.worldTick, expiresAtTick: groupWorld.worldTick + 72 },
+      provenance: ['test-fixture:family-meal-batch'], version: 0 };
+    groupContainers[pantry.id] = { ...pantry, itemIds: [...pantry.itemIds, batchId], version: pantry.version + 1 };
+    for (const residentId of household.residentIds) groupResidents[residentId] = { ...groupResidents[residentId], hunger: 65, version: groupResidents[residentId].version + 1 };
+  }
+  groupWorld = { ...groupWorld, worldVersion: groupWorld.worldVersion + 1, items: groupItems, containers: groupContainers,
+    householdFood: { ...groupWorld.householdFood, residents: groupResidents } };
+  const groupSchedule = food.advancePhysicalHouseholdFood(groupWorld, ctx, 19);
+  groupWorld = groupSchedule.state;
+  const groupJourneys = Object.values(groupWorld.householdFood.residents).map(need => need.mealJourney).filter(Boolean);
+  check(groupJourneys.length === Object.keys(groupWorld.householdFood.residents).length,
+    'one household service assigns a physical meal journey to every resident when their own pantry contains enough stock');
+  check(new Set(groupJourneys.map(journey => journey.seatId)).size === groupJourneys.length,
+    'all simultaneous residents receive a unique one-to-one table seat reservation');
+  check(core.validatePhysicalWorldInvariants(groupWorld).length === 0,
+    `concurrent meal claims preserve item quantities and core invariants: ${core.validatePhysicalWorldInvariants(groupWorld).join('; ')}`);
+  for (let i = 0; i < 6; i += 1) {
+    groupWorld = { ...groupWorld, worldTick: groupWorld.worldTick + 1 };
+    groupWorld = food.advancePhysicalHouseholdFood(groupWorld, ctx, 20).state;
+    const consumed = groupWorld.events.filter(event => event.type === 'FoodConsumed').length;
+    if (consumed === groupJourneys.length && Object.values(groupWorld.householdFood.residents).every(need => !need.mealJourney)) break;
+  }
+  const groupConsumed = groupWorld.events.filter(event => event.type === 'FoodConsumed');
+  check(groupConsumed.length === groupJourneys.length,
+    'all residents consume one physical meal after the table arrival step, without starving or sharing an item claim');
+  check(new Set(groupConsumed.map(event => event.itemId)).size === groupJourneys.length
+    && groupConsumed.every(event => event.itemId && groupWorld.items[event.itemId]?.location.kind === 'consumed'),
+  'all fifteen meal events point to fifteen distinct terminal ItemEntities rather than reusing a consumed counter');
+  check(groupBatchIds.every(batchId => {
+    const original = groupWorld.items[batchId];
+    return !!original && (original.quantity === 0 || original.location.kind === 'container' || original.location.kind === 'consumed');
+  }), 'shared pantry stacks are split or consumed through physical transfers, never recreated as meal counters');
+  check(Object.values(groupWorld.householdFood.residents).every(need => need.mealsConsumed === 1 && !need.mealJourney),
+    'all 15 residents finish their meal and return to their home/work point');
+  check(core.validatePhysicalWorldInvariants(groupWorld).length === 0,
+    `the full village meal service preserves invariants after all returns: ${core.validatePhysicalWorldInvariants(groupWorld).join('; ')}`);
 
   // Expiration converts the same item ID into compost input and journals the loss.
   const pantry = current.containers[targetHousehold.pantryContainerId];

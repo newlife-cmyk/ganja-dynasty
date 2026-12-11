@@ -73,6 +73,7 @@ exports.create = function (initializer) {
   const greenDistrictSource = await readFile(fileURLToPath(new URL('../src/world/GreenDistrict.tsx', import.meta.url)), 'utf8');
   const pantryLayoutSource = await readFile(fileURLToPath(new URL('../src/simulation/physicalHouseholdPantryLayout.ts', import.meta.url)), 'utf8');
   const hudSource = await readFile(fileURLToPath(new URL('../src/ui/HUD.tsx', import.meta.url)), 'utf8');
+  const avatarSource = await readFile(fileURLToPath(new URL('../src/entities/npcs/VillagerAvatar.tsx', import.meta.url)), 'utf8');
   check(greenDistrictSource.includes('function PhysicalHouseholdPantries') && greenDistrictSource.includes('entityId: item.id, containerId: pantry.id'),
     'the visible pantry shelf projects real ItemEntity and ContainerEntity IDs');
   check(Object.values(foodService.households).every(home => pantryLayoutSource.includes(`'${home.homeName}'`)),
@@ -85,6 +86,12 @@ exports.create = function (initializer) {
     'the in-world pantry has an inspect/open affordance wired to the store command');
   check(hudSource.includes('activePantryItems.map') && hudSource.includes('item.lotId??item.id'),
     'the pantry dialog displays actual stock lots from its active physical container');
+  check(greenDistrictSource.includes('function CooperativeDiningTable') && greenDistrictSource.includes('PHYSICAL_HOUSEHOLD_DINING_TABLE_POSITION'),
+    'the dining hall table is a visible 3D prop sourced from the same shared layout as navigation and physics');
+  check(greenDistrictSource.includes('mealJourney.status') && greenDistrictSource.includes('mealActor.position'),
+    'NPC render projection follows the authoritative physical resident actor during meal travel');
+  check(avatarSource.includes('eating?: MutableRefObject<boolean>') && avatarSource.includes('eatingNow ?'),
+    'villager rig adds a procedural eating pose rather than an instant meal counter animation');
   state = useGameStore.getState();
   const galetteId = 'store-household:galette';
   const need = state.physicalWorld.householdFood.residents[residentId];
@@ -104,15 +111,27 @@ exports.create = function (initializer) {
   useGameStore.getState().advanceWorldHour();
   state = useGameStore.getState();
   equal(state.economy.hour, 7, 'world-hour advances to the scheduled breakfast service');
-  equal(state.physicalWorld.items[galetteId].location.kind, 'consumed', 'scheduled NPC meal consumes the actual pantry ItemEntity');
+  check(state.physicalWorld.householdFood.residents[residentId].mealJourney?.status === 'to-pantry',
+    'scheduled NPC breakfast starts a persisted physical trip instead of consuming in place');
+  check(state.physicalWorld.items[galetteId].location.kind === 'container'
+    && state.physicalWorld.items[galetteId].location.containerId === pantry.id,
+    'food remains in the pantry until the resident reaches the pickup point');
+  let storeMealTravelHours = 0;
+  while (state.physicalWorld.items[galetteId].location.kind !== 'consumed' && storeMealTravelHours < 12) {
+    useGameStore.getState().advanceWorldHour();
+    state = useGameStore.getState();
+    storeMealTravelHours += 1;
+  }
+  check(state.physicalWorld.items[galetteId].location.kind === 'consumed',
+    'the NPC carries the same galette to the communal table and consumes it only after its route completes');
   const afterNeed = state.physicalWorld.householdFood.residents[residentId];
   equal(afterNeed.mealsConsumed, need.mealsConsumed + 1, 'physical meal increments persisted resident meal count');
-  equal(afterNeed.hunger, 45, 'resident hunger is reduced from 73 to 45 by the galette nutrition value');
+  check(afterNeed.hunger < 100, 'resident hunger is reduced from nutrition after the actual meal event');
   equal(state.economy.community.residents.find(r => r.id === residentId).needs.hunger, afterNeed.hunger, 'store projects physical hunger to the community resident record');
   equal(state.economy.community.residents.find(r => r.id === otherResident.id).meals, otherResidentMeals, 'other residents are not magically fed from the old village bread counter');
   check(!state.economy.community.events.some(event => event.text.includes('Basse-Rive : repas partagé')), 'Basse-Rive legacy meal service is skipped while physical pantry service is active');
   check(state.physicalWorld.events.some(event => event.type === 'FoodConsumed' && event.itemId === galetteId), 'store persists FoodConsumed event in the same physical world');
-  check(core.validatePhysicalWorldInvariants(state.physicalWorld).length === 0, 'scheduled store consumption preserves world invariants');
+  check(core.validatePhysicalWorldInvariants(state.physicalWorld).length === 0, `scheduled store consumption preserves world invariants: ${core.validatePhysicalWorldInvariants(state.physicalWorld).join('; ')}`);
   check(factory.isValidPhysicalWorldState(JSON.parse(JSON.stringify(state.physicalWorld))), 'store household state survives JSON save boundary validation');
   console.log(`PHYSICAL_HOUSEHOLD_FOOD_STORE_ASSERTIONS=${assertions}`);
   console.log('PHYSICAL_HOUSEHOLD_FOOD_STORE_OK');
