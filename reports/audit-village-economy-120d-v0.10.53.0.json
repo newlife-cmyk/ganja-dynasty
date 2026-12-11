@@ -1,0 +1,179 @@
+{
+  "audit": "integrated-village-economy",
+  "version": "0.10.53.0",
+  "days": 120,
+  "simulatedHours": 2880,
+  "population": 37,
+  "socialActors": 40,
+  "itinerants": 3,
+  "mealsServed": 13320,
+  "expectedMeals": 13320,
+  "shortages": 0,
+  "minimumHealth": 100,
+  "satisfiedResidents": 37,
+  "solidarity": {
+    "meals": 215,
+    "water": 360,
+    "marketPurchases": 9,
+    "donationsTransferred": 38,
+    "actors": [
+      {
+        "id": "leon-mendiant",
+        "village": "val_morne",
+        "health": 100,
+        "hunger": 59,
+        "clothing": 0,
+        "wallet": 4,
+        "meals": 65
+      },
+      {
+        "id": "mireille-mendiante",
+        "village": "basse_rive",
+        "health": 100,
+        "hunger": 48,
+        "clothing": 0,
+        "wallet": 3,
+        "meals": 75
+      },
+      {
+        "id": "sacha-mendiant",
+        "village": "hautes_tiges",
+        "health": 100,
+        "hunger": 48,
+        "clothing": 0,
+        "wallet": 4,
+        "meals": 75
+      }
+    ]
+  },
+  "production": {
+    "hemp": 360,
+    "fibre": 240,
+    "cloth": 6,
+    "clothing": 6,
+    "blocks": 108,
+    "toolHandles": 72,
+    "limeProduced": 120,
+    "exports": 556,
+    "exportRevenue": 3604,
+    "wagesPaid": 1360,
+    "interVillageTradeValue": 2630,
+    "creditIssued": 126.38,
+    "creditRepaid": 82.38,
+    "creditOutstanding": 44,
+    "moneyConserved": 0
+  },
+  "villages": {
+    "val_morne": {
+      "population": 12,
+      "breadReserveDays": 1.16,
+      "waterReserveDays": 1.5,
+      "averageHealth": 100,
+      "wellbeingPercent": 100,
+      "breadStock": 10,
+      "waterStock": 39,
+      "grainStock": 30,
+      "flourStock": 0,
+      "compostStock": 9,
+      "soil": 99.75,
+      "treasury": 1834.84
+    },
+    "basse_rive": {
+      "population": 14,
+      "breadReserveDays": 6.93,
+      "waterReserveDays": 1.52,
+      "averageHealth": 100,
+      "wellbeingPercent": 100,
+      "breadStock": 74,
+      "waterStock": 32,
+      "grainStock": 16,
+      "flourStock": 1,
+      "compostStock": 98,
+      "soil": 100,
+      "treasury": 753.16
+    },
+    "hautes_tiges": {
+      "population": 11,
+      "breadReserveDays": 1.44,
+      "waterReserveDays": 1.5,
+      "averageHealth": 100,
+      "wellbeingPercent": 100,
+      "breadStock": 11,
+      "waterStock": 28,
+      "grainStock": 31,
+      "flourStock": 0,
+      "compostStock": 67,
+      "soil": 100,
+      "treasury": 15
+    }
+  },
+  "ledger": {
+    "locations": 152,
+    "reservations": 3052,
+    "receipts": 5514,
+    "physicalExports": 0
+  },
+  "checkpoints": [
+    {
+      "day": 1,
+      "hour": 7,
+      "meals": 37,
+      "shortages": 0,
+      "villages": {
+        "val_morne": {
+          "bread": 5,
+          "grain": 20,
+          "flour": 0,
+          "water": 40,
+          "compost": 8
+        },
+        "basse_rive": {
+          "bread": 17,
+          "grain": 4,
+          "flour": 0,
+          "water": 48,
+          "compost": 5
+        },
+        "hautes_tiges": {
+          "bread": 3,
+          "grain": 12,
+          "flour": 0,
+          "water": 32,
+          "compost": 6
+        }
+      }
+    },
+    {
+      "day": 120,
+      "hour": 19,
+      "meals": 13320,
+      "shortages": 0,
+      "villages": {
+        "val_morne": {
+          "bread": 10,
+          "grain": 21,
+          "flour": 0,
+          "water": 20,
+          "compost": 9
+        },
+        "basse_rive": {
+          "bread": 77,
+          "grain": 8,
+          "flour": 1,
+          "water": 12,
+          "compost": 98
+        },
+        "hautes_tiges": {
+          "bread": 11,
+          "grain": 33,
+          "flour": 0,
+          "water": 13,
+          "compost": 68
+        }
+      }
+    }
+  ],
+  "worldValid": true,
+  "economyValid": true,
+  "ledgerValid": true
+}

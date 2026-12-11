@@ -1,0 +1,292 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+let ts;
+try {
+  ts = require('typescript');
+} catch {
+  ts = require('/opt/nvm/versions/node/v22.16.0/lib/node_modules/typescript/lib/typescript.js');
+}
+
+// A narrow CJS bridge lets the checks execute pure TypeScript simulation modules
+// without installing the full React/Three/Vite dependency tree.
+require.extensions['.ts'] = (module, filename) => {
+  const source = fs.readFileSync(filename, 'utf8');
+  const output = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
+    reportDiagnostics: true,
+  });
+  const errors = (output.diagnostics ?? []).filter(item => item.category === ts.DiagnosticCategory.Error);
+  assert.equal(errors.length, 0, `TypeScript module syntax: ${filename}`);
+  module._compile(output.outputText, filename);
+};
+
+let assertions = 0;
+function check(condition, message) {
+  assert.ok(condition, message);
+  assertions += 1;
+}
+function read(relative) { return fs.readFileSync(path.join(root, relative), 'utf8'); }
+function load(relative) { return require(path.join(root, relative)); }
+
+const pkg = JSON.parse(read('package.json'));
+check(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(pkg.version), 'the project build has an explicit semantic version');
+check(pkg.scripts['check:026-rebuild'] === 'node tools/verify-026-rebuild.mjs', 'the targeted reconstruction check is available as an npm script');
+const progressionTests = read('src/tests/progression.test.ts');
+check(progressionTests.includes("RUN_LONG_ECONOMY_SIMULATIONS === '1'"), 'long-duration simulation tests require an explicit environment opt-in');
+check((progressionTests.match(/it\.skipIf\(!runLongEconomySimulations\)/g) ?? []).length === 4, '20, 56 and 120 day economy scenarios are excluded from normal test runs');
+
+const roads = load('src/simulation/roadNetwork.ts');
+const layout = load('src/simulation/villageLayout.ts');
+const routines = load('src/simulation/npcRoutines.ts');
+const villages = load('src/simulation/villages.ts');
+const ledger = load('src/simulation/materialLedger.ts');
+const economyModule = load('src/simulation/economy.ts');
+const bridge = load('src/simulation/workshopLedgerBridge.ts');
+check(typeof bridge.syncWorkshopLedgerTransitions === 'function', 'workshop ledger bridge exports its deterministic synchronization entry point');
+let bridgeEconomy = economyModule.initialEconomy();
+bridgeEconomy.hour = 5;
+bridgeEconomy = economyModule.advanceEconomyHour(bridgeEconomy);
+const bridgeTask = bridgeEconomy.community.residents.find(resident => resident.id === 'mara')?.workTask;
+check(Boolean(bridgeTask), 'a scheduled farmer starts a workshop task in the simulation');
+check(Object.values(bridgeEconomy.logistics.reservations).some(reservation => reservation.purpose.includes(bridgeTask.id) && reservation.status === 'reserved'), 'task inputs are reserved in a resident-specific physical workshop');
+bridgeEconomy = economyModule.advanceEconomyHour(bridgeEconomy);
+bridgeEconomy = JSON.parse(JSON.stringify(bridgeEconomy));
+for (let hour = 0; hour < 3; hour += 1) bridgeEconomy = economyModule.advanceEconomyHour(bridgeEconomy);
+check(!bridgeEconomy.community.residents.find(resident => resident.id === 'mara')?.workTask, 'a persisted workshop task completes after its remaining work phases');
+check(Boolean(bridgeEconomy.logistics.transactionReceipts[`workshop-batch-${bridgeTask.id}`]), 'completed workshop task writes an idempotent physical batch receipt');
+check(Object.values(bridgeEconomy.logistics.reservations).filter(reservation => reservation.purpose.includes(bridgeTask.id) && reservation.status === 'consumed').length === 3, 'all exact farm input reservations are consumed at completion');
+check(economyModule.isEconomyState(bridgeEconomy) && ledger.isMaterialLedgerState(bridgeEconomy.logistics), 'workshop bridge output remains valid under economy and ledger snapshot validators');
+let quarryEconomy = economyModule.initialEconomy();
+quarryEconomy.hour = 7;
+quarryEconomy = economyModule.advanceEconomyHour(quarryEconomy);
+const quarryTask = quarryEconomy.community.residents.find(resident => resident.id === 'ilyes')?.workTask;
+check(Boolean(quarryTask) && Object.keys(quarryTask.inputs).length === 0, 'scheduled quarry extraction starts with an explicitly empty input recipe');
+for (let hour = 0; hour < 6; hour += 1) quarryEconomy = economyModule.advanceEconomyHour(quarryEconomy);
+check(quarryEconomy.community.settlements.val_morne.stock.pierre_calcaire >= 2 && Boolean(quarryEconomy.logistics.transactionReceipts[`workshop-batch-${quarryTask.id}`]), 'input-free extraction completes and records its idempotent batch');
+const batchLedger = ledger.createMaterialLedger([
+  { id: 'br-weaving', village: 'basse_rive', kind: 'workshop', capacity: 20, stock: { fibre: 4 } },
+  { id: 'basse_rive-warehouse', village: 'basse_rive', kind: 'warehouse', capacity: 30, stock: {} },
+]);
+const batchReservation = ledger.reserveMaterial(batchLedger, {
+  reservationId: 'verify-fibre-01', locationId: 'br-weaving', material: 'fibre', amount: 2, purpose: 'vérification de filage',
+});
+check(batchReservation.success, 'workshop inputs can be reserved at their physical source');
+const batchCommand = {
+  transactionId: 'verify-batch-0001', inputLocationId: 'br-weaving', outputLocationId: 'basse_rive-warehouse',
+  inputs: { fibre: 2 }, outputs: { fil: 4 }, reservationIds: { fibre: 'verify-fibre-01' },
+};
+const completedBatch = ledger.completeWorkshopBatch(batchReservation.state, batchCommand);
+check(completedBatch.success, 'a workshop batch consumes reserved inputs and writes its outputs atomically');
+check(completedBatch.state.locations['br-weaving'].stock.fibre === 2, 'workshop batch debits the exact reserved input quantity');
+check(completedBatch.state.locations['basse_rive-warehouse'].stock.fil === 4, 'workshop batch credits the exact finished output quantity');
+check(completedBatch.state.reservations['verify-fibre-01'].status === 'consumed', 'completed batch closes its input reservation');
+const replayedBatch = ledger.completeWorkshopBatch(completedBatch.state, batchCommand);
+check(replayedBatch.success && replayedBatch.duplicate, 'workshop batch receipt makes retries idempotent');
+check(replayedBatch.state.locations['basse_rive-warehouse'].stock.fil === 4, 'replayed batch cannot duplicate finished goods');
+const invalidBatch = ledger.completeWorkshopBatch(batchReservation.state, {
+  ...batchCommand, transactionId: 'verify-batch-0002', reservationIds: { fibre: 'missing-reservation' },
+});
+check(!invalidBatch.success && invalidBatch.state === batchReservation.state, 'batch without its exact reservation leaves all stocks untouched');
+const fullBatchLedger = ledger.createMaterialLedger([
+  { id: 'br-weaving', village: 'basse_rive', kind: 'workshop', capacity: 20, stock: { fibre: 4 } },
+  { id: 'basse_rive-warehouse', village: 'basse_rive', kind: 'warehouse', capacity: 3, stock: {} },
+]);
+const fullBatchReservation = ledger.reserveMaterial(fullBatchLedger, {
+  reservationId: 'verify-fibre-02', locationId: 'br-weaving', material: 'fibre', amount: 2, purpose: 'vérification capacité',
+});
+const overflowBatch = ledger.completeWorkshopBatch(fullBatchReservation.state, {
+  ...batchCommand, transactionId: 'verify-batch-0003', reservationIds: { fibre: 'verify-fibre-02' },
+});
+check(!overflowBatch.success, 'batch output respects destination capacity');
+check(overflowBatch.state.locations['br-weaving'].stock.fibre === 4, 'capacity failure rolls back the input consumption');
+const quarryLedger = ledger.createMaterialLedger([
+  { id: 'br-quarry', village: 'basse_rive', kind: 'workshop', capacity: 20, stock: {} },
+  { id: 'basse_rive-quarry-output', village: 'basse_rive', kind: 'warehouse', capacity: 30, stock: {} },
+]);
+const quarryCommand = {
+  transactionId: 'verify-quarry-0001', inputLocationId: 'br-quarry', outputLocationId: 'basse_rive-quarry-output',
+  inputs: {}, outputs: { pierre_calcaire: 2 }, reservationIds: {},
+};
+const quarryBatch = ledger.completeWorkshopBatch(quarryLedger, quarryCommand);
+check(quarryBatch.success, 'explicit input-free extraction recipes are accepted');
+check(quarryBatch.state.locations['basse_rive-quarry-output'].stock.pierre_calcaire === 2, 'extraction credits its declared output');
+const quarryReplay = ledger.completeWorkshopBatch(quarryBatch.state, quarryCommand);
+check(quarryReplay.success && quarryReplay.duplicate, 'input-free extraction remains idempotent on replay');
+check(quarryReplay.state.locations['basse_rive-quarry-output'].stock.pierre_calcaire === 2, 'replayed extraction cannot duplicate resources');
+const { ROAD_NODES, ROAD_EDGES, VILLAGE_ROAD_NODES } = roads;
+
+check(ROAD_EDGES.length === 49, 'the regional map has exactly 49 shared road segments');
+check(roads.findUnconnectedRoadIntersections().length === 0, 'all visible road crossings are represented by shared graph nodes');
+check(roads.ROAD_JUNCTIONS.length >= 20, 'major graph junctions are registered for their merged 3D apron meshes');
+check(Object.keys(ROAD_NODES).length === 40, 'the road graph has 40 named junctions');
+check(ROAD_EDGES.every(edge => edge.points.length >= 2), 'every road has at least two geometry points');
+for (const edge of ROAD_EDGES) {
+  const start = ROAD_NODES[edge.from];
+  const end = ROAD_NODES[edge.to];
+  const first = edge.points[0];
+  const last = edge.points[edge.points.length - 1];
+  check(start && end && first[0] === start[0] && first[1] === start[1] && last[0] === end[0] && last[1] === end[1], `road ${edge.id} joins its declared graph nodes`);
+}
+
+const nodeIds = Object.keys(ROAD_NODES);
+const adjacency = new Map(nodeIds.map(id => [id, []]));
+for (const edge of ROAD_EDGES) {
+  adjacency.get(edge.from).push(edge.to);
+  adjacency.get(edge.to).push(edge.from);
+}
+const reached = new Set([VILLAGE_ROAD_NODES.basse_rive]);
+const queue = [...reached];
+while (queue.length) {
+  const current = queue.shift();
+  for (const next of adjacency.get(current) ?? []) if (!reached.has(next)) { reached.add(next); queue.push(next); }
+}
+check(reached.size === nodeIds.length, 'all 40 junctions belong to one connected road network');
+for (const from of Object.keys(VILLAGE_ROAD_NODES)) for (const to of Object.keys(VILLAGE_ROAD_NODES)) {
+  check(Boolean(roads.findRoadPath(from, to)), `a road route exists from ${from} to ${to}`);
+}
+
+check(layout.VILLAGE_BUILDINGS.filter(item => item.kind === 'home').length === 13, 'the plan contains 13 homes');
+check(layout.VILLAGE_BUILDINGS.filter(item => item.kind !== 'home').length === 4, 'the three specialist villages have four dedicated industrial sites');
+check(layout.VILLAGE_PLOTS.length === 4, 'the plan contains four crop plots');
+check(layout.BASSE_RIVE_WORKSHOPS.length === 4, 'all four Basse-Rive craft workshops have measured footprints');
+const allStations = Object.values(layout.RESIDENT_STATIONS).flat();
+check(allStations.length === 37, '37 permanent residents have 37 dedicated stations');
+check(new Set(allStations.map(item => item.id)).size === 37, 'resident station identifiers are unique');
+let minimumGlobalStationSpacing = Number.POSITIVE_INFINITY;
+for (let i = 0; i < allStations.length; i++) for (let j = i + 1; j < allStations.length; j++) minimumGlobalStationSpacing = Math.min(minimumGlobalStationSpacing, Math.hypot(allStations[i].position[0] - allStations[j].position[0], allStations[i].position[1] - allStations[j].position[1]));
+check(minimumGlobalStationSpacing >= 3.7, 'all 37 permanent-resident stations, including cross-village pairs, are at least 3.7 m apart');
+check(layout.validateVillageLayout().length === 0, 'all station, building, workshop and field clearances pass');
+check(allStations.every(station => layout.isVillageWalkablePoint(station.position, 0.34)), 'all resident stations are outside static obstacle clearance envelopes');
+let minimumRoutineRoadClearance = Number.POSITIVE_INFINITY;
+for (const [village, stations] of Object.entries(layout.RESIDENT_STATIONS)) for (const station of stations) for (let time = 0; time < 32; time += 0.25) {
+  const pose = routines.residentRoutinePose(station.position, village, station.id, time, 'travaille à son poste');
+  minimumRoutineRoadClearance = Math.min(minimumRoutineRoadClearance, roads.distanceToRoadNetwork([pose.x, pose.z]));
+}
+check(minimumRoutineRoadClearance > 0.7, 'animated work loops remain outside every road corridor');
+for (const [village, stations] of Object.entries(layout.RESIDENT_STATIONS)) for (const station of stations) for (let time = 0; time <= 48; time += 1) {
+  const pose = routines.residentRoutinePose(station.position, village, station.id, time, 'travaille à son poste');
+  check(layout.isVillageWalkablePoint([pose.x, pose.z], 0.34), `${station.id} routine pose is clear of roads, buildings and crop plots`);
+}
+const crowdA = routines.updateResidentCrowdCorrection('verify-crowd-a', 0, 0, 1.08);
+routines.updateResidentCrowdCorrection('verify-crowd-b', 0, 0, 1.08);
+const crowdAResolved = routines.updateResidentCrowdCorrection('verify-crowd-a', 0, 0, 1.08);
+const crowdBResolved = routines.updateResidentCrowdCorrection('verify-crowd-b', 0, 0, 1.08);
+check(Math.hypot(crowdAResolved[0] - crowdBResolved[0], crowdAResolved[1] - crowdBResolved[1]) >= 1.079, 'reciprocal NPC crowd steering separates overlapping actors');
+routines.releaseResidentCrowdActor('verify-crowd-a');
+routines.releaseResidentCrowdActor('verify-crowd-b');
+for (const village of ['val_morne', 'basse_rive', 'hautes_tiges']) {
+  const stations = layout.RESIDENT_STATIONS[village];
+  check(stations.every(station => roads.distanceToRoadNetwork(station.position) >= 1.2), `${village} stations stay at least 1.2 m clear of road edges`);
+  for (let i = 0; i < stations.length; i++) for (let j = i + 1; j < stations.length; j++) {
+    check(Math.hypot(stations[i].position[0] - stations[j].position[0], stations[i].position[1] - stations[j].position[1]) >= 3.7, `${village} station pair ${i + 1}/${j + 1} stays at least 3.7 m apart`);
+  }
+}
+
+const world = villages.initialVillageWorld();
+check(world.residents.filter(r => r.residentType !== 'itinerant').length === 37 && world.residents.filter(r => r.residentType === 'itinerant').length === 3, 'the economic world contains 37 permanent residents and three itinerants');
+check(villages.isVillageWorld(world), 'the initial world satisfies the full persisted-world contract');
+check(world.residents.some(r => r.id === 'oren' && r.profession === 'teilleur'), 'Oren is assigned to first-stage hemp processing');
+check(world.residents.some(r => r.id === 'june' && r.profession === 'papetier'), 'June is assigned to the paper production chain');
+check(['poussiere_chanvre', 'papier', 'isolant_chanvre', 'element_charpente'].every(key => key in world.settlements.val_morne.stock), 'new hemp industry materials are represented in persisted stocks');
+
+const legacy = JSON.parse(JSON.stringify(world));
+const mael = legacy.residents.find(item => item.id === 'mael');
+mael.profession = 'habitant';
+mael.workplace = 'Apprentissage du Tissage';
+legacy.settlements.val_morne.stock.chanvre_graine = 20;
+legacy.settlements.basse_rive.stock.chanvre_graine = 4;
+const seedTotalBefore = legacy.settlements.val_morne.stock.chanvre_graine + legacy.settlements.basse_rive.stock.chanvre_graine;
+const migrated = villages.normalizeVillageWorld(legacy);
+const migratedMael = migrated.residents.find(item => item.id === 'mael');
+check(migratedMael.profession === 'cultivateur' && migratedMael.workplace === 'Parcelles du Tissage', 'legacy Maël is migrated to the hemp plot occupation');
+check(migrated.settlements.val_morne.stock.chanvre_graine + migrated.settlements.basse_rive.stock.chanvre_graine === seedTotalBefore, 'the Maël migration moves seeds without creating inventory');
+check(villages.isVillageWorld(migrated), 'a migrated legacy village save remains valid');
+
+const outbound = load('src/simulation/roadRouting.ts').findVillageRoadPath('val_morne', 'basse_rive', {}, { mode: 'cart' });
+const shipment = {
+  id: 1, from: 'val_morne', to: 'basse_rive', good: 'tige_chanvre', amount: 2,
+  progress: 3, duration: 12, returning: false,
+  roadEdgeIds: [...outbound.edgeIds], roadDirections: outbound.legs.map(leg => leg.forward), roadDistance: outbound.distance,
+};
+const returnLeg = villages.beginShipmentReturn(shipment, world.roadCondition);
+const outboundStart = roads.pointOnRoadPath(shipment.roadEdgeIds, 0, shipment.roadDirections);
+const outboundEnd = roads.pointOnRoadPath(shipment.roadEdgeIds, 1, shipment.roadDirections);
+const returnStart = roads.pointOnRoadPath(returnLeg.roadEdgeIds, 0, returnLeg.roadDirections);
+const returnEnd = roads.pointOnRoadPath(returnLeg.roadEdgeIds, 1, returnLeg.roadDirections);
+check(returnLeg.returning && returnLeg.progress === 0, 'a delivered cart changes to a fresh empty return leg');
+check(returnLeg.roadEdgeIds.length > 0 && returnLeg.roadEdgeIds.join('|') !== [...shipment.roadEdgeIds].reverse().join('|'), 'the empty cart uses a paired one-way regional corridor instead of reversing against traffic');
+check(returnStart.x === outboundEnd.x && returnStart.z === outboundEnd.z && returnEnd.x === outboundStart.x && returnEnd.z === outboundStart.z, 'the empty cart returns between the same settlement endpoints on a legal reverse route');
+check(returnLeg.duration === Math.max(2, Math.ceil(returnLeg.roadDistance / 7)), 'the empty return duration is derived from its separately planned corridor');
+const villageIds = ['val_morne', 'basse_rive', 'hautes_tiges'];
+for (const from of villageIds) for (const to of villageIds) {
+  if (from === to) continue;
+  const outboundPlan = load('src/simulation/roadRouting.ts').findVillageRoadPath(from, to, world.roadCondition, { mode: 'cart' });
+  const expectedReturn = load('src/simulation/roadRouting.ts').findVillageRoadPath(to, from, world.roadCondition, { mode: 'cart' });
+  const activeShipment = {
+    id: 100 + villageIds.indexOf(from) * 3 + villageIds.indexOf(to), from, to,
+    good: 'tige_chanvre', amount: 1, progress: 0, duration: Math.max(2, Math.ceil((outboundPlan?.distance ?? 0) / 7)),
+    returning: false, roadEdgeIds: outboundPlan?.edgeIds ?? [],
+    roadDirections: outboundPlan?.legs.map(leg => leg.forward) ?? [], roadDistance: outboundPlan?.distance ?? 0,
+  };
+  const emptyReturn = villages.beginShipmentReturn(activeShipment, world.roadCondition);
+  check(Boolean(outboundPlan && expectedReturn && emptyReturn.roadEdgeIds.join('|') === expectedReturn.edgeIds.join('|')
+    && emptyReturn.roadDirections.join('|') === expectedReturn.legs.map(leg => leg.forward).join('|')),
+    `empty wagon ${from} -> ${to} has a legal paired return corridor`);
+}
+const oldShipmentSave = JSON.parse(JSON.stringify(world));
+oldShipmentSave.shipments = [{ ...shipment }];
+delete oldShipmentSave.shipments[0].returning;
+const migratedShipmentWorld = villages.normalizeVillageWorld(oldShipmentSave);
+check(migratedShipmentWorld.shipments.length === 1 && migratedShipmentWorld.shipments[0].returning === false, 'older saves migrate loaded shipments without losing their outbound state');
+check(migratedShipmentWorld.shipments[0].roadEdgeIds.join('|') === outbound.edgeIds.join('|'), 'an in-flight pre-directional cart is replanned onto a legal outbound corridor');
+check(migratedShipmentWorld.shipments[0].roadDirections.join('|') === outbound.legs.map(leg => leg.forward).join('|'), 'legacy shipment direction flags are replaced by the legal oriented route');
+check(villages.isVillageWorld(migratedShipmentWorld), 'migrated cart paths conform to the shipment validator');
+const legacyReturning = JSON.parse(JSON.stringify(world));
+legacyReturning.shipments = [{ ...shipment, returning: true, roadEdgeIds: [...shipment.roadEdgeIds].reverse(), roadDirections: [...shipment.roadDirections].reverse().map(forward => !forward), progress: 2, duration: 12 }];
+const migratedReturnWorld = villages.normalizeVillageWorld(legacyReturning);
+check(migratedReturnWorld.shipments[0].returning === true, 'legacy returning carts keep their return state during route migration');
+check(migratedReturnWorld.shipments[0].roadEdgeIds.join('|') === returnLeg.roadEdgeIds.join('|'), 'a legacy return cart migrates to the paired one-way corridor');
+check(migratedReturnWorld.shipments[0].duration === Math.max(2, Math.ceil(returnLeg.roadDistance / 7)), 'migrated return time follows the new route length');
+check(migratedReturnWorld.shipments[0].progress < migratedReturnWorld.shipments[0].duration, 'migrated cart progress remains inside the new trip duration');
+check(villages.isVillageWorld(migratedReturnWorld), 'migrated returning cart remains a valid world save');
+
+const workStation = layout.RESIDENT_STATIONS.basse_rive[0].position;
+const workPose = routines.residentRoutinePose(workStation, 'basse_rive', 'test-worker', 3, 'travaille à la papeterie');
+const restPose = routines.residentRoutinePose(workStation, 'basse_rive', 'test-worker', 3, 'dort chez lui');
+check(workPose.speed > 0 && restPose.speed === 0, 'NPC gait follows actual routine movement and stops at rest');
+const separation = routines.resolveLocalCrowdSeparation([{ id: 'a', x: 0, z: 0 }, { id: 'b', x: .2, z: .1 }], 1.15);
+check(separation.has('a') && separation.has('b'), 'local crowd separation provides deterministic correction offsets');
+const adjustedA = separation.get('a'); const adjustedB = separation.get('b');
+check(Math.hypot(adjustedA[0] - (adjustedB[0] + 0.2), adjustedA[1] - (adjustedB[1] + 0.1)) >= 1.15 - 1e-9, 'the local crowd correction reaches its configured separation distance');
+
+// Syntax-only pass over project source. This is intentionally not a Vite build
+// or a browser/WebGL simulation (dependencies are absent in this workspace).
+const sourceFiles = [];
+function walk(directory) {
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    const full = path.join(directory, entry.name);
+    if (entry.isDirectory()) walk(full);
+    else if (/\.(?:ts|tsx)$/.test(entry.name) && !entry.name.endsWith('.d.ts')) sourceFiles.push(full);
+  }
+}
+walk(path.join(root, 'src'));
+let syntaxCount = 0;
+for (const filename of sourceFiles) {
+  const source = fs.readFileSync(filename, 'utf8');
+  const output = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
+    reportDiagnostics: true,
+  });
+  const errors = (output.diagnostics ?? []).filter(item => item.category === ts.DiagnosticCategory.Error);
+  assert.equal(errors.length, 0, `source syntax: ${path.relative(root, filename)}`);
+  syntaxCount += 1;
+}
+
+console.log(`v${pkg.version} continuation checks: ${assertions} assertions passed; ${syntaxCount} TypeScript/TSX files transpiled without syntax errors.`);
+console.log('Full Vite build, Vitest suite and browser/WebGL rendering were not run in this dependency-free workspace.');

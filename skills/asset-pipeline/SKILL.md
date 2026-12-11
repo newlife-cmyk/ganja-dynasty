@@ -1,0 +1,27 @@
+---
+name: asset-pipeline
+description: "À utiliser pour créer, exporter, compresser, valider ou intégrer des assets 3D et textures dans GANJA DYNASTY, y compris Blender, GLB, PBR, atlases, LOD et KTX2."
+---
+
+# Pipeline d'assets
+
+## Contrats
+
+Lire `../../docs/architecture/visual-world-and-assets.md`, les conventions sources sous `public/` et `src/`, puis le skill `../world-rendering-and-performance/SKILL.md`.
+
+## Processus reproductible
+
+1. Source Blender séparée de l'export runtime.
+2. Échelle en mètres, pivots, axes, UV, noms de matériaux et collision documentés.
+3. Baking PBR validé; albedo/couleur en sRGB, textures data en NoColorSpace.
+4. Export GLB et validation de structure, matériaux, textures intégrées, dimensions et limites.
+5. Compression optionnelle uniquement si le runtime dispose du bon décodeur et qu'une comparaison visuelle/mémoire a été faite.
+6. Captures de rendu sur la scène réelle et test des profils graphiques.
+
+## Textures
+
+KTX2/Basis Universal est une option de livraison, pas une obligation automatique. ETC1S et UASTC n'ont pas le même profil; choisir selon le contenu (couleur, normal, texture de données) et mesurer le rendu. Les atlas nécessitent UV, padding, mipmaps et politique de variation communs.
+
+## Interdictions
+
+Ne pas déclarer « AAA » sur la base d'un nombre de polygones, d'un rendu conceptuel ou d'un GLB valide. Ne pas créer un atlas géant sans mesure de mémoire/streaming. Ne pas libérer des ressources partagées depuis un composant qui ne les possède pas.

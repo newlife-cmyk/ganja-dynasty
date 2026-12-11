@@ -1,0 +1,13 @@
+[build]
+  command = "npm run build:netlify"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22.16.0"
+  NPM_FLAGS = "--no-audit --no-fund"
+
+# SPA fallback: preserve real static assets, route client-side paths to the app.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

@@ -1,0 +1,120 @@
+{
+  "test": "deterministic-village-resilience",
+  "version": "0.10.57.0",
+  "days": 120,
+  "simulatedHours": 2880,
+  "incidents": {
+    "breadCorridor": {
+      "from": "basse_rive",
+      "to": "val_morne",
+      "shipmentsDelayed": 4,
+      "addedDelayDays": 21,
+      "shipments": [
+        {
+          "id": 246,
+          "day": 35,
+          "hour": 21,
+          "baseDuration": 59,
+          "addedDelayHours": 504
+        },
+        {
+          "id": 289,
+          "day": 42,
+          "hour": 21,
+          "baseDuration": 59,
+          "addedDelayHours": 504
+        },
+        {
+          "id": 336,
+          "day": 49,
+          "hour": 21,
+          "baseDuration": 59,
+          "addedDelayHours": 504
+        },
+        {
+          "id": 378,
+          "day": 56,
+          "hour": 21,
+          "baseDuration": 59,
+          "addedDelayHours": 504
+        }
+      ]
+    },
+    "grainBlight": {
+      "villages": {
+        "val_morne": {
+          "startDay": 31,
+          "days": 90
+        },
+        "hautes_tiges": {
+          "startDay": 31,
+          "days": 90
+        }
+      },
+      "retainedSeedReserve": 2,
+      "grainDestroyed": {
+        "val_morne": 107,
+        "hautes_tiges": 299
+      }
+    }
+  },
+  "firstShortage": null,
+  "mealsServed": 13320,
+  "expectedMeals": 13320,
+  "shortages": 0,
+  "minimumHealth": 100,
+  "satisfiedResidents": 37,
+  "totalWageArrears": 0,
+  "tradeDebtOutstanding": 0,
+  "moneyConserved": 0,
+  "minimumStocksDuringIncident": {
+    "val_morne": {
+      "bread": 2,
+      "grain": 2
+    },
+    "hautes_tiges": {
+      "bread": 0,
+      "grain": 1
+    }
+  },
+  "villageClosingStocks": {
+    "val_morne": {
+      "bread": 14,
+      "water": 39,
+      "grain": 12
+    },
+    "basse_rive": {
+      "bread": 172,
+      "water": 32,
+      "grain": 16
+    },
+    "hautes_tiges": {
+      "bread": 72,
+      "water": 28,
+      "grain": 1
+    }
+  },
+  "itinerants": [
+    {
+      "id": "leon-mendiant",
+      "meals": 63,
+      "hunger": 55,
+      "health": 100
+    },
+    {
+      "id": "mireille-mendiante",
+      "meals": 77,
+      "hunger": 42,
+      "health": 100
+    },
+    {
+      "id": "sacha-mendiant",
+      "meals": 75,
+      "hunger": 48,
+      "health": 100
+    }
+  ],
+  "economyValid": true,
+  "worldValid": true,
+  "ledgerValid": true
+}

@@ -1,0 +1,361 @@
+import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
+import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
+import { CuboidCollider, RigidBody } from '@react-three/rapier';
+import { useGameStore } from '../core/store';
+import type { Resident, Shipment } from '../simulation/villages';
+import { pointOnRoadPath, type RoadPoint } from '../simulation/roadNetwork';
+import { createShipmentMotionState, sampleShipmentVisualProgress } from '../simulation/shipmentMotion';
+import { WORLD_HOUR_SECONDS } from '../simulation/simulationClock';
+import { findVillageRoadPath } from '../simulation/roadRouting';
+import { BASSE_RIVE_SOLID_OBSTACLES, VILLAGE_BUILDINGS, VILLAGE_PLOTS, getResidentStation } from '../simulation/villageLayout';
+import { releaseResidentCrowdActor, resolveResidentCrowdTarget, residentRoutinePose, updateResidentCrowdCorrection } from '../simulation/npcRoutines';
+import { advanceResidentJourney, assignResidentWorkSlots, buildResidentJourney, createResidentMotionState } from '../simulation/residentTravel';
+import { agedWoodMaterial, hempcreteMaterial, soilMaterial, thatchMaterial } from '../systems/assets/proceduralMaterials';
+import { WORLD_SURFACE_Y } from '../systems/assets/scaleContract';
+import { isWithinWorldLod, WORLD_LOD } from '../systems/diagnostics/worldLod';
+import { isObjectHierarchyVisible } from '../systems/camera/cameraOcclusion';
+import { PlantField } from './PlantField';
+import { RegionalVillages, regionalResidentAnchor } from './RegionalVillages';
+import { BasseRiveQuarter } from './BasseRiveQuarter';
+import { HempHouse as DetailedHempHouse } from './architecture/HempHouse';
+import { cottageWallColliders } from './architecture/houseGeometry';
+import { VillagerAvatar } from '../entities/npcs/VillagerAvatar';
+import { crossedPortal, WORLD_PORTALS, workshopAt } from './worldNavigation';
+
+
+function CaravanVisual() {
+  const group = useRef<THREE.Group>(null);
+  const started = useRef(0);
+  const routeKey = useRef('');
+  const caravan = useGameStore(state => state.economy.caravan);
+  const roadCondition = useGameStore(state => state.economy.community.roadCondition);
+  const route = useMemo(() => findVillageRoadPath(caravan.from, caravan.to, roadCondition ?? {}, { mode: 'cart' }), [caravan.from, caravan.to, roadCondition]);
+  useFrame(({ clock }) => {
+    const cart = group.current;
+    if (!cart) return;
+    if (!caravan.active || !route || route.legs.length === 0) { cart.visible = false; routeKey.current = ''; return; }
+    const key = `${caravan.from}-${caravan.to}-${caravan.good}-${caravan.trips}`;
+    if (key !== routeKey.current) { routeKey.current = key; started.current = clock.elapsedTime; }
+    const progress = Math.min(1, (clock.elapsedTime - started.current) / 5.2);
+    const point = pointOnRoadPath(route.edgeIds, progress, route.legs.map(leg => leg.forward));
+    if (!point) { cart.visible = false; return; }
+    cart.position.set(point.x, WORLD_SURFACE_Y - .09, point.z);
+    cart.rotation.y = point.yaw;
+    cart.visible = true;
+  });
+  return <group ref={group} visible={false}>
+    <mesh castShadow position={[0, .46, 0]}><boxGeometry args={[1.15, .22, .72]} /><meshStandardMaterial color="#61482f" roughness={1} /></mesh>
+    <mesh castShadow position={[0, .80, 0]}><boxGeometry args={[.78, .5, .56]} /><meshStandardMaterial color={caravan.good === 'ble' ? '#c5a45f' : '#b98754'} roughness={.95} /></mesh>
+    {[-.43, .43].map(x => [-.34, .34].map(z => <mesh key={`${x}-${z}`} rotation={[Math.PI / 2, 0, 0]} position={[x, .16, z]}><cylinderGeometry args={[.19, .19, .12, 12]} /><meshStandardMaterial color="#28251e" /></mesh>))}
+  </group>;
+}
+
+function VillageTradeCart({ shipment, playerPosition }: { shipment: Shipment; playerPosition: MutableRefObject<[number, number, number]> }) {
+  const ref = useRef<THREE.Group>(null);
+  const wheels = useRef<THREE.Group>(null);
+  const cargo = useRef<THREE.Group>(null);
+  const motion = useRef(createShipmentMotionState());
+  const initialCargoScale = useRef(shipment.returning ? 0 : 1).current;
+  const cargoColor = shipment.good.includes('chanvre') || shipment.good === 'fibre' || shipment.good === 'chenevotte'
+    ? '#9aa76a'
+    : shipment.good === 'papier' || shipment.good === 'toile'
+      ? '#d0c7a6'
+      : '#bd9562';
+  useFrame(({ clock }, delta) => {
+    const cart = ref.current;
+    if (!cart) return;
+    const progress = sampleShipmentVisualProgress(motion.current, shipment, clock.elapsedTime, WORLD_HOUR_SECONDS);
+    const point = pointOnRoadPath(shipment.roadEdgeIds, progress, shipment.roadDirections);
+    if (!point) { cart.visible = false; return; }
+    const viewer = playerPosition.current;
+    const near = isWithinWorldLod({ x: point.x, z: point.z }, { x: viewer[0], z: viewer[2] }, WORLD_LOD.shipmentRadius);
+    cart.visible = near;
+    if (!near) return;
+    cart.position.set(point.x, WORLD_SURFACE_Y - .09 + Math.sin(clock.elapsedTime * 8 + shipment.id) * .012, point.z);
+    cart.rotation.y = point.yaw;
+    if (wheels.current) wheels.current.rotation.z -= delta * (shipment.returning ? 2.2 : 3.2);
+    if (cargo.current) {
+      const targetScale = shipment.returning ? 0 : 1;
+      const currentScale = cargo.current.scale.y;
+      cargo.current.scale.set(1, currentScale + (targetScale - currentScale) * (1 - Math.exp(-delta * 9)), 1);
+      cargo.current.visible = cargo.current.scale.y > .025;
+    }
+  });
+  return <group ref={ref}>
+    <mesh castShadow position={[0, .38, 0]}><boxGeometry args={[.9, .18, .62]} /><meshStandardMaterial color="#61482f" roughness={.95} /></mesh>
+    <group ref={cargo} position={[0, .65, 0]} scale={[1, initialCargoScale, 1]} visible={initialCargoScale > 0}>
+      <mesh castShadow><boxGeometry args={[.58, .36, .48]} /><meshStandardMaterial color={cargoColor} roughness={.95} /></mesh>
+      <mesh position={[0, .19, 0]}><boxGeometry args={[.62, .035, .52]} /><meshStandardMaterial color="#6e563b" roughness={.95} /></mesh>
+      <mesh position={[0, .02, .25]}><boxGeometry args={[.035, .38, .025]} /><meshStandardMaterial color="#51402d" roughness={.98} /></mesh>
+    </group>
+    <group ref={wheels}>
+      {[-.32, .32].map(x => [-.24, .24].map(z => <mesh key={`${x}-${z}`} rotation={[Math.PI / 2, 0, 0]} position={[x, .15, z]}><cylinderGeometry args={[.14, .14, .1, 10]} /><meshStandardMaterial color="#26251e" /></mesh>))}
+    </group>
+  </group>;
+}
+
+function VillageConvoys({ playerPosition }: { playerPosition: MutableRefObject<[number, number, number]> }) {
+  const shipments = useGameStore(state => state.economy.community.shipments);
+  return <group>{shipments.map(shipment => <VillageTradeCart key={shipment.id} shipment={shipment} playerPosition={playerPosition} />)}</group>;
+}
+
+function HempHouse({ position, scale = 1, yaw = 0, roofColor = '#82764f', variant = 'artisan', playerPosition }: { position: [number, number, number]; scale?: number; yaw?: number; roofColor?: string; variant?: 'farm' | 'artisan' | 'builder'; playerPosition: MutableRefObject<[number, number, number]> }) {
+  return <DetailedHempHouse position={position} scale={scale} yaw={yaw} roofColor={roofColor} variant={variant} playerPosition={playerPosition} />;
+}
+
+function HempField({ position = [-9, 0, -19], rows = 5, columns = 7 }: { position?: [number, number, number]; rows?: number; columns?: number }) {
+  const plants = useMemo(() => Array.from({ length: rows * columns }, (_, index) => ({
+    x: (index % columns - (columns - 1) / 2) * 0.82,
+    z: (Math.floor(index / columns) - (rows - 1) / 2) * 0.9,
+    scale: 0.82 + (index % 4) * 0.1,
+  })), [rows, columns]);
+  return <group position={position}>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, WORLD_SURFACE_Y + .002, 0]}>
+      <planeGeometry args={[columns * .82 + .9, rows * .9 + .9]} />
+      <primitive object={soilMaterial} attach="material" />
+    </mesh>
+    <PlantField plants={plants} floorY={WORLD_SURFACE_Y} />
+  </group>;
+}
+
+function BudBanner(){return <group position={[0,WORLD_SURFACE_Y,-1.2]}>
+ <mesh castShadow position={[0,1.8,0]}><cylinderGeometry args={[.045,.065,3.6,8]}/><meshStandardMaterial color="#70553a" roughness={1}/></mesh>
+ <mesh castShadow position={[.62,2.95,0]}><boxGeometry args={[1.25,.86,.055]}/><meshStandardMaterial color="#315d3b" roughness={.9} side={THREE.DoubleSide}/></mesh>
+ <mesh position={[.62,2.95,.04]}><sphereGeometry args={[.2,12,10]}/><meshStandardMaterial color="#c3d99a" emissive="#567b3d" emissiveIntensity={.3}/></mesh>
+ <mesh position={[.62,2.95,.07]} rotation={[0,0,.7]}><coneGeometry args={[.1,.42,5]}/><meshStandardMaterial color="#c3d99a"/></mesh>
+ </group>;}
+function MarketStall(){return <group position={[-3,0,-2]}>
+ <mesh castShadow position={[0,.62,0]}><boxGeometry args={[2.1,.18,1.05]}/><primitive object={agedWoodMaterial} attach="material"/></mesh>
+ {[-.86,.86].flatMap(x=>[-.39,.39].map(z=><mesh key={`${x}-${z}`} castShadow position={[x,.225,z]}><boxGeometry args={[.09,.61,.09]}/><primitive object={agedWoodMaterial} attach="material"/></mesh>))}
+ {[-.86,.86].map(x=><mesh key={x} position={[x,.95,0]}><cylinderGeometry args={[.045,.055,.7,6]}/><primitive object={agedWoodMaterial} attach="material"/></mesh>)}
+ <mesh position={[0,1.34,0]} rotation={[0,0,.03]}><boxGeometry args={[2.35,.13,1.25]}/><primitive object={thatchMaterial} attach="material"/></mesh>
+ <mesh position={[0,.77,.56]}><boxGeometry args={[1.8,.26,.04]}/><primitive object={agedWoodMaterial} attach="material"/></mesh>
+ </group>;}
+function HempWorkshopProps(){return <group>
+ <group position={[3.8,-.135,-5.6]}>
+  <mesh castShadow position={[0,.38,0]}><cylinderGeometry args={[.52,.62,.65,10]}/><primitive object={hempcreteMaterial} attach="material"/></mesh>
+  <mesh position={[0,.76,0]}><torusGeometry args={[.48,.06,8,18]}/><primitive object={agedWoodMaterial} attach="material"/></mesh>
+  <mesh position={[0,1.05,0]}><cylinderGeometry args={[.06,.06,.65,8]}/><primitive object={agedWoodMaterial} attach="material"/></mesh>
+ </group>
+ {[-1,0,1].map((x,i)=><group key={x} position={[10+x*.5,.22,3.5]} rotation={[0,0,.1*i]}><mesh rotation={[0,0,Math.PI/2]}><cylinderGeometry args={[.22,.22,.85,10]}/><primitive object={agedWoodMaterial} attach="material"/></mesh><mesh rotation={[0,0,Math.PI/2]}><torusGeometry args={[.22,.035,6,12]}/><primitive object={agedWoodMaterial} attach="material"/></mesh><mesh position={[0,-.26,0]}><boxGeometry args={[.9,.08,.56]}/><primitive object={agedWoodMaterial} attach="material"/></mesh></group>)}
+ </group>;}
+
+function AnimatedVillager({ resident, index, workPoint, playerPosition }: { resident: Resident; index: number; workPoint: RoadPoint; playerPosition: MutableRefObject<[number, number, number]> }) {
+  const ref = useRef<THREE.Group>(null);
+  const locomotion = useRef(0);
+  const workActive = useRef(false);
+  const carrying = useRef(false);
+  const taskMotion = useRef({ key: '', startedAt: 0 });
+  const stage = resident.workTask?.stage;
+  const activityPaused = /pause|mange|dort|repose|discute|échange/.test(resident.activity.toLocaleLowerCase('fr'));
+  const workActivityReady = !activityPaused && (stage === 'operating' || (!resident.workTask && /travaille|entretient|inspecte/.test(resident.activity.toLocaleLowerCase('fr'))));
+  const carryingReady = !activityPaused && (stage === 'collecting' || stage === 'hauling_in' || stage === 'hauling_out');
+  const meetResident = useGameStore(state => state.meetResident);
+  useEffect(() => () => releaseResidentCrowdActor(resident.id), [resident.id]);
+  const station = getResidentStation('basse_rive', index);
+  const journey = useMemo(() => buildResidentJourney(resident, station.position, workPoint), [resident.id, resident.home, resident.village, resident.workplace, station.id, workPoint[0], workPoint[1]]);
+  const motion = useMemo(() => createResidentMotionState(resident.activity, resident.lifeStage, journey), [journey]);
+  const start = journey?.home ?? station.position;
+  const [x, z] = start;
+  useFrame(({ clock }, delta) => {
+    const actor = ref.current;
+    if (!actor) return;
+    const player = playerPosition.current;
+    const near = isWithinWorldLod({ x: actor.position.x, z: actor.position.z }, { x: player[0], z: player[2] }, WORLD_LOD.residentRadius);
+    actor.visible = near;
+    if (!near) { locomotion.current = 0; releaseResidentCrowdActor(resident.id); return; }
+    const taskKey = resident.workTask ? `${resident.workTask.id}:${resident.workTask.stage}` : '';
+    if (taskMotion.current.key !== taskKey) {
+      taskMotion.current.key = taskKey;
+      taskMotion.current.startedAt = clock.elapsedTime;
+    }
+    const taskElapsedSeconds = Math.max(0, clock.elapsedTime - taskMotion.current.startedAt);
+    const commute = advanceResidentJourney(motion, resident.activity, resident.lifeStage, journey, delta);
+    workActive.current = !commute.travelling && workActivityReady;
+    carrying.current = !commute.travelling && carryingReady;
+    const pose = !journey
+      ? residentRoutinePose(workPoint, 'basse_rive', resident.id, clock.elapsedTime, resident.activity, resident.profession, taskElapsedSeconds)
+      : commute.travelling && commute.pose
+        ? { ...commute.pose, speed: 0.92 }
+        : commute.destination === 'work'
+          ? residentRoutinePose(workPoint, 'basse_rive', resident.id, clock.elapsedTime, resident.activity, resident.profession, taskElapsedSeconds)
+          : { x: journey.home[0], z: journey.home[1], yaw: station.heading, speed: 0 };
+    const correction = updateResidentCrowdCorrection(resident.id, pose.x, pose.z, 1.08, clock.elapsedTime);
+    const target = resolveResidentCrowdTarget([pose.x, pose.z], correction, 0.34);
+    locomotion.current = Math.hypot(target[0] - actor.position.x, target[1] - actor.position.z) < 0.025 ? 0 : pose.speed;
+    const smoothing = 1 - Math.exp(-delta * 5.5);
+    actor.position.x += (target[0] - actor.position.x) * smoothing;
+    actor.position.z += (target[1] - actor.position.z) * smoothing;
+    actor.position.y = WORLD_SURFACE_Y + Math.min(.012, locomotion.current * .012);
+    const travelX = target[0] - actor.position.x;
+    const travelZ = target[1] - actor.position.z;
+    const travelYaw = Math.hypot(travelX, travelZ) > 0.035 ? Math.atan2(travelX, travelZ) : pose.yaw;
+    const angleDelta = Math.atan2(Math.sin(travelYaw - actor.rotation.y), Math.cos(travelYaw - actor.rotation.y));
+    actor.rotation.y += angleDelta * (1 - Math.exp(-delta * 7));
+  });
+  return <group ref={ref} position={[x, WORLD_SURFACE_Y, z]} onClick={event => { if (!ref.current?.visible || !isObjectHierarchyVisible(event.object)) return; event.stopPropagation(); meetResident(resident.id); }}>
+    <VillagerAvatar profession={resident.profession} activity={resident.activity} seed={resident.id} movementSpeed={locomotion} workActive={workActive} carrying={carrying} playerPosition={playerPosition} />
+  </group>;
+}
+
+function ExtraVillagers({ playerPosition }: { playerPosition: MutableRefObject<[number, number, number]> }) {
+  const allResidents = useGameStore(state => state.economy.community.residents);
+  const residents = useMemo(() => allResidents.filter(resident => resident.village === 'basse_rive')
+    .sort((a, b) => a.id.localeCompare(b.id, 'en')), [allResidents]);
+  const rosterKey = residents.map(resident => `${resident.id}:${resident.village}:${resident.workplace}`).join('|');
+  const fallbackStations = useMemo(
+    () => new Map(residents.map((resident, index) => [resident.id, getResidentStation('basse_rive', index).position] as const)),
+    [rosterKey],
+  );
+  const workAssignments = useMemo(() => assignResidentWorkSlots(residents, fallbackStations), [rosterKey, fallbackStations]);
+  return <group>{residents.map((resident, index) => <AnimatedVillager key={resident.id} resident={resident} index={index}
+    workPoint={workAssignments.get(resident.id)?.position ?? fallbackStations.get(resident.id)!}
+    playerPosition={playerPosition} />)}</group>;
+}
+
+function Crate({ position }: { position: [number, number, number] }) {
+  return <group position={[position[0], position[1]-.08, position[2]]}>
+    <mesh castShadow position={[0, .45, 0]}><boxGeometry args={[1, .9, .8]} /><primitive object={agedWoodMaterial} attach="material" /></mesh>
+    <mesh position={[0, .45, .405]}><boxGeometry args={[.9, .08, .025]} /><primitive object={agedWoodMaterial} attach="material" /></mesh>
+  </group>;
+}
+
+/** Fixed collision volumes for solid village props; decoration meshes stay non-physical. */
+function VillageSolids() {
+  const houses = VILLAGE_BUILDINGS.filter(building => building.kind === 'home' && building.village === 'basse_rive');
+  return <RigidBody type="fixed" colliders={false}>
+    {houses.map(house => <group key={house.id}>
+      {cottageWallColliders([0, 0, 0], house.scale, WORLD_SURFACE_Y).map(wall => {
+        const cosine = Math.cos(house.yaw); const sine = Math.sin(house.yaw);
+        const x = house.position[0] + cosine * wall.position[0] + sine * wall.position[2];
+        const z = house.position[1] - sine * wall.position[0] + cosine * wall.position[2];
+        return <CuboidCollider key={wall.id} args={wall.halfExtents} position={[x, wall.position[1], z]} rotation={[0, house.yaw, 0]} />;
+      })}
+    </group>)}
+    {/* One authored obstacle registry feeds both Rapier collision and NPC A*. */}
+    {BASSE_RIVE_SOLID_OBSTACLES.map(obstacle => <CuboidCollider key={obstacle.id}
+      args={[obstacle.halfWidth, obstacle.halfHeight, obstacle.halfDepth]}
+      position={[obstacle.position[0], WORLD_SURFACE_Y + obstacle.centerYOffset, obstacle.position[1]]} />)}
+    {/* Elevated lintel does not affect ground-plane pedestrian navigation. */}
+    <CuboidCollider args={[.55, .08, .07]} position={[0, WORLD_SURFACE_Y + 2.62, -6.45]} />
+  </RigidBody>;
+}
+
+export function GreenDistrict({ playerPosition, onReturn }: { playerPosition: MutableRefObject<[number, number, number]>; onReturn: () => void }) {
+  const pressed = useRef(false);
+  const returnRequested = useRef(false);
+  const scrapCollected = useGameStore(s => s.flags.district_scrap_collected === true);
+  const setMessage = useGameStore(s => s.setMessage);
+  const meetNpc = useGameStore(s => s.meetNpc);
+  const collectScrap = useGameStore(s => s.collectDistrictScrap);
+  const craftRepairKit = useGameStore(s => s.craftRepairKit);
+  const craftAtWorkshop = useGameStore(s => s.craftAtWorkshop);
+  const repairRelay = useGameStore(s => s.repairRelay);
+  const relayRepaired = useGameStore(s => s.flags.district_relay_repaired === true);
+  const allCommunityResidents = useGameStore(s => s.economy.community.residents);
+  const communityResidents = useMemo(
+    () => allCommunityResidents.filter(resident => resident.village !== 'basse_rive'),
+    [allCommunityResidents],
+  );
+  const meetResident = useGameStore(s => s.meetResident);
+
+  useEffect(() => {
+    const down = (event: KeyboardEvent) => { if (event.code === 'KeyE' && !event.repeat) pressed.current = true; };
+    window.addEventListener('keydown', down);
+    return () => window.removeEventListener('keydown', down);
+  }, []);
+
+  useFrame(() => {
+    const [x, , z] = playerPosition.current;
+    // Walk through the south return arch; E remains an optional fallback.
+    if (crossedPortal({ x, z }, WORLD_PORTALS.villageReturn)) {
+      if (!returnRequested.current) { returnRequested.current = true; onReturn(); }
+      return;
+    }
+    if (!pressed.current) return;
+    pressed.current = false;
+    if (Math.hypot(x - 5, z - 1) < 1.8 && !scrapCollected) {
+      collectScrap();
+      return;
+    }
+    if (Math.hypot(x - 2, z - 2) < 2) {
+      craftRepairKit();
+      return;
+    }
+    if (Math.hypot(x - 9, z) < 2.1) {
+      repairRelay();
+      return;
+    }
+    const workshop = workshopAt({ x, z });
+    if (workshop) {
+      const transactionId = `atelier-${workshop}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      craftAtWorkshop(workshop, transactionId);
+      return;
+    }
+    if (Math.hypot(x + 3, z + 2) < 2.2) {
+      meetNpc('nora');
+      return;
+    }
+    if (Math.hypot(x - 3, z + 6) < 1.8) { meetNpc('abel'); return; }
+    if (Math.hypot(x + 6, z - 4) < 1.8) { meetNpc('sana'); return; }
+    if (Math.hypot(x, z - 8.5) < 2.2) {
+      if (!returnRequested.current) { returnRequested.current = true; onReturn(); }
+      return;
+    }
+    const villageIndex = { val_morne: 0, hautes_tiges: 0 } as Record<'val_morne' | 'hautes_tiges', number>;
+    for (const resident of communityResidents) {
+      const village = resident.village as 'val_morne' | 'hautes_tiges';
+      const index = villageIndex[village]++;
+      const [rx, rz] = regionalResidentAnchor(village, index);
+      if (Math.hypot(x - rx, z - rz) < 2.2) { meetResident(resident.id); return; }
+    }
+    setMessage('Rien à portée. Essaie les ateliers (filature, cordier, four, chaux), le marché, les habitants ou le relais.');
+  });
+
+  return <>
+    <RegionalVillages playerPosition={playerPosition} />
+    <CaravanVisual />
+    <VillageConvoys playerPosition={playerPosition} />
+    <VillageSolids />
+    <BasseRiveQuarter playerPosition={playerPosition} />
+    {VILLAGE_PLOTS.filter(plot => plot.village === 'basse_rive').map(plot => <HempField key={plot.id} position={[plot.center[0], 0, plot.center[1]]} rows={plot.rows} columns={plot.columns} />)}
+    <BudBanner/>
+    <MarketStall/>
+    <HempWorkshopProps/>
+    {VILLAGE_BUILDINGS.filter(building => building.kind === 'home' && building.village === 'basse_rive').map((house, index) => <HempHouse key={house.id} position={[house.position[0], 0, house.position[1]]} scale={house.scale} yaw={house.yaw} roofColor={['#77764b', '#806b48', '#6f7650', '#8b704c', '#786a50'][index] ?? '#77764b'} variant={index === 2 ? 'farm' : 'artisan'} playerPosition={playerPosition} />)}
+    <group position={[0, WORLD_SURFACE_Y, -8]} userData={{ cameraOccluder: true }}>
+      <mesh position={[0,1.35,-1.55]} castShadow receiveShadow><boxGeometry args={[4.2,2.7,.12]}/><primitive object={hempcreteMaterial} attach="material"/></mesh>
+      <mesh position={[-2.05,1.35,0]} castShadow receiveShadow><boxGeometry args={[.12,2.7,3.2]}/><primitive object={hempcreteMaterial} attach="material"/></mesh>
+      <mesh position={[2.05,1.35,0]} castShadow receiveShadow><boxGeometry args={[.12,2.7,3.2]}/><primitive object={hempcreteMaterial} attach="material"/></mesh>
+      <mesh position={[-1.325,1.35,1.55]} castShadow><boxGeometry args={[1.55,2.7,.12]}/><primitive object={hempcreteMaterial} attach="material"/></mesh>
+      <mesh position={[1.325,1.35,1.55]} castShadow><boxGeometry args={[1.55,2.7,.12]}/><primitive object={hempcreteMaterial} attach="material"/></mesh>
+      <mesh position={[0,2.62,1.55]}><boxGeometry args={[1.1,.16,.12]}/><primitive object={agedWoodMaterial} attach="material"/></mesh>
+      <group position={[-.55,0,1.58]} rotation={[0,-.85,0]}><mesh position={[.55,1.05,0]}><boxGeometry args={[1.1,2.1,.08]}/><primitive object={agedWoodMaterial} attach="material"/></mesh></group>
+      <mesh position={[0,2.9,0]} castShadow><coneGeometry args={[2.8,.9,4]}/><primitive object={thatchMaterial} attach="material"/></mesh>
+      <mesh position={[0,2.12,1.66]}><boxGeometry args={[1.7,.3,.1]}/><meshStandardMaterial color="#c0a76e"/></mesh>
+      <mesh position={[-1.15,1.6,1.63]}><boxGeometry args={[.7,.8,.08]}/><meshStandardMaterial color="#a1b58d" emissive="#354a30" emissiveIntensity={.15}/></mesh>
+      <mesh position={[1.15,1.6,1.63]}><boxGeometry args={[.7,.8,.08]}/><meshStandardMaterial color="#a1b58d" emissive="#354a30" emissiveIntensity={.15}/></mesh>
+      <mesh position={[0,.08,2.05]} material={agedWoodMaterial}><boxGeometry args={[1.35,.16,.65]}/></mesh>
+      <mesh position={[1.78,2.5,-1.1]} material={agedWoodMaterial}><boxGeometry args={[.55,1.3,.55]}/></mesh>
+    </group>
+    <mesh position={[2, .42, 2]} castShadow><boxGeometry args={[1.8, 1, 1.2]} /><meshStandardMaterial color="#6e765c" /></mesh>
+    <Crate position={[5, 0, 1]} />
+    <Crate position={[6.1, 0, 1.2]} />
+    {!scrapCollected && <mesh rotation={[-Math.PI / 2, 0, 0]} position={[5, -.02, 1]}><torusGeometry args={[.22, .06, 8, 14]} /><meshStandardMaterial color="#b5a77c" metalness={.6} /></mesh>}
+    <group position={[9, WORLD_SURFACE_Y, 0]}>
+      <mesh castShadow position={[0, 1.15, 0]}><boxGeometry args={[.45, 2.3, .45]} /><meshStandardMaterial color={relayRepaired ? '#597d62' : '#59615b'} metalness={.5} /></mesh>
+      <mesh castShadow position={[0, 2.45, 0]}><octahedronGeometry args={[.42, 0]} /><meshStandardMaterial color={relayRepaired ? '#9dff9c' : '#8b6550'} emissive={relayRepaired ? '#43ff62' : '#000000'} emissiveIntensity={relayRepaired ? 2.5 : 0} /></mesh>
+      <mesh position={[0, 2.45, 0]}><sphereGeometry args={[.62, 12, 8]} /><meshBasicMaterial color={relayRepaired ? '#8cff9a' : '#b68b65'} wireframe transparent opacity={.35} /></mesh>
+    </group>
+    <ExtraVillagers playerPosition={playerPosition}/>
+    <group position={[0, WORLD_SURFACE_Y, 9.5]}>
+      <mesh position={[-1.85, 1.9, 0]} castShadow><boxGeometry args={[.22, 3.8, .26]} /><primitive object={agedWoodMaterial} attach="material" /></mesh>
+      <mesh position={[1.85, 1.9, 0]} castShadow><boxGeometry args={[.22, 3.8, .26]} /><primitive object={agedWoodMaterial} attach="material" /></mesh>
+      <mesh position={[0, 3.75, 0]} castShadow><boxGeometry args={[4.0, .24, .3]} /><primitive object={agedWoodMaterial} attach="material" /></mesh>
+      <mesh position={[0, .035, .22]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[1.1, 1.42, 32]} /><meshBasicMaterial color="#a9dd88" transparent opacity={.8} side={2} /></mesh>
+    </group>
+    <pointLight position={[2, 3, 2]} color="#c3a36a" intensity={3.4} distance={10} />
+    {relayRepaired && <pointLight position={[9, 2.5, 0]} color="#79ff91" intensity={6.5} distance={12} />} 
+  </>;
+}
