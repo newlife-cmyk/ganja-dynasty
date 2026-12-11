@@ -67,3 +67,15 @@ Le puisage et l'arrosage sont opérables par BUD. Le retournement autonome par u
 Exécuter `npm run check:physical-organic-compost`, `npm run check:physical-organic-compost-management`, `npm run check:physical-organic-compost-water`, `npm run check:physical-workstation-supply`, `npm run check:physical-hemp-seed-chain`, `npm run check:physical-household-food`, `npm run check:physical-household-food-store`, `npm run check:physical-agriculture`, `npm run check:physical-agriculture-store`, `npm run check:pedestrian-navigation`, `npm run check:residents`, `npm run check:simulation-types`, `npm run check:skills`, `npm run check:docs` et `npm run check:version`.
 
 Le test compost vérifie les cinq recettes alternatives, la collecte physique multi-sources, l'identité/provenance, le bilan matière, les work orders temporisés, l'absence de failures cachées, l'application au sol, l'événement et le replay idempotent.
+
+
+## Entretien autonome par les résidents — preview.27
+
+- `physicalOrganicCompostWorkers.ts` est l'ordonnanceur autoritaire. Il s'exécute sur ticks, pas dans `useFrame`, et ne traite qu'un seul job actif à la fois.
+- L'affectation inspecte les lots physiques présents dans le buffer de maturation. Les lots mûrs, contaminés/rejetés ou trop humides (>65 %) ne sont pas manipulés automatiquement. Un lot à humidité <52 % demande de l'eau ; un lot dont la dette d'aération atteint 5 demande un retournement.
+- Le râtelier `basse-rive-compost-equipment` démarre vide. BUD doit déposer `outil_jardin` et, pour l'arrosage, `seau_arrosage_compost` comme vrais ItemEntity. Le travailleur utilise une sacoche privée vide et emprunte/retourne les mêmes ID avec `executeTransferItem`.
+- Les phases persistées couvrent l'approche du râtelier, du puits, du compost et le retour du matériel. Les positions/chemins sont mis à jour dans la simulation. L'eau n'est prélevée qu'une fois arrivé à la source ; le retournement passe par la commande de la verticale précédente et use le même outil réel.
+- `maintenanceJobId` verrouille le batch jusqu'au retour de l'équipement. Les commandes de BUD et l'application au sol sont rejetées avec `ITEM_RESERVED` pendant ce verrou. Aucun job n'est affecté aux résidents déjà en repas, courses, fret ou IDs indisponibles ; les paniers PNJ non vides ne sont pas réutilisés.
+- `workerJobs` et `workerNotices` sont des sous-états additifs et passent le round-trip JSON. Les événements d'affectation, blocage et achèvement servent d'audit. Le HUD affiche les tâches/avis et `GreenDistrict` suit l'acteur physique du résident et l'objet effectivement porté.
+- Limite : ce système ne constitue pas encore une carrière générique avec compétences, horaires, équipes, priorités configurables ou plusieurs travailleurs en parallèle. Le râtelier ne se remplit pas tout seul. La gestion physique de quarantaine et la distribution régionale sont distinctes et futures.
+- Test : `node tools/verify-physical-organic-compost-workers.mjs` (`check:physical-organic-compost-workers`), 36 assertions.

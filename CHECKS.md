@@ -328,3 +328,10 @@ Tout objet physique contenant de la nourriture doit déclarer les tags `food` et
 - Contrôles transversaux : skills 34, docs 245 liens valides/157 fichiers Markdown, version 5/5, render integrity 43, adaptive graphics 28, animation budget 13, PlayCanvas 42/42, runtime diagnostics 76 ; parsing syntaxique TS/TSX passé sur les neuf fichiers source modifiés ; store/save strict ciblé avec stub de type Zustand.
 - `npm test` ne démarre pas : `vitest: not found`. `npm run build` échoue à l'étape `tsc -b` faute de paquets/types (`zustand`, React, Three.js, Vite, plugin React) ; les erreurs d'inférence JSX/store suivent les types manquants. `node_modules/` ne contient que des fichiers `.tmp` tsbuildinfo (20 Ko) et aucun `package-lock.json`. Pas de build Vite/Netlify, navigateur ou WebGL validé.
 - `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` restent inchangés.
+
+
+## Preview.27 — travailleurs autonomes du compost
+
+- `node tools/verify-physical-organic-compost-workers.mjs` / `npm run check:physical-organic-compost-workers` : 36 assertions ; compile TypeScript strict de `src/simulation/*.ts`, absence de stock de matériel à la migration, ordres d'hydratation/retournement, emprunt/retour des mêmes ID, usure, réserve du puits et recharge, verrou de lot, quarantaine, sur-humidité, exclusion des résidents, avis et round-trip JSON.
+- `src/world/GreenDistrict.tsx` et `src/ui/HUD.tsx` : transpilation TSX syntaxique vérifiée ; le build applicatif complet reste séparé et dépend des modules installés.
+- Le puisage exactement consommé conserve l'ItemEntity à l'état `consumed` avec sa quantité historique (contrat commun des commandes physiques) ; aucune quantité nulle ne reste dans le registre.

@@ -48,3 +48,13 @@ Toute évolution qui modifie un contrat doit ajouter ou mettre à jour un test c
 - Une cuisine chanvrière utilise huile + farine protéinée + farine de coques pour produire une galette et des résidus organiques, avec supply market→Mireille→buffer→machine.
 - BUD peut manger une galette physique ; l’objet devient consommé, un événement `FoodConsumed` est journalisé et une satiété persistée est mise à jour.
 - `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` sont inchangés ; migration additive du commerce et de la satiété.
+
+
+## Entretien autonome du compost — preview.27
+
+- `physicalOrganicCompostWorkers.ts` est un scheduler de domaine, appelé à la fin du tick d'automatisation. Il ne doit jamais être déplacé dans `useFrame`.
+- Préserver le `maintenanceJobId` du batch jusqu'au retour de l'outil/récipient ; les commandes BUD et `physicalAgriculture.applyCompostToHempPlot` doivent garder le rejet `ITEM_RESERVED`.
+- Le râtelier `basse-rive-compost-equipment` doit rester vide par défaut. Aucun outil, récipient ou lot d'eau ne peut être créé par une migration ou une affectation automatique.
+- La route du composteur vise l'aire de manutention `PHYSICAL_COMPOST_LAYOUT.output.interactionPosition`, pas le centre du collider de la machine. Les commandes de compost vérifient encore la portée/ligne de vue du poste.
+- Les résidents actifs compost sont exclus des achats, repas et transports ; les paniers privés non vides ne sont jamais réutilisés. GreenDistrict doit interpoler vers `resident:<id>` et projeter seulement l'objet réellement dans leur sacoche.
+- Vérification : `check:physical-organic-compost-workers` plus les suites eau/compost/agriculture/courier/foyers. SAVE v14 et schema 1 inchangés.

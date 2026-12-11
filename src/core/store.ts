@@ -9,14 +9,14 @@ import { addInventoryItem, removeInventoryItem } from '../systems/inventory/inve
 import { executeVillageTrade, MAX_CURRENCY } from '../systems/economy/trade';
 import { executeWorkshopCraft, type WorkshopId } from '../systems/inventory/workshopCrafting';
 import { depositSettlementMaterial, withdrawSettlementMaterial, reserveMaterial, releaseMaterialReservation, completeWorkshopBatch, type CompleteWorkshopBatchCommand } from '../simulation/materialLedger';
-import { executeTransferItem, type PhysicalWorldEvent, type PhysicalWorldState } from '../simulation/physicalWorldCore';
+import { executeTransferItem, getReservedItemQuantity, type PhysicalWorldEvent, type PhysicalWorldState } from '../simulation/physicalWorldCore';
 import { advancePhysicalWorldWithAutomation } from '../simulation/physicalWorldAutomation';
 import { assignBasseRiveScrapCourier } from '../simulation/physicalWorldHauling';
 import { executeConsumeItem, executePhysicalWorldDomainCommand } from '../simulation/physicalWorldCommands';
 import { createBasseRivePhysicalWorld, BUD_ACTOR_ID, BUD_BACKPACK_ID, GREENHOUSE_CAPSULE_WORLD_ITEM_ID, REPAIR_BENCH_ID, REPAIR_BENCH_INPUT_ID, REPAIR_BENCH_OUTPUT_ID, REPAIR_RECIPE_ID, REPAIR_RELAY_SOCKET_ID, REPAIR_WORK_ORDER_ID, SCRAP_WORLD_ITEM_ID } from '../simulation/physicalWorldFactory';
 import { applyPhysicalCompostToPlot, harvestPhysicalCrop, HEMP_CULTIVAR_ID, HEMP_FRESH_STALK_DEFINITION_ID, HEMP_PLOT_ID, HEMP_RAW_SEED_DEFINITION_ID, HEMP_CLEANED_SEED_DEFINITION_ID, HEMP_SEED_CHAFF_DEFINITION_ID, HEMP_SEED_DEFINITION_ID, HEMP_SEED_WORLD_ITEM_ID, plantPhysicalCrop } from '../simulation/physicalAgriculture';
 import { PHYSICAL_COMPOST_ITEM_ID } from '../simulation/physicalCompostTypes';
-import { PHYSICAL_COMPOST_GARDEN_TOOL_ID, PHYSICAL_COMPOST_STATION_ID, PHYSICAL_COMPOST_WATER_DRAW_MILLILITRES, PHYSICAL_COMPOST_WATER_ITEM_ID, drawPhysicalCompostWater, hydratePhysicalCompostBatch, turnPhysicalCompostBatch } from '../simulation/physicalOrganicCompost';
+import { PHYSICAL_COMPOST_EQUIPMENT_CONTAINER_ID, PHYSICAL_COMPOST_GARDEN_TOOL_ID, PHYSICAL_COMPOST_STATION_ID, PHYSICAL_COMPOST_WATER_DRAW_MILLILITRES, PHYSICAL_COMPOST_WATER_ITEM_ID, PHYSICAL_COMPOST_WATER_VESSEL_ID, drawPhysicalCompostWater, hydratePhysicalCompostBatch, turnPhysicalCompostBatch } from '../simulation/physicalOrganicCompost';
 import { createBasseRivePhysicalCommandContext } from '../simulation/physicalWorldSpatial';
 import { BASSE_RIVE_HEMP_MARKET_ID, buyPhysicalHempListing, getPhysicalHempMarketBalance, sellPhysicalHempItem } from '../simulation/physicalHempCommerce';
 import { HEMP_SEED_HEARTS_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_CAKE_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_HULL_FLOUR_ID, HEMP_SEED_PROCESSING_FINES_ID, HEMP_SEED_GALETTE_ID } from '../simulation/physicalHempIndustry';
@@ -112,6 +112,7 @@ interface GameState {
   eatPhysicalHempFood: (itemId: string, position?: PlayerPosition) => boolean;
   collectHempIndustryProduct: (workstationId: string, position?: PlayerPosition) => boolean;
   turnPhysicalCompost: (position?: PlayerPosition) => boolean;
+  stockPhysicalCompostEquipment: (position?: PlayerPosition) => boolean;
   drawPhysicalCompostWater: (position?: PlayerPosition) => boolean;
   hydratePhysicalCompost: (position?: PlayerPosition) => boolean;
   depositHempIndustryInput: (workstationId: string, position?: PlayerPosition) => boolean;
@@ -538,6 +539,48 @@ export const useGameStore = create<GameState>((set, get) => ({
       return { physicalWorld: result.state, message: `Compost retourné · tour ${updated?.turnCount ?? batch.turnCount + 1} · maturité ${Math.round(updated?.maturityPercent ?? batch.maturityPercent)}% · humidité ${Math.round(updated?.moisturePercent ?? batch.moisturePercent)}% · température ${Math.round(updated?.temperatureC ?? batch.temperatureC)} °C.${moistureHint}` };
     });
     return turned;
+  },
+  stockPhysicalCompostEquipment: position => {
+    let stocked = false;
+    set(s => {
+      let world = movePhysicalActor(s.physicalWorld, position);
+      const rack = world.containers[PHYSICAL_COMPOST_EQUIPMENT_CONTAINER_ID];
+      const backpack = world.containers[BUD_BACKPACK_ID];
+      if (!rack || !backpack) return { physicalWorld: world, message: 'Râtelier de compost ou sacoche introuvable.' };
+      const eligible = backpack.itemIds.map(id => world.items[id]).filter(item => {
+        const definition = item ? world.definitions[item.definitionId] : undefined;
+        return !!item && item.location.kind === 'container' && item.location.containerId === backpack.id
+          && item.quantity === 1 && item.condition >= 1 && getReservedItemQuantity(world, item.id) === 0
+          && (item.definitionId === PHYSICAL_COMPOST_GARDEN_TOOL_ID || item.definitionId === PHYSICAL_COMPOST_WATER_VESSEL_ID)
+          && !!definition?.tags.some(tag => rack.allowedTags?.includes(tag));
+      });
+      if (!eligible.length) return { physicalWorld: world, message: 'Aucun outil de jardinage ou récipient d’eau compatible dans ta sacoche. Le râtelier reste vide ; aucun équipement n’est créé.' };
+      const stockedIds: string[] = [];
+      for (const item of eligible) {
+        const result = executeTransferItem(world, {
+          type: 'transfer-item', commandId: nextPhysicalCommandId(world, `stock-compost-equipment:${item.id}`),
+          actorId: BUD_ACTOR_ID, itemId: item.id, quantity: 1,
+          destinationContainerId: rack.id, expectedWorldVersion: world.worldVersion,
+        }, physicalContext);
+        if (!result.ok) continue;
+        world = {
+          ...result.state, worldVersion: result.state.worldVersion + 1,
+          items: { ...result.state.items, [item.id]: { ...result.state.items[item.id], ownerId: 'community:compost-yard', version: result.state.items[item.id].version + 1 } },
+        };
+        const commandId = nextPhysicalCommandId(world, `compost-equipment-stocked:${item.id}`);
+        const event: PhysicalWorldEvent = {
+          schemaVersion: 1, eventId: `event:${commandId}`, commandId, sequence: world.events.length + 1,
+          worldTick: world.worldTick, type: 'CompostEquipmentStocked', actorId: BUD_ACTOR_ID,
+          itemId: item.id, entityIds: [item.id, backpack.id, rack.id],
+        };
+        world = { ...world, worldVersion: world.worldVersion + 1, events: [...world.events, event] };
+        stockedIds.push(item.id);
+      }
+      if (!stockedIds.length) return { physicalWorld: world, message: 'Dépôt refusé · vérifie la portée, la ligne de vue, les réservations et la capacité du râtelier.' };
+      stocked = true;
+      return { physicalWorld: world, message: `Matériel communal rangé au râtelier · ${stockedIds.length} objet(s) réel(s) · ${stockedIds.join(', ')}. Les villageois pourront les emprunter et les rendre après leur tâche.` };
+    });
+    return stocked;
   },
   applyCompostToHempPlot: position => {
     let applied = false;

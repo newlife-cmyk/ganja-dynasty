@@ -1,3 +1,14 @@
+## 0.12.3-preview.27 — entretien autonome du compost par les résidents
+
+- Ajout d’un ordonnanceur persistant de maintenance qui sélectionne un lot actif, un résident libre et les objets réels disponibles au râtelier. Il réserve le lot, exclut les résidents déjà engagés dans les repas, achats et transports, et journalise les affectations, blocages et achèvements.
+- Les villageois empruntent les mêmes ItemEntity d’outil de jardinage et de récipient d’eau, suivent A* jusqu’au puits puis à l’aire de manutention du composteur, hydratent ou retournent le lot, puis remettent le matériel au râtelier. Les transactions s’effectuent uniquement sur ticks de simulation.
+- Le râtelier communal est une ContainerEntity vide à la migration ; BUD doit y déposer un outil et un récipient réellement présents dans son sac. Aucun matériel ni stock d’eau n’est créé pour rendre un ordre possible.
+- Le lot est verrouillé pendant l’ordre : commandes manuelles et épandage concurrent sont refusés. Les lots contaminés, trop humides, dépourvus d’outils/eau ou sans résident libre reçoivent un avis persistant.
+- GreenDistrict projette la position physique du résident et les objets portés ; le HUD des villages affiche les tâches, avis, nombre d’objets au râtelier et réserve du puits.
+- `check:physical-organic-compost-workers` couvre 36 assertions, notamment arrosage, retournement, retour des mêmes outils, bilan de la source/recharge, anti-concurrence, quarantaine, absence de stock fictif, exclusions et sauvegarde JSON.
+- Correction du cas où un puisage exactement consommé produisait une quantité d’ItemEntity nulle : l’objet consommé conserve sa quantité historique, conforme au contrat des autres transactions physiques.
+- `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` restent inchangés. Build navigateur/Vite et Vitest complet à exécuter après restauration des dépendances.
+
 ## 0.12.3-preview.26 — eau physique et hydratation du compost
 
 - Ajout d'un puits environnemental fini à Basse-Rive : réserve initiale de 4 L sur monde neuf, capacité maximale de 12 L, suintement de 125 ml par tick logique. Les anciennes sauvegardes v14 reçoivent un nœud vide à la migration, sans eau gratuite.

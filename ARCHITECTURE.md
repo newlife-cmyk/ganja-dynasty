@@ -1,6 +1,6 @@
 # Architecture vivante — Ganja Dynasty
 
-**Version documentée :** `0.12.3-preview.26` — laboratoire PlayCanvas expérimental, runtime Three.js/R3F historique encore par défaut.
+**Version documentée :** `0.12.3-preview.27` — laboratoire PlayCanvas expérimental, runtime Three.js/R3F historique encore par défaut.
 
 ## Stack
 - Application/HUD : React 19, TypeScript strict, Vite 7.
@@ -53,6 +53,15 @@ Le magasin démarre volontairement sans marchandise inventée. Le catalogue et l
 Les ticks de simulation font progresser les lots actifs uniquement tant qu'ils restent dans le conteneur de maturation, que l'humidité est comprise entre 45 et 65 % et que la dette d'aération reste sous le seuil. À 65 % le lot passe en curing ; à 100 % et après refroidissement il devient mûr. Un sac déplacé de l'aire de maturation ne mûrit plus. Les lots contaminés/rejetés sont mis en quarantaine à partir de la provenance des intrants et des tags de définition, et ne peuvent pas être épandus.
 
 Le retournement utilise la commande `turnPhysicalCompostBatch` : acteur, portée, visibilité, conteneur accessible, vrai outil `outil_jardin`, réservation, durabilité, version du monde, anti-rejeu et événements sont contrôlés par la simulation. Dans cette version l'action est exposée au joueur BUD ; ce n'est pas encore une tâche assignée automatiquement à un PNJ. Les anciennes sauvegardes avec compost mais sans métadonnées reçoivent un batch `legacy` mûr, sans création d'item. À la preview.25 l'humidité était déterminée par les recettes, sans eau physique. L'extension preview.26 décrite ci-dessous ajoute le puisage et le contrôle hydrique à partir d'un vrai objet eau. Voir le skill `physical-organic-compost-and-soil`.
+
+
+## Entretien autonome du compost — preview.27
+
+`physicalOrganicCompostWorkers.ts` avance les ordres sur les ticks logiques. Il choisit un lot actif non verrouillé, inspecte humidité/aération, réserve un résident libre et crée un job persistant avec chemin A*. Le même outil `outil_jardin` et le même récipient `seau_arrosage_compost` sont empruntés au `ContainerEntity` communautaire puis rendus au retour. Le râtelier est créé vide et les objets doivent être déposés par BUD ; les jobs ne créent jamais de stock. Pour un arrosage, le résident rejoint le puits, prélève un vrai `eau_compost_physique`, puis rejoint l'aire d'interaction du buffer de maturation. Pour un retournement, il rejoint directement cette aire. Les commandes de maintenance sont exécutées avec l'identité du résident et son `workerJobId`.
+
+Le batch est verrouillé pendant le job et l'épandage/les interactions manuelles concurrentes sont refusés. La planification exclut les résidents en repas, achats alimentaires/biens ou transport physique, ainsi que les IDs indisponibles fournis par l'appelant. L'équipement est rendu avant le statut `completed`; les événements `CompostWorkerJobAssigned`, `CompostWorkerJobBlocked` et `CompostWorkerJobCompleted` sont persistés. Les avis indiquent notamment quarantaine, humidité excessive, outil/récipient manquant, puits insuffisant et absence de travailleur. `GreenDistrict` interpole le résident vers son acteur physique ; HUD expose les ordres, blocages, stock du râtelier et réserve du puits.
+
+Cette verticale est une automatisation de maintenance d'un seul lot à la fois, pas un système général de rôles, compétences, horaires ou équipes multiples. La dépollution des lots contaminants, leur distribution régionale et l'hydrologie météo restent à développer. `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` restent inchangés. Voir `skills/physical-organic-compost-and-soil/SKILL.md` et `tools/verify-physical-organic-compost-workers.mjs`.
 
 ## Assets et art direction cible
 - PBR : albedo en sRGB; normal/roughness en data; matériaux pierre, torchis chanvre, bois ancien, bois sombre, chaume, fer, verre, toile/argile, terre, gravier, service track et pavés.

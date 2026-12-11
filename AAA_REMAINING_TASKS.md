@@ -42,6 +42,6 @@ Ordre recommandé : vérifier le moteur et la robustesse → portage monde/physi
 - [x] Grades contamination issus des provenance/tags, quarantaine, blocage collecte/épandage, pause hors yard et migration mature des anciens lots.
 - [x] Eau physique (puits à réserve finie, débit réel en ml, ItemEntity transportable, recharge par tick, hydratation pesée du sac et bilan matière conservé) — preview.26.
 - [ ] Modéliser évaporation/ruissellement, météo/hydrologie, puis contenants d'arrosage spécialisés si nécessaires.
-- [ ] Travailleur PNJ affecté au compost : compétences/horaires, route A*, outil réservé, interaction de retournement, retour au poste et interruptions.
+- [x] Travailleur PNJ au compost : ordonnanceur sur ticks, affectation d’un résident libre, A*, vrai outil/récipient du râtelier, arrosage/retournement du lot verrouillé, retour du matériel et avis persistants — preview.27. (Les compétences, horaires, équipes multiples et interruptions générales restent à développer.)
 - [ ] Opérations de dépollution/tri ou rebut irréversible pour lots contaminants, avec traçabilité et bilan matière.
 - [ ] Distribution du compost et du fumier vers des parcelles/régions supplémentaires par transport et stocks réels.

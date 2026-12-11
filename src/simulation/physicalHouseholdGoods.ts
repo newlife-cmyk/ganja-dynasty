@@ -36,6 +36,7 @@ export const PHYSICAL_HOUSEHOLD_GOODS_CATALOG: readonly GoodsCatalogDefinition[]
   { id: 'marteau_charpentier', maxStack: 1, unitMassKg: 1.4, unitVolumeLitres: 1.8, tags: ['tool', 'tool:carpentry', 'household-good'] },
   { id: 'hache_bois', maxStack: 1, unitMassKg: 1.8, unitVolumeLitres: 2.2, tags: ['tool', 'tool:woodcutting', 'household-good'] },
   { id: 'outil_jardin', maxStack: 1, unitMassKg: 1.1, unitVolumeLitres: 1.5, tags: ['tool', 'tool:garden', 'household-good'] },
+  { id: 'seau_arrosage_compost', maxStack: 1, unitMassKg: 0.45, unitVolumeLitres: 1.2, tags: ['tool', 'tool:water-container', 'water-container', 'household-good'] },
   { id: 'vetement', maxStack: 1, unitMassKg: 0.7, unitVolumeLitres: 2.2, tags: ['clothing', 'apparel', 'household-good', 'textile'] },
   { id: 'vetement_occasion', maxStack: 1, unitMassKg: 0.65, unitVolumeLitres: 2.0, tags: ['clothing', 'apparel', 'second-hand', 'household-good', 'textile'] },
   { id: 'fibre', maxStack: 40, unitMassKg: 0.08, unitVolumeLitres: 0.35, tags: ['material', 'fiber', 'hemp', 'household-good'] },
@@ -53,12 +54,12 @@ export const PHYSICAL_HOUSEHOLD_GOODS_CATALOG: readonly GoodsCatalogDefinition[]
 ];
 
 const GOODS_BUY_PRICES: Readonly<Record<string, number>> = {
-  marteau_charpentier: 420, hache_bois: 480, outil_jardin: 300, cle_mecanique: 340, vetement: 560, vetement_occasion: 270,
+  marteau_charpentier: 420, hache_bois: 480, outil_jardin: 300, seau_arrosage_compost: 180, cle_mecanique: 340, vetement: 560, vetement_occasion: 270,
   fibre: 22, fil: 38, toile: 145, corde: 95, bloc_chanvre: 180, isolant_chanvre: 210,
   panneau: 260, element_charpente: 190, manche_outil: 75, huile_chanvre: 250, huile_chanvre_physique: 275, savon: 115, baume: 175,
 };
 const GOODS_SELL_PRICES: Readonly<Record<string, number>> = {
-  marteau_charpentier: 650, hache_bois: 720, outil_jardin: 460, cle_mecanique: 510, vetement: 850, vetement_occasion: 430,
+  marteau_charpentier: 650, hache_bois: 720, outil_jardin: 460, seau_arrosage_compost: 260, cle_mecanique: 510, vetement: 850, vetement_occasion: 430,
   fibre: 36, fil: 62, toile: 225, corde: 150, bloc_chanvre: 280, isolant_chanvre: 330,
   panneau: 410, element_charpente: 300, manche_outil: 120, huile_chanvre: 390, huile_chanvre_physique: 420, savon: 180, baume: 270,
 };

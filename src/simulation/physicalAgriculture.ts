@@ -77,6 +77,9 @@ export function applyPhysicalCompostToPlot(
   }
   const compostBatch = source.organicCompost?.batches[item.id]
     ?? (item.parentStackId ? source.organicCompost?.batches[item.parentStackId] : undefined);
+  if (compostBatch?.maintenanceJobId) {
+    return fail(source, command.commandId, 'ITEM_RESERVED', 'Ce sac est réservé à un villageois chargé de son entretien. Attends la fin de la tâche avant l’épandage.');
+  }
   if (compostBatch && compostBatch.stage !== 'mature') {
     const stateLabel = compostBatch.stage === 'quarantined' ? 'mis en quarantaine' : 'encore en maturation';
     return fail(source, command.commandId, 'WORKSTATION_UNAVAILABLE', `Ce compost est ${stateLabel} (${Math.round(compostBatch.maturityPercent)}%). Retourne-le et attends sa maturation complète avant épandage.`);

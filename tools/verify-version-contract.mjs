@@ -11,7 +11,7 @@ const [versionSource, main, hud, benchmark] = await Promise.all([
 ]);
 
 const checks = [
-  ['package.json is the declared app release', pkg.version === '0.12.3-preview.26'],
+  ['package.json is the declared app release', pkg.version === '0.12.3-preview.27'],
   ['runtime version constant matches package.json', versionSource.includes(`GAME_VERSION = '${pkg.version}'`)],
   ['bootstrap uses the shared version constant', main.includes("import { GAME_VERSION } from './version'") && main.includes('initializeGameDiagnostics(GAME_VERSION)')],
   ['HUD label uses the shared version constant', hud.includes('{GAME_VERSION}')],

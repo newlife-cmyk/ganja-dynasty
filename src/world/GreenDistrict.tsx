@@ -27,7 +27,7 @@ import { HEMP_SEED_PROCESSING_POSITIONS, HEMP_SEED_CLEANER_ID, HEMP_SEED_DEHULLE
 import { BASSE_RIVE_HEMP_MARKET_CONTAINER_ID, BASSE_RIVE_HEMP_MARKET_POSITION } from '../simulation/physicalHempCommerce';
 import { BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_CONTAINER_ID, BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_POSITION } from '../simulation/physicalHouseholdGoods';
 import { getHempSeedStationLayout } from '../simulation/physicalHempIndustryLayout';
-import { PHYSICAL_COMPOST_ITEM_ID, PHYSICAL_COMPOST_STATION_ID, PHYSICAL_COMPOST_TARGET_MOISTURE_PERCENT, PHYSICAL_COMPOST_WATER_ITEM_ID } from '../simulation/physicalOrganicCompost';
+import { PHYSICAL_COMPOST_EQUIPMENT_CONTAINER_ID, PHYSICAL_COMPOST_EQUIPMENT_INTERACTION_POSITION, PHYSICAL_COMPOST_EQUIPMENT_POSITION, PHYSICAL_COMPOST_ITEM_ID, PHYSICAL_COMPOST_STATION_ID, PHYSICAL_COMPOST_TARGET_MOISTURE_PERCENT, PHYSICAL_COMPOST_WATER_ITEM_ID, PHYSICAL_COMPOST_WATER_VESSEL_ID } from '../simulation/physicalOrganicCompost';
 import { getPhysicalHouseholdPantryLayout } from '../simulation/physicalHouseholdPantryLayout';
 import { getPhysicalHouseholdDiningSeat, PHYSICAL_HOUSEHOLD_DINING_BENCHES, PHYSICAL_HOUSEHOLD_DINING_TABLE_BOUNDS, PHYSICAL_HOUSEHOLD_DINING_TABLE_POSITION } from '../simulation/physicalHouseholdDiningLayout';
 
@@ -207,6 +207,18 @@ function AnimatedVillager({ resident, index, workPoint, playerPosition }: { resi
   const mealJourney = useGameStore(state => state.physicalWorld.householdFood?.residents[resident.id]?.mealJourney ?? null);
   const mealSeat = mealJourney ? getPhysicalHouseholdDiningSeat(mealJourney.seatId) : undefined;
   const mealActor = useGameStore(state => state.physicalWorld.actors[`resident:${resident.id}`] ?? null);
+  const compostWorker = useGameStore(state => {
+    const job = Object.values(state.physicalWorld.organicCompost?.workerJobs ?? {}).find(candidate =>
+      candidate.residentId === resident.id && ['to-equipment', 'to-well', 'to-compost', 'return-equipment'].includes(candidate.phase));
+    if (!job) return null;
+    const actor = state.physicalWorld.actors[job.actorId];
+    const bag = state.physicalWorld.containers[job.workerContainerId];
+    const carried = bag?.itemIds.map(id => state.physicalWorld.items[id]).find(item =>
+      !!item && (item.id === job.toolItemId || item.id === job.waterVesselItemId || item.id === job.waterItemId));
+    return actor ? { job, actor, carriedItem: carried ? {
+      itemId: carried.id, definitionId: carried.definitionId, quantity: carried.quantity,
+    } : null } : null;
+  });
   const mealTrayItem = useGameStore(state => {
     const journey = state.physicalWorld.householdFood?.residents[resident.id]?.mealJourney;
     if (!journey) return null;
@@ -258,6 +270,25 @@ function AnimatedVillager({ resident, index, workPoint, playerPosition }: { resi
       return;
     }
     eatingPose.current = false;
+    if (compostWorker) {
+      releaseResidentCrowdActor(resident.id);
+      const dx = compostWorker.actor.position.x - actor.position.x;
+      const dz = compostWorker.actor.position.z - actor.position.z;
+      const distance = Math.hypot(dx, dz);
+      const moving = distance > 0.035;
+      const smoothing = 1 - Math.exp(-delta * 7);
+      actor.position.x += dx * smoothing;
+      actor.position.z += dz * smoothing;
+      actor.position.y = WORLD_SURFACE_Y + (moving ? .008 : 0);
+      locomotion.current = moving ? Math.min(1.25, Math.max(.45, distance / Math.max(.001, delta) * .22)) : 0;
+      carrying.current = !!compostWorker.carriedItem;
+      workActive.current = !moving && compostWorker.job.phase === 'to-compost';
+      eatingPose.current = false;
+      const yaw = moving ? Math.atan2(dx, dz) : (compostWorker.actor.heading ?? actor.rotation.y);
+      const angleDelta = Math.atan2(Math.sin(yaw - actor.rotation.y), Math.cos(yaw - actor.rotation.y));
+      actor.rotation.y += angleDelta * (1 - Math.exp(-delta * 7));
+      return;
+    }
     if (resident.id === 'mireille-mendiante' && courierActor) {
       releaseResidentCrowdActor(resident.id);
       const dx = courierActor.position.x - actor.position.x;
@@ -308,10 +339,10 @@ function AnimatedVillager({ resident, index, workPoint, playerPosition }: { resi
     actor.rotation.y += angleDelta * (1 - Math.exp(-delta * 7));
   });
   return <group ref={ref} position={[x, WORLD_SURFACE_Y, z]} onClick={event => { if (!ref.current?.visible || !isObjectHierarchyVisible(event.object)) return; event.stopPropagation(); meetResident(resident.id); }}>
-    <VillagerAvatar profession={resident.profession} activity={mealJourney?.status === 'eating' ? 'mange à la table commune' : mealJourney ? 'rejoint la table commune avec son repas' : resident.activity}
+    <VillagerAvatar profession={resident.profession} activity={compostWorker ? 'entretient le compost' : mealJourney?.status === 'eating' ? 'mange à la table commune' : mealJourney ? 'rejoint la table commune avec son repas' : resident.activity}
       seed={resident.id} movementSpeed={locomotion} workActive={workActive} carrying={carrying}
       eating={eatingPose} seated={eatingPose} sittingForwardOffset={mealSeat?.sittingForwardOffset ?? 0}
-      carriedItem={mealJourney?.status === 'eating' ? undefined : mealTrayItem ?? carriedItem ?? undefined}
+      carriedItem={compostWorker?.carriedItem ?? (mealJourney?.status === 'eating' ? undefined : mealTrayItem ?? carriedItem ?? undefined)}
       playerPosition={playerPosition} />
   </group>;
 }
@@ -423,6 +454,7 @@ export function GreenDistrict({ playerPosition, onReturn }: { playerPosition: Mu
   const collectHempSeeds = useGameStore(s => s.collectHempSeeds);
   const collectHempIndustryProduct = useGameStore(s => s.collectHempIndustryProduct);
   const turnPhysicalCompost = useGameStore(s => s.turnPhysicalCompost);
+  const stockPhysicalCompostEquipment = useGameStore(s => s.stockPhysicalCompostEquipment);
   const depositHempIndustryInput = useGameStore(s => s.depositHempIndustryInput);
   const plantHempSeed = useGameStore(s => s.plantHempSeed);
   const applyCompostToHempPlot = useGameStore(s => s.applyCompostToHempPlot);
@@ -474,6 +506,11 @@ export function GreenDistrict({ playerPosition, onReturn }: { playerPosition: Mu
       .sort((a, b) => a.distance - b.distance || a.household.id.localeCompare(b.household.id))[0];
     if (nearbyPantry) {
       openPhysicalHouseholdPantry(nearbyPantry.container.id, playerPosition.current);
+      return;
+    }
+    const compostEquipment = physicalWorld.containers[PHYSICAL_COMPOST_EQUIPMENT_CONTAINER_ID];
+    if (compostEquipment && Math.hypot(x - PHYSICAL_COMPOST_EQUIPMENT_INTERACTION_POSITION.x, z - PHYSICAL_COMPOST_EQUIPMENT_INTERACTION_POSITION.z) < 1.65) {
+      stockPhysicalCompostEquipment(playerPosition.current);
       return;
     }
     const compostWaterSource = physicalWorld.organicCompost?.waterSource;
@@ -773,6 +810,24 @@ function PhysicalHempSeedIndustryProps({ world }: { world: ReturnType<typeof use
       <mesh castShadow position={[.20, 1.02, .39]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[.035, .035, .42, 8]} /><meshStandardMaterial color="#8e8a7c" metalness={.55} roughness={.48} /></mesh>
       <mesh castShadow position={[0, .30, .59]}><cylinderGeometry args={[.14, .12, .24, 10]} /><meshStandardMaterial color="#785b3c" roughness={.96} /></mesh>
       <mesh position={[0, .44, .59]}><torusGeometry args={[.13, .018, 6, 10]} /><meshStandardMaterial color="#a28a62" roughness={.88} /></mesh>
+    </group>}
+    {world.containers[PHYSICAL_COMPOST_EQUIPMENT_CONTAINER_ID] && <group
+      position={[PHYSICAL_COMPOST_EQUIPMENT_POSITION.x, PHYSICAL_COMPOST_EQUIPMENT_POSITION.y, PHYSICAL_COMPOST_EQUIPMENT_POSITION.z]}
+      userData={{ containerId: PHYSICAL_COMPOST_EQUIPMENT_CONTAINER_ID, affordances: ['stock-equipment', 'inspect'], label: 'Râtelier communal du compost' }}>
+      <mesh castShadow receiveShadow position={[0, .43, 0]}><boxGeometry args={[.92, .82, .54]} /><primitive object={agedWoodMaterial} attach="material" /></mesh>
+      <mesh castShadow position={[0, .88, 0]}><boxGeometry args={[1.0, .07, .62]} /><primitive object={agedWoodMaterial} attach="material" /></mesh>
+      <mesh position={[0, .56, .285]}><boxGeometry args={[.55, .3, .018]} /><meshStandardMaterial color="#5b4b34" roughness={.92} /></mesh>
+      {world.containers[PHYSICAL_COMPOST_EQUIPMENT_CONTAINER_ID].itemIds.map((id, index) => {
+        const item = world.items[id];
+        if (!item) return null;
+        const x = -.24 + index * .24;
+        return <group key={id} position={[x, 1.02, .02]} userData={{ entityId: id, affordances: ['inspect'], label: item.definitionId }}>
+          {item.definitionId === PHYSICAL_COMPOST_WATER_VESSEL_ID
+            ? <><mesh castShadow><cylinderGeometry args={[.11, .13, .23, 10]} /><meshStandardMaterial color="#8a6945" roughness={.86} /></mesh><mesh position={[0, .14, 0]}><torusGeometry args={[.09, .016, 6, 10]} /><meshStandardMaterial color="#c5ae7e" /></mesh></>
+            : <mesh castShadow rotation={[0, 0, -.5]}><boxGeometry args={[.06, .56, .07]} /><meshStandardMaterial color="#7a6246" roughness={.9} /></mesh>}
+        </group>;
+      })}
+      <mesh position={[0, .12, .282]}><boxGeometry args={[.46, .04, .02]} /><meshStandardMaterial color="#d0b27a" roughness={.8} /></mesh>
     </group>}
   </group>;
 }

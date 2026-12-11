@@ -196,7 +196,8 @@ export interface PhysicalWorldEvent {
     | 'HouseholdGoodsOrderStarted' | 'HouseholdGoodsOrderFailed' | 'HouseholdGoodsDelivered'
     | 'FoodConsumed' | 'FoodSpoiled' | 'ResidentMealStarted' | 'ResidentMealArrived' | 'ResidentMealMissed' | 'CompostApplied'
     | 'CompostBatchRegistered' | 'CompostBatchTurned' | 'CompostBatchMatured' | 'CompostBatchQuarantined'
-    | 'CompostWaterDrawn' | 'CompostBatchHydrated' | 'CompostWaterSourceRecharged';
+    | 'CompostWaterDrawn' | 'CompostBatchHydrated' | 'CompostWaterSourceRecharged'
+    | 'CompostEquipmentStocked' | 'CompostWorkerJobAssigned' | 'CompostWorkerJobBlocked' | 'CompostWorkerJobCompleted';
   actorId: string;
   itemId?: string;
   quantity?: number;
@@ -481,6 +482,43 @@ export interface PhysicalOrganicCompostBatch {
   waterMassGramsPerUnit?: number;
   /** Marks a compost bag that existed in a pre-management SAVE_VERSION=14 save. */
   legacy?: boolean;
+  /** Persisted maintenance lock; it references one autonomous compost-worker order. */
+  maintenanceJobId?: string;
+  version: number;
+}
+
+export type PhysicalCompostWorkerPhase = 'to-equipment' | 'to-well' | 'to-compost' | 'return-equipment' | 'blocked' | 'completed';
+export type PhysicalCompostWorkerNoticeReason = 'quarantined' | 'too-wet' | 'missing-tool' | 'worn-tool'
+  | 'missing-water-vessel' | 'dry-well' | 'no-worker' | 'route-blocked' | 'worker-bag-unavailable';
+
+/** A persisted resident-operated compost maintenance order. Paths and held items are authoritative. */
+export interface PhysicalCompostWorkerJob {
+  id: string;
+  residentId: string;
+  actorId: string;
+  workerContainerId: string;
+  itemId: string;
+  toolItemId: string;
+  waterVesselItemId?: string;
+  waterItemId?: string;
+  action: 'turn' | 'hydrate';
+  phase: PhysicalCompostWorkerPhase;
+  /** Obstacle-audited world-space A* path for the current phase. */
+  path: readonly WorldVector3[];
+  pathIndex: number;
+  speedMetresPerTick: number;
+  createdTick: number;
+  updatedTick: number;
+  version: number;
+  blockedReason?: string;
+}
+
+/** Inspection result for a batch that cannot currently receive a maintenance worker. */
+export interface PhysicalCompostWorkerNotice {
+  itemId: string;
+  reason: PhysicalCompostWorkerNoticeReason;
+  message: string;
+  updatedTick: number;
   version: number;
 }
 
@@ -500,6 +538,10 @@ export interface PhysicalOrganicCompostState {
   batches: Readonly<Record<string, PhysicalOrganicCompostBatch>>;
   /** Natural source node, not a product inventory; pumped water becomes a real ItemEntity. */
   waterSource?: PhysicalCompostWaterSource;
+  /** Active and historical autonomous jobs, keyed by deterministic job ID. */
+  workerJobs?: Readonly<Record<string, PhysicalCompostWorkerJob>>;
+  /** Last deterministic inspection result per physical compost batch. */
+  workerNotices?: Readonly<Record<string, PhysicalCompostWorkerNotice>>;
 }
 
 export interface PhysicalWorldState {
@@ -1331,6 +1373,43 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
           const derivedMoisture = batch.waterMassGramsPerUnit / (batch.dryMassGramsPerUnit + batch.waterMassGramsPerUnit) * 100;
           if (Math.abs(derivedMoisture - batch.moisturePercent) > 0.15) errors.push(`compost mass/moisture mismatch: ${itemId}`);
         }
+        if (batch.maintenanceJobId) {
+          const job = state.organicCompost.workerJobs?.[batch.maintenanceJobId];
+          if (!job || job.itemId !== itemId || ['blocked', 'completed'].includes(job.phase)) errors.push(`compost batch maintenance lock has no active job: ${itemId}`);
+        }
+      }
+      for (const [jobId, job] of Object.entries(state.organicCompost.workerJobs ?? {})) {
+        if (!job || job.id !== jobId || !validId(jobId) || !validId(job.residentId)
+            || job.actorId !== `resident:${job.residentId}` || !state.actors[job.actorId]
+            || !state.containers[job.workerContainerId] || !state.items[job.itemId]
+            || !state.items[job.toolItemId] || !state.organicCompost.batches[job.itemId]
+            || !['turn', 'hydrate'].includes(job.action)
+            || !['to-equipment', 'to-well', 'to-compost', 'return-equipment', 'blocked', 'completed'].includes(job.phase)
+            || !Array.isArray(job.path) || job.path.some(point => !validVector3(point))
+            || !Number.isSafeInteger(job.pathIndex) || job.pathIndex < 0 || job.pathIndex > job.path.length
+            || !Number.isFinite(job.speedMetresPerTick) || job.speedMetresPerTick <= 0
+            || !Number.isSafeInteger(job.createdTick) || job.createdTick < 0 || job.createdTick > state.worldTick
+            || !Number.isSafeInteger(job.updatedTick) || job.updatedTick < job.createdTick || job.updatedTick > state.worldTick
+            || !Number.isSafeInteger(job.version) || job.version < 0) errors.push(`invalid compost worker job: ${jobId}`);
+        if (job.action === 'hydrate' && (!job.waterVesselItemId || !state.items[job.waterVesselItemId])) errors.push(`compost watering job has no physical vessel: ${jobId}`);
+        const terminal = job.phase === 'blocked' || job.phase === 'completed';
+        if (!terminal && state.organicCompost.batches[job.itemId]?.maintenanceJobId !== jobId) errors.push(`active compost worker job has no batch lock: ${jobId}`);
+        if (terminal && state.organicCompost.batches[job.itemId]?.maintenanceJobId === jobId) errors.push(`terminal compost worker job retains batch lock: ${jobId}`);
+        if (!terminal && ['to-well', 'to-compost'].includes(job.phase)) {
+          const tool = state.items[job.toolItemId];
+          if (tool?.location.kind !== 'container' || tool.location.containerId !== job.workerContainerId) errors.push(`compost worker is away from locker without its garden tool: ${jobId}`);
+          if (job.waterVesselItemId) {
+            const vessel = state.items[job.waterVesselItemId];
+            if (vessel?.location.kind !== 'container' || vessel.location.containerId !== job.workerContainerId) errors.push(`compost worker is away from locker without its water vessel: ${jobId}`);
+          }
+        }
+      }
+      for (const [itemId, notice] of Object.entries(state.organicCompost.workerNotices ?? {})) {
+        if (!notice || notice.itemId !== itemId || !state.items[itemId] || !validId(itemId)
+            || !['quarantined', 'too-wet', 'missing-tool', 'worn-tool', 'missing-water-vessel', 'dry-well', 'no-worker', 'route-blocked', 'worker-bag-unavailable'].includes(notice.reason)
+            || typeof notice.message !== 'string' || !notice.message.trim()
+            || !Number.isSafeInteger(notice.updatedTick) || notice.updatedTick < 0 || notice.updatedTick > state.worldTick
+            || !Number.isSafeInteger(notice.version) || notice.version < 0) errors.push(`invalid compost worker notice: ${itemId}`);
       }
       const waterSource = state.organicCompost.waterSource;
       if (waterSource) {

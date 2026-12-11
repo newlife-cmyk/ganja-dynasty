@@ -1,8 +1,8 @@
 # Next task — Ganja Dynasty continuation
 
-**Current app build:** `0.12.3-preview.26`
+**Current app build:** `0.12.3-preview.27`
 **Current branch:** `feature/playcanvas-engine-migration-preview14`
-**Parent:** preview.25 compost batch management, commit `1ac6780` (`feat(compost): add physical batch maturation and turning`).
+**Parent:** preview.26 physical well/water, commit `dbc2a54` (`feat(compost): add physical well and batch hydration`).
 
 ## Mandatory continuation rules
 
@@ -63,14 +63,24 @@
 - New `check:physical-organic-compost-water` currently covers 22 assertions, including no initial inventory fabrication, finite source debit/recharge, range and atomic failure, idempotent draw/hydration, exact mass transfer, downstream recipe mass conservation, legacy v14 migration and JSON round-trip.
 - `SAVE_VERSION=14` and `physicalWorld.schemaVersion=1` remain unchanged. The water node is a finite spring with a deterministic seep model, not a full hydrology/weather system.
 
+## Completed in preview.27 — autonomous resident compost maintenance
+
+- Added `physicalOrganicCompostWorkers.ts`: a deterministic, persisted order scheduler observes the exact batches in the physical maturation output, selects one clean active lot and one available resident, and chooses hydration (<52% moisture) or turning (aeration debt >=5). It will not assign quarantined, rejected, over-wet or already locked batches.
+- The communal maintenance rack is a real `ContainerEntity` with no default inventory. BUD must place an actual `outil_jardin` and, for watering, an actual `seau_arrosage_compost` there. A resident borrows and returns the same ItemEntity IDs using `executeTransferItem`; tool durability is decremented by the turn command. No tools, vessels or water are fabricated by the scheduler.
+- A worker job locks its batch from assignment through return. Manual turning, hydration and plot application cannot race the worker. Resident selection excludes meal trips, household shopping, physical hauling, caller-reserved shifts and non-empty private bags.
+- The resident follows authoritative A* paths to the locker, well and compost handling apron on logical ticks. The well debits its finite reserve at arrival; the same compost bag receives the water mass. Turning/hydration commands run as the worker actor. Equipment is returned before the job is marked completed.
+- Jobs and notices survive JSON save/load, with assigned/blocked/completed events and deterministic IDs. `SAVE_VERSION=14` and `physicalWorld.schemaVersion=1` remain unchanged.
+- GreenDistrict follows the physical resident actor and projects the actual carried item. The village HUD shows active compost jobs, blockers, rack inventory and the well reserve.
+- `check:physical-organic-compost-workers` passes 36 assertions for water/turn cycles, item custody, wear, spring recharge accounting, lot locks, no-stock migration, quarantine/over-wet/no-worker notices and JSON round-trip.
+- Build report: [`BUILD_REPORT-v0.12.3-preview.27-autonomous-compost-workers.md`](BUILD_REPORT-v0.12.3-preview.27-autonomous-compost-workers.md); release notes: [`RELEASE_NOTES-v0.12.3-preview.27-autonomous-compost-workers.md`](RELEASE_NOTES-v0.12.3-preview.27-autonomous-compost-workers.md).
+
 ## Next priorities
 
-1. Autonomous resident compost work: assign a free villager a priority job to inspect humidity/aeration, fetch a real garden tool and water container, refill at the well, travel A*, hydrate/turn the specific lot, return tools and report blocked/contaminated jobs. Keep food-shopping, meal and hauling exclusions and reserve tool/stock/capacity.
-2. Quarantine management: isolate contaminants, identify a safe rejection route, physically carry unusable lots to a controlled disposal/recovery point and record irreversible loss/provenance; never allow contaminated compost into plots or markets.
-3. Compost distribution beyond Basse-Rive: reserve mature lots for village farms, haul the same ItemEntity by basket/cart/vehicle, receive at a real regional buffer and use only after arrival.
-4. Expand the stalk/fibre chain: field cutting, retting, controlled drying, breaking, scutching, hackling, long/short fibre, shives, dust and residual biomass as traceable physical co-products with autonomous supply/transport.
-5. Add real production/work orders and supply for the remaining household-goods catalogue (tools, clothing, textiles, building materials and hemp-derived products); do not prefill the new market.
-6. Restore dependencies and run Vitest, Vite/Netlify and browser scenarios; profile actor counts, draw calls, mesh/material reuse, collision and path costs.
+1. Quarantine management: isolate contaminants, identify a safe rejection route, physically carry unusable lots to a controlled disposal/recovery point and record irreversible loss/provenance; never allow contaminated compost into plots or markets.
+2. Compost distribution beyond Basse-Rive: reserve mature lots for village farms, haul the same ItemEntity by basket/cart/vehicle, receive at a real regional buffer and use only after arrival.
+3. Expand the stalk/fibre chain: field cutting, retting, controlled drying, breaking, scutching, hackling, long/short fibre, shives, dust and residual biomass as traceable physical co-products with autonomous supply/transport.
+4. Add real production/work orders and supply for the remaining household-goods catalogue (tools, clothing, textiles, building materials and hemp-derived products); do not prefill the new market.
+5. Restore dependencies and run Vitest, Vite/Netlify and browser scenarios; profile actor counts, draw calls, mesh/material reuse, collision and path costs.
 
 ## Preview.24 verification
 
