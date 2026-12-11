@@ -55,7 +55,7 @@ export interface PerformanceBenchmarkSummary {
 
 export interface PerformanceBenchmarkCapture {
   schema: 'ganja-dynasty-performance-v1';
-  build: '0.12.3-preview.11';
+  build: '0.12.3-preview.12';
   startedAt: string;
   endedAt: string;
   environment: PerformanceBenchmarkEnvironment;
@@ -204,7 +204,7 @@ export function finishPerformanceBenchmark(
   };
   return {
     schema: 'ganja-dynasty-performance-v1',
-    build: '0.12.3-preview.11',
+    build: '0.12.3-preview.12',
     startedAt: new Date(capture.startedAtEpochMs).toISOString(),
     endedAt: new Date(nowEpochMs).toISOString(),
     environment: capture.environment,

@@ -1,6 +1,6 @@
 # Architecture — Monde visuel, bâtiments et pipeline d'assets
 
-**Base observée :** source v0.12.3-preview.11, Three.js 0.186, React Three Fiber 9.4, Drei 10.7, Rapier 2.2. **Statut :** monde 3D et assets existants; extension industrielle et biotech non produite.
+**Base observée :** source v0.12.3-preview.12, Three.js 0.186, React Three Fiber 9.4, Drei 10.7, Rapier 2.2. **Statut :** monde 3D et assets existants; extension industrielle et biotech non produite.
 
 ## 1. Cohérence de civilisation
 

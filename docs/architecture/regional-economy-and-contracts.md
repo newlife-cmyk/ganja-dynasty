@@ -1,6 +1,6 @@
 # Architecture — Économie régionale, marchés et contrats
 
-**Référence historique :** scénario économique v0.10.61.0 · **Code courant :** v0.12.3-preview.11 · **Statut :** systèmes de marché, ledger et export présents; contractualisation complète et économie régionale étendue en cible.
+**Référence historique :** scénario économique v0.10.61.0 · **Code courant :** v0.12.3-preview.12 · **Statut :** systèmes de marché, ledger et export présents; contractualisation complète et économie régionale étendue en cible.
 
 ## 1. Objectifs et invariants
 

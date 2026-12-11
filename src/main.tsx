@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { downloadDiagnosticReport, initializeGameDiagnostics, installThreeLoadingDiagnostics, logException } from './systems/diagnostics/gameDiagnostics';
 import { preloadGameSession } from './systems/assets/startupPreloader';
 
-initializeGameDiagnostics('0.12.3-preview.11');
+initializeGameDiagnostics('0.12.3-preview.12');
 installThreeLoadingDiagnostics(THREE.DefaultLoadingManager);
 // Both playable zones and all current local world assets are buffered before
 // App mounts the interactive Canvas. The UI shows the loading screen meanwhile.

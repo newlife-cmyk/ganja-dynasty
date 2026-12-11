@@ -1,4 +1,4 @@
-# Autonomous Workforce — Ganja Dynasty v0.12.3-preview.11
+# Autonomous Workforce — Ganja Dynasty v0.12.3-preview.12
 
 ## Goal
 

@@ -35,6 +35,55 @@ const FAR_LEGS_GEOMETRY = new THREE.BoxGeometry(0.34, 0.52, 0.22);
 const FAR_HEAD_GEOMETRY = new THREE.SphereGeometry(0.19, 9, 7);
 const FAR_HAIR_GEOMETRY = new THREE.SphereGeometry(0.195, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.52);
 
+
+// Full-detail body and role-prop geometry is shared across every resident.
+// Previously JSX primitive geometries were instantiated once per avatar,
+// including the hidden full-detail rig of distant residents. With 40 NPCs this
+// added hundreds of redundant GPU geometries on every zone mount.
+const AVATAR_GEOMETRY = {
+  pelvis: new THREE.CapsuleGeometry(0.19, 0.36, 4, 10),
+  torso: new THREE.CapsuleGeometry(0.275, 0.56, 5, 12),
+  belt: new THREE.BoxGeometry(0.47, 0.075, 0.31),
+  buckle: new THREE.BoxGeometry(0.11, 0.09, 0.025),
+  collar: new THREE.BoxGeometry(0.25, 0.16, 0.31),
+  satchel: new THREE.BoxGeometry(0.16, 0.2, 0.11),
+  satchelClasp: new THREE.BoxGeometry(0.09, 0.08, 0.018),
+  neck: new THREE.CylinderGeometry(0.085, 0.1, 0.2, 10),
+  upperArm: new THREE.CapsuleGeometry(0.095, 0.31, 4, 9),
+  forearm: new THREE.CapsuleGeometry(0.075, 0.29, 4, 8),
+  hand: new THREE.SphereGeometry(0.085, 12, 10),
+  finger: new THREE.CapsuleGeometry(0.015, 0.065, 3, 5),
+  thumb: new THREE.CapsuleGeometry(0.018, 0.06, 3, 5),
+  cuff: new THREE.TorusGeometry(0.082, 0.018, 5, 10),
+  upperLeg: new THREE.CapsuleGeometry(0.105, 0.32, 4, 9),
+  lowerLeg: new THREE.CapsuleGeometry(0.085, 0.25, 4, 8),
+  boot: new THREE.BoxGeometry(0.19, 0.16, 0.32),
+  bootStrap: new THREE.BoxGeometry(0.15, 0.035, 0.22),
+  head: new THREE.SphereGeometry(0.225, 20, 16),
+  hair: new THREE.SphereGeometry(0.222, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5),
+  eye: new THREE.SphereGeometry(0.047, 10, 8),
+  pupil: new THREE.SphereGeometry(0.021, 8, 8),
+  nose: new THREE.SphereGeometry(0.035, 8, 7),
+  mouth: new THREE.BoxGeometry(0.075, 0.018, 0.018),
+  ear: new THREE.SphereGeometry(0.052, 9, 8),
+  hatBrim: new THREE.CylinderGeometry(0.22, 0.2, 0.07, 16),
+  hatCrown: new THREE.ConeGeometry(0.15, 0.2, 12),
+  masonHat: new THREE.BoxGeometry(0.43, 0.1, 0.35),
+  bakerHat: new THREE.SphereGeometry(0.21, 14, 10),
+  toolHandle: new THREE.CylinderGeometry(0.025, 0.035, 0.88, 7),
+  toolHead: new THREE.BoxGeometry(0.28, 0.07, 0.055),
+  hammerHandle: new THREE.CylinderGeometry(0.03, 0.035, 0.48, 7),
+  hammerHead: new THREE.BoxGeometry(0.24, 0.09, 0.09),
+  spool: new THREE.CylinderGeometry(0.11, 0.11, 0.14, 10),
+  spoolRing: new THREE.TorusGeometry(0.075, 0.022, 5, 12),
+  teillerHandle: new THREE.CylinderGeometry(0.024, 0.03, 0.82, 7),
+  teillerHead: new THREE.BoxGeometry(0.23, 0.18, 0.12),
+  paper: new THREE.BoxGeometry(0.24, 0.31, 0.025),
+  paperRuler: new THREE.BoxGeometry(0.17, 0.02, 0.012),
+  merchantBox: new THREE.BoxGeometry(0.23, 0.24, 0.18),
+  merchantHandle: new THREE.TorusGeometry(0.12, 0.025, 5, 12),
+} satisfies Record<string, THREE.BufferGeometry>;
+
 const PROFESSION_COLORS: Record<string, string> = {
   cultivateur: '#6f8553', teilleur: '#82905a', papetier: '#a18c67', meunier: '#8b7757', boulanger: '#9a6848', fileuse: '#8b7660',
   tisserand: '#586e60', cordier: '#8b815e', tailleur: '#76677a', carrier: '#70695b',
@@ -147,7 +196,7 @@ export const VillagerAvatar = memo(function VillagerAvatar({ profession, activit
 
   useEffect(() => registerNpcAnimation(updateAnimation), [updateAnimation]);
 
-  return <group ref={root} scale={scale * 0.93}>
+  return <group ref={root} scale={scale * 0.93} dispose={null}>
     <group ref={farDetail} visible={false}>
       <group ref={farTorso} position={[0, 0.96, 0]}>
         <mesh geometry={FAR_TORSO_GEOMETRY} material={shirtMaterial} />
@@ -160,80 +209,80 @@ export const VillagerAvatar = memo(function VillagerAvatar({ profession, activit
     </group>
     <group ref={fullDetail}>
     {/* Pelvis, tunic and collar */}
-    <mesh position={[0, 0.67, 0]} material={TROUSERS}><capsuleGeometry args={[0.19, 0.36, 4, 10]} /></mesh>
+    <mesh position={[0, 0.67, 0]} material={TROUSERS} geometry={AVATAR_GEOMETRY.pelvis} />
     <group ref={torso} position={[0, 0.96, 0]}>
-      <mesh position={[0, 0.03, 0]} castShadow material={shirtMaterial}><capsuleGeometry args={[0.275, 0.56, 5, 12]} /></mesh>
-      <mesh position={[0, -0.29, 0.018]} material={LEATHER}><boxGeometry args={[0.47, 0.075, 0.31]} /></mesh>
-      <mesh position={[0, -0.29, 0.185]} material={METAL}><boxGeometry args={[0.11, 0.09, 0.025]} /></mesh>
-      <mesh position={[0, 0.28, 0.02]} material={LEATHER}><boxGeometry args={[0.25, 0.16, 0.31]} /></mesh>
-      <mesh position={[-0.19, -0.04, 0.22]} material={LEATHER}><boxGeometry args={[0.16, 0.2, 0.11]} /></mesh>
-      <mesh position={[-0.19, -0.03, 0.28]} material={METAL}><boxGeometry args={[0.09, 0.08, 0.018]} /></mesh>
+      <mesh position={[0, 0.03, 0]} castShadow material={shirtMaterial} geometry={AVATAR_GEOMETRY.torso} />
+      <mesh position={[0, -0.29, 0.018]} material={LEATHER} geometry={AVATAR_GEOMETRY.belt} />
+      <mesh position={[0, -0.29, 0.185]} material={METAL} geometry={AVATAR_GEOMETRY.buckle} />
+      <mesh position={[0, 0.28, 0.02]} material={LEATHER} geometry={AVATAR_GEOMETRY.collar} />
+      <mesh position={[-0.19, -0.04, 0.22]} material={LEATHER} geometry={AVATAR_GEOMETRY.satchel} />
+      <mesh position={[-0.19, -0.03, 0.28]} material={METAL} geometry={AVATAR_GEOMETRY.satchelClasp} />
       {/* Neck */}
-      <mesh position={[0, 0.36, 0]} material={skinMaterial}><cylinderGeometry args={[0.085, 0.1, 0.2, 10]} /></mesh>
+      <mesh position={[0, 0.36, 0]} material={skinMaterial} geometry={AVATAR_GEOMETRY.neck} />
       {/* Shoulders inherit the torso's subtle bob; local Y keeps the pivots aligned. */}
       {([-1, 1] as const).map(side => <group key={side} ref={side < 0 ? leftArm : rightArm} position={[side * 0.31, 0.36, 0]} rotation={[0, 0, side * -0.08]}>
-        <mesh position={[0, -0.18, 0]} castShadow material={shirtMaterial}><capsuleGeometry args={[0.095, 0.31, 4, 9]} /></mesh>
+        <mesh position={[0, -0.18, 0]} castShadow material={shirtMaterial} geometry={AVATAR_GEOMETRY.upperArm} />
         <group ref={side < 0 ? leftElbow : rightElbow} position={[0, -0.36, 0]} rotation={[0.08, 0, 0]}>
-          <mesh position={[0, -0.16, 0]} castShadow material={shirtMaterial}><capsuleGeometry args={[0.075, 0.29, 4, 8]} /></mesh>
-          <mesh position={[0, -0.37, 0.015]} material={skinMaterial}><sphereGeometry args={[0.085, 12, 10]} /></mesh>
-          {[-0.048, -0.016, 0.016, 0.048].map(finger => <mesh key={finger} position={[finger, -0.445, 0.03]} material={skinMaterial}><capsuleGeometry args={[0.015, 0.065, 3, 5]} /></mesh>)}
-          <mesh position={[0.09, -0.38, 0]} rotation={[0, 0, -0.65]} material={skinMaterial}><capsuleGeometry args={[0.018, 0.06, 3, 5]} /></mesh>
+          <mesh position={[0, -0.16, 0]} castShadow material={shirtMaterial} geometry={AVATAR_GEOMETRY.forearm} />
+          <mesh position={[0, -0.37, 0.015]} material={skinMaterial} geometry={AVATAR_GEOMETRY.hand} />
+          {[-0.048, -0.016, 0.016, 0.048].map(finger => <mesh key={finger} position={[finger, -0.445, 0.03]} material={skinMaterial} geometry={AVATAR_GEOMETRY.finger} />)}
+          <mesh position={[0.09, -0.38, 0]} rotation={[0, 0, -0.65]} material={skinMaterial} geometry={AVATAR_GEOMETRY.thumb} />
         </group>
-        <mesh position={[0, -0.28, 0.018]} material={LEATHER}><torusGeometry args={[0.082, 0.018, 5, 10]} /></mesh>
+        <mesh position={[0, -0.28, 0.018]} material={LEATHER} geometry={AVATAR_GEOMETRY.cuff} />
       </group>)}
     </group>
     {/* Hip and knee pivots with separate boots */}
     {([-1, 1] as const).map(side => <group key={side} ref={side < 0 ? leftLeg : rightLeg} position={[side * 0.13, 0.68, 0]}>
-      <mesh position={[0, -0.17, 0]} castShadow material={TROUSERS}><capsuleGeometry args={[0.105, 0.32, 4, 9]} /></mesh>
+      <mesh position={[0, -0.17, 0]} castShadow material={TROUSERS} geometry={AVATAR_GEOMETRY.upperLeg} />
       <group ref={side < 0 ? leftKnee : rightKnee} position={[0, -0.32, 0]}>
-        <mesh position={[0, -0.14, 0]} material={TROUSERS}><capsuleGeometry args={[0.085, 0.25, 4, 8]} /></mesh>
-        <mesh position={[0, -0.28, 0.075]} castShadow material={BOOTS}><boxGeometry args={[0.19, 0.16, 0.32]} /></mesh>
-        <mesh position={[0, -0.195, 0.075]} material={LEATHER}><boxGeometry args={[0.15, 0.035, 0.22]} /></mesh>
+        <mesh position={[0, -0.14, 0]} material={TROUSERS} geometry={AVATAR_GEOMETRY.lowerLeg} />
+        <mesh position={[0, -0.28, 0.075]} castShadow material={BOOTS} geometry={AVATAR_GEOMETRY.boot} />
+        <mesh position={[0, -0.195, 0.075]} material={LEATHER} geometry={AVATAR_GEOMETRY.bootStrap} />
       </group>
     </group>)}
     {/* Face: eyes, pupils, nose, mouth, ears and hair */}
     <group ref={head} position={[0, 1.66, 0.025]}>
-      <mesh castShadow material={skinMaterial}><sphereGeometry args={[0.225, 20, 16]} /></mesh>
-      <mesh position={[0, 0.135, -0.005]} material={hairMaterial}><sphereGeometry args={[0.222, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5]} /></mesh>
+      <mesh castShadow material={skinMaterial} geometry={AVATAR_GEOMETRY.head} />
+      <mesh position={[0, 0.135, -0.005]} material={hairMaterial} geometry={AVATAR_GEOMETRY.hair} />
       {[-1, 1].map(side => <group key={side} position={[side * 0.086, 0.015, 0.185]}>
-        <mesh material={EYE_WHITE}><sphereGeometry args={[0.047, 10, 8]} /></mesh>
-        <mesh position={[0, -0.003, 0.034]} material={EYE_DARK}><sphereGeometry args={[0.021, 8, 8]} /></mesh>
+        <mesh material={EYE_WHITE} geometry={AVATAR_GEOMETRY.eye} />
+        <mesh position={[0, -0.003, 0.034]} material={EYE_DARK} geometry={AVATAR_GEOMETRY.pupil} />
       </group>)}
-      <mesh position={[0, -0.045, 0.215]} material={skinMaterial}><sphereGeometry args={[0.035, 8, 7]} /></mesh>
-      <mesh position={[0, -0.112, 0.192]} material={DARK_WOOD}><boxGeometry args={[0.075, 0.018, 0.018]} /></mesh>
-      {[-1, 1].map(side => <mesh key={side} position={[side * 0.22, -0.015, 0]} material={skinMaterial}><sphereGeometry args={[0.052, 9, 8]} /></mesh>)}
+      <mesh position={[0, -0.045, 0.215]} material={skinMaterial} geometry={AVATAR_GEOMETRY.nose} />
+      <mesh position={[0, -0.112, 0.192]} material={DARK_WOOD} geometry={AVATAR_GEOMETRY.mouth} />
+      {[-1, 1].map(side => <mesh key={side} position={[side * 0.22, -0.015, 0]} material={skinMaterial} geometry={AVATAR_GEOMETRY.ear} />)}
       {/* Job-specific headwear */}
       {['cultivateur', 'carrier', 'meunier'].includes(profession) && <group position={[0, 0.19, 0]}>
-        <mesh position={[0, 0.018, 0]} material={LEATHER}><cylinderGeometry args={[0.22, 0.2, 0.07, 16]} /></mesh>
-        <mesh position={[0, 0.115, 0]} material={LEATHER}><coneGeometry args={[0.15, 0.2, 12]} /></mesh>
+        <mesh position={[0, 0.018, 0]} material={LEATHER} geometry={AVATAR_GEOMETRY.hatBrim} />
+        <mesh position={[0, 0.115, 0]} material={LEATHER} geometry={AVATAR_GEOMETRY.hatCrown} />
       </group>}
-      {profession === 'macon' && <mesh position={[0, 0.19, 0]} material={METAL}><boxGeometry args={[0.43, 0.1, 0.35]} /></mesh>}
-      {profession === 'boulanger' && <mesh position={[0, 0.18, 0]} material={LINEN}><sphereGeometry args={[0.21, 14, 10]} /></mesh>}
+      {profession === 'macon' && <mesh position={[0, 0.19, 0]} material={METAL} geometry={AVATAR_GEOMETRY.masonHat} />}
+      {profession === 'boulanger' && <mesh position={[0, 0.18, 0]} material={LINEN} geometry={AVATAR_GEOMETRY.bakerHat} />}
     </group>
     {/* Role props: rake, hammer, spool or basket carried beside the hip. */}
     {profession === 'cultivateur' && <group position={[0.43, 0.55, -0.04]} rotation={[0, 0, -0.22]}>
-      <mesh material={WOOD}><cylinderGeometry args={[0.025, 0.035, 0.88, 7]} /></mesh>
-      <mesh position={[0, 0.42, 0]} material={METAL}><boxGeometry args={[0.28, 0.07, 0.055]} /></mesh>
+      <mesh material={WOOD} geometry={AVATAR_GEOMETRY.toolHandle} />
+      <mesh position={[0, 0.42, 0]} material={METAL} geometry={AVATAR_GEOMETRY.toolHead} />
     </group>}
     {profession === 'macon' && <group position={[0.42, 0.68, 0.02]} rotation={[0, 0, -0.3]}>
-      <mesh material={WOOD}><cylinderGeometry args={[0.03, 0.035, 0.48, 7]} /></mesh>
-      <mesh position={[0, 0.23, 0]} material={METAL}><boxGeometry args={[0.24, 0.09, 0.09]} /></mesh>
+      <mesh material={WOOD} geometry={AVATAR_GEOMETRY.hammerHandle} />
+      <mesh position={[0, 0.23, 0]} material={METAL} geometry={AVATAR_GEOMETRY.hammerHead} />
     </group>}
     {['fileuse', 'tisserand', 'cordier', 'tailleur'].includes(profession) && <group position={[0.39, 0.64, 0.05]}>
-      <mesh material={WOOD} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.11, 0.11, 0.14, 10]} /></mesh>
-      <mesh position={[0, 0, 0.08]} material={LINEN}><torusGeometry args={[0.075, 0.022, 5, 12]} /></mesh>
+      <mesh material={WOOD} rotation={[Math.PI / 2, 0, 0]} geometry={AVATAR_GEOMETRY.spool} />
+      <mesh position={[0, 0, 0.08]} material={LINEN} geometry={AVATAR_GEOMETRY.spoolRing} />
     </group>}
     {profession === 'teilleur' && <group position={[0.42, 0.6, -0.02]} rotation={[0, 0, -0.18]}>
-      <mesh material={WOOD}><cylinderGeometry args={[0.024, 0.03, 0.82, 7]} /></mesh>
-      <mesh position={[0, 0.39, 0]} material={LINEN}><boxGeometry args={[0.23, 0.18, 0.12]} /></mesh>
+      <mesh material={WOOD} geometry={AVATAR_GEOMETRY.teillerHandle} />
+      <mesh position={[0, 0.39, 0]} material={LINEN} geometry={AVATAR_GEOMETRY.teillerHead} />
     </group>}
     {profession === 'papetier' && <group position={[0.37, 0.72, 0.05]} rotation={[0.08, 0, 0.12]}>
-      <mesh material={LINEN}><boxGeometry args={[0.24, 0.31, 0.025]} /></mesh>
-      <mesh position={[0, 0.02, 0.018]} material={agedWoodMaterial}><boxGeometry args={[0.17, 0.02, 0.012]} /></mesh>
+      <mesh material={LINEN} geometry={AVATAR_GEOMETRY.paper} />
+      <mesh position={[0, 0.02, 0.018]} material={agedWoodMaterial} geometry={AVATAR_GEOMETRY.paperRuler} />
     </group>}
     {profession === 'marchand' && <group position={[0.42, 0.62, 0]}>
-      <mesh material={WOOD}><boxGeometry args={[0.23, 0.24, 0.18]} /></mesh>
-      <mesh position={[0, 0.15, 0]} material={LEATHER}><torusGeometry args={[0.12, 0.025, 5, 12]} /></mesh>
+      <mesh material={WOOD} geometry={AVATAR_GEOMETRY.merchantBox} />
+      <mesh position={[0, 0.15, 0]} material={LEATHER} geometry={AVATAR_GEOMETRY.merchantHandle} />
     </group>}
     </group>
   </group>;

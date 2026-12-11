@@ -22,7 +22,7 @@ check(!/<cylinderGeometry\b[^>]*\brotation=/.test(avatar), 'avatar cylinder rota
 check(!/<cylinderGeometry\b[^>]*\brotation=/.test(quarter), 'Basse-Rive cylinder rotations are owned by meshes');
 check((regional.match(/const roadAnisotropy = roadProfile\.anisotropy;/g) ?? []).length === 2, 'road surfaces and junction aprons each define their anisotropy profile');
 check(regional.includes('function RoadJunctionAprons()') && regional.slice(regional.indexOf('function RoadJunctionAprons()')).includes('const renderer = useThree(state => state.gl)'), 'junction apron reads its own renderer capabilities');
-check(district.includes('roofColor?: string') && /<HempHouse\b[^>]*\sroofColor=/.test(district), 'Basse-Rive HempHouse wrapper declares and receives roofColor');
+check(quarter.includes('roofColor=') && /<HempHouse\b[^>]*\sroofColor=/.test(quarter), 'Basse-Rive HempHouse owner passes the per-building roofColor');
 check(!villages.includes('isPhysicalWorkshopOutput') && !villages.includes('sawAvailableStock'), 'unused simulation symbols reported by Netlify are removed');
 check(!quarter.includes('WorkshopYardActivity') && !quarter.includes('deriveWorkshopYardActivities') && !/function WorkshopLoadingBayProp\([^)]*activity/.test(quarter), 'unused loading-bay activity prop and derived state are removed');
 check(!regional.includes('isVillageWalkablePoint') && !regional.includes('const timberPost') && !regional.includes('function WaterMill('), 'unused RegionalVillages symbols reported by Netlify are removed');

@@ -103,11 +103,11 @@ for (const [file, villageRenderer] of [['RegionalVillages.tsx', 'regional'], ['G
   const source = fs.readFileSync(path.join(root, 'src/world', file), 'utf8');
   check(source.includes('useMemo(() => createResidentMotionState(resident.activity, resident.lifeStage, journey), [journey])'), `${villageRenderer}: route motion state is recreated only when its cached journey changes`);
 }
-const greenDistrictSource = fs.readFileSync(path.join(root, 'src/world/GreenDistrict.tsx'), 'utf8');
-check(greenDistrictSource.includes('scale={house.scale} yaw={house.yaw}'), 'Basse-Rive house renderers apply the same frontage yaw used by navigation');
-check(greenDistrictSource.includes('rotation={[0, house.yaw, 0]}'), 'Basse-Rive wall colliders rotate with their visible houses');
-check(greenDistrictSource.includes('cosine * wall.position[0] + sine * wall.position[2]'), 'Basse-Rive collider X offsets are transformed into world space');
-check(greenDistrictSource.includes('- sine * wall.position[0] + cosine * wall.position[2]'), 'Basse-Rive collider Z offsets are transformed into world space');
+const basseRiveQuarterSource = fs.readFileSync(path.join(root, 'src/world/BasseRiveQuarter.tsx'), 'utf8');
+check(basseRiveQuarterSource.includes('scale={building.scale}'), 'Basse-Rive house renderers preserve authored building scale');
+check(basseRiveQuarterSource.includes('yaw={building.yaw}'), 'Basse-Rive house renderers apply the frontage yaw used by navigation');
+check(basseRiveQuarterSource.includes('rotation={[0, building.yaw, 0]}'), 'Basse-Rive wall colliders rotate with their visible houses');
+check(basseRiveQuarterSource.includes('rotateLocalPoint([building.position[0], building.position[1]], [wall.position[0], wall.position[2]], building.yaw)'), 'Basse-Rive collider offsets are transformed into world space');
 const rigSource = fs.readFileSync(path.join(root, 'src/entities/npcs/VillagerAvatar.tsx'), 'utf8');
 check(rigSource.includes('carryingLoad ? -0.32'), 'the rig holds both arms while carrying raw or finished materials');
 check(rigSource.includes('workActive?.current ?? true'), 'the rig only performs its machine gesture when a resident is at the work stage');

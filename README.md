@@ -1,6 +1,6 @@
 # Ganja Dynasty
 
-**Version source :** `0.12.3-preview.11` — préchargement de session et refonte de la documentation en cours. **Aucun build de production n'est déclaré validé dans cette tranche.**
+**Version source :** `0.12.3-preview.12` — corrections bâtiments/charrettes, mutualisation géométries PNJ et refonte HUD. **Aucun build de production n'est déclaré validé dans cette tranche.**
 
 Ganja Dynasty est un RPG 3D navigateur et une simulation de communauté, d'agriculture et d'industrie articulés autour du chanvre, des fibres, des matériaux et de la filière CBD fictive. L'ambition est un monde vivant qui combine le rôle du joueur, l'autonomie des habitants, l'organisation du village, les champs, les ateliers, la logistique, le commerce et la progression.
 

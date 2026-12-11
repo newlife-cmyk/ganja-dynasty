@@ -1,7 +1,7 @@
 # Recherche de conception — monde ouvert, colonie, agriculture et runtime navigateur
 
-**Date de veille :** 11 décembre 2026  
-**Projet audité :** Ganja Dynasty `0.12.3-preview.11` (candidat source, build complet non encore validé)  
+**Date de veille :** 11 décembre 2026
+**Projet audité :** Ganja Dynasty `0.12.3-preview.12` (candidat source, build complet non encore validé)
 **Décision générale :** conserver React 19 + TypeScript + Three.js + React Three Fiber + Rapier + Zustand + Vite. Ajouter des systèmes et des optimisations ciblés, pas un nouveau moteur.
 
 ## 1. Ce que les jeux de référence font bien

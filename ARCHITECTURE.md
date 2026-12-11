@@ -1,6 +1,6 @@
 # Architecture vivante — Ganja Dynasty
 
-**Version documentée :** `0.12.3-preview.11` (build non validé). Source détaillée : `docs/architecture/current-system-map.md`.
+**Version documentée :** `0.12.3-preview.12` (candidate source; build complet non validé). Source détaillée : `docs/architecture/current-system-map.md`.
 
 ## Stack
 - Application : React 19, TypeScript strict, Vite 7.

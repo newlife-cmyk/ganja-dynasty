@@ -20,7 +20,7 @@ function saveReport(status, extra = {}) {
   mkdirSync(resolve('reports'), { recursive: true });
   const report = {
     project: 'Ganja Dynasty',
-    version: '0.12.3-preview.11',
+    version: '0.12.3-preview.12',
     startedAt,
     finishedAt: new Date().toISOString(),
     status,

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { auditRuntimeReport } from './audit-runtime-report.mjs';
 
-const version = '0.12.3-preview.11';
+const version = '0.12.3-preview.12';
 const currentSession = 'preview5-session';
 const baseReport = () => ({
   product: 'GANJA DYNASTY',

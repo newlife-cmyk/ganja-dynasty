@@ -162,7 +162,7 @@ Une quantité ne peut exister que dans un lot et un emplacement logiques à la f
 - Le coût est alloué selon une règle stable (masse, quantité, valeur ou coût direct), définie par recette.
 - Les contrôles de destination réglementaire s'appliquent au lot résultant et à tous les parents pertinents.
 
-## 7. Compatibilité avec le registre courant v0.12.3-preview.11
+## 7. Compatibilité avec le registre courant v0.12.3-preview.12
 
 Le registre actuel garde `locations`, `reservations` et `transactionReceipts`. La trajectoire recommandée :
 

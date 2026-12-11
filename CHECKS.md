@@ -19,6 +19,7 @@ npm run check:render-integrity
 npm run check:pedestrian-navigation
 npm run check:residents
 npm run check:autonomous-workforce
+npm run check:settlement-fixes
 ```
 
 ## Contrôle plus large
@@ -44,5 +45,12 @@ Toujours reproduire même zone, même position/caméra, route, durée, résoluti
 - `tools/verify-autonomous-workforce.mjs`
 - `tools/verify-village-employment.mjs`
 
+## Correctifs preview.12 — bâtiments, charrettes, PNJ, interface
+- `tools/verify-settlement-cart-fixes.mjs`: unicité du quartier, collisions, plan de contact du chariot, quatre pivots indépendants, géométries partagées et présence des nouveaux éléments du HUD.
+- `src/tests/cartVisual.test.ts`: contrat des dimensions, essieux, hauteur de contact et conversion de vitesse (Vitest; à exécuter avec les dépendances installées).
+- `tools/verify-resident-travel.mjs` et `tools/verify-netlify-build-fixes.mjs` pointent désormais vers `BasseRiveQuarter`, propriétaire réel du yaw, des colliders et de la couleur des toits.
+
 ## Statut de cette tranche
-Les scripts listés dans le journal preview.11 ont été exécutés individuellement. Aucun `npm install`, `npm test` complet ni `npm run build` complet n'a été validé dans cet environnement faute de dépendances locales disponibles. La livraison Netlify reste à vérifier par un déploiement réel.
+Les validateurs ciblés preview.12 ont été exécutés individuellement : correction bâtiment/charrette/PNJ (12 assertions), routage (296), géométrie des routes (900), pathfinding piéton (29), trajet résidents (754), emploi autonome (78), preload (43), performance capture (21), rapport runtime (14), diagnostics (76), liens Markdown (79) et skills (16). Les assets du village passent aussi leur validation (GLB 2 418 triangles, 8 matériaux, 24 images décodées). Le check TypeScript isolé des modules de simulation passe.
+
+Aucun `npm ci`/`npm install` achevé dans cet environnement : `tsc -b` et Vite production build, Vitest complet et le navigateur WebGL n'ont pas pu être validés. La livraison reste une candidate preview.12 à déployer et à tester, pas une build de production certifiée.

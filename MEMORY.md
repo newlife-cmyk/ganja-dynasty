@@ -3,7 +3,7 @@
 > Fiche tampon compacte à lire en premier. Mise à jour à chaque build. Les preuves historiques sont dans `docs/archive/`; le code et Git restent l'autorité.
 
 ## État courant
-- **Version source :** `0.12.3-preview.11` (candidat, build complet non validé).
+- **Version source :** `0.12.3-preview.12` (candidat; build complet non validé).
 - **Stack :** React 19 + TypeScript + Vite 7 + Three.js 0.186 + React Three Fiber 9.4 + Drei 10.7 + Rapier 2.2 + Zustand 5.
 - **Zones jouables :** `serre7`, `zone_verte` (Basse-Rive / monde régional). Préchargement du code des deux zones avant montage du Canvas.
 - **Actif de modèle actuel :** `public/models/hemp-village-cottage.glb` (3,704,304 octets, 24 images incorporées). 24 textures PBR externes et logo SVG listés dans les manifestes.
@@ -18,7 +18,7 @@
 - 19 recettes/ordres d'atelier persistants. Le ledger physique est autoritaire sur certaines sorties fibre/fil/toile ; les autres stocks et `materialLots.ts` restent partiellement agrégés/prototypés.
 - Filières chanvre déjà représentées : fibre, fil, toile, corde/produits textiles, papier, matériaux au chanvre, graines/huile et produits artisanaux. Pas encore de chaîne complète de laboratoires cannabinoïdes, licences et conformité réglementaire dans le runtime.
 
-## Préchargement de session — preview.11
+## Préchargement de session — introduit en preview.11, conservé en preview.12
 1. `main.tsx` lance le préchargement avant `createRoot`.
 2. Imports dynamiques des deux zones et modules joueur/PNJ/caméra.
 3. Drei `useTexture.preload` charge 5 groupes correspondant exactement aux appels consommateur ; `useGLTF.preload` charge le cottage et son image buffer.
@@ -26,6 +26,14 @@
 5. Canvas seulement après réussite des pistes ; sur échec, écran bloquant avec choix explicite de mode dégradé ou rechargement.
 6. `compileAsync(scene,camera)` puis quatre vraies frames avant déverrouillage des contrôles.
 - **Important :** c'est le cache mémoire de la session Drei/Three, pas encore un cache hors-ligne persistant CacheStorage. Le GPU n'est pas créé avant l'ouverture du Canvas. Le préchargement ne peut pas forcer Firefox/pilote à créer un contexte WebGL valide.
+
+## Correctifs preview.12 — état source actuel
+- Basse-Rive : `BasseRiveQuarter` est désormais l’unique propriétaire de ses maisons et coques Rapier ; `GreenDistrict` ne redessine plus une seconde série de cottages ni leurs colliders.
+- Charrettes : racine sur le plan de contact de la route (plus de décalage vertical -0,09 m ni bobbing artificiel) ; quatre roues sur pivots indépendants et vitesse invalide neutralisée ; layout/dimensions dans `src/simulation/cartVisual.ts`.
+- PNJ : 41 géométries primitives de détails sont mutualisées au niveau module au lieu d’en créer pour chaque avatar. L’économie, les professions, animations et trajets restent inchangés. Mesurer en navigateur l’effet réel sur les géométries GPU.
+- HUD : barre de territoire/horloge/actions, panneaux statut/carnet, thème forêt-laiton-parchemin et règles responsive ; actions et systèmes existants conservés.
+- Tests statiques ciblés bâtiments/charrettes/PNJ : 12 assertions ; routes 296 ; géométrie route 900 ; pathfinding 29 ; trajets résidents 754 ; emploi autonome 78 ; asset GLB 24 images PBR décodées, 8 matériaux, 2 418 triangles.
+- `npm install --ignore-scripts --no-audit --no-fund` a expiré après 180 s ; aucun lockfile ni build complet obtenu. `npm run build` ne peut pas résoudre React/Three/Zustand sans dépendances. Ne pas annoncer de build ou runtime validé.
 
 ## Dernier benchmark utilisateur (preview.10)
 - Scène Serre 7, Firefox 162, Windows, GTX 980 annoncée par ANGLE, viewport 1356×727.

@@ -1,6 +1,6 @@
 # Cartographie système — état courant
 
-**Version :** `0.12.3-preview.11` (candidat source, build non vérifié). Les descriptions indiquent le code présent, pas la cible à terme.
+**Version :** `0.12.3-preview.12` (candidat source, build non vérifié). Les descriptions indiquent le code présent, pas la cible à terme.
 
 ## Arbre des responsabilités
 
