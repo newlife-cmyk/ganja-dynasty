@@ -3,7 +3,7 @@ name: npc-ai-and-navigation
 description: "Guide les comportements des habitants, métiers, horaires, interactions, affectation des postes, routes, accès de bâtiments, trajets piétons et charrettes. À activer pour les PNJ, leurs activités visibles, la navigation et la morphologie spatiale des villages."
 metadata:
   project: ganja-dynasty
-  skill_version: "1.0"
+  skill_version: "1.1"
 ---
 
 # NPC AI and Navigation
@@ -70,3 +70,12 @@ Un travailleur ne téléporte pas les matières entre bâtiments. Le job réserv
 ## Matrice universelle des items et automatisations
 
 Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. Les jobs doivent transporter les mêmes IDs dans des conteneurs et via les accès physiques ; route/worker/capacité bloqués produisent un état récupérable et lisible.
+
+
+## Transport physique réellement raccordé — Basse-Rive v1
+
+Mireille (`mireille-mendiante`) est le premier résident relié à un `PhysicalHaulingJob`. Son acteur de simulation est `resident:mireille-mendiante`, son panier est un conteneur dont elle est propriétaire. Le dispatcher lui confie l'item de ferraille présent au sol, réserve la quantité, planifie les corridors avec `findPedestrianPath`, puis valide chaque segment avec `isPedestrianSegmentClear`. `advancePhysicalHaulingJobs` fait avancer l'acteur et change l'emplacement de l'item uniquement via les commandes physiques. La scène interpole cet acteur et montre le contenu réel de son panier.
+
+La tâche est déclenchée par la quête `district_relay`. Les autres 39 résidents et les autres commandes de production n'utilisent pas encore ce transport physique ; leur ancien runtime demeure actif. Ne remplace pas leur pathfinding ou leurs `workTask` par ce prototype. La course n'a pas encore de planning quotidien multi-courses, capacité concurrente de destination, retour domicile ou replanification dynamique.
+
+À chaque modification, exécuter `npm run check:physical-courier`, `npm run check:physical-courier-store`, `npm run check:residents`, `npm run check:autonomous-workforce`, `npm run check:pedestrian-navigation` et les validations géométriques/routières si la topologie change.

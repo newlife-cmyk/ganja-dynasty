@@ -3,7 +3,7 @@ name: physical-world-items-and-interactions
 description: "Obligatoire pour tout objet, item, inventaire, ressource, outil, récolte, coffre, machine, cargo, interaction et affichage d'objet physique dans Ganja Dynasty."
 metadata:
   project: ganja-dynasty
-  skill_version: "1.1"
+  skill_version: "1.2"
 ---
 
 # Physical World Items and Interactions
@@ -104,3 +104,12 @@ Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/archite
 - Les acteurs `automation:<workstationId>` représentent des contrôleurs de machine persistés, pas des PNJ visuels ni des travailleurs qui se déplacent.
 - La commande de commit conserve les réservations, les vérifications d'atelier, buffers, outil/usure, provenance, bilan matière et reçu. Si l'acteur automation manque, l'ordre reste running et le résultat rapporte `AUTOMATION_ACTOR_MISSING` ; aucun output magique n'est créé.
 - À l'avenir, le scheduler des PNJ devra prendre le relais de ces contrôleurs lorsque le gameplay exige un travail manuel : le même WorkOrder doit rester la source de vérité, sans double scheduler ni double commit.
+
+
+## Transport physique PNJ — pattern obligatoire
+
+Le pattern implémenté est documenté dans [`physical-hauling-jobs.md`](../../docs/architecture/physical-hauling-jobs.md). Un transport a un `PhysicalHaulingJob` persisté : worker, panier possédé, itemId/quantité réservée, reservationId, buffer destination, chemins A* et phase. Le dispatcher réserve avant départ ; le pickup et le dépôt utilisent `executeTransferItem` avec `haulingJobId`. Un split crée un child ID et le job suit cet ID, le reliquat demeurant à la source. La livraison est un événement historique vérifiable, pas un verrou permanent sur le conteneur destination : l'item livré peut être ensuite transformé ou consommé.
+
+Ne pas appeler cette verticale un système global de logistique : seul Mireille → établi de Basse-Rive est branché. Les capacités concurrentes de destination, replanification d'obstacles dynamiques, retours et file multi-workers restent à développer.
+
+Tests obligatoires spécifiques : `npm run check:physical-courier` et `npm run check:physical-courier-store` en plus des tests du core, commandes, recette et sauvegarde.

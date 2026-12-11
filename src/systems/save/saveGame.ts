@@ -5,7 +5,7 @@ import { isNpcBonds, defaultBonds } from '../../simulation/social';
 import { initialVillageWorld, normalizeVillageWorld } from '../../simulation/villages';
 import { normalizeTransactionReceipts } from '../economy/trade';
 import { createDefaultMaterialLedger, isMaterialLedgerState } from '../../simulation/materialLedger';
-import { createBasseRivePhysicalWorld, isValidPhysicalWorldState } from '../../simulation/physicalWorldFactory';
+import { createBasseRivePhysicalWorld, ensureBasseRiveCourierInfrastructure, isValidPhysicalWorldState } from '../../simulation/physicalWorldFactory';
 import { validatePhysicalWorldInvariants } from '../../simulation/physicalWorldCore';
 
 export const SAVE_VERSION = 14;
@@ -293,9 +293,10 @@ export function migrateSave(input: unknown): SaveData | null {
   if (data.physicalWorld !== undefined) {
     try {
       if (!isValidPhysicalWorldState(data.physicalWorld)) return null;
-      const physicalErrors = validatePhysicalWorldInvariants(data.physicalWorld);
+      const courierReadyWorld = ensureBasseRiveCourierInfrastructure(data.physicalWorld);
+      const physicalErrors = validatePhysicalWorldInvariants(courierReadyWorld);
       if (physicalErrors.length > 0) return null;
-      physicalWorld = data.physicalWorld;
+      physicalWorld = courierReadyWorld;
     } catch {
       // A malformed nested map must not crash the load/recovery path.
       return null;

@@ -258,3 +258,11 @@ Les autres IDs restent dans l'inventaire historique ; les PNJ ne prennent pas en
 - `check:basse-rive-physical-loop` : 62 assertions, dont save/reload d'un work order actif, BUD éloigné, échéance automatique, sortie physique et chemin d'échec.
 - Rapport : [`BUILD_REPORT-PHYSICAL-AUTOMATION.md`](BUILD_REPORT-PHYSICAL-AUTOMATION.md).
 - Vitest non exécuté (`vitest` absent) ; build Vite non validé faute de dépendances React/Zustand/Three/Vite ; pas de navigateur/Netlify.
+
+## PNJ transporteur physique — preview.15
+
+- `npm run check:physical-courier` : 62 assertions headless. Affectation dispatcher, A*, réserve, save/reload au milieu du trajet, pickup même ItemEntity, panier possédé, buffer plein / blocage / retry, livraison même ID, consommation downstream après preuve de livraison, stack partiel / child ID / reliquat source, migration additive.
+- `npm run check:physical-courier-store` : 23 assertions headless du store compilé TypeScript avec stub Zustand. Capsule Serre 7, début de quête, Mireille qui livre, recette qui prend les intrants répartis sac/buffer, work order auto, kit, installation physique et quête complete.
+- `npm run check:simulation-types` et tsc strict ciblé `store.ts` / `saveGame.ts` avec stub Zustand : passent.
+- Les commandes et régressions workspace ont été rejouées ; détails dans `BUILD_REPORT-PHYSICAL-COURIER.md`.
+- Limite : ces contrôles ne sont pas Vitest, ne produisent pas un bundle Vite et ne remplacent pas un vrai parcours navigateur. Dépendances UI/Vite/Vitest absentes dans l'environnement.

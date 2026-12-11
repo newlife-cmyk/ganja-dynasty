@@ -62,6 +62,32 @@ export interface PhysicalActor {
   id: string;
   position: WorldVector3;
   interactionRangeMetres: number;
+  /** Last authoritative horizontal movement heading, radians. */
+  heading?: number;
+}
+
+export type PhysicalHaulingPhase = 'to-source' | 'to-destination' | 'completed' | 'blocked' | 'cancelled';
+export type PhysicalHaulingResumePhase = 'to-source' | 'to-destination';
+
+/** Persisted physical courier job. Paths are authoritative, obstacle-audited world-space corridors. */
+export interface PhysicalHaulingJob {
+  id: string;
+  workerActorId: string;
+  workerContainerId: string;
+  itemId: string;
+  quantity: number;
+  reservationId: string;
+  destinationContainerId: string;
+  sourcePath: readonly WorldVector3[];
+  destinationPath: readonly WorldVector3[];
+  phase: PhysicalHaulingPhase;
+  resumePhase?: PhysicalHaulingResumePhase;
+  pathIndex: number;
+  speedMetresPerTick: number;
+  createdTick: number;
+  updatedTick: number;
+  version: number;
+  blockedReason?: string;
 }
 
 export interface PhysicalWorldEvent {
@@ -71,7 +97,7 @@ export interface PhysicalWorldEvent {
   sequence: number;
   worldTick: number;
   type: 'ItemPickedUp' | 'ItemTransferred' | 'ItemDropped' | 'ItemConsumed' | 'ItemInstalled'
-    | 'ItemReserved' | 'ItemReservationReleased' | 'RecipeCompleted' | 'WorkOrderStarted' | 'WorkOrderCancelled';
+    | 'ItemReserved' | 'ItemReservationReleased' | 'RecipeCompleted' | 'WorkOrderStarted' | 'WorkOrderCancelled' | 'HaulJobAssigned';
   actorId: string;
   itemId?: string;
   quantity?: number;
@@ -79,6 +105,7 @@ export interface PhysicalWorldEvent {
   reservationId?: string;
   recipeId?: string;
   jobId?: string;
+  haulingJobId?: string;
   batchCount?: number;
   from?: ItemLocation;
   to?: ItemLocation;
@@ -174,6 +201,7 @@ export interface PhysicalWorldState {
   workstations?: Readonly<Record<string, PhysicalWorkstation>>;
   recipes?: Readonly<Record<string, PhysicalRecipeDefinition>>;
   workOrders?: Readonly<Record<string, PhysicalWorkOrder>>;
+  haulingJobs?: Readonly<Record<string, PhysicalHaulingJob>>;
 }
 
 export interface TransferItemCommand {
@@ -185,6 +213,8 @@ export interface TransferItemCommand {
   destinationContainerId: string;
   expectedWorldVersion: number;
   reservationId?: string;
+  /** Set only by the authoritative courier simulation for a persisted hauling job. */
+  haulingJobId?: string;
 }
 
 export interface ItemReservation {
@@ -244,7 +274,8 @@ export type PhysicalWorldErrorCode =
   | 'RESERVATION_ID_CONFLICT'
   | 'WORK_ORDER_NOT_FOUND'
   | 'WORK_ORDER_ID_CONFLICT'
-  | 'WORK_ORDER_CLOSED';
+  | 'WORK_ORDER_CLOSED'
+  | 'HAUL_JOB_ID_CONFLICT';
 
 export interface PhysicalWorldFailure {
   commandId: string;
@@ -399,6 +430,7 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     if (actor.id !== actorId || !validId(actorId)) errors.push(`invalid actor id: ${actorId}`);
     if (!validVector3(actor.position)) errors.push(`invalid actor position: ${actorId}`);
     if (!Number.isFinite(actor.interactionRangeMetres) || actor.interactionRangeMetres < 0) errors.push(`invalid actor range: ${actorId}`);
+    if (actor.heading !== undefined && !Number.isFinite(actor.heading)) errors.push(`invalid actor heading: ${actorId}`);
   }
 
   for (const [itemId, item] of Object.entries(state.items)) {
@@ -448,7 +480,15 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     if (!validId(reservation.purpose)) errors.push(`invalid reservation purpose: ${reservationId}`);
     if (!Number.isSafeInteger(reservation.createdTick) || reservation.createdTick < 0) errors.push(`invalid reservation tick: ${reservationId}`);
     if (reservation.jobId !== undefined && !validId(reservation.jobId)) errors.push(`invalid reservation job: ${reservationId}`);
-    if (state.items[reservation.itemId]?.location.kind !== 'container') errors.push(`reservation item is not physically contained: ${reservationId}`);
+    const reservedItem = state.items[reservation.itemId];
+    const haulingJob = reservation.jobId ? state.haulingJobs?.[reservation.jobId] : undefined;
+    const isWorldPickupReservation = !!haulingJob
+      && haulingJob.reservationId === reservationId
+      && haulingJob.itemId === reservation.itemId
+      && haulingJob.workerActorId === reservation.actorId
+      && (haulingJob.phase === 'to-source' || (haulingJob.phase === 'blocked' && haulingJob.resumePhase === 'to-source'))
+      && reservedItem?.location.kind === 'world';
+    if (reservedItem?.location.kind !== 'container' && !isWorldPickupReservation) errors.push(`reservation item is not physically available to its job: ${reservationId}`);
     reservedByItem.set(reservation.itemId, (reservedByItem.get(reservation.itemId) ?? 0) + reservation.quantity);
   }
   for (const [itemId, quantity] of reservedByItem) {
@@ -480,9 +520,11 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     if (!Number.isSafeInteger(event.worldTick) || event.worldTick < 0 || event.worldTick > state.worldTick) errors.push(`invalid event tick: ${event.eventId}`);
     if (!state.actors[event.actorId]) errors.push(`event actor missing: ${event.eventId}`);
     if (event.itemId && !state.items[event.itemId]) errors.push(`event item missing: ${event.eventId}`);
+    if (event.haulingJobId && !state.haulingJobs?.[event.haulingJobId]) errors.push(`event hauling job missing: ${event.eventId}`);
     for (const entityId of event.entityIds ?? []) {
       if (!state.items[entityId] && !state.containers[entityId] && !state.actors[entityId]
-          && !state.workstations?.[entityId] && !state.installSockets?.[entityId] && !state.workOrders?.[entityId]) errors.push(`event entity missing: ${event.eventId}/${entityId}`);
+          && !state.workstations?.[entityId] && !state.installSockets?.[entityId] && !state.workOrders?.[entityId]
+          && !state.haulingJobs?.[entityId]) errors.push(`event entity missing: ${event.eventId}/${entityId}`);
     }
   }
   for (const [commandId, receipt] of Object.entries(state.receipts)) {
@@ -534,6 +576,51 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     if (job.status !== 'running') errors.push(`closed work order retains external reservation: ${reservationId}`);
   }
 
+
+  for (const [jobId, job] of Object.entries(state.haulingJobs ?? {})) {
+    if (job.id !== jobId || !validId(jobId)) errors.push(`invalid hauling job id: ${jobId}`);
+    const worker = state.actors[job.workerActorId];
+    const workerContainer = state.containers[job.workerContainerId];
+    const item = state.items[job.itemId];
+    const destination = state.containers[job.destinationContainerId];
+    if (!worker || !workerContainer || !item || !destination) errors.push(`hauling job reference missing: ${jobId}`);
+    if (workerContainer?.access.policy === 'owner' && workerContainer.access.ownerId !== job.workerActorId) errors.push(`hauling basket is not owned by worker: ${jobId}`);
+    if (!['to-source', 'to-destination', 'completed', 'blocked', 'cancelled'].includes(job.phase)) errors.push(`invalid hauling phase: ${jobId}`);
+    if (!Number.isSafeInteger(job.quantity) || job.quantity < 1 || !Number.isFinite(job.speedMetresPerTick) || job.speedMetresPerTick <= 0
+        || !Number.isSafeInteger(job.pathIndex) || job.pathIndex < 1 || !Number.isSafeInteger(job.createdTick) || job.createdTick < 0
+        || job.createdTick > state.worldTick || !Number.isSafeInteger(job.updatedTick) || job.updatedTick < job.createdTick
+        || job.updatedTick > state.worldTick || !Number.isSafeInteger(job.version) || job.version < 0) errors.push(`invalid hauling job timing or quantity: ${jobId}`);
+    for (const [label, path] of [['source', job.sourcePath], ['destination', job.destinationPath]] as const) {
+      if (!Array.isArray(path) || path.length < 2 || path.some(point => !validVector3(point))) errors.push(`invalid hauling ${label} path: ${jobId}`);
+    }
+    const activePhase = job.phase === 'blocked' ? job.resumePhase : job.phase;
+    if (job.phase === 'blocked' && (!job.resumePhase || !['to-source', 'to-destination'].includes(job.resumePhase) || !validId(job.blockedReason ?? ''))) {
+      errors.push(`invalid blocked hauling job: ${jobId}`);
+    }
+    if (activePhase === 'to-source') {
+      const reservation = state.reservations?.[job.reservationId];
+      if (item && item.location.kind !== 'world') errors.push(`hauling source item is not in world: ${jobId}`);
+      if (!reservation || reservation.jobId !== jobId || reservation.itemId !== job.itemId
+          || reservation.actorId !== job.workerActorId || reservation.quantity !== job.quantity) errors.push(`hauling source reservation missing: ${jobId}`);
+    } else if (activePhase === 'to-destination') {
+      if (item && (item.location.kind !== 'container' || item.location.containerId !== job.workerContainerId
+          || !workerContainer?.itemIds.includes(item.id))) errors.push(`hauling item is not carried by worker: ${jobId}`);
+      if (state.reservations?.[job.reservationId]) errors.push(`picked-up hauling job retains source reservation: ${jobId}`);
+    } else if (job.phase === 'completed') {
+      // Delivery is a historical fact, not a permanent location lock: later
+      // recipes, sales, consumption or another courier may move the same item.
+      const deliveryEvent = state.events.some(event => event.haulingJobId === jobId
+        && event.type === 'ItemTransferred' && event.itemId === job.itemId
+        && event.from?.kind === 'container' && event.from.containerId === job.workerContainerId
+        && event.to?.kind === 'container' && event.to.containerId === job.destinationContainerId);
+      if (!deliveryEvent) errors.push(`completed hauling job has no matching delivery event: ${jobId}`);
+      if (state.reservations?.[job.reservationId]) errors.push(`completed hauling job retains reservation: ${jobId}`);
+    } else if (job.phase === 'cancelled' && state.reservations?.[job.reservationId]) {
+      errors.push(`cancelled hauling job retains reservation: ${jobId}`);
+    }
+    if (activePhase === 'to-source' && job.pathIndex >= job.sourcePath.length) errors.push(`hauling source path index out of range: ${jobId}`);
+    if (activePhase === 'to-destination' && job.pathIndex >= job.destinationPath.length) errors.push(`hauling destination path index out of range: ${jobId}`);
+  }
 
   for (const [jobId, job] of Object.entries(state.workOrders ?? {})) {
     if (job.id !== jobId || !validId(jobId)) errors.push(`invalid work order id: ${jobId}`);
@@ -605,7 +692,7 @@ export function executeTransferItem(
     return failure(state, command?.commandId ?? 'invalid-command', 'INVALID_COMMAND', 'Commande de transfert invalide.');
   }
 
-  const commandFingerprint = JSON.stringify([command.type, command.actorId, command.itemId, command.quantity, command.destinationContainerId, command.expectedWorldVersion, command.reservationId ?? null]);
+  const commandFingerprint = JSON.stringify([command.type, command.actorId, command.itemId, command.quantity, command.destinationContainerId, command.expectedWorldVersion, command.reservationId ?? null, command.haulingJobId ?? null]);
   const previousReceipt = state.receipts[command.commandId];
   if (previousReceipt) {
     if (previousReceipt.commandFingerprint !== commandFingerprint) {
@@ -623,6 +710,21 @@ export function executeTransferItem(
 
   const item = state.items[command.itemId];
   if (!item) return failure(state, command.commandId, 'ITEM_NOT_FOUND', 'Objet introuvable.');
+
+  const haulingJob = command.haulingJobId ? state.haulingJobs?.[command.haulingJobId] : undefined;
+  if (command.haulingJobId && (!haulingJob || haulingJob.workerActorId !== command.actorId || haulingJob.itemId !== item.id)) {
+    return failure(state, command.commandId, 'ITEM_NOT_TRANSFERABLE', 'Le transporteur ne possède pas cet ordre de livraison.');
+  }
+  if (haulingJob) {
+    const pickup = haulingJob.phase === 'to-source' && item.location.kind === 'world'
+      && command.destinationContainerId === haulingJob.workerContainerId
+      && command.reservationId === haulingJob.reservationId && command.quantity === haulingJob.quantity;
+    const delivery = haulingJob.phase === 'to-destination' && item.location.kind === 'container'
+      && item.location.containerId === haulingJob.workerContainerId
+      && command.destinationContainerId === haulingJob.destinationContainerId
+      && !command.reservationId && command.quantity === haulingJob.quantity;
+    if (!pickup && !delivery) return failure(state, command.commandId, 'ITEM_NOT_TRANSFERABLE', 'Le transfert ne correspond pas à la phase du transport physique.');
+  }
 
   const definition = state.definitions[item.definitionId];
   if (!definition) return failure(state, command.commandId, 'DEFINITION_NOT_FOUND', 'Définition de catalogue absente.');
@@ -772,6 +874,7 @@ export function executeTransferItem(
     actorId: actor.id,
     itemId: movedItemId,
     quantity: command.quantity,
+    ...(command.haulingJobId ? { haulingJobId: command.haulingJobId } : {}),
     from: previousLocation,
     to: { kind: 'container', containerId: destination.id },
   };
@@ -793,12 +896,25 @@ export function executeTransferItem(
       else delete nextReservations[command.reservationId];
     }
   }
+  const nextHaulingJobs = command.haulingJobId && haulingJob
+    ? { ...(state.haulingJobs ?? {}), [haulingJob.id]: {
+      ...haulingJob,
+      itemId: movedItemId,
+      quantity: command.quantity,
+      phase: previousLocation.kind === 'world' ? 'to-destination' as const : 'completed' as const,
+      pathIndex: 1,
+      updatedTick: state.worldTick,
+      version: haulingJob.version + 1,
+      ...(previousLocation.kind === 'container' ? { blockedReason: undefined, resumePhase: undefined } : {}),
+    } }
+    : state.haulingJobs;
   const nextState: PhysicalWorldState = {
     ...state,
     worldVersion: nextWorldVersion,
     items: nextItems,
     containers: nextContainers,
     reservations: nextReservations,
+    ...(nextHaulingJobs ? { haulingJobs: nextHaulingJobs } : {}),
     receipts: { ...state.receipts, [command.commandId]: receipt },
     events: [...state.events, event],
   };

@@ -10,6 +10,7 @@ import {
   type ItemReservation,
   type PhysicalActor,
   type PhysicalInstallSocket,
+  type PhysicalHaulingJob,
   type PhysicalRecipeDefinition,
   type PhysicalWorldEvent,
   type PhysicalWorldFailure,
@@ -77,6 +78,23 @@ export interface ReleaseItemReservationCommand {
   expectedWorldVersion: number;
 }
 
+export interface AssignHaulJobCommand {
+  type: 'assign-haul-job';
+  commandId: string;
+  actorId: string;
+  jobId: string;
+  workerActorId: string;
+  workerContainerId: string;
+  itemId: string;
+  quantity: number;
+  reservationId: string;
+  destinationContainerId: string;
+  sourcePath: readonly WorldVector3[];
+  destinationPath: readonly WorldVector3[];
+  speedMetresPerTick: number;
+  expectedWorldVersion: number;
+}
+
 export interface StartWorkOrderCommand {
   type: 'start-work-order';
   commandId: string; actorId: string; workstationId: string; recipeId: string; jobId: string; batchCount: number; expectedWorldVersion: number;
@@ -104,6 +122,7 @@ export type PhysicalWorldDomainCommand =
   | InstallItemCommand
   | ReserveItemCommand
   | ReleaseItemReservationCommand
+  | AssignHaulJobCommand
   | StartWorkOrderCommand
   | CancelWorkOrderCommand
   | CompleteRecipeCommand;
@@ -119,6 +138,8 @@ export interface PhysicalWorldDomainContext extends TransferValidationContext {
   /** Must verify the persisted job is running/ready and its recipe duration has elapsed. */
   canCommitWorkOrder?: (jobId: string, actor: PhysicalActor, workstation: PhysicalWorkstation, recipe: PhysicalRecipeDefinition, worldTick: number) => boolean;
   canTransferOwnedItem?: (actor: PhysicalActor, item: ItemEntity, source?: ContainerEntity) => boolean;
+  /** Authorizes authored dispatcher/worker/destination combinations and validates every path segment. */
+  canAssignHaulJob?: (dispatcher: PhysicalActor, worker: PhysicalActor, item: ItemEntity, workerContainer: ContainerEntity, destination: ContainerEntity, sourcePath: readonly WorldVector3[], destinationPath: readonly WorldVector3[]) => boolean;
 }
 
 export type PhysicalWorldDomainResult = TransferItemResult;
@@ -459,6 +480,90 @@ export function executeInstallItem(
   }, { items, containers, installSockets }, { movedItemId: item.id, movedQuantity: 1, affectedEntityIds: [item.id, socket.targetEntityId, socket.id] });
 }
 
+export function executeAssignHaulJob(
+  state: PhysicalWorldState,
+  command: AssignHaulJobCommand,
+  context: PhysicalWorldDomainContext,
+): PhysicalWorldDomainResult {
+  const baseFailure = validateBase(state, command);
+  if (baseFailure) return baseFailure;
+  if (!validId(command.jobId) || !validId(command.workerActorId) || !validId(command.workerContainerId)
+      || !validId(command.itemId) || !validId(command.reservationId) || !validId(command.destinationContainerId)
+      || !Number.isSafeInteger(command.quantity) || command.quantity < 1
+      || !Number.isFinite(command.speedMetresPerTick) || command.speedMetresPerTick < 0.1 || command.speedMetresPerTick > 12) {
+    return fail(state, command.commandId, 'INVALID_COMMAND', 'Affectation de transport invalide.');
+  }
+  if (state.haulingJobs?.[command.jobId]) return fail(state, command.commandId, 'HAUL_JOB_ID_CONFLICT', 'Cet ordre de transport existe déjà.');
+  if (state.reservations?.[command.reservationId]) return fail(state, command.commandId, 'RESERVATION_ID_CONFLICT', 'Cette réservation existe déjà.');
+  const dispatcher = state.actors[command.actorId];
+  const worker = state.actors[command.workerActorId];
+  const item = state.items[command.itemId];
+  const workerContainer = state.containers[command.workerContainerId];
+  const destination = state.containers[command.destinationContainerId];
+  if (!worker || !item || !workerContainer || !destination) return fail(state, command.commandId, 'CONTAINER_NOT_FOUND', 'Le travailleur, l’objet ou un conteneur du transport est introuvable.');
+  if (item.location.kind !== 'world' || command.quantity > item.quantity) return fail(state, command.commandId, 'ITEM_NOT_TRANSFERABLE', 'Le transport doit réserver une quantité disponible de la pile physique au sol.');
+  if (getReservedItemQuantity(state, item.id) > 0) return fail(state, command.commandId, 'ITEM_RESERVED', 'Cet objet est déjà réservé à une autre tâche.');
+  if (workerContainer.access.policy !== 'owner' || workerContainer.access.ownerId !== worker.id) return fail(state, command.commandId, 'NO_ACCESS', 'Le sac de transport doit appartenir au travailleur affecté.');
+  if (Object.values(state.haulingJobs ?? {}).some(job =>
+    (job.phase === 'to-source' || job.phase === 'to-destination' || job.phase === 'blocked')
+      && (job.workerActorId === worker.id || job.itemId === item.id))) {
+    return fail(state, command.commandId, 'ITEM_RESERVED', 'Ce travailleur ou cet objet possède déjà un transport actif.');
+  }
+  const validPath = (path: readonly WorldVector3[]): boolean => Array.isArray(path) && path.length >= 2 && path.length <= 256
+    && path.every(validPosition);
+  if (!validPath(command.sourcePath) || !validPath(command.destinationPath)) {
+    return fail(state, command.commandId, 'INVALID_COMMAND', 'Les chemins du transport doivent être des corridors finis et bornés.');
+  }
+  if (distance(worker.position, command.sourcePath[0]) > 0.12
+      || distance(command.sourcePath[command.sourcePath.length - 1], item.location.position) > worker.interactionRangeMetres + EPSILON
+      || distance(command.sourcePath[command.sourcePath.length - 1], command.destinationPath[0]) > 0.12
+      || !destination.position
+      || distance(command.destinationPath[command.destinationPath.length - 1], destination.position) > worker.interactionRangeMetres + EPSILON) {
+    return fail(state, command.commandId, 'OUT_OF_RANGE', 'Les extrémités du trajet ne correspondent pas aux points physiques d’interaction.');
+  }
+  if (!context.canAssignHaulJob?.(dispatcher, worker, item, workerContainer, destination, command.sourcePath, command.destinationPath)) {
+    return fail(state, command.commandId, 'NO_ACCESS', 'Le dispatcher refuse cet ordre ou un segment du trajet n’est pas praticable.');
+  }
+  const definition = state.definitions[item.definitionId];
+  const workerLoad = getContainerLoad(state, workerContainer.id);
+  const destinationLoad = getContainerLoad(state, destination.id);
+  if (!definition || !workerLoad || !destinationLoad) return fail(state, command.commandId, 'WORLD_INVARIANT_FAILED', 'Charge du transport impossible à calculer.');
+  const mass = definition.unitMassKg * command.quantity;
+  const volume = definition.unitVolumeLitres * command.quantity;
+  if (workerLoad.massKg + mass > workerContainer.capacityMassKg + EPSILON) return fail(state, command.commandId, 'CAPACITY_MASS_EXCEEDED', 'Le sac du transporteur ne peut pas porter cette masse.');
+  if (workerLoad.volumeLitres + volume > workerContainer.capacityVolumeLitres + EPSILON) return fail(state, command.commandId, 'CAPACITY_VOLUME_EXCEEDED', 'Le sac du transporteur ne peut pas contenir ce volume.');
+  if (workerLoad.slots + 1 > workerContainer.maxSlots) return fail(state, command.commandId, 'CAPACITY_SLOTS_EXCEEDED', 'Le sac du transporteur ne possède plus de place.');
+  if (destinationLoad.massKg + mass > destination.capacityMassKg + EPSILON
+      || destinationLoad.volumeLitres + volume > destination.capacityVolumeLitres + EPSILON
+      || destinationLoad.slots + 1 > destination.maxSlots) {
+    return fail(state, command.commandId, 'OUTPUT_CAPACITY_EXCEEDED', 'La destination n’a pas la capacité de recevoir cette charge.');
+  }
+  if (destination.allowedTags?.length && !definition.tags.some(tag => destination.allowedTags?.includes(tag))) {
+    return fail(state, command.commandId, 'TAG_NOT_ACCEPTED', 'La destination refuse cette catégorie de marchandise.');
+  }
+
+  const reservation = {
+    id: command.reservationId, itemId: item.id, quantity: command.quantity, actorId: worker.id,
+    purpose: `haul:${command.jobId}`, createdTick: state.worldTick, jobId: command.jobId,
+  };
+  const job: PhysicalHaulingJob = {
+    id: command.jobId, workerActorId: worker.id, workerContainerId: workerContainer.id,
+    itemId: item.id, quantity: command.quantity, reservationId: reservation.id,
+    destinationContainerId: destination.id,
+    sourcePath: command.sourcePath.map(point => ({ ...point })),
+    destinationPath: command.destinationPath.map(point => ({ ...point })),
+    phase: 'to-source', pathIndex: 1, speedMetresPerTick: command.speedMetresPerTick,
+    createdTick: state.worldTick, updatedTick: state.worldTick, version: 0,
+  };
+  return commit(state, command, {
+    type: 'HaulJobAssigned', itemId: item.id, quantity: command.quantity, reservationId: reservation.id,
+    jobId: job.id, entityIds: [job.id, worker.id, workerContainer.id, item.id, destination.id],
+  }, {
+    reservations: { ...(state.reservations ?? {}), [reservation.id]: reservation },
+    haulingJobs: { ...(state.haulingJobs ?? {}), [job.id]: job },
+  }, { affectedEntityIds: [job.id, reservation.id, item.id, worker.id, workerContainer.id, destination.id] });
+}
+
 export function executeReserveItem(
   state: PhysicalWorldState,
   command: ReserveItemCommand,
@@ -509,6 +614,10 @@ export function executeReleaseItemReservation(
   if (!reservation) return fail(state, command.commandId, 'RESERVATION_NOT_FOUND', 'Réservation introuvable.');
   if (reservation.jobId && state.workOrders?.[reservation.jobId]?.status === 'running') {
     return fail(state, command.commandId, 'ITEM_RESERVED', 'Cette réservation est détenue par un ordre de travail actif.');
+  }
+  const haulingJob = reservation.jobId ? state.haulingJobs?.[reservation.jobId] : undefined;
+  if (haulingJob && ['to-source', 'to-destination', 'blocked'].includes(haulingJob.phase)) {
+    return fail(state, command.commandId, 'ITEM_RESERVED', 'Cette réservation est détenue par une course physique active.');
   }
   const actor = state.actors[command.actorId];
   if (reservation.actorId !== actor.id && !context.canManageReservation?.(actor, reservation)) {
@@ -1003,7 +1112,7 @@ export function executePhysicalWorldDomainCommand(
   command: PhysicalWorldDomainCommand,
   context: PhysicalWorldDomainContext,
 ): PhysicalWorldDomainResult {
-  if (!command || !['drop-item', 'consume-item', 'install-item', 'reserve-item', 'release-item-reservation', 'start-work-order', 'cancel-work-order', 'complete-recipe'].includes((command as { type?: string }).type ?? '')) {
+  if (!command || !['drop-item', 'consume-item', 'install-item', 'reserve-item', 'release-item-reservation', 'assign-haul-job', 'start-work-order', 'cancel-work-order', 'complete-recipe'].includes((command as { type?: string }).type ?? '')) {
     const candidate = command as { commandId?: string } | undefined;
     return fail(state, candidate?.commandId ?? 'invalid-command', 'INVALID_COMMAND', 'Type de commande de monde inconnu.');
   }
@@ -1013,6 +1122,7 @@ export function executePhysicalWorldDomainCommand(
     case 'install-item': return executeInstallItem(state, command, context);
     case 'reserve-item': return executeReserveItem(state, command, context);
     case 'release-item-reservation': return executeReleaseItemReservation(state, command, context);
+    case 'assign-haul-job': return executeAssignHaulJob(state, command, context);
     case 'start-work-order': return executeStartWorkOrder(state, command, context);
     case 'cancel-work-order': return executeCancelWorkOrder(state, command, context);
     case 'complete-recipe': return executeCompleteRecipe(state, command, context);

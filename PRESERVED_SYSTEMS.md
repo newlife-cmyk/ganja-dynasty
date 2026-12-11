@@ -28,3 +28,13 @@ Toute évolution qui modifie un contrat doit ajouter ou mettre à jour un test c
 ## Backend items preview.15 — première verticale runtime (à préserver sans surdéclarer)
 
 `physicalWorldCore.ts` et `physicalWorldCommands.ts` fournissent les transactions pures (transfert, dépôt, consommation, installation, réservation et work orders). `physicalWorldFactory.ts` définit le monde authored, les définitions d'items, le sac, l'établi, ses buffers et le socket ; `physicalWorldSpatial.ts` raccorde portée/ligne de vue à la géométrie de Basse-Rive. `GameState.physicalWorld`, `saveGame.ts`, `Greenhouse.tsx`, `GreenDistrict.tsx` et `HUD.tsx` projettent la même autorité. La sous-propriété additive `SaveData.physicalWorld` utilise `schemaVersion=1`; `SAVE_VERSION=14` n'a pas changé. Les validations headless sont 50 + 142 + 62 assertions ; le work order de l'établi s'achève maintenant via son contrôleur machine au tick d'échéance, même hors présence de BUD. Les PNJ ne collectent ni ne transportent encore ces items. L'inventaire legacy continue pour les autres matières ; les PNJ et marchés n'ont pas encore migré sur ce noyau.
+
+## Extension transporteur PNJ physique — à préserver
+
+- Le trajet de Mireille est une verticale authored, branchée au même A* piéton que les résidents ; ne remplacer ni `residentTravel`, ni `localPedestrianNavigation`, ni le graphe routier pour ce prototype.
+- `PhysicalHaulingJob` possède la réservation, le worker, le panier, l'item/quantité, la destination, les chemins et l'état. Les deux transferts passent par `executeTransferItem` avec l'ID de job, jamais par un crédit dans le stock agrégé.
+- Le store ne fait que dispatcher et projeter `workforceState`/activité. Le déplacement en simulation est dans `physicalWorldHauling.ts`; `GreenDistrict` interpole l'acteur et `VillagerAvatar` montre un paquet si l'item est effectivement dans son panier.
+- Le work order machine reste indépendant du PNJ. Il termine au tick d'échéance et produit dans son buffer ; ne fusionner pas le contrôleur `automation:<workstationId>` et Mireille en une fausse entité worker.
+- La recette accepte la ferraille livrée dans le buffer et la capsule livrée par BUD. Le kit doit garder le même ID entre output, sac et socket.
+- Les autres 40 PNJ et tâches de production restent sur leur système historique. Aucune migration générale ne doit être supposée.
+- Voir [`physical-hauling-jobs.md`](docs/architecture/physical-hauling-jobs.md) et exécuter les deux tests `check:physical-courier*` avant de modifier ce flux.

@@ -82,6 +82,9 @@ const AVATAR_GEOMETRY = {
   paperRuler: new THREE.BoxGeometry(0.17, 0.02, 0.012),
   merchantBox: new THREE.BoxGeometry(0.23, 0.24, 0.18),
   merchantHandle: new THREE.TorusGeometry(0.12, 0.025, 5, 12),
+  carriedBundle: new THREE.BoxGeometry(0.46, 0.24, 0.34),
+  carriedStrap: new THREE.BoxGeometry(0.5, 0.045, 0.38),
+  carriedScrapBar: new THREE.BoxGeometry(0.34, 0.07, 0.07),
 } satisfies Record<string, THREE.BufferGeometry>;
 
 const PROFESSION_COLORS: Record<string, string> = {
@@ -113,11 +116,12 @@ type VillagerAvatarProps = {
   workActive?: MutableRefObject<boolean>;
   carrying?: MutableRefObject<boolean>;
   playerPosition?: MutableRefObject<[number, number, number]>;
+  carriedItem?: { itemId: string; definitionId: string; quantity: number };
 };
 
 /** Lightweight hierarchical villager rig: articulated shoulders, elbows, hips and knees;
  * procedural motion avoids one AnimationMixer/SkinnedMesh upload per resident. */
-export const VillagerAvatar = memo(function VillagerAvatar({ profession, activity = '', seed, scale = 1, movementSpeed, workActive, carrying, playerPosition }: VillagerAvatarProps) {
+export const VillagerAvatar = memo(function VillagerAvatar({ profession, activity = '', seed, scale = 1, movementSpeed, workActive, carrying, carriedItem, playerPosition }: VillagerAvatarProps) {
   const root = useRef<THREE.Group>(null);
   const fullDetail = useRef<THREE.Group>(null);
   const farDetail = useRef<THREE.Group>(null);
@@ -206,6 +210,7 @@ export const VillagerAvatar = memo(function VillagerAvatar({ profession, activit
         <mesh geometry={FAR_HEAD_GEOMETRY} material={skinMaterial} />
         <mesh geometry={FAR_HAIR_GEOMETRY} position={[0, 0.015, -0.005]} material={hairMaterial} />
       </group>
+      {carriedItem && <mesh geometry={AVATAR_GEOMETRY.carriedBundle} material={METAL} position={[0, 1.16, 0.23]} scale={0.78} />}
     </group>
     <group ref={fullDetail}>
     {/* Pelvis, tunic and collar */}
@@ -215,6 +220,14 @@ export const VillagerAvatar = memo(function VillagerAvatar({ profession, activit
       <mesh position={[0, -0.29, 0.018]} material={LEATHER} geometry={AVATAR_GEOMETRY.belt} />
       <mesh position={[0, -0.29, 0.185]} material={METAL} geometry={AVATAR_GEOMETRY.buckle} />
       <mesh position={[0, 0.28, 0.02]} material={LEATHER} geometry={AVATAR_GEOMETRY.collar} />
+      {carriedItem && <group position={[0, -0.035, 0.48]}>
+        <mesh castShadow geometry={AVATAR_GEOMETRY.carriedBundle} material={LEATHER} />
+        <mesh position={[0, 0.13, 0]} geometry={AVATAR_GEOMETRY.carriedStrap} material={METAL} />
+        {carriedItem.definitionId === 'ferraille' && <>
+          <mesh position={[-0.12, 0.17, 0]} rotation={[0.12, 0.1, -0.14]} geometry={AVATAR_GEOMETRY.carriedScrapBar} material={METAL} />
+          <mesh position={[0.08, 0.19, 0.035]} rotation={[-0.08, -0.2, 0.18]} geometry={AVATAR_GEOMETRY.carriedScrapBar} material={METAL} />
+        </>}
+      </group>}
       <mesh position={[-0.19, -0.04, 0.22]} material={LEATHER} geometry={AVATAR_GEOMETRY.satchel} />
       <mesh position={[-0.19, -0.03, 0.28]} material={METAL} geometry={AVATAR_GEOMETRY.satchelClasp} />
       {/* Neck */}

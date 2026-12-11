@@ -1,5 +1,6 @@
 import type { InventoryStack } from '../systems/inventory/inventory';
 import type { PhysicalWorldState, ItemEntity, ItemDefinition, PhysicalInstallSocket, WorldVector3 } from './physicalWorldCore';
+import { getResidentHomePoint } from './residentTravel';
 // Keep this authored world position aligned with WORLD_SURFACE_Y in scaleContract.
 const WORLD_SURFACE_Y = -0.08;
 
@@ -18,6 +19,12 @@ export const SCRAP_WORLD_ITEM_ID = 'basse-rive-scrap-pile-01';
 export const GREENHOUSE_CAPSULE_WORLD_ITEM_ID = 'serre7-seed-capsule-01';
 export const REPAIR_WRENCH_ITEM_ID = 'basse-rive-repair-wrench';
 export const REPAIR_WORK_ORDER_ID = 'basse-rive-relay-repair-order';
+export const BASSE_RIVE_COURIER_RESIDENT_ID = 'mireille-mendiante';
+export const BASSE_RIVE_COURIER_ACTOR_ID = `resident:${BASSE_RIVE_COURIER_RESIDENT_ID}`;
+export const BASSE_RIVE_COURIER_BASKET_ID = 'mireille-carry-basket';
+export const BASSE_RIVE_LOGISTICS_DISPATCHER_ID = 'automation:basse-rive-logistics';
+export const BASSE_RIVE_SCRAP_HAUL_JOB_ID = 'basse-rive-scrap-courier-job';
+export const BASSE_RIVE_SCRAP_HAUL_RESERVATION_ID = 'basse-rive-scrap-courier-reservation';
 
 export const BASSE_RIVE_REPAIR_POSITIONS = {
   scrap: { x: 5, y: WORLD_SURFACE_Y + 0.9, z: 1 } satisfies WorldVector3,
@@ -58,6 +65,39 @@ function containedItem(
   return {
     id, definitionId, quantity, location: { kind: 'container', containerId },
     condition: 100, ...(ownerId ? { ownerId } : {}), provenance, version: 0,
+  };
+}
+
+function courierHomePosition(): WorldVector3 {
+  const [x, z] = getResidentHomePoint({ id: BASSE_RIVE_COURIER_RESIDENT_ID, home: 'Maison du Moulin', village: 'basse_rive' });
+  return { x, y: WORLD_SURFACE_Y, z };
+}
+
+/** Additive migration for preview.15 saves created before physical courier jobs existed. */
+export function ensureBasseRiveCourierInfrastructure(source: PhysicalWorldState): PhysicalWorldState {
+  const hasActor = !!source.actors[BASSE_RIVE_COURIER_ACTOR_ID];
+  const hasDispatcher = !!source.actors[BASSE_RIVE_LOGISTICS_DISPATCHER_ID];
+  const hasBasket = !!source.containers[BASSE_RIVE_COURIER_BASKET_ID];
+  const hasJobMap = !!source.haulingJobs;
+  if (hasActor && hasDispatcher && hasBasket && hasJobMap) return source;
+  const actorPosition = source.actors[BASSE_RIVE_COURIER_ACTOR_ID]?.position ?? courierHomePosition();
+  return {
+    ...source,
+    worldVersion: source.worldVersion + 1,
+    actors: {
+      ...source.actors,
+      [BASSE_RIVE_COURIER_ACTOR_ID]: source.actors[BASSE_RIVE_COURIER_ACTOR_ID]
+        ?? { id: BASSE_RIVE_COURIER_ACTOR_ID, position: actorPosition, interactionRangeMetres: 1.8 },
+      [BASSE_RIVE_LOGISTICS_DISPATCHER_ID]: source.actors[BASSE_RIVE_LOGISTICS_DISPATCHER_ID]
+        ?? { id: BASSE_RIVE_LOGISTICS_DISPATCHER_ID, position: { ...BASSE_RIVE_REPAIR_POSITIONS.bench }, interactionRangeMetres: 4 },
+    },
+    containers: {
+      ...source.containers,
+      [BASSE_RIVE_COURIER_BASKET_ID]: source.containers[BASSE_RIVE_COURIER_BASKET_ID]
+        ?? { id: BASSE_RIVE_COURIER_BASKET_ID, kind: 'basket', itemIds: [], capacityMassKg: 12, capacityVolumeLitres: 16,
+          maxSlots: 8, access: { policy: 'owner', ownerId: BASSE_RIVE_COURIER_ACTOR_ID }, version: 0 },
+    },
+    haulingJobs: source.haulingJobs ?? {},
   };
 }
 
@@ -155,6 +195,8 @@ export function createBasseRivePhysicalWorld(options: PhysicalWorldMigrationOpti
     actors: {
       [BUD_ACTOR_ID]: { id: BUD_ACTOR_ID, position: { ...(options.playerPosition ?? BASSE_RIVE_REPAIR_POSITIONS.playerSpawn) }, interactionRangeMetres: 3.5 },
       [REPAIR_BENCH_AUTOMATION_ACTOR_ID]: { id: REPAIR_BENCH_AUTOMATION_ACTOR_ID, position: { ...BASSE_RIVE_REPAIR_POSITIONS.bench }, interactionRangeMetres: 3.5 },
+      [BASSE_RIVE_COURIER_ACTOR_ID]: { id: BASSE_RIVE_COURIER_ACTOR_ID, position: courierHomePosition(), interactionRangeMetres: 1.8 },
+      [BASSE_RIVE_LOGISTICS_DISPATCHER_ID]: { id: BASSE_RIVE_LOGISTICS_DISPATCHER_ID, position: { ...BASSE_RIVE_REPAIR_POSITIONS.bench }, interactionRangeMetres: 4 },
     },
     items,
     containers: {
@@ -162,6 +204,10 @@ export function createBasseRivePhysicalWorld(options: PhysicalWorldMigrationOpti
         id: BUD_BACKPACK_ID, kind: 'backpack', itemIds: backpackItemIds,
         capacityMassKg: 28, capacityVolumeLitres: 42, maxSlots: 24,
         access: { policy: 'owner', ownerId: BUD_ACTOR_ID }, version: 0,
+      },
+      [BASSE_RIVE_COURIER_BASKET_ID]: {
+        id: BASSE_RIVE_COURIER_BASKET_ID, kind: 'basket', itemIds: [], capacityMassKg: 12, capacityVolumeLitres: 16,
+        maxSlots: 8, access: { policy: 'owner', ownerId: BASSE_RIVE_COURIER_ACTOR_ID }, version: 0,
       },
       [REPAIR_BENCH_INPUT_ID]: {
         id: REPAIR_BENCH_INPUT_ID, kind: 'workbench-input', itemIds: [],
@@ -200,6 +246,7 @@ export function createBasseRivePhysicalWorld(options: PhysicalWorldMigrationOpti
       },
     },
     workOrders: {},
+    haulingJobs: {},
   };
   return { state, remainingLegacyInventory };
 }
@@ -216,7 +263,7 @@ export function isValidPhysicalWorldState(value: unknown): value is PhysicalWorl
       || !isRecord(value.containers) || !isRecord(value.receipts) || !Array.isArray(value.events)) return false;
   if (!Number.isSafeInteger(value.worldVersion) || Number(value.worldVersion) < 0
       || !Number.isSafeInteger(value.worldTick) || Number(value.worldTick) < 0) return false;
-  for (const optionalMap of ['reservations', 'installSockets', 'workstations', 'recipes', 'workOrders'] as const) {
+  for (const optionalMap of ['reservations', 'installSockets', 'workstations', 'recipes', 'workOrders', 'haulingJobs'] as const) {
     if (value[optionalMap] !== undefined && !isRecord(value[optionalMap])) return false;
   }
   return true;

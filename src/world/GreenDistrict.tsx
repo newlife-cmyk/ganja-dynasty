@@ -21,7 +21,7 @@ import { BasseRiveQuarter } from './BasseRiveQuarter';
 import { CART_VISUAL, cartRootHeight, safeCartWheelAngularSpeed, createCartWheelLayout } from '../simulation/cartVisual';
 import { VillagerAvatar } from '../entities/npcs/VillagerAvatar';
 import { crossedPortal, WORLD_PORTALS, workshopAt } from './worldNavigation';
-import { REPAIR_BENCH_INPUT_ID, REPAIR_BENCH_OUTPUT_ID, REPAIR_BENCH_TOOLS_ID, REPAIR_RELAY_SOCKET_ID, REPAIR_WRENCH_ITEM_ID, SCRAP_WORLD_ITEM_ID } from '../simulation/physicalWorldFactory';
+import { BASSE_RIVE_COURIER_ACTOR_ID, BASSE_RIVE_COURIER_BASKET_ID, BASSE_RIVE_SCRAP_HAUL_JOB_ID, REPAIR_BENCH_INPUT_ID, REPAIR_BENCH_OUTPUT_ID, REPAIR_BENCH_TOOLS_ID, REPAIR_RELAY_SOCKET_ID, REPAIR_WRENCH_ITEM_ID, SCRAP_WORLD_ITEM_ID } from '../simulation/physicalWorldFactory';
 
 
 const CART_WHEELS = createCartWheelLayout();
@@ -190,11 +190,23 @@ function AnimatedVillager({ resident, index, workPoint, playerPosition }: { resi
   const workActivityReady = !activityPaused && (stage === 'operating' || (!resident.workTask && /travaille|entretient|inspecte/.test(resident.activity.toLocaleLowerCase('fr'))));
   const carryingReady = !activityPaused && (stage === 'collecting' || stage === 'hauling_in' || stage === 'hauling_out');
   const meetResident = useGameStore(state => state.meetResident);
+  const courierActor = useGameStore(state => resident.id === 'mireille-mendiante' ? state.physicalWorld.actors[BASSE_RIVE_COURIER_ACTOR_ID] ?? null : null);
+  const courierJob = useGameStore(state => resident.id === 'mireille-mendiante' ? state.physicalWorld.haulingJobs?.[BASSE_RIVE_SCRAP_HAUL_JOB_ID] ?? null : null);
+  const carriedItem = useGameStore(state => {
+    if (resident.id !== 'mireille-mendiante') return null;
+    const job = state.physicalWorld.haulingJobs?.[BASSE_RIVE_SCRAP_HAUL_JOB_ID];
+    const item = job ? state.physicalWorld.items[job.itemId] : undefined;
+    return item?.location.kind === 'container' && item.location.containerId === BASSE_RIVE_COURIER_BASKET_ID
+      ? { itemId: item.id, definitionId: item.definitionId, quantity: item.quantity }
+      : null;
+  });
+  const initialCourierPosition = useRef<[number, number] | null>(null);
+  if (courierActor && initialCourierPosition.current === null) initialCourierPosition.current = [courierActor.position.x, courierActor.position.z];
   useEffect(() => () => releaseResidentCrowdActor(resident.id), [resident.id]);
   const station = getResidentStation('basse_rive', index);
   const journey = useMemo(() => buildResidentJourney(resident, station.position, workPoint), [resident.id, resident.home, resident.village, resident.workplace, station.id, workPoint[0], workPoint[1]]);
   const motion = useMemo(() => createResidentMotionState(resident.activity, resident.lifeStage, journey), [journey]);
-  const start = journey?.home ?? station.position;
+  const start = resident.id === 'mireille-mendiante' ? (initialCourierPosition.current ?? journey?.home ?? station.position) : (journey?.home ?? station.position);
   const [x, z] = start;
   useFrame(({ clock }, delta) => {
     const actor = ref.current;
@@ -203,6 +215,26 @@ function AnimatedVillager({ resident, index, workPoint, playerPosition }: { resi
     const near = isWithinWorldLod({ x: actor.position.x, z: actor.position.z }, { x: player[0], z: player[2] }, WORLD_LOD.residentRadius);
     actor.visible = near;
     if (!near) { locomotion.current = 0; releaseResidentCrowdActor(resident.id); return; }
+    if (resident.id === 'mireille-mendiante' && courierActor) {
+      releaseResidentCrowdActor(resident.id);
+      const dx = courierActor.position.x - actor.position.x;
+      const dz = courierActor.position.z - actor.position.z;
+      const distance = Math.hypot(dx, dz);
+      const moving = (courierJob?.phase === 'to-source' || courierJob?.phase === 'to-destination') && distance > 0.035;
+      const step = moving ? Math.min(distance, Math.max(0, delta) * 0.9) : 0;
+      if (step > 0 && distance > 1e-5) {
+        actor.position.x += dx / distance * step;
+        actor.position.z += dz / distance * step;
+      }
+      actor.position.y = WORLD_SURFACE_Y + (moving ? 0.008 : 0);
+      locomotion.current = moving ? 0.9 : 0;
+      carrying.current = !!carriedItem;
+      workActive.current = false;
+      const yaw = distance > 0.035 ? Math.atan2(dx, dz) : (courierActor.heading ?? actor.rotation.y);
+      const angleDelta = Math.atan2(Math.sin(yaw - actor.rotation.y), Math.cos(yaw - actor.rotation.y));
+      actor.rotation.y += angleDelta * (1 - Math.exp(-delta * 7));
+      return;
+    }
     const taskKey = resident.workTask ? `${resident.workTask.id}:${resident.workTask.stage}` : '';
     if (taskMotion.current.key !== taskKey) {
       taskMotion.current.key = taskKey;
@@ -233,7 +265,7 @@ function AnimatedVillager({ resident, index, workPoint, playerPosition }: { resi
     actor.rotation.y += angleDelta * (1 - Math.exp(-delta * 7));
   });
   return <group ref={ref} position={[x, WORLD_SURFACE_Y, z]} onClick={event => { if (!ref.current?.visible || !isObjectHierarchyVisible(event.object)) return; event.stopPropagation(); meetResident(resident.id); }}>
-    <VillagerAvatar profession={resident.profession} activity={resident.activity} seed={resident.id} movementSpeed={locomotion} workActive={workActive} carrying={carrying} playerPosition={playerPosition} />
+    <VillagerAvatar profession={resident.profession} activity={resident.activity} seed={resident.id} movementSpeed={locomotion} workActive={workActive} carrying={carrying} carriedItem={carriedItem ?? undefined} playerPosition={playerPosition} />
   </group>;
 }
 

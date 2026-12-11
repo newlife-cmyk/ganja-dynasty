@@ -1,5 +1,6 @@
 import { advancePhysicalWorldTick, type PhysicalWorldState } from './physicalWorldCore';
 import { executePhysicalWorldDomainCommand, type PhysicalWorldDomainContext } from './physicalWorldCommands';
+import { advancePhysicalHaulingJobs } from './physicalWorldHauling';
 
 export interface PhysicalAutomationFailure {
   jobId: string;
@@ -11,6 +12,9 @@ export interface PhysicalAutomationTickResult {
   state: PhysicalWorldState;
   advanced: boolean;
   completedJobIds: readonly string[];
+  completedHaulJobIds: readonly string[];
+  movedHaulJobIds: readonly string[];
+  pickedUpItemIds: readonly string[];
   failures: readonly PhysicalAutomationFailure[];
 }
 
@@ -26,11 +30,14 @@ export function advancePhysicalWorldWithAutomation(
 ): PhysicalAutomationTickResult {
   let state = advancePhysicalWorldTick(source, 1);
   if (state === source) {
-    return { state: source, advanced: false, completedJobIds: [], failures: [] };
+    return { state: source, advanced: false, completedJobIds: [], completedHaulJobIds: [], movedHaulJobIds: [], pickedUpItemIds: [], failures: [] };
   }
 
   const completedJobIds: string[] = [];
   const failures: PhysicalAutomationFailure[] = [];
+  const hauling = advancePhysicalHaulingJobs(state, context);
+  state = hauling.state;
+  for (const failure of hauling.failures) failures.push({ jobId: failure.jobId, code: failure.code, message: failure.message });
   const dueJobs = Object.values(state.workOrders ?? {})
     .filter(job => job.status === 'running' && job.dueTick <= state.worldTick)
     .sort((a, b) => a.dueTick - b.dueTick || a.id.localeCompare(b.id));
@@ -60,5 +67,5 @@ export function advancePhysicalWorldWithAutomation(
     completedJobIds.push(job.id);
   }
 
-  return { state, advanced: true, completedJobIds, failures };
+  return { state, advanced: true, completedJobIds, completedHaulJobIds: hauling.deliveredJobIds, movedHaulJobIds: hauling.movedJobIds, pickedUpItemIds: hauling.pickedUpItemIds, failures };
 }

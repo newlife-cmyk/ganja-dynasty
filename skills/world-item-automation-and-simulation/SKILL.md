@@ -3,7 +3,7 @@ name: world-item-automation-and-simulation
 description: "À utiliser pour relier automatiquement les objets réels du monde, les PNJ, bâtiments, machines, cultures, marchés, transports, quêtes et simulations régionales dans Ganja Dynasty."
 metadata:
   project: ganja-dynasty
-  skill_version: "1.0"
+  skill_version: "1.1"
 ---
 
 # World Item Automation and Simulation
@@ -90,3 +90,10 @@ Simulation LOD et rendu LOD sont séparés. Les stocks rangés sont ancrés à l
 ## Automation actuelle vérifiée — première tranche
 
 `advancePhysicalWorldWithAutomation` exécute les work orders de stations disposant d'un acteur `automation:<workstationId>`, en ordre stable par échéance puis ID. Il avance un tick logique, n'achève que les jobs `running` arrivés à échéance et conserve un job en attente avec diagnostic si la station/autorité est absente. Basse-Rive utilise ce mécanisme pour achever le kit du relais hors présence de BUD. Ce contrôleur de station n'est pas encore l'autonomie des PNJ : la collecte, le portage, l'affectation et la livraison par un villageois restent à migrer.
+
+
+## Référence implémentée : transporteur physique
+
+Pour la première verticalité PNJ, charger [`physical-hauling-jobs.md`](../../docs/architecture/physical-hauling-jobs.md). La commande `assign-haul-job` réserve l'item/stack et sa quantité avant départ, le worker suit un corridor piéton A* validé, prélève dans son propre panier, puis dépose dans le conteneur cible. La progression est au tick logique ; la représentation 3D lit l'acteur et le contenu du panier. Les ordres bloqués gardent le cargo et exposent une raison ; la reprise passe par un tick ultérieur. Les objets traversent ensuite le même work order machine, sans nouvelle source de stock.
+
+Le test `npm run check:physical-courier-store` traverse le vrai store : dispatcher → PNJ → item → buffer → capsule apportée par BUD → production → kit → socket relais. Cela couvre une verticalité seulement. Ne jamais généraliser les preuves d'une course à l'ensemble des métiers ou du monde.

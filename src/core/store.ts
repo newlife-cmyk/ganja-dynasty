@@ -11,6 +11,7 @@ import { executeWorkshopCraft, type WorkshopId } from '../systems/inventory/work
 import { depositSettlementMaterial, withdrawSettlementMaterial, reserveMaterial, releaseMaterialReservation, completeWorkshopBatch, type CompleteWorkshopBatchCommand } from '../simulation/materialLedger';
 import { executeTransferItem, type PhysicalWorldState } from '../simulation/physicalWorldCore';
 import { advancePhysicalWorldWithAutomation } from '../simulation/physicalWorldAutomation';
+import { assignBasseRiveScrapCourier } from '../simulation/physicalWorldHauling';
 import { executePhysicalWorldDomainCommand } from '../simulation/physicalWorldCommands';
 import { createBasseRivePhysicalWorld, BUD_ACTOR_ID, BUD_BACKPACK_ID, GREENHOUSE_CAPSULE_WORLD_ITEM_ID, REPAIR_BENCH_ID, REPAIR_BENCH_INPUT_ID, REPAIR_BENCH_OUTPUT_ID, REPAIR_RECIPE_ID, REPAIR_RELAY_SOCKET_ID, REPAIR_WORK_ORDER_ID, SCRAP_WORLD_ITEM_ID } from '../simulation/physicalWorldFactory';
 import { createBasseRivePhysicalCommandContext } from '../simulation/physicalWorldSpatial';
@@ -203,18 +204,30 @@ export const useGameStore = create<GameState>((set, get) => ({
       }
 
       const backpack = world.containers[BUD_BACKPACK_ID];
-      const scrapCount = countPhysicalItems(world, BUD_BACKPACK_ID, 'ferraille');
-      const capsuleCount = countPhysicalItems(world, BUD_BACKPACK_ID, 'capsule_graines');
-      if (scrapCount < 2 || capsuleCount < 1) {
-        return { physicalWorld: world, message: `L’établi attend ses intrants : ferraille ${scrapCount}/2 · capsule de graines ${capsuleCount}/1. Rien n’est consommé tant que la recette ne peut pas démarrer.` };
+      const inputScrap = countPhysicalItems(world, REPAIR_BENCH_INPUT_ID, 'ferraille');
+      const carriedScrap = countPhysicalItems(world, BUD_BACKPACK_ID, 'ferraille');
+      const inputCapsules = countPhysicalItems(world, REPAIR_BENCH_INPUT_ID, 'capsule_graines');
+      const carriedCapsules = countPhysicalItems(world, BUD_BACKPACK_ID, 'capsule_graines');
+      const totalScrap = inputScrap + carriedScrap;
+      const totalCapsules = inputCapsules + carriedCapsules;
+      if (totalScrap < 2 || totalCapsules < 1) {
+        return { physicalWorld: world, message: `L’établi attend ses intrants physiques : ferraille ${Math.min(2, totalScrap)}/2 (Mireille peut la livrer) · capsule ${Math.min(1, totalCapsules)}/1 (à récupérer à Serre 7). Rien n’est consommé tant que la recette ne peut pas démarrer.` };
       }
       if (!backpack) return { message: 'Sac introuvable.' };
-      const scrapTransfer = transferPhysicalQuantity(world, 'ferraille', 2, BUD_BACKPACK_ID, REPAIR_BENCH_INPUT_ID, 'feed-scrap');
-      if (!scrapTransfer) return { physicalWorld: world, message: 'Impossible de déposer les deux pièces de ferraille dans le buffer d’entrée.' };
-      world = scrapTransfer.world;
-      const capsuleTransfer = transferPhysicalQuantity(world, 'capsule_graines', 1, BUD_BACKPACK_ID, REPAIR_BENCH_INPUT_ID, 'feed-seed-capsule');
-      if (!capsuleTransfer) return { physicalWorld: s.physicalWorld, message: 'La capsule n’a pas pu rejoindre l’établi ; aucun intrant n’a été déplacé.' };
-      world = capsuleTransfer.world;
+      // Prefer the courier-delivered scrap already deposited in the bench. Only
+      // top up from BUD's backpack when the player collected the pallet first.
+      if (inputScrap < 2) {
+        const scrapTransfer = transferPhysicalQuantity(world, 'ferraille', 2 - inputScrap, BUD_BACKPACK_ID, REPAIR_BENCH_INPUT_ID, 'feed-scrap');
+        if (!scrapTransfer) return { physicalWorld: s.physicalWorld, message: 'Impossible de compléter le buffer avec les pièces de ferraille manquantes.' };
+        world = scrapTransfer.world;
+      }
+      // A seed capsule carried by BUD is physically delivered to the same bench;
+      // a capsule already in the input buffer is never recreated or duplicated.
+      if (inputCapsules < 1) {
+        const capsuleTransfer = transferPhysicalQuantity(world, 'capsule_graines', 1 - inputCapsules, BUD_BACKPACK_ID, REPAIR_BENCH_INPUT_ID, 'feed-seed-capsule');
+        if (!capsuleTransfer) return { physicalWorld: s.physicalWorld, message: 'La capsule n’a pas pu rejoindre l’établi ; aucun intrant n’a été déplacé.' };
+        world = capsuleTransfer.world;
+      }
       const jobId = `${REPAIR_WORK_ORDER_ID}-${world.worldVersion}`;
       const started = executePhysicalWorldDomainCommand(world, {
         type: 'start-work-order', commandId: nextPhysicalCommandId(world, 'start-repair-kit'),
@@ -543,13 +556,56 @@ export const useGameStore = create<GameState>((set, get) => ({
     });
     return repaired;
   },
-  startQuest: id => set(s => ({ quests: { ...s.quests, [id]: 'active' } })),
+  startQuest: id => set(s => {
+    if (id !== 'district_relay') return { quests: { ...s.quests, [id]: 'active' } };
+    if (s.quests[id] === 'complete') return {};
+    const previousCourierJob = s.physicalWorld.haulingJobs?.basse_rive_scrap_courier_job;
+    const alreadySuppliedScrap = countPhysicalItems(s.physicalWorld, BUD_BACKPACK_ID, 'ferraille')
+      + countPhysicalItems(s.physicalWorld, REPAIR_BENCH_INPUT_ID, 'ferraille') >= 2
+      || previousCourierJob?.phase === 'completed';
+    const assignment = alreadySuppliedScrap
+      ? { ok: true as const, state: s.physicalWorld, alreadyAssigned: true }
+      : assignBasseRiveScrapCourier(s.physicalWorld, physicalContext);
+    const courierResidents = s.economy.community.residents.map(resident => resident.id !== 'mireille-mendiante' ? resident : ({
+      ...resident,
+      ...(alreadySuppliedScrap ? {} : { workplace: 'Atelier de réparation de Basse-Rive' }),
+      activity: alreadySuppliedScrap ? (previousCourierJob?.phase === 'completed' ? 'a déjà livré la ferraille à l’établi' : 'la ferraille est déjà acheminée vers l’établi')
+        : assignment.ok ? 'prépare le transport de ferraille vers l’établi' : resident.activity,
+      workforceState: alreadySuppliedScrap ? 'off_shift' as const : assignment.ok ? 'hauling' as const : 'blocked' as const,
+      workforceReason: alreadySuppliedScrap ? (previousCourierJob?.phase === 'completed' ? 'La course physique a déjà été livrée.' : 'La ferraille requise est déjà dans le sac de BUD ou le buffer de l’établi.')
+        : assignment.ok ? 'Course physique assignée par le magasinier de Basse-Rive.' : assignment.error ?? 'Transport non disponible.',
+    }));
+    const economy = assignment.ok ? { ...s.economy, community: { ...s.economy.community, residents: courierResidents } } : s.economy;
+    return {
+      quests: { ...s.quests, [id]: 'active' },
+      physicalWorld: assignment.state,
+      economy,
+      message: alreadySuppliedScrap
+        ? (previousCourierJob?.phase === 'completed' ? 'Mission logistique · Mireille a déjà livré la ferraille. Récupère une capsule à Serre 7 puis apporte-la à l’atelier.' : 'Mission logistique · la ferraille a déjà été récupérée et attend dans le sac ou à l’établi. Récupère une capsule à Serre 7 puis apporte-la à l’atelier.')
+        : assignment.ok
+          ? (assignment.alreadyAssigned ? 'Mireille a déjà reçu la course de ferraille ; elle poursuit son trajet.' : 'Mission logistique confiée à Mireille · elle va récupérer la ferraille et la porter à l’établi. Suis son trajet dans le village.')
+          : `Nora t’a confié le relais, mais le transport autonome n’a pas pu être planifié : ${assignment.error}`,
+    };
+  }),
   advanceWorldHour: () => set(s => {
-    const economy = advanceEconomyHour(s.economy);
-    const newDay = economy.day > s.economy.day;
     const automation = advancePhysicalWorldWithAutomation(s.physicalWorld, physicalContext);
+    const economyAdvanced = advanceEconomyHour(s.economy);
+    const newDay = economyAdvanced.day > s.economy.day;
+    const courierJob = Object.values(automation.state.haulingJobs ?? {}).find(job => job.id === 'basse-rive-scrap-courier-job');
+    const courierResidentState = courierJob?.phase === 'to-source' || courierJob?.phase === 'to-destination'
+      ? { workforceState: 'hauling' as const, activity: courierJob.phase === 'to-source' ? 'marche vers la palette de ferraille' : 'transporte la ferraille vers l’établi', workforceReason: 'Course physique suivie par la simulation et les itinéraires piétons.' }
+      : courierJob?.phase === 'blocked'
+        ? { workforceState: 'blocked' as const, activity: 'cherche à dégager le transport', workforceReason: courierJob.blockedReason ?? 'Trajet bloqué.' }
+        : courierJob?.phase === 'completed'
+          ? { workforceState: 'off_shift' as const, activity: 'a livré la ferraille à l’établi', workforceReason: 'Course terminée ; les objets sont déposés dans le buffer réel de l’atelier.' }
+          : null;
+    const economy = courierResidentState ? {
+      ...economyAdvanced,
+      community: { ...economyAdvanced.community, residents: economyAdvanced.community.residents.map(resident =>
+        resident.id === 'mireille-mendiante' ? { ...resident, ...courierResidentState } : resident) },
+    } : economyAdvanced;
     return { economy, physicalWorld: automation.state, currency: newDay ? Math.min(MAX_CURRENCY, s.currency + 1) : s.currency,
-      ...(automation.failures.length ? { message: `Ordre d’atelier bloqué : ${automation.failures[0].message}` } : {}) };
+      ...(automation.failures.length ? { message: `Logistique / atelier bloqué : ${automation.failures[0].message}` } : {}) };
   }),
   meetNpc: id => set(s => { const result=meetNpc(s.npcBonds,id,s.economy.hour); return { npcBonds:result.bonds, activeNpc:id, activeNpcMood:result.mood, activeNpcLine:result.line, dialogue:`personality_${id}` }; }),
   chooseNpc: choice => set(s => { if(!s.activeNpc) return {}; const id=s.activeNpc; const bonds=chooseNpcResponse(s.npcBonds,id,choice); const result=meetNpc(bonds,id,s.economy.hour); const response=npcReaction(id,choice); return { npcBonds:bonds, activeNpcMood:result.mood, activeNpcLine:response, message:response, dialogue:null }; }),

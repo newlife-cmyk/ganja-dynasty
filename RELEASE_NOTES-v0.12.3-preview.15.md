@@ -244,3 +244,12 @@ La fabrication du kit de relais est désormais achevée automatiquement par le c
 `check:basse-rive-physical-loop` passe à 62 assertions, dont save/reload d'un ordre en cours et erreur explicite si le contrôleur machine manque. Vitest, build Vite, Netlify et validation navigateur restent non exécutés faute de dépendances locales.
 
 Rapport détaillé : [`BUILD_REPORT-PHYSICAL-AUTOMATION.md`](BUILD_REPORT-PHYSICAL-AUTOMATION.md).
+
+## Extension transporteur PNJ physique — décembre 2026
+
+- Ajout de `PhysicalHaulingJob` avec dispatch, réservation d'une quantité, A* local persistant, déplacement sur tick, pickup dans le panier PNJ et dépôt dans le vrai buffer.
+- Mireille (`mireille-mendiante`) livre les pièces de ferraille de Basse-Rive. Le visuel du personnage affiche le cargo dérivé du contenu de son panier.
+- La recette de réparation consomme la ferraille déjà livrée et la capsule réellement apportée par BUD. Le kit fini puis installé reste un seul item physique traçable.
+- Un split de pile transporte un child ID stable et conserve le reliquat à la source. L'historique de livraison reste valide lorsque l'item est ensuite consommé par une recette.
+- Tests dédiés : 62 assertions `check:physical-courier`, 23 assertions `check:physical-courier-store`.
+- Limites : une seule course authored ; capacité de destination concurrente, replanification dynamique, retour quotidien et migration des autres jobs PNJ restent à développer. Vitest/Vite/Netlify/navigateur non validés dans cet environnement.

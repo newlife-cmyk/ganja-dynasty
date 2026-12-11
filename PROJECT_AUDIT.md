@@ -88,3 +88,13 @@ Consulter `docs/architecture/basse-rive-physical-repair-slice.md` pour le parcou
 - L'installation déplace le même kit dans le socket du relais ; la quête/récompense est appliquée après succès.
 - Save v14 est étendu de manière additive via `physicalWorld.schemaVersion=1`; migration legacy partial stack évite de re-spawn le même reliquat dans le monde.
 - Limites : le contrôleur automatique de station n'est pas un PNJ qui collecte ou transporte les intrants ; pas encore de job worker autonome relié à ce noyau ; la pousse Serre 7 reste une projection de flag ; aucune validation navigateur.
+
+## Transporteur physique PNJ — nouvel état de l'audit
+
+La première course PNJ physique est maintenant intégrée, sans remplacer le workforce général : `startQuest('district_relay')` peut affecter Mireille au pallet de ferraille, elle suit un trajet A* persisté, prélève l'ItemEntity réservé dans son panier, puis le dépose dans le buffer de réparation. Le store reflète son état de travail et `VillagerAvatar` affiche un cargo dérivé du même itemId. `advanceWorldHour` orchestre la progression sur tick logique ; la scène n'est qu'une interpolation.
+
+Le flux de quête est maintenant raccordé à sa vraie recette : Mireille livre les pièces ; BUD doit apporter une capsule réelle de Serre 7 ; l'établi démarre un work order, consomme ses réservations à l'échéance, produit un kit sur le plateau ; BUD transporte ce même kit dans son sac et l'installe dans le socket. La quête n'est complète qu'après installation.
+
+Tests headless supplémentaires : `check:physical-courier` (62), `check:physical-courier-store` (23). Les deux couvrent route/transaction/save JSON, cargo, capacité bloquée/retry, split stack, même item jusqu'à livraison, recette et socket. Le code accepte les stacks partiels : le worker suit le child stack et le reliquat reste à la source. L'invariant completed vérifie l'événement de livraison historique pour autoriser consommation/vente ultérieure de l'item.
+
+État non implémenté : scheduler générique branché à tous les `workTask`/40 résidents, réservations de capacité concurrente des destinations, replanification obstacle dynamique, retour et planification multi-courses, tous les autres items physicalisés. Vite/Vitest/Netlify/browser pas validés dans cet environnement.
