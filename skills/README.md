@@ -25,7 +25,7 @@ Index des **34 skills canoniques**. Un agent commence par `../MEMORY.md`, `../NE
 | [physical-hemp-food-and-market](./physical-hemp-food-and-market/SKILL.md) | étal physique, vente/achat ItemEntity, cuisine et alimentation chanvrière |
 | [physical-household-pantries-and-meal-service](./physical-household-pantries-and-meal-service/SKILL.md) | garde-manger 3D, inspection des vrais lots, besoins et repas physiques des foyers |
 | [physical-household-wallets-and-market-shopping](./physical-household-wallets-and-market-shopping/SKILL.md) | portefeuilles partagés, achats alimentaires et biens du foyer, prix qualité/saison et courses physiques au marché |
-| [physical-organic-compost-and-soil](./physical-organic-compost-and-soil/SKILL.md) | collecte des déchets organiques, compost physique, coproduits et amendement des parcelles |
+| [physical-organic-compost-and-soil](./physical-organic-compost-and-soil/SKILL.md) | compost physique, maturation, retournement, quarantaine, traçabilité et amendement des parcelles |
 | [physical-world-items-and-interactions](./physical-world-items-and-interactions/SKILL.md) | objets identifiés, conteneurs et interactions physiques |
 | [playcanvas-engine-migration](./playcanvas-engine-migration/SKILL.md) | migration renderer PlayCanvas |
 | [project-onboarding](./project-onboarding/SKILL.md) | reprise, audit et transfert |

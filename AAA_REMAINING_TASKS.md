@@ -35,3 +35,12 @@ Le terme « AAA navigateur » décrit une ambition qualitative, pas une garantie
 - Git/ADR/skills/mémoire concise, aucune dépendance non mesurée.
 
 Ordre recommandé : vérifier le moteur et la robustesse → portage monde/physique/navigation → systèmes autonomes et agriculture → assets finaux/animations/son → polish et contenu.
+
+## Continuation after preview.25 — compost
+- [x] Batch de maturation lié au même `ItemEntity`, humidité de recette, température, progression, étapes active/curing/mature/quarantined, dette d'aération et historique de retournements.
+- [x] Retournement manuel BUD avec outil physique accessible, durabilité, réservation, portée/visibilité, reçu et événement idempotents.
+- [x] Grades contamination issus des provenance/tags, quarantaine, blocage collecte/épandage, pause hors yard et migration mature des anciens lots.
+- [ ] Eau physique (réservoir, seau/arrosoir, transport réel, ajout d'eau pesé) et ajustement hydrique contrôlé sans fabriquer de volume.
+- [ ] Travailleur PNJ affecté au compost : compétences/horaires, route A*, outil réservé, interaction de retournement, retour au poste et interruptions.
+- [ ] Opérations de dépollution/tri ou rebut irréversible pour lots contaminants, avec traçabilité et bilan matière.
+- [ ] Distribution du compost et du fumier vers des parcelles/régions supplémentaires par transport et stocks réels.

@@ -1,3 +1,13 @@
+## 0.12.3-preview.25 — maturation physique du compost
+
+- Chaque sac de compost issu d'un vrai work order reçoit un état de lot persistant indexé par le même `ItemEntity.id` : humidité de recette, température, maturité, contamination, aération et retournements.
+- Séparation active (0–64,9 %), curing (65–99,9 %) et mûr (100 %). La maturité n'avance que sur ticks de simulation lorsque l'humidité est dans la fenêtre 45–65 % et que la dette d'aération est sous le seuil. Un sac déplacé hors de l'aire de maturation est mis en pause.
+- Le retournement est une commande physique manuelle : acteur à portée/ligne de vue, sac encore sur la sortie du composteur, outil réel `outil_jardin` dans un conteneur accessible, outil non réservé, usure persistée, une opération par lot et par tick, reçu idempotent et événement auditable.
+- Les intrants contaminés ou rejetés sont détectés depuis provenance/tags et placés en quarantaine ; les lots ainsi classés ne peuvent pas être retournés, collectés ou épandus. Les lots des anciennes sauvegardes sans métadonnées sont migrés comme matière historique mûre afin de préserver les stocks existants.
+- `physicalWorldAutomation` enregistre seulement les outputs réellement présents sur la sortie du poste ; `physicalAgriculture` et la collecte BUD bloquent les lots immatures ou contaminés. Nouveau feedback HUD/interaction E pour retourner les lots actifs.
+- Aucun système d'eau n'existant encore, l'humidité reste une donnée de lot issue de la recette : aucune eau n'est créée et les lots hors plage stagnent plutôt que d'être artificiellement corrigés. Le retournement par BUD est livré ; la planification d'un travailleur PNJ autonome, l'arrosage physique et la dépollution/réception des lots sont des étapes suivantes.
+- `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` conservés. Tests spécifiques : 33 assertions du cycle complet et 26 assertions de gestion/migration/quarantaine/anti-rejeu.
+
 # Changelog — Ganja Dynasty
 
 ## 0.12.3-preview.19 — Physical household pantry interaction

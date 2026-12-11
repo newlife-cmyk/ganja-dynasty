@@ -79,12 +79,38 @@ try {
     location: { kind: 'container', containerId: kitchenOutputId }, condition: 100, quality: 76, lotId: 'lot:hemp-seed-hulls-01',
     provenance: ['recipe:hemp-seed-dehulling'], version: 0 });
   const outputBefore = world.containers[compost.PHYSICAL_COMPOST_OUTPUT_ID].itemIds.length;
+  const gardenToolId = 'compost-test-garden-fork';
+  const backpackAtStart = world.containers[factory.BUD_BACKPACK_ID];
+  world = { ...world, worldVersion: world.worldVersion + 1,
+    items: { ...world.items, [gardenToolId]: { id: gardenToolId, definitionId: compost.PHYSICAL_COMPOST_GARDEN_TOOL_ID, quantity: 1,
+      location: { kind: 'container', containerId: factory.BUD_BACKPACK_ID }, condition: 100,
+      provenance: ['test-fixture:physical-garden-fork'], version: 0 } },
+    containers: { ...world.containers, [factory.BUD_BACKPACK_ID]: { ...backpackAtStart, itemIds: [...backpackAtStart.itemIds, gardenToolId], version: backpackAtStart.version + 1 } } };
   let courierAssignments = 0;
   let startedRecipes = [];
+  let manualTurnCommands = 0;
   const automationFailures = [];
   for (let tick = 0; tick < 360; tick += 1) {
     const result = automation.advancePhysicalWorldWithAutomation(world, ctx, { worldHourOfDay: 3 });
     world = result.state;
+    const activeBatches = Object.values(world.organicCompost?.batches ?? {}).filter(batch =>
+      (batch.stage === 'active' || batch.stage === 'curing') && batch.aerationDebt >= 5);
+    if (activeBatches.length) {
+      const actor = world.actors[factory.BUD_ACTOR_ID];
+      if (Math.hypot(actor.position.x - workstation.position.x, actor.position.y - workstation.position.y, actor.position.z - workstation.position.z) > 0.01) {
+        world = { ...world, worldVersion: world.worldVersion + 1,
+          actors: { ...world.actors, [factory.BUD_ACTOR_ID]: { ...actor, position: { ...workstation.position } } } };
+      }
+      for (const batch of activeBatches) {
+        const turn = compost.turnPhysicalCompostBatch(world, {
+          type: 'turn-physical-compost', commandId: `compost-test:automatic-worker-turn:${batch.itemId}:${world.worldTick}`,
+          actorId: factory.BUD_ACTOR_ID, itemId: batch.itemId, toolItemId: gardenToolId,
+          toolContainerId: factory.BUD_BACKPACK_ID, expectedWorldVersion: world.worldVersion,
+        }, ctx);
+        if (turn.ok) { world = turn.state; manualTurnCommands += 1; }
+        else automationFailures.push({ jobId: batch.itemId, code: turn.error.code, message: turn.error.message });
+      }
+    }
     courierAssignments += result.assignedHaulJobIds.length;
     startedRecipes.push(...result.startedWorkOrderIds.map(id => world.workOrders[id]?.recipeId).filter(Boolean));
     automationFailures.push(...result.failures);
@@ -118,9 +144,18 @@ try {
     `physical logistics and compost recipes preserve invariants: ${core.validatePhysicalWorldInvariants(world).join('; ')}`);
 
   const compostItem = compostItems.find(item => item.quantity === 1) ?? compostItems[0];
-  const outputContainer = world.containers[compost.PHYSICAL_COMPOST_OUTPUT_ID];
+  const batch = world.organicCompost?.batches[compostItem.id];
+  check(!!batch && batch.stage === 'mature' && batch.maturityPercent === 100,
+    `compost lots mature only after simulation ticks and manual turning; stage=${batch?.stage}, progress=${batch?.maturityPercent}`);
+  check(batch.moisturePercent >= 45 && batch.moisturePercent <= 65,
+    'feedstock recipes register a controlled moisture range for aerobic maturation');
+  check(manualTurnCommands >= 2 && world.items[gardenToolId].condition === 100 - manualTurnCommands,
+    `worker turning actions use and wear a real garden tool; turns=${manualTurnCommands}, condition=${world.items[gardenToolId].condition}`);
+  check(world.events.some(event => event.type === 'CompostBatchMatured' && event.itemId === compostItem.id),
+    'maturation emits a persisted event linked to the compost ItemEntity');
+  const outputAfterMaturation = world.containers[compost.PHYSICAL_COMPOST_OUTPUT_ID];
   world = { ...world, worldVersion: world.worldVersion + 1,
-    actors: { ...world.actors, [factory.BUD_ACTOR_ID]: { ...world.actors[factory.BUD_ACTOR_ID], position: { ...(outputContainer.interactionPosition ?? outputContainer.position) } } } };
+    actors: { ...world.actors, [factory.BUD_ACTOR_ID]: { ...world.actors[factory.BUD_ACTOR_ID], position: { ...(outputAfterMaturation.interactionPosition ?? outputAfterMaturation.position) } } } };
   const picked = core.executeTransferItem(world, { type: 'transfer-item', commandId: 'compost-test:collect', actorId: factory.BUD_ACTOR_ID,
     itemId: compostItem.id, quantity: 1, destinationContainerId: factory.BUD_BACKPACK_ID, expectedWorldVersion: world.worldVersion }, ctx);
   check(picked.ok, picked.ok ? 'BUD collects the compost bag' : picked.error.message);

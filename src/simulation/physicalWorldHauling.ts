@@ -103,6 +103,16 @@ function moveWorkerTowardNextPoint(
     state: {
       ...state,
       actors: { ...state.actors, [worker.id]: { ...worker, position: nextPosition, heading: Math.atan2(dx, dz) } },
+      containers: {
+        ...state.containers,
+        ...(state.containers[job.workerContainerId] ? {
+          [job.workerContainerId]: {
+            ...state.containers[job.workerContainerId],
+            position: { ...nextPosition }, interactionPosition: { ...nextPosition },
+            version: state.containers[job.workerContainerId].version + 1,
+          },
+        } : {}),
+      },
       haulingJobs: { ...(state.haulingJobs ?? {}), [job.id]: nextJob },
     },
     reachedEnd: isFinal,

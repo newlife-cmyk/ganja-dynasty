@@ -1,8 +1,8 @@
 # Next task — Ganja Dynasty continuation
 
-**Current app build:** `0.12.3-preview.24`
+**Current app build:** `0.12.3-preview.25`
 **Current branch:** `feature/playcanvas-engine-migration-preview14`
-**Parent:** preview.23 resident meal seating, commit `511e4dba3d02aa15d4add35530fe60c38ac9e284`.
+**Parent:** preview.24 household goods commerce, commit `70ce5e4` (`feat(households): add physical non-food goods market`).
 
 ## Mandatory continuation rules
 
@@ -43,9 +43,19 @@
 - The catalogue does not fabricate stock. Tool/clothing/material production chains are not yet all implemented; until a real producer or player supplies the matching ItemEntity, those shelves remain empty.
 - `SAVE_VERSION=14` and `physicalWorld.schemaVersion=1` remain unchanged; `householdGoods` is an optional additive sub-state.
 
+
+## Completed in preview.25 — compost batch management
+
+- Compost work orders still consume the same physical feedstock. Only `RecipeCompleted` events whose real output item is found in the composter output buffer register a maturation batch keyed by the exact `ItemEntity.id`.
+- Added process metadata for moisture, temperature, maturity, active/curing/mature/quarantined stage, traceable contamination grade/reasons, aeration debt, turn count, timestamps and version. Moisture targets are set by recipe (50–58%); maturity progresses only on simulation ticks while the lot remains in the physical yard and moisture is 45–65%. The process pauses when a lot is moved away.
+- Added physical turning command with actor range/line-of-sight, item-at-yard validation, accessible tool-container policy, true garden-tool ItemEntity, reservation/durability checks, wear, one turn per tick, stable receipts/events and command replay protection. BUD can trigger it with `E` at the compost yard.
+- Contaminated/rejected input provenance and definition tags quarantine the resulting lot. Quarantined/immature lots cannot be collected or applied to plots. Existing v14 compost lots with no metadata migrate as mature legacy batches without changing their item IDs or creating new stock.
+- `SAVE_VERSION=14` and `physicalWorld.schemaVersion=1` remain unchanged. Added 26 management assertions in addition to the 33-assertion waste-to-soil integration test.
+- Explicit limits: there is no physical water system yet, so moisture is recipe metadata and cannot currently be adjusted; out-of-range batches stall instead of receiving water for free. Turning is player-operated; an autonomous resident compost-worker schedule, contamination cleanup/rejection disposal and off-site distribution remain future work.
+
 ## Next priorities
 
-1. Enrich compost operations with moisture, turning, maturity, contamination grades, equipment and worker actions; extend inputs and distribution beyond Basse-Rive while retaining real lots and mass balance.
+1. Complete compost operations with a physical water source and moisture-control command, autonomous resident turning tasks, quarantine removal/disposal and distribution beyond Basse-Rive; retain real lots and mass balance.
 2. Expand the stalk/fibre chain: field cutting, retting, controlled drying, breaking, scutching, hackling, long/short fibre, shives, dust and residual biomass as traceable physical co-products with autonomous supply/transport.
 3. Add real production/work orders and supply for the remaining household-goods catalogue (tools, clothing, textiles, building materials and hemp-derived products); do not prefill the new market.
 4. Validate the same scenarios in an actual browser build after dependencies are restored; profile actor counts, draw calls, mesh/material reuse, collision and path costs.
@@ -56,3 +66,10 @@
 - `check:physical-household-purchases` (39), household food (142), food store (37), agriculture store (41), seed chain (33), physical market (39), hauling scheduler (11), compost (29), agriculture (47) and meal pose (105) passed in targeted runs.
 - Simulation TypeScript strict compile; HUD/GreenDistrict TSX parse; version contract (5/5), skills (34), Markdown links (243), render integrity (43), adaptive graphics (28), animation budget (13) and PlayCanvas migration (42/42) passed.
 - Full Vitest, Vite/Netlify build and browser runtime remain unverified while `node_modules/` is absent.
+
+## Preview.25 verification
+
+- `check:physical-organic-compost` (33): five real compost recipes, logistics, physical output, maturation, tool wear, plot application, soil/organic matter, replay and save serialization.
+- `check:physical-organic-compost-management` (26): moisture stalls when too dry/wet, pause after the same ItemEntity leaves the yard, tool access/ownership, turning and tool wear, per-tick guard, command idempotency, rejected contamination quarantine, no application of quarantined output, legacy v14 migration and JSON round-trip.
+- `check:physical-courier-store` (24) also verifies the carried basket follows the courier. This exposed and fixed a previous stale container transform that could block a delivery at the far end of a route. `check:simulation-types` strict TypeScript compilation passed after compost changes. Remaining targeted regressions, docs/skills/version and final Git checks are listed in the preview.25 build report.
+- Full Vite/Vitest/Netlify and browser runtime remain unverified without `node_modules`; no visual runtime claim is made.

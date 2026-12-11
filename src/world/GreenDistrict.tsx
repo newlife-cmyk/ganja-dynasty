@@ -422,6 +422,7 @@ export function GreenDistrict({ playerPosition, onReturn }: { playerPosition: Mu
   const collectScrap = useGameStore(s => s.collectDistrictScrap);
   const collectHempSeeds = useGameStore(s => s.collectHempSeeds);
   const collectHempIndustryProduct = useGameStore(s => s.collectHempIndustryProduct);
+  const turnPhysicalCompost = useGameStore(s => s.turnPhysicalCompost);
   const depositHempIndustryInput = useGameStore(s => s.depositHempIndustryInput);
   const plantHempSeed = useGameStore(s => s.plantHempSeed);
   const applyCompostToHempPlot = useGameStore(s => s.applyCompostToHempPlot);
@@ -489,7 +490,19 @@ export function GreenDistrict({ playerPosition, onReturn }: { playerPosition: Mu
     if (hempStation) {
       const workstation = physicalWorld.workstations[hempStation.id];
       const output = workstation ? physicalWorld.containers[workstation.outputContainerId] : undefined;
-      if (output?.itemIds.length) collectHempIndustryProduct(hempStation.id, playerPosition.current);
+      if (hempStation.id === PHYSICAL_COMPOST_STATION_ID && output?.itemIds.length) {
+        const compostBatches = output.itemIds.flatMap(itemId => {
+          const batch = physicalWorld.organicCompost?.batches[itemId];
+          return batch ? [batch] : [];
+        });
+        const mature = compostBatches.some(batch => batch.stage === 'mature' && !['contaminated', 'rejected'].includes(batch.contaminationGrade));
+        const active = compostBatches.some(batch => batch.stage === 'active' || batch.stage === 'curing');
+        const quarantined = compostBatches.some(batch => batch.stage === 'quarantined');
+        if (mature) collectHempIndustryProduct(hempStation.id, playerPosition.current);
+        else if (active) turnPhysicalCompost(playerPosition.current);
+        else if (quarantined) setMessage('Compost en quarantaine · le lot contaminé est conservé séparément et ne peut pas être épandu.');
+        else collectHempIndustryProduct(hempStation.id, playerPosition.current);
+      } else if (output?.itemIds.length) collectHempIndustryProduct(hempStation.id, playerPosition.current);
       else depositHempIndustryInput(hempStation.id, playerPosition.current);
       return;
     }
@@ -692,6 +705,12 @@ function PhysicalHempSeedIndustryProps({ world }: { world: ReturnType<typeof use
         && item.location.containerId === world.workstations?.[station.id]?.inputContainerId);
       const output = Object.values(world.items).filter(item => item.location.kind === 'container'
         && item.location.containerId === world.workstations?.[station.id]?.outputContainerId);
+      const compostBatches = output.flatMap(item => {
+        const batch = world.organicCompost?.batches[item.id];
+        return batch ? [batch] : [];
+      });
+      const compostQuarantined = compostBatches.some(batch => batch.stage === 'quarantined');
+      const compostMature = compostBatches.some(batch => batch.stage === 'mature');
       const layout = getHempSeedStationLayout(station.id);
       const inputOffset = layout ? [layout.input.position[0] - point.x, 0, layout.input.position[1] - point.z] as [number, number, number] : [-.9, 0, .2] as [number, number, number];
       const outputOffset = layout ? [layout.output.position[0] - point.x, 0, layout.output.position[1] - point.z] as [number, number, number] : [.9, 0, .2] as [number, number, number];
@@ -719,7 +738,7 @@ function PhysicalHempSeedIndustryProps({ world }: { world: ReturnType<typeof use
           <mesh castShadow receiveShadow><boxGeometry args={[.38, .30, .40]} /><meshStandardMaterial color="#6b5338" roughness={.96} /></mesh>
         </group>
         {station.kind === 'press' && <mesh castShadow position={[0, .85, .27]}><cylinderGeometry args={[.12, .12, .42, 10]} /><meshStandardMaterial color="#6b5736" metalness={.42} roughness={.5} /></mesh>}
-        <mesh position={[0, 1.18, 0]}><sphereGeometry args={[.075, 8, 8]} /><meshStandardMaterial color={!active ? '#8b3434' : running ? '#e1b54d' : output.length ? '#6baf73' : '#73806e'} emissive={running ? '#a36b1c' : '#000000'} emissiveIntensity={running ? .5 : 0} /></mesh>
+        <mesh position={[0, 1.18, 0]}><sphereGeometry args={[.075, 8, 8]} /><meshStandardMaterial color={!active ? '#8b3434' : running ? '#e1b54d' : station.kind === 'composter' && compostQuarantined ? '#a84e40' : station.kind === 'composter' && compostMature ? '#6baf73' : station.kind === 'composter' && output.length ? '#d0a34d' : output.length ? '#6baf73' : '#73806e'} emissive={running ? '#a36b1c' : station.kind === 'composter' && compostQuarantined ? '#64251c' : '#000000'} emissiveIntensity={running || (station.kind === 'composter' && compostQuarantined) ? .5 : 0} /></mesh>
         {output.map((item, index) => <group key={item.id} position={[outputOffset[0] - .12 + (index % 3) * .12, .42, outputOffset[2] - .08 + Math.floor(index / 3) * .12]} userData={{ entityId: item.id, affordances: ['pickup', 'inspect'] }}>
           {item.definitionId === PHYSICAL_COMPOST_ITEM_ID ? <group><mesh castShadow><boxGeometry args={[.22, .16, .17]} /><meshStandardMaterial color="#80664a" roughness={1} /></mesh><mesh position={[0, .09, .087]}><boxGeometry args={[.12, .03, .01]} /><meshStandardMaterial color="#c1b08a" /></mesh></group>
             : item.definitionId === HEMP_SEED_OIL_ID ? <><mesh castShadow><cylinderGeometry args={[.075, .075, .2, 10]} /><meshStandardMaterial color="#6c7a42" roughness={.38} /></mesh><mesh position={[0, .12, 0]}><cylinderGeometry args={[.035, .035, .05, 8]} /><meshStandardMaterial color="#aa9a70" /></mesh></>

@@ -75,6 +75,15 @@ export function applyPhysicalCompostToPlot(
       || item.location.containerId !== command.sourceContainerId || !definition?.tags.includes('soil-amendment')) {
     return fail(source, command.commandId, 'ITEM_NOT_FOUND', 'Un véritable sac de compost physique doit être présent dans le conteneur source.');
   }
+  const compostBatch = source.organicCompost?.batches[item.id]
+    ?? (item.parentStackId ? source.organicCompost?.batches[item.parentStackId] : undefined);
+  if (compostBatch && compostBatch.stage !== 'mature') {
+    const stateLabel = compostBatch.stage === 'quarantined' ? 'mis en quarantaine' : 'encore en maturation';
+    return fail(source, command.commandId, 'WORKSTATION_UNAVAILABLE', `Ce compost est ${stateLabel} (${Math.round(compostBatch.maturityPercent)}%). Retourne-le et attends sa maturation complète avant épandage.`);
+  }
+  if (compostBatch && ['contaminated', 'rejected'].includes(compostBatch.contaminationGrade)) {
+    return fail(source, command.commandId, 'WORKSTATION_UNAVAILABLE', 'Ce lot présente une contamination : il ne peut pas être appliqué au sol.');
+  }
   const crop = plot.cropId ? source.agriculture.crops[plot.cropId] : undefined;
   if (crop && ['mature', 'withered'].includes(crop.stage)) {
     return fail(source, command.commandId, 'WORKSTATION_UNAVAILABLE', 'Le compost doit être appliqué avant la maturité ou après la récolte.');

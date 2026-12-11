@@ -4,6 +4,7 @@ import { advancePhysicalHaulingJobs } from './physicalWorldHauling';
 import { dispatchPhysicalHaulingRequests } from './physicalHaulingScheduler';
 import { buildPhysicalWorkstationSupplyPlan } from './physicalWorkstationSupply';
 import { advancePhysicalAgriculture } from './physicalAgriculture';
+import { advancePhysicalOrganicCompostBatches, registerPhysicalCompostBatchesFromEvents } from './physicalOrganicCompost';
 import { advancePhysicalHouseholdFood, buildPhysicalHouseholdFoodPlan } from './physicalHouseholdFood';
 import { advancePhysicalHouseholdGoods, buildPhysicalHouseholdGoodsPlan } from './physicalHouseholdGoods';
 
@@ -131,6 +132,7 @@ export function advancePhysicalWorldWithAutomation(
   }
 
   state = advancePhysicalAgriculture(state);
+  state = advancePhysicalOrganicCompostBatches(state);
 
   const completedJobIds: string[] = [];
   const failures: PhysicalAutomationFailure[] = [];
@@ -203,7 +205,9 @@ export function advancePhysicalWorldWithAutomation(
       failures.push({ jobId: job.id, code: result.error.code, message: result.error.message });
       continue;
     }
+    const eventStart = state.events.length;
     state = result.state;
+    state = registerPhysicalCompostBatchesFromEvents(state, state.events.slice(eventStart));
     completedJobIds.push(job.id);
   }
 

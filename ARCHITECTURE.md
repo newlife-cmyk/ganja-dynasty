@@ -1,6 +1,6 @@
 # Architecture vivante — Ganja Dynasty
 
-**Version documentée :** `0.12.3-preview.24` — laboratoire PlayCanvas expérimental, runtime Three.js/R3F historique encore par défaut.
+**Version documentée :** `0.12.3-preview.25` — laboratoire PlayCanvas expérimental, runtime Three.js/R3F historique encore par défaut.
 
 ## Stack
 - Application/HUD : React 19, TypeScript strict, Vite 7.
@@ -45,6 +45,14 @@
 Le marché chanvrier/coopératif alimentaire et le magasin des biens du foyer sont deux `PhysicalHempMarketEntity` séparés avec leurs propres `ContainerEntity`, propriétaires, stocks et trésoreries. Le magasin des foyers utilise la politique `quality-seasonal` ; sa cotation en unités monétaires mineures combine prix de base, qualité et saison, et fige les modificateurs en points de base dans l'annonce et les transactions. Les cinq coffres et les paniers PNJ sont des conteneurs physiques persistés. Le planificateur dimensionne les besoins par taille de foyer et n'autorise le paiement qu'après l'arrivée réelle du shopper par A*. La même instance `ItemEntity` est rapportée et déposée dans le coffre ; les visuels de l'étal et des coffres ne font que projeter les contenus.
 
 Le magasin démarre volontairement sans marchandise inventée. Le catalogue et les prix ne sont pas un stock : une annonce exige une vraie instance produite ou déposée. L'huile issue de la presse physique de graines est reconnue comme premier dérivé chanvrier éligible. Les chaînes de production pour les autres outils, vêtements, textiles et matériaux restent à développer. La sous-structure `householdGoods` est additive et `SAVE_VERSION=14` / `physicalWorld.schemaVersion=1` ne changent pas. Voir `skills/physical-household-wallets-and-market-shopping/SKILL.md` et `RELEASE_NOTES-v0.12.3-preview.24-household-goods-commerce.md`.
+
+## Compost physique et maturation — preview.25
+
+`physicalWorld.organicCompost.batches` est une sous-structure additive indexée par l'identité exacte du sac `ItemEntity`. Chaque nouvelle sortie de work order n'est enregistrée qu'après `RecipeCompleted` si ce même objet est réellement présent dans le buffer de sortie du composteur. Le batch stocke humidité, température, stade, progression, grade de contamination, raisons, dette d'aération, nombre de retournements, ticks et version.
+
+Les ticks de simulation font progresser les lots actifs uniquement tant qu'ils restent dans le conteneur de maturation, que l'humidité est comprise entre 45 et 65 % et que la dette d'aération reste sous le seuil. À 65 % le lot passe en curing ; à 100 % et après refroidissement il devient mûr. Un sac déplacé de l'aire de maturation ne mûrit plus. Les lots contaminés/rejetés sont mis en quarantaine à partir de la provenance des intrants et des tags de définition, et ne peuvent pas être épandus.
+
+Le retournement utilise la commande `turnPhysicalCompostBatch` : acteur, portée, visibilité, conteneur accessible, vrai outil `outil_jardin`, réservation, durabilité, version du monde, anti-rejeu et événements sont contrôlés par la simulation. Dans cette version l'action est exposée au joueur BUD ; ce n'est pas encore une tâche assignée automatiquement à un PNJ. Les anciennes sauvegardes avec compost mais sans métadonnées reçoivent un batch `legacy` mûr, sans création d'item. L'humidité est déterminée par les recettes et n'est pas ajustable faute de ressource eau physique ; aucun volume d'eau n'est inventé. Voir le skill `physical-organic-compost-and-soil` et les notes preview.25.
 
 ## Assets et art direction cible
 - PBR : albedo en sRGB; normal/roughness en data; matériaux pierre, torchis chanvre, bois ancien, bois sombre, chaume, fer, verre, toile/argile, terre, gravier, service track et pavés.

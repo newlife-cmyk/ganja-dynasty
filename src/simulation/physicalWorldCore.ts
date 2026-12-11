@@ -192,7 +192,8 @@ export interface PhysicalWorldEvent {
     | 'CropPlanted' | 'CropMatured' | 'CropHarvested' | 'CropWithered'
     | 'MarketItemListed' | 'MarketItemPurchased' | 'HouseholdWalletFunded' | 'HouseholdFoodOrderStarted' | 'HouseholdFoodOrderFailed' | 'HouseholdFoodDelivered'
     | 'HouseholdGoodsOrderStarted' | 'HouseholdGoodsOrderFailed' | 'HouseholdGoodsDelivered'
-    | 'FoodConsumed' | 'FoodSpoiled' | 'ResidentMealStarted' | 'ResidentMealArrived' | 'ResidentMealMissed' | 'CompostApplied';
+    | 'FoodConsumed' | 'FoodSpoiled' | 'ResidentMealStarted' | 'ResidentMealArrived' | 'ResidentMealMissed' | 'CompostApplied'
+    | 'CompostBatchRegistered' | 'CompostBatchTurned' | 'CompostBatchMatured' | 'CompostBatchQuarantined';
   actorId: string;
   itemId?: string;
   quantity?: number;
@@ -453,6 +454,34 @@ export interface PhysicalHouseholdGoodsState {
   households: Readonly<Record<string, PhysicalHouseholdGoodsHome>>;
 }
 
+export type PhysicalOrganicCompostStage = 'active' | 'curing' | 'mature' | 'quarantined';
+export type PhysicalCompostContaminationGrade = 'clean' | 'trace' | 'contaminated' | 'rejected';
+
+/** A batch is keyed by the exact compost ItemEntity ID; it never creates inventory. */
+export interface PhysicalOrganicCompostBatch {
+  itemId: string;
+  stationId: string;
+  recipeId: string;
+  stage: PhysicalOrganicCompostStage;
+  moisturePercent: number;
+  temperatureC: number;
+  maturityPercent: number;
+  contaminationGrade: PhysicalCompostContaminationGrade;
+  contaminationReasons: readonly string[];
+  turnCount: number;
+  aerationDebt: number;
+  startedTick: number;
+  lastUpdatedTick: number;
+  lastTurnTick?: number;
+  /** Marks a compost bag that existed in a pre-management SAVE_VERSION=14 save. */
+  legacy?: boolean;
+  version: number;
+}
+
+export interface PhysicalOrganicCompostState {
+  batches: Readonly<Record<string, PhysicalOrganicCompostBatch>>;
+}
+
 export interface PhysicalWorldState {
   /** Additive persisted sub-schema; save-file version remains independently managed. */
   schemaVersion?: number;
@@ -478,6 +507,8 @@ export interface PhysicalWorldState {
   householdFood?: PhysicalHouseholdFoodState;
   /** Additive, physical non-food household storage and autonomous market journeys. */
   householdGoods?: PhysicalHouseholdGoodsState;
+  /** Additive compost maturation metadata keyed to real ItemEntity identities. */
+  organicCompost?: PhysicalOrganicCompostState;
 }
 
 export interface TransferItemCommand {
@@ -1237,6 +1268,42 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
       if (transaction.qualityModifierBasisPoints !== undefined && (!Number.isSafeInteger(transaction.qualityModifierBasisPoints) || transaction.qualityModifierBasisPoints < 1)) errors.push(`invalid commerce quality modifier: ${transactionId}`);
       if (transaction.seasonModifierBasisPoints !== undefined && (!Number.isSafeInteger(transaction.seasonModifierBasisPoints) || transaction.seasonModifierBasisPoints < 1)) errors.push(`invalid commerce season modifier: ${transactionId}`);
       if (transaction.season !== undefined && !['spring', 'summer', 'autumn', 'winter'].includes(transaction.season)) errors.push(`invalid commerce season: ${transactionId}`);
+    }
+  }
+
+  if (state.organicCompost !== undefined) {
+    if (!state.organicCompost || typeof state.organicCompost !== 'object' || !state.organicCompost.batches
+        || typeof state.organicCompost.batches !== 'object' || Array.isArray(state.organicCompost.batches)) {
+      errors.push('invalid organic compost state');
+    } else {
+      for (const [itemId, batch] of Object.entries(state.organicCompost.batches)) {
+        if (!batch || batch.itemId !== itemId || !validId(itemId)) errors.push(`invalid compost batch identity: ${itemId}`);
+        const item = state.items[itemId];
+        if (!item || item.definitionId !== 'compost_amendement_physique') errors.push(`compost batch has no matching physical item: ${itemId}`);
+        if (!['active', 'curing', 'mature', 'quarantined'].includes(batch.stage)) errors.push(`invalid compost stage: ${itemId}`);
+        if (!['clean', 'trace', 'contaminated', 'rejected'].includes(batch.contaminationGrade)) errors.push(`invalid compost contamination grade: ${itemId}`);
+        if (!Number.isFinite(batch.moisturePercent) || batch.moisturePercent < 0 || batch.moisturePercent > 100) errors.push(`invalid compost moisture: ${itemId}`);
+        if (!Number.isFinite(batch.temperatureC) || batch.temperatureC < -20 || batch.temperatureC > 100) errors.push(`invalid compost temperature: ${itemId}`);
+        if (!Number.isFinite(batch.maturityPercent) || batch.maturityPercent < 0 || batch.maturityPercent > 100) errors.push(`invalid compost maturity: ${itemId}`);
+        if (!Number.isSafeInteger(batch.turnCount) || batch.turnCount < 0 || !Number.isFinite(batch.aerationDebt)
+            || batch.aerationDebt < 0 || batch.aerationDebt > 12) errors.push(`invalid compost aeration: ${itemId}`);
+        if (!Number.isSafeInteger(batch.startedTick) || batch.startedTick < 0 || batch.startedTick > state.worldTick
+            || !Number.isSafeInteger(batch.lastUpdatedTick) || batch.lastUpdatedTick < batch.startedTick || batch.lastUpdatedTick > state.worldTick
+            || (batch.lastTurnTick !== undefined && (!Number.isSafeInteger(batch.lastTurnTick) || batch.lastTurnTick < batch.startedTick || batch.lastTurnTick > state.worldTick))) {
+          errors.push(`invalid compost batch timeline: ${itemId}`);
+        }
+        if (!Array.isArray(batch.contaminationReasons) || batch.contaminationReasons.some(reason => typeof reason !== 'string' || !reason.trim())) errors.push(`invalid compost contamination reasons: ${itemId}`);
+        if (!Number.isSafeInteger(batch.version) || batch.version < 0) errors.push(`invalid compost batch version: ${itemId}`);
+        if (batch.stage === 'active' && batch.maturityPercent >= 65) errors.push(`active compost reached the curing threshold: ${itemId}`);
+        if (batch.stage === 'curing' && (batch.maturityPercent < 65 || batch.maturityPercent >= 100)) errors.push(`curing compost is outside the curing range: ${itemId}`);
+        if (batch.stage === 'mature' && batch.maturityPercent < 100) errors.push(`mature compost is below full maturity: ${itemId}`);
+        if ((batch.contaminationGrade === 'contaminated' || batch.contaminationGrade === 'rejected') && batch.stage !== 'quarantined') {
+          errors.push(`contaminated compost is not quarantined: ${itemId}`);
+        }
+        if (batch.stage === 'quarantined' && batch.contaminationGrade !== 'contaminated' && batch.contaminationGrade !== 'rejected') {
+          errors.push(`clean compost cannot be placed in contamination quarantine: ${itemId}`);
+        }
+      }
     }
   }
 

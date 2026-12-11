@@ -349,6 +349,9 @@ export function isValidPhysicalWorldState(value: unknown): value is PhysicalWorl
     if (!isRecord(food) || !isRecord(food.households) || !isRecord(food.residents)
         || !Number.isSafeInteger(food.lastServiceTick) || Number(food.lastServiceTick) < 0) return false;
   }
+  if (value.organicCompost !== undefined) {
+    if (!isRecord(value.organicCompost) || !isRecord(value.organicCompost.batches)) return false;
+  }
   if (value.commerce !== undefined) {
     const commerce = value.commerce;
     if (!isRecord(commerce) || !isRecord(commerce.walletsMinorUnits) || !isRecord(commerce.markets)

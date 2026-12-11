@@ -87,6 +87,10 @@ try {
   equal(state.physicalWorld.haulingJobs[factory.BASSE_RIVE_SCRAP_HAUL_JOB_ID].phase, 'completed', 'world-hour simulation makes Mireille complete the delivery without player control');
   equal(count(state, factory.REPAIR_BENCH_INPUT_ID, 'ferraille'), 2, 'same physical scrap stack is delivered to the repair bench');
   equal(state.physicalWorld.items[factory.SCRAP_WORLD_ITEM_ID].location.containerId, factory.REPAIR_BENCH_INPUT_ID, 'courier never teleports scrap into abstract village stock');
+  const courierBasket = state.physicalWorld.containers[state.physicalWorld.haulingJobs[factory.BASSE_RIVE_SCRAP_HAUL_JOB_ID].workerContainerId];
+  const courierActor = state.physicalWorld.actors[state.physicalWorld.haulingJobs[factory.BASSE_RIVE_SCRAP_HAUL_JOB_ID].workerActorId];
+  equal(Math.hypot(courierBasket.position.x - courierActor.position.x, courierBasket.position.y - courierActor.position.y,
+    courierBasket.position.z - courierActor.position.z), 0, 'the physical courier basket follows its carrier to the delivery point');
 
   check(state.craftRepairKit([2, 0.65, 2]), 'BUD can start the bench recipe with courier scrap and player-delivered seed');
   state = useGameStore.getState();
