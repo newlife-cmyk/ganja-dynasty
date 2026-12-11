@@ -40,11 +40,18 @@ Le joueur doit pouvoir résoudre les problèmes par plusieurs voies : artisanat,
 3. **Matière traçable :** pas de ressource créée gratuitement; stock, réservation, transit, perte, propriété, qualité et transformation sont explicites.
 4. **Survie juste :** nourriture, eau, repos, température, équipement et dangers donnent des décisions intéressantes; les feedbacks préviennent les morts incompréhensibles.
 5. **Économie globale :** chaque région a ressources, spécialités, demande, prix, contraintes, taxes, réputation, contrats, routes et chocs.
+
 6. **Progression qui se voit :** un sentier devient route, une cabane devient atelier, un atelier devient complexe industriel, un hameau devient ville, et les habitants montrent visuellement le changement.
 7. **RPG à conséquences :** les quêtes modifient personnes, stocks, bâtiments, relations, lois locales et état du monde.
 8. **Qualité navigateur :** chargement fiable, performance adaptative, mémoire maîtrisée, reprise après perte GPU et compatibilité WebGL2.
 9. **Éducation intégrée :** le joueur apprend les usages, fractions, procédés industriels abstraits, enjeux écologiques, science et régulation sans allégation médicale trompeuse.
 10. **Fun et émergence :** la profondeur doit créer des histoires inattendues, pas transformer chaque clic en formulaire administratif.
+
+### Contrat de plaisir et de rythme (prioritaire)
+
+Avant de créer une mécanique, lis `docs/game-design/MECHANICS_REDESIGN.md`, `docs/game-design/REFERENCE_ANALYSIS.md` et active `skills/gameplay-fun-and-loop-design/SKILL.md`. La profondeur doit se trouver dans les conséquences et les possibilités, pas dans des gestes obligatoires répétés ni dans des tableaux opaques. Chaque boucle doit présenter un choix lisible, une découverte, une expression de compétence ou une récompense perceptible; expliquer les blocages; proposer une récupération après échec; et permettre de varier, raccourcir ou déléguer les tâches déjà maîtrisées.
+
+Ne conçois pas le joueur comme un superviseur de menus : BUD doit rester acteur du monde. Les quêtes majeures proposent plusieurs solutions crédibles; les voyages comportent des découvertes ou décisions; les habitants agissent sans babysitting; la survie crée une préparation intéressante sans punir les menus. Mesure le rythme par des playtests (cible initiale : une décision/découverte/amélioration/rencontre toutes les 5–10 minutes, à ajuster), et réduis la complexité si le plaisir n'est pas démontré.
 
 ## 5. Monde, régions et exploration
 
@@ -121,6 +128,8 @@ Avant toute modification, vérifier le vrai Git, le code, les tests et la versio
 
 Ne pas supposer que ces versions sont encore actuelles sans vérifier le dépôt. Ne pas changer le moteur principal au motif qu'un moteur a une feature sur le papier. Toute migration requiert prototype, benchmark comparatif, matrice de parité, sauvegardes tests, coût de maintenance et plan de retour.
 
+Pour les décisions moteur, lire aussi `docs/research/browser-open-world-engine-review-2026-12.md`. La recommandation actuelle est de conserver Three.js/R3F en production et de valider PlayCanvas sur une verticale gameplay identique avant toute bascule; Babylon.js reste un challenger à tester uniquement sur un besoin mesuré de navigation/crowd.
+
 Règles de structure :
 - simulation autoritaire indépendante du framerate et du renderer ;
 - commandes explicites et événements métier ;
@@ -164,6 +173,6 @@ Ne jamais remplacer un système complet sans plan de compatibilité et rollback.
 
 ## 15. Premier ordre à l'IA
 
-N'écris pas immédiatement des centaines de fichiers ou un monde fictif complet. Commence par auditer la build source, comparer sa réalité aux documents, puis produire un **vertical slice jouable et cohérent** qui relie Bud, une parcelle de chanvre, un atelier, un PNJ autonome, un dépôt, un marché et une quête. Après validation, étends la même architecture aux filières, régions et marchés globaux.
+N'écris pas immédiatement des centaines de fichiers ou un monde fictif complet. Commence par auditer la build source et les documents, puis construis la verticale **« La première récolte, le premier marché »** décrite dans `docs/game-design/MECHANICS_REDESIGN.md`. Elle relie BUD, une quête à au moins deux approches, une parcelle, un atelier, un PNJ autonome, un dépôt, un choix de débouché et une livraison réelle. Valide d'abord la compréhension, le rythme, le feedback et l'intérêt des choix avec des joueurs; ensuite seulement étends l'architecture aux autres filières, régions et marchés globaux.
 
 La qualité vient de l'interconnexion et de la fiabilité des systèmes, pas du nombre de fonctionnalités annoncées.

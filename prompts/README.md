@@ -3,6 +3,7 @@
 ## Utilisation
 
 - Commencer par [`MASTER_PROMPT_GANJA_DYNASTY.md`](MASTER_PROMPT_GANJA_DYNASTY.md) pour le mandat global.
+- Pour une mécanique joueur, charger aussi `../skills/gameplay-fun-and-loop-design/SKILL.md` et lire `../docs/game-design/MECHANICS_REDESIGN.md`.
 - Choisir ensuite un rôle dans `agents/` en fonction du chantier.
 - Donner à l'agent le contexte du dépôt, les fichiers de contrat et un objectif fini.
 - Ne pas envoyer tous les prompts à tous les agents : sélectionner uniquement les rôles nécessaires.

@@ -9,7 +9,7 @@ Audit source et documentation de l’arbre de travail au 11 décembre 2026. Le l
 - Moteur candidat : PlayCanvas 2.24.4 derrière `?renderer=playcanvas-preview`.
 - Deux zones de jeu historiques : Serre 7 et Basse-Rive/zone verte.
 - Sauvegarde v14; A* et graphe routier conservés.
-- Index skills au moment de cet audit preview.14 : 17 compétences spécialisées. Le pack documentaire ajouté après preview.15 porte le registre actif à 24 skills canoniques.
+- Index skills au moment de cet audit preview.14 : 17 compétences spécialisées. Le pack IA 1.0 a porté le registre à 24 skills; la revue mécanique de décembre 2026 ajoute `gameplay-fun-and-loop-design`, soit 25 skills canoniques actifs.
 
 ## Maturité par domaine
 
@@ -45,7 +45,7 @@ Preview.10 historique : 49.90 FPS moyen, médiane 19 ms, p95 21 ms sur 32.365 s;
 
 ## Validation ciblée preview.14
 
-- PlayCanvas 42/42; contrat de version 5/5; 17 Agent Skills valides; 73 liens Markdown locaux sur 57 documents sans cible cassée.
+- PlayCanvas 42/42; contrat de version 5/5; 17 Agent Skills valides au snapshot preview.14; le registre actif actuel compte 25 skills. Les validations documentaires courantes sont consignées dans `CHECKS.md` et les rapports de tranche.
 - Préchargement 43; diagnostics 76; sécurité graphique 11; adaptation 28; budget animation 13.
 - Routage 296; géométrie des routes 900; trajets résidents 754; emploi 110; workforce autonome 78; correctifs bâtiment/charrette/PNJ/UI 12.
 - Audit capture F3 21; audit rapport runtime 14; 155 fichiers TS/TSX syntaxiquement transpilés avec 2160 vérifications.

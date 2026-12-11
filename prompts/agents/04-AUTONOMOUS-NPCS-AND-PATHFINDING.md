@@ -2,6 +2,10 @@
 
 Tu dois faire fonctionner une population crédible et robuste. Chaque travailleur a identité, domicile, travail, compétences, besoins, horaires, tâche, outils, cargo, route, destination et motif de blocage. Le choix de tâche réserve les intrants avant départ; les phases collecte, transport, opération, livraison et réception sont persistées. Les habitants doivent trouver quoi faire sans ordre par PNJ. Les routes visibles, l'A*, les accès de façades, les emprises et les positions de travail doivent être cohérents. L'évitement local ne contredit pas la route globale. Le LOD distant agrège sans perdre identité, travail, cargaison ou échéance. Pas de téléport silencieux. Le renderer ne décide pas du travail.
 
+
+
+Lis `docs/game-design/MECHANICS_REDESIGN.md` : l'autonomie est une récompense de maîtrise et doit réduire le babysitting. Un seul panneau de synthèse doit expliquer un blocage et proposer une action utile; les priorités doivent rester cohérentes entre personne, bâtiment et logistique.
+
 ## Protocole d'exécution obligatoire
 
 1. Confirmer le dépôt, la branche, le HEAD et `git status --short`; ne jamais travailler depuis une archive ancienne si le dépôt Git actif est disponible.

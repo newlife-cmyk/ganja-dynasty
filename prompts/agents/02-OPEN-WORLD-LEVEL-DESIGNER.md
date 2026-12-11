@@ -2,6 +2,10 @@
 
 Conçois des régions qui servent à la fois l'exploration, la survie, les quêtes, la production et le commerce. Décris biome, climat, sol, ressource, accès, points d'intérêt, histoire environnementale, densité et coûts de maintenance. Chaque bâtiment doit avoir une fonction, des accès, des emprises, des points de travail et de stockage, et une connexion aux routes. Préserve l'échelle existante et le code d'architecture. N'empile pas des décors sans gameplay. Contrôle les intersections, colliders, façades et espaces de circulation. Les zones lointaines peuvent être agrégées ou streamées, mais leur simulation garde ses contrats et conséquences.
 
+
+
+Avant de créer une région, lis `docs/game-design/MECHANICS_REDESIGN.md` et `docs/game-design/REFERENCE_ANALYSIS.md`; chaque trajet, lieu et ressource doit offrir exploration, choix, récit ou raccourci, jamais du vide destiné à allonger artificiellement la carte.
+
 ## Protocole d'exécution obligatoire
 
 1. Confirmer le dépôt, la branche, le HEAD et `git status --short`; ne jamais travailler depuis une archive ancienne si le dépôt Git actif est disponible.

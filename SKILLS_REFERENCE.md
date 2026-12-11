@@ -1,18 +1,20 @@
 # Registre des skills canoniques
 
-**17 Agent Skills** sous `skills/<nom>/SKILL.md`. `skills/README.md` donne l'index. Lire `MEMORY.md`, `NEXT_TASK.md`, `AGENTS.md` puis au plus deux skills spécialisés.
+**25 Agent Skills** sous `skills/<nom>/SKILL.md`. `skills/README.md` donne l’index complet. Lire `MEMORY.md`, `NEXT_TASK.md`, `AGENTS.md` puis au plus deux skills spécialisés.
 
 | Domaine | Skills |
 |---|---|
 | Onboarding et reprise | `project-onboarding` |
-| Simulation économique | `simulation-economy` |
+| Conception plaisir / progression | `gameplay-fun-and-loop-design`, `gameplay-ui-and-progression`, `survival-gameplay-and-progression`, `open-world-quest-and-faction-design` |
+| Simulation économique | `simulation-economy`, `global-trade-network` |
 | Persistance / transactions | `persistence-and-transactions` |
-| IA PNJ et navigation | `npc-ai-and-navigation`, `recruitment-and-village-employment` |
+| IA PNJ et navigation | `npc-ai-and-navigation`, `recruitment-and-village-employment`, `adaptive-world-simulation` |
 | Rendu / performance / moteur | `world-rendering-and-performance`, `threejs-webgl-art-direction`, `playcanvas-engine-migration` |
 | Assets et cache | `asset-pipeline`, `browser-startup-cache-pipeline` |
-| Personnage et UI | `bud-character-art`, `gameplay-ui-and-progression` |
+| Personnage et UI | `bud-character-art`, `bud-character-and-narrative`, `immersion-audio-and-game-feel` |
 | Chanvre et CBD fictif | `hemp-value-chain`, `science-regulation-biotech` |
-| Monde adaptatif / village | `adaptive-world-simulation`, `open-world-settlement-design` |
+| Monde et village | `open-world-settlement-design`, `worldbuilding-and-systemic-events` |
+| Plugins IA | `ai-tooling-and-plugin-integrations` |
 | QA et livraison | `quality-engineering-and-release` |
 
 Valider : `npm run check:skills`.

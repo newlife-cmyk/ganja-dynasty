@@ -7,12 +7,15 @@
 - feature classée selon son statut réel ;
 - pas de changement dans une branche ou archive parallèle.
 
-## Gate 1 — boucle jouable
+## Gate 1 — boucle jouable et plaisir joueur
 
+- Le scénario joueur donne une raison claire d'agir et se comprend sans explication développeur ;
+- la boucle offre au moins un choix, une découverte ou une expression de compétence, pas seulement une interaction répétitive ;
 - Bud peut lancer une action, recevoir un feedback et la terminer ;
 - les ressources nécessaires sont présentes et consommées correctement ;
-- une interruption possède un motif et une possibilité de récupération ;
-- la boucle reste jouable à la souris/clavier et sans dépendre d'un debug menu.
+- la boucle reste jouable à la souris/clavier et sans dépendre d'un debug menu ;
+- les répétitions obligatoires sont limitées : au-delà de trois répétitions identiques, ajouter variation, raccourci ou délégation ;
+- une interruption ou un échec propose une récupération compréhensible.
 
 ## Gate 2 — système métier
 
@@ -46,6 +49,17 @@
 ## Gate 6 — release
 
 Rapporter séparément : lint/format (si configurés), typecheck, tests ciblés, suite entière, build Vite, build Netlify, test navigateur, benchmark, déploiement. Chaque résultat possède commande, statut, date, environnement et limite.
+
+## Gate 7 — fun, rythme et délégation
+
+- Un test de 20 minutes permet à un nouveau joueur d'accomplir un objectif sans guide externe ;
+- les playtests recherchent une découverte, décision, relation, amélioration ou récompense toutes les 5–10 minutes (cible à ajuster aux observations) ;
+- le joueur peut comprendre en un seul panneau pourquoi un atelier ou un travailleur est bloqué ;
+- une tâche répétée peut être variée, raccourcie ou déléguée après apprentissage ;
+- une quête majeure propose au moins deux approches crédibles et une conséquence visible ;
+- le voyage contient des découvertes, décisions de route ou possibilités de délégation; pas de déplacement long vide obligatoire ;
+- les besoins ne punissent pas le joueur pendant les menus, dialogues et pauses de gestion ;
+- le test observe les confusions, répétitions, abandons, usage de la délégation et moments mémorables, pas seulement la durée de jeu.
 
 ## Définition de fini
 

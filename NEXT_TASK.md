@@ -1,4 +1,24 @@
-# NEXT TASK — preview.15 : chaîne industrielle physique et commerce multi-produits
+# NEXT TASK — priorité de conception : première boucle réellement fun
+
+## Priorité 0 — vertical slice « La première récolte, le premier marché »
+
+La revue du 11 décembre 2026 recommande de valider le fun et la lisibilité avant d'étendre encore l'inventaire de systèmes. Le prochain chantier visible joueur est une boucle courte et complète, construite sur les systèmes déjà présents sans les réécrire :
+
+1. Auditer l'état réel des quêtes : `src/data/quests.ts` contient actuellement des objectifs/récompenses textuels et `src/core/store.ts` maintient des statuts simples et des actions spécifiques; ce n'est pas encore un graphe de quêtes générique multi-branches.
+2. Sélectionner une quête fondatrice avec deux approches crédibles (ex. réparation technique avec pièces récupérées ou aide d'un spécialiste/échange), sans ajouter de ressources fictives.
+3. Relier la quête à une décision agricole lisible, un poste de travail autonome, le stock réel, un choix de débouché local/contrat, puis une livraison et un reçu vérifiables.
+4. Ajouter un tutoriel contextuel, les feedbacks de monde/UI/audio et une conséquence visible dans Basse-Rive.
+5. Faire tester le parcours 20 minutes sans explication développeur; mesurer les répétitions, les incompréhensions, le rythme et la compréhension des blocages.
+
+**Skills :** `gameplay-fun-and-loop-design` + un skill métier ciblé (`open-world-quest-and-faction-design`, `hemp-value-chain`, `npc-ai-and-navigation` ou `global-trade-network`).
+
+**Documents :** `docs/game-design/MECHANICS_REDESIGN.md`, `REFERENCE_ANALYSIS.md`, `GAMEPLAY_LOOP_AND_PROGRESSION.md`, `ACCEPTANCE_GATES.md`.
+
+Cette priorité n'annule pas les tâches transactionnelles de l'industrie et du commerce déjà listées ci-dessous; elle fixe l'ordre joueur : valider une boucle amusante avec les systèmes présents, puis étendre les filières de façon compatible.
+
+---
+
+## Tâches techniques restantes — chaîne industrielle physique et commerce multi-produits
 
 ## État livré dans preview.15
 

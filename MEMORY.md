@@ -69,3 +69,12 @@ Deux zones jouables (Serre 7, Basse-Rive/zone verte); React HUD; sauvegardes; é
 3. Pour l'industrie : `skills/hemp-value-chain/SKILL.md`, `simulation-economy`, `persistence-and-transactions`.
 4. Pour le moteur : `skills/playcanvas-engine-migration/SKILL.md`, puis `world-rendering-and-performance` ou `asset-pipeline`.
 5. Ne pas remplacer le renderer historique tant que tests, assets, physique, UI, navigation, sauvegardes et mêmes parcours benchmark ne passent pas.
+
+## Revue moteurs et refonte du gameplay — 11 décembre 2026
+
+- Recherche externe actualisée documentée dans `docs/research/browser-open-world-engine-review-2026-12.md`; comparaison des jeux/projets web dans `docs/game-design/REFERENCE_ANALYSIS.md`.
+- Décision : pas de nouveau changement de moteur. Three.js/R3F demeure le renderer production; PlayCanvas 2.24.4 reste candidat prioritaire en laboratoire; Babylon.js 9.39 est un challenger ciblé; WebGL2 doit rester le chemin de compatibilité de référence compte tenu du test utilisateur Firefox/GTX 980. Pas de benchmark navigateur Ganja Dynasty exécuté dans cette revue.
+- Nouvelle doctrine gameplay dans `docs/game-design/MECHANICS_REDESIGN.md` : profondeur des conséquences, simplicité de commandes, actions avec choix/feedback, voyages avec contenu, survie non punitive, agriculture et production délégables, PNJ sans babysitting, quêtes multi-solutions, contrats commerciaux vécus.
+- Skill canonique ajouté : `skills/gameplay-fun-and-loop-design/SKILL.md`; total actif 25 skills.
+- Audit code : le catalogue `src/data/quests.ts` reste une structure simple `{id,title,description,objective,reward}`; `src/core/store.ts` suit des statuts simples et plusieurs actions spécifiques. Un graphe générique typé à branches persistées reste une cible non implémentée.
+- Cette revue modifie documentation/prompts/skills uniquement; aucune mécanique runtime, version applicative ou `SAVE_VERSION=14` modifiée.

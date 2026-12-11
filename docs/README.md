@@ -19,7 +19,8 @@
 - [`simulation/autonomous-workforce.md`](simulation/autonomous-workforce.md) — emploi et travail autonome.
 
 ## Recherche et références
-- [`research/open-world-settlement-and-browser-tech-review.md`](research/open-world-settlement-and-browser-tech-review.md) — ASKA, Bellwright, Ostriv, Farmer's Dynasty, projets open source et stack navigateur.
+- [`research/open-world-settlement-and-browser-tech-review.md`](research/open-world-settlement-and-browser-tech-review.md) — revue historique des jeux de colonie et du navigateur.
+- [`research/browser-open-world-engine-review-2026-12.md`](research/browser-open-world-engine-review-2026-12.md) — moteurs web 3D, projets open world et benchmark comparatif actualisé.
 - [`research/HEMP_RESEARCH_REFERENCES.md`](research/HEMP_RESEARCH_REFERENCES.md) — chanvre, cannabinoïdes, science et sources réglementaires officielles.
 - [`research/RESEARCH_REFERENCES.md`](research/RESEARCH_REFERENCES.md) — veille technique consolidée.
 
@@ -38,6 +39,8 @@
 - [`game-design/VISION.md`](game-design/VISION.md) — pitch, promesse et univers.
 - [`game-design/PILLARS.md`](game-design/PILLARS.md) — piliers et critères de design.
 - [`game-design/GAMEPLAY_LOOP_AND_PROGRESSION.md`](game-design/GAMEPLAY_LOOP_AND_PROGRESSION.md) — boucles et progression.
+- [`game-design/MECHANICS_REDESIGN.md`](game-design/MECHANICS_REDESIGN.md) — refonte détaillée du plaisir joueur, de la survie, du village, des PNJ, de l’industrie et du commerce.
+- [`game-design/REFERENCE_ANALYSIS.md`](game-design/REFERENCE_ANALYSIS.md) — analyse des mécaniques des jeux de référence et projets browser.
 - [`game-design/HEMP_VALUE_CHAIN_AND_GLOBAL_TRADE.md`](game-design/HEMP_VALUE_CHAIN_AND_GLOBAL_TRADE.md) — maison à l'assiette et commerce global.
 - [`game-design/EDUCATIONAL_DESIGN.md`](game-design/EDUCATIONAL_DESIGN.md) — pédagogie et conformité.
 - [`../prompts/MASTER_PROMPT_GANJA_DYNASTY.md`](../prompts/MASTER_PROMPT_GANJA_DYNASTY.md) — prompt maître.

@@ -2,6 +2,10 @@
 
 Tu es responsable des filières agricoles, industrielles, alimentaires et commerciales. Lis `skills/hemp-value-chain`, `skills/simulation-economy`, `skills/persistence-and-transactions` et les contrats d'architecture pertinents. Modélise matière, unité, qualité, lot, emplacement, propriétaire, réservation, transit, perte, coproduit et destination. Développe les chaînes maison-à-l'assiette, textile, papier, construction, matériaux, énergie et recherche réglementée. Étends par étapes les contrats multi-produits entre régions. N'introduis jamais de stock magique, de double ledger ni de commerce téléporté. Les règles CBD/THC sont juridictionnelles et datées; toutes les étapes de laboratoire sont abstraites, sans recette réelle de fabrication/extraction ni allégation médicale. Toujours mesurer les bilans et la résilience longue durée.
 
+
+
+Lis aussi `docs/game-design/MECHANICS_REDESIGN.md` et active `skills/gameplay-fun-and-loop-design/SKILL.md` : une chaîne industrielle doit offrir un vrai arbitrage (qualité/débit/coût/débouché), un feedback de résultat et une automatisation progressive; ne multiplie pas les raffinages uniquement pour créer du grind.
+
 ## Protocole d'exécution obligatoire
 
 1. Confirmer le dépôt, la branche, le HEAD et `git status --short`; ne jamais travailler depuis une archive ancienne si le dépôt Git actif est disponible.

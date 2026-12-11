@@ -1,6 +1,6 @@
 # Agent Skills — Ganja Dynasty
 
-Index des **24 skills canoniques**. Un agent commence par `../MEMORY.md`, `../NEXT_TASK.md`, `../AGENTS.md` et `npm run context`, puis charge un ou deux skills spécialisés au maximum.
+Index des **25 skills canoniques**. Un agent commence par `../MEMORY.md`, `../NEXT_TASK.md`, `../AGENTS.md` et `npm run context`, puis charge un ou deux skills spécialisés au maximum.
 
 | Skill | Quand le charger |
 |---|---|
@@ -10,6 +10,7 @@ Index des **24 skills canoniques**. Un agent commence par `../MEMORY.md`, `../NE
 | [browser-startup-cache-pipeline](./browser-startup-cache-pipeline/SKILL.md) | préchargement, cache et démarrage navigateur |
 | [bud-character-and-narrative](./bud-character-and-narrative/SKILL.md) | voix, dialogue et narration de Bud |
 | [bud-character-art](./bud-character-art/SKILL.md) | modèle et animation visuelle de Bud |
+| [gameplay-fun-and-loop-design](./gameplay-fun-and-loop-design/SKILL.md) | boucles fun, rythme, délégation et anti-corvée |
 | [gameplay-ui-and-progression](./gameplay-ui-and-progression/SKILL.md) | HUD, UI et progression |
 | [global-trade-network](./global-trade-network/SKILL.md) | commerce interrégional, contrats et transport |
 | [hemp-value-chain](./hemp-value-chain/SKILL.md) | filières du chanvre et coproduits |

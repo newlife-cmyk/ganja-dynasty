@@ -75,3 +75,15 @@ Les dépendances ne sont pas présentes dans cet environnement et aucun `package
 ## Pack de conception et d'agents IA — 11 décembre 2026
 
 Après preview.15, ajout documentaire sans changement de code runtime ni de version applicative : prompt maître, 13 prompts spécialisés, 10 documents game-design, workflow multi-agents, protocole mémoire, registre/auteur de plugins IA et 7 nouveaux skills (24 skills canoniques au total). `npm run check:skills` : 24 SKILL.md valides. `npm run check:docs` : 112 liens locaux valides sur 100 fichiers Markdown, aucun lien cassé. `git diff --check` propre. Aucun test runtime, build Vite ou déploiement n'est revendiqué pour cette tranche documentaire.
+
+## Revue moteurs navigateur et refonte du gameplay — 11 décembre 2026
+
+Tranche documentaire de recherche et de conception, sans changement runtime :
+
+- `docs/game-design/REFERENCE_ANALYSIS.md` : comparaison de Bellwright, ASKA, Medieval Dynasty, Farmer's Dynasty et projets open source web (Claudeage, Aetheria, WebCraft), avec principes et anti-patterns.
+- `docs/research/browser-open-world-engine-review-2026-12.md` : PlayCanvas, Babylon.js, Three.js, support WebGPU/WebGL2, Rapier, Recast/Detour et protocole de benchmark comparable.
+- `docs/game-design/MECHANICS_REDESIGN.md` : refonte des boucles d'action, d'aventure, de village, survie, culture, atelier, PNJ, logistique, commerce, quêtes, exploration, progression, interface et test de fun.
+- `skills/gameplay-fun-and-loop-design/SKILL.md` ajouté; registre canonique porté à 25 skills.
+- `NEXT_TASK.md` place désormais la verticale « La première récolte, le premier marché » comme priorité joueur, sans annuler les travaux techniques ledger/commerce restant.
+
+Les validateurs `check:skills`, `check:docs`, `git diff --check` et `npm run context` doivent être exécutés pour cette tranche. Aucun test navigateur, benchmark moteur, build Vite ou changement gameplay runtime n'est revendiqué par cette documentation.

@@ -2,6 +2,10 @@
 
 Conçois les boucles de Bud avec survie juste, exploration, compétences, inventaire, équipement, interactions, relations et quêtes à conséquences. Une quête doit posséder des prérequis, objectifs typés liés à l'état métier, étapes alternatives, échec/récupération, récompenses, conséquence persistante et journal. Les besoins faim/eau/repos/température/charge/outils sont réglables, lisibles et jamais punitifs sans avertissement. Les joueurs peuvent résoudre un problème par exploration, connaissance, commerce, construction, diplomatie ou coopération. Protège les sauvegardes et sépare données de quête, texte narratif et conditions d'exécution.
 
+
+
+Lis obligatoirement `docs/game-design/MECHANICS_REDESIGN.md` et active `skills/gameplay-fun-and-loop-design/SKILL.md`. Une quête importante doit offrir au moins deux approches crédibles, un coût/reward lisible, une conséquence visible et une récupération possible. Les besoins de survie créent préparation et tension, jamais des jauges qui drainent le joueur dans les menus.
+
 ## Protocole d'exécution obligatoire
 
 1. Confirmer le dépôt, la branche, le HEAD et `git status --short`; ne jamais travailler depuis une archive ancienne si le dépôt Git actif est disponible.

@@ -1,60 +1,63 @@
 # Boucles de jeu, progression et campagnes
 
-## Boucle de 30 secondes
+> **Contrat de conception actif :** ce document résume la progression. Pour le détail des boucles, de la survie, de l'agriculture, de l'industrie, des PNJ, du commerce, des quêtes, des anti-patterns et des playtests, lire [`MECHANICS_REDESIGN.md`](MECHANICS_REDESIGN.md). Cette conception est une cible à prototyper, pas une liste de fonctions déjà toutes implémentées.
 
-Observer un besoin → choisir une action concrète → récolter, réparer, dialoguer, explorer ou fabriquer → recevoir un feedback immédiatement compréhensible.
+## Boucle courte — action et feedback (20 à 60 secondes)
 
-## Boucle de 10 minutes
+Observer un besoin → comprendre le contexte → choisir une action → agir → recevoir un feedback visuel/sonore et un changement d'état clair. Une action importante doit offrir au moins un choix, une découverte ou une maîtrise, et pas seulement un clic répétitif.
 
-Préparer une expédition ou une journée agricole → accomplir un objectif → ramener matières/connaissances → améliorer un objet, une relation ou un bâtiment → découvrir une nouvelle possibilité.
+## Boucle d'aventure — 5 à 12 minutes
 
-## Boucle de 1 à 3 heures
+Préparer une sortie → explorer un lieu dense → rencontrer une personne, un obstacle ou une découverte → choisir une approche → revenir avec une ressource, une connaissance, une relation ou un accès. Un voyage ne doit pas être un aller-retour vide vers un marqueur.
 
-Résoudre un problème communautaire → recruter ou former des habitants → lancer une chaîne de production → construire des connexions logistiques → terminer un arc de quête régional → débloquer une nouvelle région ou technologie.
+## Boucle de résolution — 20 à 40 minutes
 
-## Boucle de dynastie
+Résoudre un problème communautaire ou régional par plusieurs voies crédibles : action directe, exploration, savoir, artisanat, commerce, diplomatie ou délégation. Le résultat doit changer visiblement un lieu, un service, une relation ou l'économie.
 
-Stabiliser le village → spécialiser les métiers → exporter les surplus → signer des contrats → développer des infrastructures → relier plusieurs régions → arbitrer des choix de société → établir un réseau prospère et résilient.
+## Boucle de session — trois fils, liberté de choix
 
-## Progression de Bud
+- **BUD :** histoire, exploration, compétences, relations et quête personnelle.
+- **Village :** habitants, services, bâtiments, incidents et production.
+- **Réseau :** commandes, marchés, contrats, convois et régions.
 
-Arbre souple par usage :
-- **Survie et exploration :** orientation, endurance, préparation, collecte, observation, soins de camp abstraits.
-- **Agronomie :** sol, rotation, diversité de semences, planification, stockage, qualité.
-- **Artisanat :** réparation, fabrication, rendement, contrôle qualité.
-- **Commerce :** négociation, contrats, connaissance des marchés, gestion des risques.
-- **Leadership :** recrutement, médiation, délégation, planification et résolution de conflits.
-- **Savoir végétal :** reconnaissance des fractions, matériaux, écologie, analyse et conformité réglementaire.
+Le joueur choisit librement un fil et peut laisser les autres fonctionner selon les politiques qu'il a définies. Le jeu ne doit pas exiger d'ouvrir chaque panneau ou de résoudre chaque incident à chaque session.
 
-Les compétences doivent être gagnées par les actions et enseignements. Éviter les bonus abstraits qui ne changent aucune décision.
+## Progression de BUD — débloquer de nouveaux verbes
+
+- **Survie / exploration :** préparation, orientation, observation, raccourcis et accès à de nouveaux lieux.
+- **Agronomie :** diagnostic de sol, choix de parcelle, rotation, planification et délégation.
+- **Artisanat :** réparation, fabrication, qualité, dépannage et spécialisation.
+- **Commerce :** lecture des marchés, négociation, contrats, assurances et arbitrage.
+- **Leadership :** recrutement, mentorat, politiques de bâtiments, délégation et médiation.
+- **Savoir végétal :** reconnaissance des fractions, écologie, lecture de données, analyse et conformité.
+
+Les compétences s'obtiennent par actions, mentorat et découvertes. Chaque palier important doit ouvrir une action ou un choix; les bonus passifs seuls sont secondaires.
 
 ## Progression du village
 
-1. Camp : feu, eau, abri, réserve et outils basiques.
-2. Hameau : premières habitations, parcelles, récoltes, dépôt et emplois.
-3. Village : ateliers, marché, spécialités, école d'apprentissage, routes et soins communautaires.
-4. Bourg : filières interconnectées, comptoirs, contrats, infrastructures, services et défense.
-5. Pôle régional : échanges multi-régions, industrie propre, laboratoire autorisé, énergie et réseau logistique.
-6. Réseau global : accords, routes longues, dépendances, diplomatie commerciale, événements et gouvernance.
+1. **Camp :** eau, abri, réserve et outils.
+2. **Hameau :** habitations, parcelles, récoltes, dépôt et premiers emplois.
+3. **Village :** ateliers, marché, école d'apprentissage, routes et services.
+4. **Bourg :** filières interconnectées, comptoirs, contrats, énergie et défense.
+5. **Pôle régional :** échanges multi-régions, industrie, laboratoire autorisé et logistique.
+6. **Réseau global :** accords, routes longues, dépendances, diplomatie commerciale et gouvernance.
 
-Les seuils ne doivent pas être basés uniquement sur le nombre de bâtiments : qualité des services, stabilité alimentaire, emplois, satisfaction et empreinte écologique comptent.
+Les seuils dépendent de la résilience, des services, de l'emploi, de la satisfaction et de l'environnement, pas du nombre de bâtiments seul.
 
-## Types de quêtes
+## Familles de quêtes
 
-- Quêtes personnelles de Bud : origine, mémoire, confiance, choix.
-- Quêtes habitantes : besoins, histoires familiales, métier, conflit ou ambition.
-- Quêtes de communauté : eau, accès, nourriture, abri, école, sécurité et soin.
-- Quêtes industrielles : découvrir une recette, résoudre une rupture, améliorer une qualité, gérer un coproduit.
-- Quêtes de commerce : contrat, convoi, négociation, livraison, litige, concurrence.
-- Quêtes scientifiques/éducatives : observation, échantillonnage abstrait, comparaison de résultats, lecture de données, certification.
-- Quêtes écologiques : sols, rotation, biodiversité, déchets, eau, climat et restauration.
-- Quêtes d'exploration : ruines, relais, archives, routes, grottes, serres et lieux secrets.
-- Quêtes de faction : autonomie, alliance, monopole, partage de connaissances, politique de prix.
+Quêtes personnelles de BUD, histoires d'habitants, problèmes communautaires, découvertes industrielles, contrats et litiges, sciences/éducation, écologie, exploration et conflits de factions. Les quêtes majeures offrent plusieurs approches et conséquences persistées.
 
 ## Contrat de quête
 
-Chaque quête possède `id`, version, donneur, contexte, préconditions, objectifs typés, étapes, alternatives, échecs/résolution, récompenses, conséquences, horodatage, statut persistant et traces de journal. Un objectif doit être vérifiable dans l'état métier; un texte seul n'est pas une condition.
+Une quête cible possède identifiant stable, version, donneur, contexte, préconditions, objectifs typés, étapes, alternatives, échecs/récupération, récompenses, conséquences et journal persisté. Les conditions sont vérifiées dans les événements et l'état métier; un texte d'objectif ne suffit pas.
 
-## Choix et conséquences
+## Rythme et anti-corvée
 
-Les choix peuvent affecter réputation par faction, contrats, accès, production, emploi, stock, conformité, état des routes, environnement et dialogues. Prévoir des conséquences différées et des chemins de réparation. Éviter le « bon choix/mauvais choix » binaire.
+- Viser une découverte, décision, amélioration, relation ou récompense perceptible toutes les 5–10 minutes en playtest.
+- Ne pas exiger plus de trois répétitions identiques d'une interaction avant variation, raccourci ou délégation.
+- Les besoins de survie n'augmentent pas la pression dans les menus ou dialogues.
+- Les travailleurs autonomes expliquent les blocages et gèrent les routines sans ordres individuels constants.
+- Une erreur crée une conséquence récupérable et lisible avant de bloquer durablement la progression.
+
+Ces valeurs sont des hypothèses de design qui doivent être validées par des joueurs, pas des métriques déjà mesurées.
