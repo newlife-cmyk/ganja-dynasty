@@ -69,3 +69,11 @@ La cuisine chanvrière transforme huile de graines + farine protéinée + farine
 La branche graines possède désormais un comptoir coopératif physique avec caisse et bourses en unités monétaires mineures entières. Les ventes déplacent les mêmes lots dans le conteneur d'étal ; les achats les déplacent dans le sac client et transfèrent la propriété. Le retry est idempotent et une sortie de stock par transport PNJ réduit l'annonce dans la même mutation atomique. Charger aussi [physical-hemp-food-and-market](../physical-hemp-food-and-market/SKILL.md).
 
 La cuisine chanvrière transforme huile de graines + farine protéinée + farine de coques en galette et résidus organiques. Elle peut être alimentée depuis l'étal par le dispatcher et un résident porteur. Ce n'est pas encore un service de restauration complet : demande de foyer, repas servi, consommation des habitants/joueur et péremption restent à développer.
+
+
+### Première verticale physique des tiges — preview.28
+
+- Runtime actif : `tige_chanvre_fraiche` récoltée au champ → `tige_chanvre_rouie` → `tige_chanvre_seche` → fibre bast longue, étoupe, chènevotte de teillage et poussières de teillage, via trois `PhysicalWorkstation`/buffers et le dispatcher.
+- Les masses et bilans de recette sont codés dans `physicalHempIndustry.ts`; le séchage déclare sa perte, et la recette de teillage conserve le total des quatre coproduits. Tester avec `npm run check:physical-hemp-stalk-chain` et `npm run check:physical-hemp-seed-chain`.
+- Les nouveaux IDs `chenevotte_teillage_chanvre_physique` et `poussiere_teillage_chanvre_physique` ne remplacent pas les anciens `chenevotte`/`poussiere_chanvre` du ledger. Ne pas connecter les consommateurs legacy via une seconde source de stock.
+- Les 32 ticks de rouissage sont une compression de gameplay ; météo, pluie, humidité d'andain, séchage énergétique, cassage, scutching et hackling sont hors périmètre. Ne jamais décrire cette tranche comme une chaîne textile complète. Lire [`physical-hemp-stalk-processing.md`](../../docs/architecture/physical-hemp-stalk-processing.md).

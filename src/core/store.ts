@@ -19,13 +19,13 @@ import { PHYSICAL_COMPOST_ITEM_ID } from '../simulation/physicalCompostTypes';
 import { PHYSICAL_COMPOST_EQUIPMENT_CONTAINER_ID, PHYSICAL_COMPOST_GARDEN_TOOL_ID, PHYSICAL_COMPOST_STATION_ID, PHYSICAL_COMPOST_WATER_DRAW_MILLILITRES, PHYSICAL_COMPOST_WATER_ITEM_ID, PHYSICAL_COMPOST_WATER_VESSEL_ID, drawPhysicalCompostWater, hydratePhysicalCompostBatch, turnPhysicalCompostBatch } from '../simulation/physicalOrganicCompost';
 import { createBasseRivePhysicalCommandContext } from '../simulation/physicalWorldSpatial';
 import { BASSE_RIVE_HEMP_MARKET_ID, buyPhysicalHempListing, getPhysicalHempMarketBalance, sellPhysicalHempItem } from '../simulation/physicalHempCommerce';
-import { HEMP_SEED_HEARTS_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_CAKE_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_HULL_FLOUR_ID, HEMP_SEED_PROCESSING_FINES_ID, HEMP_SEED_GALETTE_ID } from '../simulation/physicalHempIndustry';
+import { HEMP_SEED_HEARTS_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_CAKE_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_HULL_FLOUR_ID, HEMP_SEED_PROCESSING_FINES_ID, HEMP_SEED_GALETTE_ID, HEMP_RETTED_STALK_ID, HEMP_DRY_STALK_ID, HEMP_LONG_BAST_FIBRE_ID, HEMP_TOW_FIBRE_ID, HEMP_DECORTICATION_HURD_ID, HEMP_DECORTICATION_DUST_ID } from '../simulation/physicalHempIndustry';
 import { ensurePhysicalHouseholdFoodInfrastructure } from '../simulation/physicalHouseholdFood';
 import { ensurePhysicalHouseholdGoodsInfrastructure, BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_ID } from '../simulation/physicalHouseholdGoods';
 import { getPhysicalHouseholdGoodsCategory } from '../simulation/physicalHouseholdGoodsPricing';
 type PlayerPosition = readonly [number, number, number];
 const physicalContext = createBasseRivePhysicalCommandContext();
-const PHYSICAL_WORLD_ITEM_DEFINITIONS = new Set(['ferraille', 'capsule_graines', 'kit_reparation', HEMP_SEED_DEFINITION_ID, HEMP_RAW_SEED_DEFINITION_ID, HEMP_CLEANED_SEED_DEFINITION_ID, HEMP_SEED_CHAFF_DEFINITION_ID, HEMP_FRESH_STALK_DEFINITION_ID, HEMP_SEED_HEARTS_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_CAKE_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_HULL_FLOUR_ID, HEMP_SEED_PROCESSING_FINES_ID, HEMP_SEED_GALETTE_ID, PHYSICAL_COMPOST_ITEM_ID, PHYSICAL_COMPOST_WATER_ITEM_ID]);
+const PHYSICAL_WORLD_ITEM_DEFINITIONS = new Set(['ferraille', 'capsule_graines', 'kit_reparation', HEMP_SEED_DEFINITION_ID, HEMP_RAW_SEED_DEFINITION_ID, HEMP_CLEANED_SEED_DEFINITION_ID, HEMP_SEED_CHAFF_DEFINITION_ID, HEMP_FRESH_STALK_DEFINITION_ID, HEMP_SEED_HEARTS_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_CAKE_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_HULL_FLOUR_ID, HEMP_SEED_PROCESSING_FINES_ID, HEMP_SEED_GALETTE_ID, HEMP_RETTED_STALK_ID, HEMP_DRY_STALK_ID, HEMP_LONG_BAST_FIBRE_ID, HEMP_TOW_FIBRE_ID, HEMP_DECORTICATION_HURD_ID, HEMP_DECORTICATION_DUST_ID, PHYSICAL_COMPOST_ITEM_ID, PHYSICAL_COMPOST_WATER_ITEM_ID]);
 
 function movePhysicalActor(world: PhysicalWorldState, position?: PlayerPosition): PhysicalWorldState {
   if (!position || position.length !== 3 || !position.every(Number.isFinite)) return world;

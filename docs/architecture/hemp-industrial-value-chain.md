@@ -1,6 +1,6 @@
 # Contrat cible — filière industrielle intégrale du chanvre
 
-**Statut runtime :** première sous-filière physique graines/alimentaire opérationnelle à Basse-Rive ; récolte duale tiges/graines en place. Les autres branches sont partiellement legacy, ledger-backed ou encore en conception. Voir `docs/architecture/physical-agriculture.md` pour le détail exact du code actif.
+**Statut runtime :** sous-filière physique graines/alimentaire opérationnelle à Basse-Rive ; récolte duale et première verticale tiges fraîches → rouissage → séchage → teillage primaire → fibres/chènevotte/poussières en place depuis preview.28. Les transformations aval restent partiellement legacy, ledger-backed ou en conception. Voir `docs/architecture/physical-agriculture.md` et `docs/architecture/physical-hemp-stalk-processing.md` pour le détail du code actif.
 **Dépendances :** lots et bilan matière, registre physique, réservations, transport PNJ, ateliers, cuisines, marchés et conformité territoriale.
 
 ## 1. Règle de découpage
@@ -17,10 +17,10 @@ Aucun débouché n'est disponible simplement parce qu'une matière existe dans `
 | Graines récoltées | graines brutes, nettoyées, décortiquées/cœurs, coques | alimentation, huile, beurre/purée, farine, protéines | récolte, nettoyage, décorticage et transformation physique activés dans le pilote Basse-Rive |
 | Huile de graines | huile de chanvre | alimentation, sauces, savons/baumes/soins et certains usages techniques | produit ItemEntity dans le buffer de presse ; usages aval/commerce physique non migrés |
 | Tourteau | tourteau, farine protéinée | cuisine, ingrédients, marchés autorisés | ItemEntity produit puis moulu en farine protéinée ; cuisine/marché à raccorder |
-| Tiges | tige fraîche/sèche, fibres, chènevotte, poussières | textile, corde, papier, construction, compost | tige fraîche physique ; fractionnement aval encore partiellement legacy/ledger |
-| Fibres | fibre longue/courte, fil, toile | vêtements, sacs, filets, cordage, géotextiles, composites | une partie de la chaîne fibre/fil/toile existe dans le ledger historique ; unification ItemEntity à poursuivre |
-| Chènevotte | copeaux/particules de cœur | chaux-chanvre, isolation, panneaux, litière, substrat, absorbants, compost | certains usages sont agrégés/legacy ; ne pas migrer avant ses consommateurs |
-| Poussières/fines | fines de teillage et mouture | papier, compost, biomasse selon qualité | poussière de teillage déjà partiellement lotisée ; fines de graines physiques |
+| Tiges | tige fraîche/rouie/sèche, fibre bast longue, étoupe, chènevotte de teillage, poussières de teillage | fil/textile, corde, papier, construction, compost | rouissage, séchage et teillage primaire physiques ; sorties séparées `ItemEntity`; fil, toile, papier et matériaux de construction non raccordés à ces nouveaux IDs |
+| Fibres | fibre longue/courte, fil, toile | vêtements, sacs, filets, cordage, géotextiles, composites | fibre longue et étoupe physiques en preview.28 ; le ledger fibre/fil/toile historique reste séparé, sans fusion automatique |
+| Chènevotte | copeaux/particules de cœur | chaux-chanvre, isolation, panneaux, litière, substrat, absorbants, compost | sortie physique `chenevotte_teillage_chanvre_physique` en preview.28 ; l’ID legacy `chenevotte` et ses consommateurs restent séparés |
+| Poussières/fines | fines de teillage et mouture | papier, compost, biomasse selon qualité | poussière de teillage `poussiere_teillage_chanvre_physique` et fines de graines physiques séparées ; poussière legacy non fusionnée |
 | Feuilles/fleurs | matière botanique classée | recherche, infusions ou produits réglementés selon variété/juridiction | non migré en ItemEntity complet ; la filière botanique reste abstraite/réglementée |
 | Résidus | menue paille, fines, rebuts, compost | amendement, compost, énergie ou élimination | quelques coproduits physiques existent ; valorisation globale à construire |
 
@@ -59,6 +59,12 @@ Le planner protège au moins une unité de graine nettoyée contre le pressage/d
 ### 3.3 Non-connexion encore explicite
 
 Les produits sont réellement produits et stockés dans les buffers physiques. Leur vente, paiement, demande des ménages, cuisine et recettes de savon/baume ne sont pas encore reliés à cette source ItemEntity. Le legacy `oil_press` qui crée `huile_chanvre` demeure une branche historique indépendante ; ne pas fusionner les stocks par simple renommage. La migration commerciale doit transférer l'autorité une seule fois et migrer les consommateurs en même temps.
+
+## 3.4 Première verticale physique des tiges — preview.28
+
+Trois postes sont désormais actifs dans `physicalHempIndustry.ts` : aire de rouissage, séchoir et teilleuse/décortiqueuse. Le dispatcher collecte le `tige_chanvre_fraiche` réel au champ, l'achemine vers les buffers et fait progresser les recettes sur ticks. Pour deux tiges, le séchage enregistre 0,54 kg de perte motivée et le teillage répartit 0,36 kg en fibre bast longue (0,075 kg), étoupe (0,030 kg), chènevotte (0,225 kg) et poussières (0,030 kg). Le test `verify-physical-hemp-stalk-chain.mjs` valide les 41 assertions de cette boucle, la qualité/provenance, les identités séparées, le bilan et la sauvegarde.
+
+La durée du rouissage (32 ticks) est une abstraction de gameplay : les conditions météo et les étapes séparées de cassage/scutching/hackling ne sont pas encore simulées. Les nouveaux IDs physiques `chenevotte_teillage_chanvre_physique` et `poussiere_teillage_chanvre_physique` ne réutilisent pas `chenevotte` ni `poussiere_chanvre` du registre historique. Les autres étapes et consommateurs aval ne sont pas encore raccordés ; détails et références agronomiques dans `physical-hemp-stalk-processing.md`.
 
 ## 4. Chaîne tiges, fibres et matériaux
 

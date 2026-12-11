@@ -1,6 +1,6 @@
 # Architecture vivante — Ganja Dynasty
 
-**Version documentée :** `0.12.3-preview.27` — laboratoire PlayCanvas expérimental, runtime Three.js/R3F historique encore par défaut.
+**Version documentée :** `0.12.3-preview.28` — laboratoire PlayCanvas expérimental, runtime Three.js/R3F historique encore par défaut.
 
 ## Stack
 - Application/HUD : React 19, TypeScript strict, Vite 7.
@@ -62,6 +62,12 @@ Le retournement utilise la commande `turnPhysicalCompostBatch` : acteur, portée
 Le batch est verrouillé pendant le job et l'épandage/les interactions manuelles concurrentes sont refusés. La planification exclut les résidents en repas, achats alimentaires/biens ou transport physique, ainsi que les IDs indisponibles fournis par l'appelant. L'équipement est rendu avant le statut `completed`; les événements `CompostWorkerJobAssigned`, `CompostWorkerJobBlocked` et `CompostWorkerJobCompleted` sont persistés. Les avis indiquent notamment quarantaine, humidité excessive, outil/récipient manquant, puits insuffisant et absence de travailleur. `GreenDistrict` interpole le résident vers son acteur physique ; HUD expose les ordres, blocages, stock du râtelier et réserve du puits.
 
 Cette verticale est une automatisation de maintenance d'un seul lot à la fois, pas un système général de rôles, compétences, horaires ou équipes multiples. La dépollution des lots contaminants, leur distribution régionale et l'hydrologie météo restent à développer. `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` restent inchangés. Voir `skills/physical-organic-compost-and-soil/SKILL.md` et `tools/verify-physical-organic-compost-workers.mjs`.
+
+## Première transformation physique des tiges de chanvre — preview.28
+
+`physicalHempIndustry.ts` enregistre trois nouveaux ateliers : aire de rouissage, séchoir et teilleuse mécanique. Ils partagent le dispatcher logistique de Basse-Rive et reçoivent les véritables tiges `ItemEntity` issues de la récolte. Les outputs sont `tige_chanvre_rouie`, `tige_chanvre_seche`, fibre bast longue, étoupe, chènevotte de teillage et poussières de teillage. Les bilans de recette et la filiation de lot sont vérifiés par `check:physical-hemp-stalk-chain` (41 assertions).
+
+Les nouveaux IDs ne remplacent pas les matériaux legacy `chenevotte`/`poussiere_chanvre`. Les ateliers textile/papier/construction/compost ne consomment pas encore ces nouvelles sorties. Le rouissage est une durée de jeu compressée (32 ticks), non météo-dépendante ; cassage, scutching et hackling restent futurs. Voir `docs/architecture/physical-hemp-stalk-processing.md`.
 
 ## Assets et art direction cible
 - PBR : albedo en sRGB; normal/roughness en data; matériaux pierre, torchis chanvre, bois ancien, bois sombre, chaume, fer, verre, toile/argile, terre, gravier, service track et pavés.

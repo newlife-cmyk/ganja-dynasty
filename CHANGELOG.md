@@ -1,3 +1,11 @@
+## 0.12.3-preview.28 — transformation physique des tiges de chanvre
+
+- Ajout des ateliers physiques de rouissage extérieur, séchage et teillage mécanique avec buffers et approvisionnement autonomes.
+- La récolte réelle du champ circule via le dispatcher et produit des tiges rouies, des tiges sèches puis quatre ItemEntity séparés : fibre bast longue, étoupe, chènevotte et poussières de teillage.
+- Bilan du séchage et masse des coproduits documentés ; lots, qualité et provenance de récolte conservés.
+- Nouvelles sorties valorisables dans le marché des biens des foyers, sans préremplissage. Les IDs legacy `chenevotte` et `poussiere_chanvre` restent séparés.
+- 41 assertions du nouveau test de chaîne ; la filière graines existante reste validée. Météo/rouissage dynamique, scutching/hackling et débouchés aval restent à développer.
+
 ## 0.12.3-preview.27 — entretien autonome du compost par les résidents
 
 - Ajout d’un ordonnanceur persistant de maintenance qui sélectionne un lot actif, un résident libre et les objets réels disponibles au râtelier. Il réserve le lot, exclut les résidents déjà engagés dans les repas, achats et transports, et journalise les affectations, blocages et achèvements.

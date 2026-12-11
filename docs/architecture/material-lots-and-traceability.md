@@ -200,6 +200,10 @@ Les réservations doivent porter sur des lots et des quantités déterminées. U
 Les tests s'exécutent sans charger React ou Three.js.
 
 
+## Lots physiques tiges de chanvre — preview.28
+
+La verticale runtime `physicalHempIndustry.ts` conserve les provenances dans les trois transformations : récolte (`crop`, parcelle, graine, cultivar, commande), tige rouie, tige sèche et quatre produits enfants du teillage. Le test `verify-physical-hemp-stalk-chain.mjs` remonte chaque coproduit à la récolte du même crop et contrôle un bilan de masse fermé. La sortie physique ne fusionne pas les identifiants historiques `chenevotte` et `poussiere_chanvre` avec les nouveaux IDs de teillage ; les projections ledger doivent donc continuer à présenter les deux familles séparément jusqu'à une migration coordonnée des consommateurs.
+
 ## État du prototype de domaine — build 0.11.0
 
 `src/simulation/materialLots.ts` contient désormais un premier contrat pur : `MaterialLot`, origine `legacy-migration` sans parcelle/variété/propriétaire inventés, masse sèche/eau en grammes, liens parentaux, transformation et bilan explicite. `transformMaterialLots` refuse une sortie dont le bilan sec ou eau ne ferme pas.

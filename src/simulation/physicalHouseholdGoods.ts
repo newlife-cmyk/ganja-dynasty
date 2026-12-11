@@ -57,11 +57,13 @@ const GOODS_BUY_PRICES: Readonly<Record<string, number>> = {
   marteau_charpentier: 420, hache_bois: 480, outil_jardin: 300, seau_arrosage_compost: 180, cle_mecanique: 340, vetement: 560, vetement_occasion: 270,
   fibre: 22, fil: 38, toile: 145, corde: 95, bloc_chanvre: 180, isolant_chanvre: 210,
   panneau: 260, element_charpente: 190, manche_outil: 75, huile_chanvre: 250, huile_chanvre_physique: 275, savon: 115, baume: 175,
+  fibre_bast_longue_chanvre_physique: 92, etoupe_chanvre_physique: 48, chenevotte_teillage_chanvre_physique: 28, poussiere_teillage_chanvre_physique: 8,
 };
 const GOODS_SELL_PRICES: Readonly<Record<string, number>> = {
   marteau_charpentier: 650, hache_bois: 720, outil_jardin: 460, seau_arrosage_compost: 260, cle_mecanique: 510, vetement: 850, vetement_occasion: 430,
   fibre: 36, fil: 62, toile: 225, corde: 150, bloc_chanvre: 280, isolant_chanvre: 330,
   panneau: 410, element_charpente: 300, manche_outil: 120, huile_chanvre: 390, huile_chanvre_physique: 420, savon: 180, baume: 270,
+  fibre_bast_longue_chanvre_physique: 145, etoupe_chanvre_physique: 78, chenevotte_teillage_chanvre_physique: 46, poussiere_teillage_chanvre_physique: 14,
 };
 
 /** Idempotent migration: creates an empty stall, catalog definitions and household containers only. */

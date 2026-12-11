@@ -335,3 +335,12 @@ Tout objet physique contenant de la nourriture doit déclarer les tags `food` et
 - `node tools/verify-physical-organic-compost-workers.mjs` / `npm run check:physical-organic-compost-workers` : 36 assertions ; compile TypeScript strict de `src/simulation/*.ts`, absence de stock de matériel à la migration, ordres d'hydratation/retournement, emprunt/retour des mêmes ID, usure, réserve du puits et recharge, verrou de lot, quarantaine, sur-humidité, exclusion des résidents, avis et round-trip JSON.
 - `src/world/GreenDistrict.tsx` et `src/ui/HUD.tsx` : transpilation TSX syntaxique vérifiée ; le build applicatif complet reste séparé et dépend des modules installés.
 - Le puisage exactement consommé conserve l'ItemEntity à l'état `consumed` avec sa quantité historique (contrat commun des commandes physiques) ; aucune quantité nulle ne reste dans le registre.
+
+
+## Preview.28 — première chaîne physique des tiges de chanvre
+
+- `node tools/verify-physical-hemp-stalk-chain.mjs` : 41 assertions ; récolte réelle, 15 transports, trois recettes (rouissage/séchage/teillage), 4 coproduits physiques, masse 0.36 kg conservée au teillage, 0.54 kg perte de séchage explicite, provenance et sauvegarde JSON.
+- `node tools/verify-physical-household-goods.mjs` : 49 assertions ; chaque coproduit reçoit des prix matériaux et la fibre longue réelle est vendue au marché sans recréation de l'item. Store : 16 assertions.
+- Régressions passées : graines 33, agriculture 47/store 41, workstation supply 27, marché chanvrier 39, achats foyer 39, compost 33/26/22/36, noyau physique 50/commandes 142, navigation 29, résidents 754, nourriture foyer 142/store 37.
+- Contrôles : TypeScript strict simulation, version 5/5, skills 34, docs 252 liens/162 fichiers, layout logistique, rendu 43, graphismes adaptatifs 28, animation 13, PlayCanvas 42/42.
+- `npm test` non exécutable (`vitest: not found`). `npm run build` bloqué en `tsc -b` par les dépendances/types absents (`zustand`, React, Three.js, Vite). Aucun build ou test navigateur/WebGL revendiqué.

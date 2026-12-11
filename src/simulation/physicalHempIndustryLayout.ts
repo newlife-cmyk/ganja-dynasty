@@ -32,6 +32,11 @@ export const HEMP_SEED_PROCESSING_LAYOUT: readonly HempIndustryStationLayout[] =
   station('basse-rive-hemp-seed-butter-mill', -2.4, -22),
   station('basse-rive-hemp-seed-protein-mill', 0, -22),
   station('basse-rive-hemp-seed-hull-mill', 2.4, -22),
+  // Stem preparation row: retting, drying, then decortication. Keep the southern
+  // apron clear of the compost yard and its well-side maintenance access.
+  station('basse-rive-hemp-stalk-retting', -2.4, -25.2),
+  station('basse-rive-hemp-stalk-dryer', 0, -25.2),
+  station('basse-rive-hemp-stalk-decorticator', 2.4, -25.2),
   // The compost yard sits south-east of the processing apron, outside the market and worker stations.
   station('basse-rive-organic-composter', 8.6, -26.4),
 ];

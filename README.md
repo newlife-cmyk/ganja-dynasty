@@ -1,7 +1,7 @@
 # GANJA DYNASTY
 
-**Version source :** `0.12.3-preview.27`
-**État :** PlayCanvas reste expérimental; verticale physique Basse-Rive, filière graines/huile/beurre/farines, achats autonomes des foyers, repas PNJ assis, composteur à maturation, eau physique et entretien autonome du compost par PNJ intégrés au save v14; build navigateur non certifié.
+**Version source :** `0.12.3-preview.28`
+**État :** PlayCanvas reste expérimental; verticale physique Basse-Rive, filière graines/huile/beurre/farines, achats autonomes des foyers, repas PNJ assis, composteur à maturation, eau physique, entretien autonome du compost par PNJ et première chaîne de tiges (rouissage/séchage/teillage avec quatre coproduits physiques) intégrés au save v14; build navigateur non certifié.
 
 Ganja Dynasty est un RPG médiéval de construction de village et de filières agricoles/industrielles autour du chanvre. La simulation, les métiers, l'économie, les commandes d'atelier, les routes et les sauvegardes doivent rester indépendants du framerate et du moteur de rendu.
 
@@ -63,6 +63,7 @@ npm run assets:validate
 - `docs/adr/0004-playcanvas-renderer-migration.md` — décision et critères de migration.
 - `docs/adr/0006-authoritative-physical-world-backend.md` — noyau de commandes et items physiques.
 - `docs/architecture/world-item-automation-matrix.md` — automatisation de chaque flux du monde.
+- `docs/architecture/physical-hemp-stalk-processing.md` — chaîne physique des tiges et limites agronomiques.
 - `docs/architecture/content-catalog-and-recipe-contracts.md` — règles du catalogue, des recettes, bâtiments, jobs et interactions.
 - `docs/research/browser-engine-rendering-decision-2026-12.md` — veille moteur web.
 - `docs/design/hemp-value-chain-and-farming-gameplay.md` — gameplay agricole et industriel chanvre.

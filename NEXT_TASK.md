@@ -1,8 +1,8 @@
 # Next task — Ganja Dynasty continuation
 
-**Current app build:** `0.12.3-preview.27`
+**Current app build:** `0.12.3-preview.28`
 **Current branch:** `feature/playcanvas-engine-migration-preview14`
-**Parent:** preview.26 physical well/water, commit `dbc2a54` (`feat(compost): add physical well and batch hydration`).
+**Parent:** preview.27 autonomous compost workers, commit `56810fc17e1ea2ca09c3e16791a7e90b6480a2fe` (`feat(compost): automate resident compost maintenance`).
 
 ## Mandatory continuation rules
 
@@ -102,3 +102,29 @@
 - `check:physical-organic-compost` (33) and `check:physical-organic-compost-management` (26) remain required regression suites; `check:simulation-types` must compile all simulation TypeScript strictly.
 - The full Vite/Vitest/browser runtime is not certified unless dependencies are restored and those commands are executed.
 - Release note: [`RELEASE_NOTES-v0.12.3-preview.26-physical-compost-water.md`](RELEASE_NOTES-v0.12.3-preview.26-physical-compost-water.md). Build report: [`BUILD_REPORT-v0.12.3-preview.26-physical-compost-water.md`](BUILD_REPORT-v0.12.3-preview.26-physical-compost-water.md).
+
+
+## Completed in preview.28 — physical hemp stems and primary decortication
+
+- Added three physical workstations: outdoor dew-retting area, stem dryer and mechanical decorticator. Each has its own empty input/output `ContainerEntity`, an automation actor, a recipe and the shared Basse-Rive logistics dispatcher. Existing harvest stalks are picked from the actual field location; no stalk/fibre stock is prefilled.
+- The physical flow is `tige_chanvre_fraiche` → `tige_chanvre_rouie` → `tige_chanvre_seche` → four coproduct ItemEntities: long bast fibre, tow, physical hurd and decortication dust. The same parent crop/cultivar provenance follows the child lots.
+- Two stalks (0.90 kg fresh/rotted) become 0.36 kg dry stalk with a documented 0.54 kg drying/volatile loss. Primary decortication splits that exact 0.36 kg into 0.075 kg long bast, 0.030 kg tow, 0.225 kg hurd and 0.030 kg dust. This is a deterministic game recipe, not a universal agronomic yield.
+- The new coproduct IDs `chenevotte_teillage_chanvre_physique` and `poussiere_teillage_chanvre_physique` deliberately do not reuse legacy `chenevotte` or `poussiere_chanvre`; the legacy ledger consumers remain separate. The bast/tow/hurd/dust are tagged as physical hemp materials and priced in the household-goods materials category, but actual downstream textile/paper/building/compost consumers are not yet connected to these IDs.
+- Added the new stations to scene proxies, input/output projections, `E` interaction discovery, haul destination whitelist and physical-world-only store item IDs. Layout geometry is shared with Rapier/nav obstacles. Save contract stays `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`.
+- `node tools/verify-physical-hemp-stalk-chain.mjs` passes 41 assertions, including a real crop grow/harvest, 15 physical hauls, three completed recipes, mass-balance event, four output items, inherited crop provenance, distinct legacy IDs, world invariants and JSON round-trip.
+- Science limits: the 32-tick dew-retting step is compressed game time and is not weather-driven yet; the preview has no rainfall/dew/temperature/microbiology, field windrow turning, scutching, hackling or fibre grading. Research sources describe dew-retting as several weeks and drying below approximately 14–15% before storage; see `docs/architecture/physical-hemp-stalk-processing.md`.
+
+## Next priorities
+
+1. Split primary teillage into breaking, scutching and hackling/peignage with quality grades, length distribution, dust/fines and capacity constraints; retain the same ItemEntity lineage.
+2. Connect the new physical long fibre and tow to real downstream workstations for yarn, cordage and cloth; connect physical hurd and dust to paper, hemp-lime/building products and compost only through explicit recipes, capacities and contamination rules. Do not merge legacy ledger stocks until consumers are migrated together.
+3. Make dew retting and drying environmental: field windrows, rain/dew, temperature, humidity, turning, drying weather/energy, moisture tests and spoilage/over-retting blockers.
+4. Introduce specialized hemp workers/skills, machine wear, energy and maintenance without breaking the current dispatcher/job reservations.
+5. Continue quarantine management/distribution, then install full app dependencies and validate Vitest, Vite/Netlify and browser/WebGL.
+
+## Preview.28 verification
+
+- `node tools/verify-physical-hemp-stalk-chain.mjs` : 41 assertions ; strict module compilation, empty new buffers, actual crop sow/growth/harvest, A* hauling to retting/drying/decortication, all outputs, mass balance, traceability, category routing, legacy-ID separation, invariants and save round-trip.
+- `node tools/verify-physical-hemp-seed-chain.mjs` : 33 assertions; seed, oil, butter, meal and flour chain remains green. `node tools/verify-logistics-layout.mjs` and version contract (5/5) pass.
+- Full app Vitest/Vite/browser/WebGL remain unverified without the repo's dependencies and lockfile.
+- Build report: [`BUILD_REPORT-v0.12.3-preview.28-hemp-stalk-processing.md`](BUILD_REPORT-v0.12.3-preview.28-hemp-stalk-processing.md); release notes: [`RELEASE_NOTES-v0.12.3-preview.28-hemp-stalk-processing.md`](RELEASE_NOTES-v0.12.3-preview.28-hemp-stalk-processing.md).
