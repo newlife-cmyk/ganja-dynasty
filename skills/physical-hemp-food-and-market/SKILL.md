@@ -53,8 +53,17 @@ Exécuter `npm run check:physical-hemp-market`, `npm run check:physical-hemp-see
 - Les livraisons vont dans le garde-manger physique du foyer. À 7h, 13h ou 19h de simulation, `advancePhysicalHouseholdFood` consomme une unité avec `executeConsumeItem`, ajoute `FoodConsumed`, réduit la faim, met à jour la santé et le compteur de repas. Basse-Rive est exclue de l'ancien service de pain/rations agrégés afin d'éviter le double nourrissage. Les autres villages conservent leur modèle legacy jusqu'à migration.
 - Les `ItemDefinition` peuvent déclarer `shelfLifeTicks` et `nutrition`. Le work order copie une date de production et d'expiration dans le `ItemEntity`. Une galette expirée devient `galette_chanvre_perimee_compost` en conservant le même itemId/lot/provenance et ajoute `FoodSpoiled`.
 - `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` restent inchangés ; `householdFood`, fraîcheur et garde-manger sont des extensions optionnelles compatibles avec les anciennes sauvegardes.
-- Limites à ne pas masquer : le garde-manger est encore une entité de stockage backend non projetée par un meuble 3D interactif ; le déplacement des résidents vers le garde-manger et leur animation de repas ne sont pas encore pilotés par un job de navigation. La livraison communautaire est une ration coopérative, pas encore un achat autonome payé par chaque ménage. Le compostage du déchet alimentaire reste à raccorder.
+- Limites à ne pas masquer : le meuble 3D et l'inspection sont livrés en preview.19, mais le déplacement des résidents vers le garde-manger/la table et l'animation des repas ne sont pas encore pilotés par une state machine de navigation. La livraison communautaire est une ration coopérative, pas encore un achat autonome payé par chaque ménage. Le compostage du déchet alimentaire reste à raccorder.
 
 ### Tests obligatoires supplémentaires
 
 `npm run check:physical-household-food` valide cinq foyers, chaque résident, la migration idempotente, une demande réelle, le trajet et dépôt de Mireille, la consommation de même itemId, événement, faim/repas, la péremption, le déchet compostable, les invariants et la désactivation du repas agrégé de Basse-Rive. Toujours exécuter en plus `check:physical-hemp-market`, `check:physical-hemp-seed-chain`, `check:simulation-types`, `check:skills`, `check:docs` et `check:version`.
+
+
+## Garde-manger 3D inspectable — preview.19
+
+- Charger aussi `skills/physical-household-pantries-and-meal-service/SKILL.md` pour toute modification des foyers, des meubles, des besoins et des repas.
+- Cinq meubles sont rendus dans les cottages Basse-Rive depuis `householdFood`, `VILLAGE_BUILDINGS`, les conteneurs et les items. Les meshes portent les IDs réels des items/conteneurs ; les objets manquants ne sont pas remplacés par des props inventés.
+- `E` à l'approche de la porte appelle `openPhysicalHouseholdPantry`; le store vérifie le foyer, le conteneur shelf et la portée. Le HUD est en lecture seule. Ouverture/fermeture n'ajoute, ne déplace et ne consomme rien.
+- Le test `check:physical-household-food-store` vérifie les IDs invalides, la portée, l'ouverture, les lots du conteneur, aucune mutation des stocks, la fermeture et les projections 3D/HUD.
+- Pas encore livré : retrait manuel de nourriture du garde-manger, trajet animé des résidents vers les repas, sièges/tables de taverne, portefeuille individuel des foyers, achat autonome et composteur.

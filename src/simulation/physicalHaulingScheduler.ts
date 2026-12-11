@@ -133,8 +133,13 @@ export function dispatchPhysicalHaulingRequests(
       const start: [number, number] = [candidate.actor.position.x, candidate.actor.position.z];
       const sourcePoint: [number, number] = request.sourceApproach
         ? [request.sourceApproach[0], request.sourceApproach[1]] : [sourcePosition.x, sourcePosition.z];
+      const destinationAccess = destination.interactionPosition ?? destination.position;
+      if (!destinationAccess) {
+        failures.push({ requestId: request.id, code: 'DESTINATION_UNAVAILABLE', message: 'Le point d’accès physique à la destination est absent.' });
+        continue;
+      }
       const destinationPoint: [number, number] = request.destinationApproach
-        ? [request.destinationApproach[0], request.destinationApproach[1]] : [destination.position.x, destination.position.z];
+        ? [request.destinationApproach[0], request.destinationApproach[1]] : [destinationAccess.x, destinationAccess.z];
       const options = { clearance: 0.34, cellSize: 0.5, maxCells: 24_000, searchMargin: 8 };
       const sourcePath = findPedestrianPath(start, sourcePoint, options);
       const destinationPath = findPedestrianPath(sourcePoint, destinationPoint, options);

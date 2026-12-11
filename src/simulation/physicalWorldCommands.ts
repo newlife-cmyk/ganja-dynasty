@@ -528,11 +528,12 @@ export function executeAssignHaulJob(
     ? (item.interactionPosition ?? item.location.position)
     : (sourceContainer?.interactionPosition ?? sourceContainer?.position);
   if (!sourcePosition) return fail(state, command.commandId, 'CONTAINER_NOT_FOUND', 'La source du transport ne possède pas de position dans le monde.');
+  const destinationInteractionPosition = destination.interactionPosition ?? destination.position;
   if (distance(worker.position, command.sourcePath[0]) > 0.12
       || distance(command.sourcePath[command.sourcePath.length - 1], sourcePosition) > worker.interactionRangeMetres + EPSILON
       || distance(command.sourcePath[command.sourcePath.length - 1], command.destinationPath[0]) > 0.12
-      || !destination.position
-      || distance(command.destinationPath[command.destinationPath.length - 1], destination.position) > worker.interactionRangeMetres + EPSILON) {
+      || !destinationInteractionPosition
+      || distance(command.destinationPath[command.destinationPath.length - 1], destinationInteractionPosition) > worker.interactionRangeMetres + EPSILON) {
     return fail(state, command.commandId, 'OUT_OF_RANGE', 'Les extrémités du trajet ne correspondent pas aux points physiques d’interaction.');
   }
   if (!context.canAssignHaulJob?.(dispatcher, worker, item, workerContainer, destination, command.sourcePath, command.destinationPath, sourceContainer)) {

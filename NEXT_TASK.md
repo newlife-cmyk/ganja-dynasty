@@ -1,113 +1,50 @@
-# NEXT TASK — rendre les foyers visibles et autonomes, puis étendre les tiges
+# NEXT TASK — faire marcher les habitants jusqu'aux repas, puis relier les foyers à l'économie
 
-**Build de continuation courant :** `0.12.3-preview.18`.
+**Build de continuation courant :** `0.12.3-preview.19`.
 
 ## Base exacte
 
-- Archive parent : `ganja-dynasty-v0.12.3-preview.17-hemp-market-food-with-git.zip`.
-- Branche : `feature/playcanvas-engine-migration-preview14` ; continuer depuis la HEAD preview.18 de cette branche, sans recréer un dépôt ni changer de branche.
-- `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` ; `householdFood`, fraîcheur et garde-manger sont des extensions physiques optionnelles/additives.
+- Archive parent : `ganja-dynasty-v0.12.3-preview.18-physical-household-food-with-git.zip`.
+- Parent de la tranche : `ed291c13582f6c71c50517002366532f4ee4833a`. HEAD courant : preview.19, commit `feat: add physical household pantries and inspection`, sur `feature/playcanvas-engine-migration-preview14`.
+- Reprendre cette HEAD preview.19 ; préserver `.git`, la branche et les commits. Ne pas repartir d'une ancienne archive ni réinitialiser le dépôt.
+- `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`; aucun bump de format n'est nécessaire. `ensurePhysicalHouseholdFoodInfrastructure` met à jour de façon additive et idempotente les positions legacy de conteneurs, sans toucher aux stocks.
 
-## Verticale maintenant exécutée — services alimentaires physiques
+## Verticale exécutée — garde-manger 3D inspectable
 
-- `PhysicalWorldState.householdFood` regroupe les résidents Basse-Rive (dont les itinérants hébergés) par domicile et stocke leur faim/santé/repas.
-- Chaque foyer a un `ContainerEntity` de garde-manger ouvert, capacités poids/volume/emplacements et point d'approche ; aucun aliment n'est créé gratuitement par la migration.
-- Les besoins élevés génèrent une demande depuis un ItemEntity `food + meal` situé réellement dans le buffer cuisine ou l'étal. La demande est dispatchée à Mireille comme les autres transports. Le même item est pris au dépôt, porté dans le panier, puis livré au garde-manger.
-- À 7h, 13h ou 19h simulées, un résident consomme une vraie unité du garde-manger via `executeConsumeItem`; `FoodConsumed` est enregistré et le besoin physique s'actualise.
-- Basse-Rive est retirée du service de pain/rations agrégé legacy pour éviter double comptage. Les besoins physiques sont projetés dans `economy.community.residents`; les autres villages restent sur l'ancien système.
-- `shelfLifeTicks`, `nutrition` et `ItemEntity.foodFreshness` sont gérés ; les galettes expirées deviennent un intrant organique compostable avec le même itemId/lot et l'événement `FoodSpoiled`.
-- Tests `check:physical-household-food` : 26 assertions ; `check:physical-household-food-store` : 13 assertions, raccordement `advanceWorldHour`/projection communauté. TypeScript simulation strict, tests physiques ciblés, skills/docs/version passés (détails au rapport de build).
+- `PhysicalHouseholdPantries` dans `src/world/GreenDistrict.tsx` projette cinq meubles dans les cottages de Basse-Rive. La maison est résolue par `homeName` et `VILLAGE_BUILDINGS` ; le pivot et l'échelle sont partagés avec le cottage.
+- Chaque meuble expose `entityId` foyer, `containerId` physique et affordances `inspect/open`. Les meshes de denrées sont produits à partir des `itemIds` du vrai `ContainerEntity` et conservent le `entityId` du vrai `ItemEntity`.
+- `E` à proximité de l'approche de la porte appelle `openPhysicalHouseholdPantry(containerId, position)`. La commande vérifie l'appartenance à `householdFood`, `kind === 'shelf'` et la portée de BUD.
+- Le HUD affiche les résidents, faim/santé, repas consommés/manqués, ItemEntity, quantités, lots, qualité, condition et fraîcheur. Escape, clic extérieur ou × ferment le panneau. Ouvrir/fermer ne touche à aucun stock.
+- `check:physical-household-food-store` inclut des tests d'ID invalide, portée, ouverture, lecture sans mutation, fermeture et projections GreenDistrict/HUD.
 
-## Priorité A — rendre le service visible et réellement incarné
+## Priorité A — trajet et consommation des habitants en 3D
 
-1. Construire le meuble/garde-manger 3D lié au `pantryContainerId`, projeter les mêmes itemIds sur ses étagères et ajouter une affordance `open/inspect` qui déclenche une commande store (pas de mutation mesh).
-2. Raccorder les résidents à une state machine de déplacement vers les repas : horaires, lieu de travail, domicile ou taverne, points d'accès et trajectoire A*. Aucun acteur résident ne doit être logiquement à la maison pendant que son avatar est ailleurs.
-3. Ajouter un service de repas/taverne avec table/portion, siège, réception, animation de prise et consommation ; la consommation se produit seulement après arrivée et accès validés.
-4. Créer un vrai portefeuille/compte par foyer, commandes alimentaires, achat au comptoir ou livraison, débit/crédit idempotent et journal économique. Tant que non fait, le service actuel reste une distribution coopérative gratuite depuis stocks communs.
-5. Connecter déchets de cuisine et galettes périmées à un composteur physique avec réservation, temps de compostage, perte/évaporation documentée et amendement ItemEntity.
-6. Étendre recettes alimentaires : cœurs, huile, beurre/purée, tourteau/farine protéinée, coques/farine fibreuse, boissons et cuisine ; vérifier masse, allergènes/qualité, conservation et besoins nutritifs sans promesse médicale.
+1. Ajouter une state machine par résident (`home`, `to-meal`, `eating`, `to-work`, `working`, `to-home`) planifiée sur le tick/horloge simulée ; l'avatar ne peut pas consommer tant qu'il n'a pas atteint un point d'approche accessible.
+2. Réutiliser A* piéton et les points d'accès bâtiment/table/garde-manger ; aucune navigation dans `useFrame`. Le renderer interpole un plan déjà validé, comme le trajet travail actuel.
+3. Raccorder chaque résidence à une position d'approche du meuble, puis ajouter taverne/table de repas comme destinations alternatives. Réserver place/portion afin d'éviter que plusieurs PNJ consomment le même objet.
+4. L'événement `FoodConsumed` doit provenir de l'arrivée et de la commande autoritaire, pas de l'animation. Si route bloquée, absence ou table pleine : repas manqué journalisé, nourriture conservée.
+5. Ajouter animations de prise, assise et consommation comme projections du state métier, sans modifier la faim dans le renderer.
 
-## Priorité B — filière complète des tiges
+## Priorité B — économie réelle des foyers
 
-`tige_chanvre_fraiche → séchage/rouissage → tige_chanvre_seche → teillage → fibre_longue + fibre_courte + chènevotte + poussière/fines`.
+- Portefeuille par foyer, budget quotidien, demande alimentaire pondérée par faim, âge, préférence, prix et qualité.
+- Commande d'achat ou contrat de ration, réservation des items et du budget, paiement entier minor units idempotent, transfert de propriété et livraison depuis marché/cuisine.
+- Maintenir l'aide coopérative comme politique explicite de foyer ; ne jamais nourrir gratuitement en plus des quantités déjà livrées.
 
-- Créer les ateliers, buffers, machines, recettes, conteneurs de sortie et points d'accès réels.
-- Transporter avec le même dispatcher/work orders et les mêmes ItemEntity ; utiliser un ou plusieurs travailleurs selon la charge, avec charrette lorsque la charge dépasse panier/sac.
-- Fibre longue → fil, toile, corde, vêtements ; fibre courte → papier/non-tissé ; chènevotte → isolation, chaux-chanvre, panneaux, litière, substrat ; poussière/fines → papier, compost ou biomasse selon spécification.
-- Migrer compostage, papeterie, textile, vêtements et construction dans la même tranche que leurs consommateurs, marchés, exports et sauvegardes pour éviter deux autorités parallèles.
-- Enregistrer humidité, qualité, variété, lots parents, pertes déclarées et coproduits ; protéger les réserves de semences.
+## Priorité C — recyclage et filière des tiges
+
+- Relier `galette_chanvre_perimee_compost` et `residu_organique_cuisine` à un composteur physique : buffers, contamination, rapport C/N abstrait, durée, pertes, maturation et sortie amendement ItemEntity.
+- Développer la branche tiges `fraîche → séchage/rouissage → sèche → teillage → fibre longue + fibre courte + chènevotte + poussières/fines`.
+- Brancher les sorties au textile, corde, papier, matériaux, isolation, litière, substrat, compost et marchés avec la même autorité ItemEntity.
 
 ## Tests requis à chaque tranche
 
-`check:physical-household-food`, `check:physical-household-food-store`, `check:physical-hemp-market`, `check:physical-hemp-seed-chain`, `check:physical-agriculture-store`, `check:physical-workstation-supply`, `check:physical-hauling-scheduler`, `check:physical-world-core`, `check:physical-world-commands`, `check:simulation-types`, `check:skills`, `check:docs`, `check:version` et les tests Vitest/build navigateur lorsque dépendances rétablies.
+`check:physical-household-food`, `check:physical-household-food-store`, `check:physical-hemp-market`, `check:physical-hemp-seed-chain`, `check:physical-agriculture-store`, `check:physical-workstation-supply`, `check:physical-hauling-scheduler`, `check:physical-world-core`, `check:physical-world-commands`, `check:simulation-types`, `check:skills`, `check:docs`, `check:version` et Vitest/build/runtime navigateur quand les dépendances seront restaurées.
 
 ## Garde-fous
 
-- Pas de stock magique, de repas gratuit créé par besoin, de téléportation, de double consommation ou de monnaie flottante.
-- Un garde-manger doit être visible, inspectable et lié à son container ; un résident doit arriver à un lieu valide avant de consommer.
-- Un produit périmé devient une matière réelle traçable, pas une suppression.
-- Le renderer/UI restent des projections de `PhysicalWorldState`; `useFrame` ne fait jamais progresser le besoin, la péremption, le paiement ou la production.
-- Ne pas déclarer AAA, build de production ou gameplay complet sur la base de tests headless uniquement.
-
----
-
-# HISTORIQUE — plan de développement preview.17
-
-**Build de continuation courant :** `0.12.3-preview.17`.
-
-## Base exacte
-
-- Archive parent : `ganja-dynasty-v0.12.3-preview.16-hemp-seed-industry-with-git.zip`.
-- Parent Git : reprendre la HEAD de la branche `feature/playcanvas-engine-migration-preview14` incluse dans l'archive.
-- `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` ; `PhysicalWorldState.commerce` est une extension optionnelle additive.
-
-## Verticale effectivement intégrée en preview.17
-
-- Étal coopératif physique Basse-Rive et conteneur market réel.
-- Bourses actor et trésorerie market en unités monétaires entières, transactions/fingerprints idempotents.
-- Vente producteur depuis la sacoche : transfert du même lot, split si nécessaire, changement de propriété, provenance conservée, paiement prélevé sur la trésorerie et création d'annonce.
-- Achat client : transfert du même lot vers son conteneur, transfert de propriété, débit/crédit et mise à jour de l'annonce.
-- Tout départ d'un lot du conteneur market, y compris un pickup de transporteur pour une recette, réduit/supprime l'annonce dans le commit du transfert.
-- Stand 3D, collision/navigation, affordance `trade`, interaction `E` et panneau HUD dédié affichant articles physiques/prix/bourse.
-- Sept stations graines, dont cuisine chanvrière : huile + farine protéinée + farine de coques → galette chanvre + résidus organiques, bilan masse/volume conservé.
-- Cuisine approvisionnée depuis le marché par le plan de supply, dispatcher et Mireille ; la machine produit automatiquement sur ticks. BUD peut ramasser la galette.
-- Skill canonique ajouté : `physical-hemp-food-and-market` (31 skills).
-
-## Tests ciblés à exécuter
-
-- `npm run check:physical-hemp-market`
-- `npm run check:physical-hemp-seed-chain`
-- `npm run check:physical-agriculture-store`
-- `npm run check:physical-workstation-supply`
-- `npm run check:physical-hauling-scheduler`
-- `npm run check:physical-world-core`
-- `npm run check:physical-world-commands`
-- `npm run check:simulation-types`
-- `npm run check:skills`, `npm run check:docs`, `npm run check:version`
-
-## Prochaine priorité A — services alimentaires réels
-
-1. Ajouter demandes et réserves de consommation par ménage/restaurant sans utiliser les vieux stocks agrégés comme source parallèle.
-2. Ajouter un transport du buffer cuisine vers réserve/étagère de foyer ou table de restaurant ; la livraison ne doit être validée qu'une fois le plat dans le vrai conteneur du ménage/restaurant.
-3. BUD peut déjà consommer une galette physique avec événement `FoodConsumed` et satiété persistée. Étendre maintenant le même contrat de consommation aux habitants et ménages, avec un besoin de faim propre par résident.
-4. Ajouter péremption/fraîcheur par tick ; les aliments expirés deviennent une matière organique avec filière compost ou rebut.
-5. Brancher les produits graines aux recettes aval réelles : boulangerie, plats, boissons, huiles alimentaires, savon/baume/soin (sans fausse allégation médicale) ; chaque branche garde une définition unique et un bilan matière.
-6. Ajouter une simulation de clientèle et prix dynamiques : demande, saisonnalité, qualité, pénurie, concurrence, contrats et export, sans marchandises téléportées.
-
-## Prochaine priorité B — toute la tige
-
-`tige_chanvre_fraiche → séchage/rouissage → tige_chanvre_seche → teillage → fibre_longue + fibre_courte + chènevotte + poussière/fines`.
-
-- Créer les ateliers, buffers, machines, recettes et colis physiques.
-- Recruter/affecter travailleurs via la même workforce autonome ; Mireille ou autre résident prend le même lot, marche, charge le chariot si utile, livre et revient.
-- Valoriser fibre longue en fil/toile/corde/vêtement ; fibre courte en papier/non-tissé ; chènevotte en isolation/chaux-chanvre/panneaux/litière/substrat ; fines en papier/compost/biomasse selon qualité.
-- Migrer compostage, paper mill, textile et construction sur les mêmes ItemEntity avant de retirer un stock legacy.
-- Préserver masse, humidité, qualité, lot parent, pertes déclarées et coproduits.
-
-## Garde-fous
-
-- Pas de stock magique, de téléport, de double autorité ou de mutation économique dans le renderer.
-- Distinguer système conçu, code présent, test headless, test du store, build Vite/Netlify et test navigateur.
-- Toute commande sensible a un identifiant stable, un fingerprint, une mutation atomique et un retry sans effet secondaire.
-- Les workers ne prennent que des ressources accessibles, non réservées, physiquement localisées et compatibles avec la capacité/chemin.
-- Pas de refonte destructive du moteur ou du save format dans ce chantier ; préserver l'historique Git de la branche existante.
+- Pas de stock magique, de repas gratuits implicites, de téléportation ou de double consommation.
+- L'ouverture d'un meuble est une commande vérifiée ; HUD et meshes ne modifient jamais directement le monde.
+- Un résident ne mange qu'après arrivée à un point de repas réservé ; `useFrame` n'avance ni besoins, ni recettes, ni paiements.
+- Toute dégradation/perte possède un bilan matière et un événement ; déchets et coproduits restent traçables.
+- Ne pas déclarer build de production ou runtime navigateur certifié sur tests headless seuls.

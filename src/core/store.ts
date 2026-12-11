@@ -99,7 +99,7 @@ interface GameState {
   stress: number; satiety: number; currency: number; zone: ZoneId; economy: EconomyState; conquest: ConquestData; npcBonds: Record<NpcId, NpcBond>; activeNpc: NpcId | null; activeNpcMood: Mood | null; activeNpcLine: string; attributes: { densite: number; aura: number; vivacite: number; empathie: number; debrouillardise: number };
   inventory: { id: string; count: number }[]; physicalWorld: PhysicalWorldState; transactionReceipts: string[];
   quests: Record<string, QuestStatus>; reputation: Record<Faction, number>;
-  activeResident: string | null; flags: Record<string, boolean>; dialogue: string | null; message: string;
+  activeResident: string | null; activePhysicalPantryId: string | null; flags: Record<string, boolean>; dialogue: string | null; message: string;
   addItem: (id: string, count?: number) => void; removeItem: (id: string, count?: number) => void;
   collectGreenhouseCapsule: (position?: PlayerPosition) => boolean; activateGreenhouseValve: () => boolean;
   collectHempSeeds: (position?: PlayerPosition) => boolean; collectHarvestedHempSeeds: (position?: PlayerPosition) => boolean;
@@ -110,7 +110,7 @@ interface GameState {
   depositHempIndustryInput: (workstationId: string, position?: PlayerPosition) => boolean;
   plantHempSeed: (position?: PlayerPosition) => boolean; harvestHempCrop: (position?: PlayerPosition) => boolean; collectHempStalks: (position?: PlayerPosition) => boolean;
   collectDistrictScrap: (position?: PlayerPosition) => boolean; craftRepairKit: (position?: PlayerPosition) => boolean; craftAtWorkshop: (workshop: WorkshopId, transactionId: string) => boolean;
-  setFlag: (id: string, value: boolean) => void; signVillagePact: (id: VillageKey) => boolean; constructEmploymentOffice: (village: VillageKey) => boolean; hireResidentForPost: (village: VillageKey, postId: string) => boolean; hireResidentAutomatically: (village: VillageKey) => boolean; setWorkPriority: (residentId: string, priority: number) => boolean; createWorkshopOrder: (residentId: string, recipeId: string, targetBatches: number, priority: number) => boolean; setWorkshopOrderAction: (orderId: string, action: WorkshopOrderAction) => boolean; meetResident:(id:string)=>void; chooseResident:(choice:VillageChoice)=>void; tradeVillage:(transactionId:string,village:VillageKey,good:Material,side:'buy'|'sell')=>boolean;
+  openPhysicalHouseholdPantry: (containerId: string, position?: PlayerPosition) => boolean; closePhysicalHouseholdPantry: () => void; setFlag: (id: string, value: boolean) => void; signVillagePact: (id: VillageKey) => boolean; constructEmploymentOffice: (village: VillageKey) => boolean; hireResidentForPost: (village: VillageKey, postId: string) => boolean; hireResidentAutomatically: (village: VillageKey) => boolean; setWorkPriority: (residentId: string, priority: number) => boolean; createWorkshopOrder: (residentId: string, recipeId: string, targetBatches: number, priority: number) => boolean; setWorkshopOrderAction: (orderId: string, action: WorkshopOrderAction) => boolean; meetResident:(id:string)=>void; chooseResident:(choice:VillageChoice)=>void; tradeVillage:(transactionId:string,village:VillageKey,good:Material,side:'buy'|'sell')=>boolean;
   depositVillageStock:(transactionId:string,village:VillageKey,locationId:string,material:Material,amount:number)=>boolean;
   withdrawVillageStock:(transactionId:string,village:VillageKey,locationId:string,material:Material,amount:number)=>boolean;
   reservePhysicalMaterial:(reservationId:string,locationId:string,material:Material,amount:number,purpose:string)=>boolean;
@@ -128,7 +128,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   stress: 12, satiety: 70, currency: 8, zone: 'serre7', economy: initialEconomyState, conquest:{influence:0,allied:{val_morne:false,basse_rive:false,hautes_tiges:false}}, npcBonds: defaultBonds(), activeNpc: null, activeNpcMood: null, activeNpcLine: '', attributes: { densite: 1, aura: 1, vivacite: 1, empathie: 1, debrouillardise: 1 }, inventory: [], physicalWorld: initialPhysicalWorld, transactionReceipts: [],
   quests: { serre7_pompe: 'not_started', premiers_reperes: 'active', district_relay: 'not_started', conquete_chanvriere:'active' },
   reputation: { botanistes: 0, reseau: 0, collectif: 0, sanitaire: 0 },
-  activeResident:null, flags: {}, dialogue: null, message: 'Serre 7 · Quelque chose remue dans les feuilles…',
+  activeResident:null, activePhysicalPantryId: null, flags: {}, dialogue: null, message: 'Serre 7 · Quelque chose remue dans les feuilles…',
   addItem: (id, count = 1) => {
     if (PHYSICAL_WORLD_ITEM_DEFINITIONS.has(id)) {
       set({ message: `« ${id} » est un objet physique : utilise une interaction du monde, pas un compteur d'inventaire.` });
@@ -363,6 +363,28 @@ export const useGameStore = create<GameState>((set, get) => ({
     });
     return eaten;
   },
+  openPhysicalHouseholdPantry: (containerId, position) => {
+    let opened = false;
+    set(s => {
+      const world = movePhysicalActor(s.physicalWorld, position);
+      const household = Object.values(world.householdFood?.households ?? {})
+        .find(candidate => candidate.pantryContainerId === containerId);
+      const pantry = world.containers[containerId];
+      const actor = world.actors[BUD_ACTOR_ID];
+      if (!household || !pantry || pantry.kind !== 'shelf' || !actor) {
+        return { physicalWorld: world, activePhysicalPantryId: null, message: 'Garde-manger introuvable ou non autorisé.' };
+      }
+      const approach = pantry.interactionPosition ?? pantry.position;
+      if (!approach || Math.hypot(actor.position.x - approach.x, actor.position.y - approach.y, actor.position.z - approach.z) > actor.interactionRangeMetres + 0.08) {
+        return { physicalWorld: world, activePhysicalPantryId: null, message: 'Approche-toi de la porte pour inspecter le garde-manger.' };
+      }
+      opened = true;
+      return { physicalWorld: world, activePhysicalPantryId: containerId,
+        message: `${household.homeName} · garde-manger inspecté. Les quantités affichées proviennent des mêmes lots physiques que ceux livrés par les habitants.` };
+    });
+    return opened;
+  },
+  closePhysicalHouseholdPantry: () => set({ activePhysicalPantryId: null }),
   plantHempSeed: position => {
     let planted = false;
     set(s => {
@@ -943,5 +965,5 @@ export const useGameStore = create<GameState>((set, get) => ({
     }
     else set({ dialogue: null });
   },
-  hydrate: data => set(s => { const economy = data.economy ?? s.economy; const physicalWorld = ensurePhysicalHouseholdFoodInfrastructure(data.physicalWorld ?? s.physicalWorld, economy.community.residents); return { ...s, ...data, dialogue: null, activeResident:null, economy, npcBonds: data.npcBonds ?? s.npcBonds, conquest:data.conquest ?? s.conquest, transactionReceipts:data.transactionReceipts ?? s.transactionReceipts, physicalWorld }; }),
+  hydrate: data => set(s => { const economy = data.economy ?? s.economy; const physicalWorld = ensurePhysicalHouseholdFoodInfrastructure(data.physicalWorld ?? s.physicalWorld, economy.community.residents); return { ...s, ...data, dialogue: null, activeResident:null, activePhysicalPantryId: null, economy, npcBonds: data.npcBonds ?? s.npcBonds, conquest:data.conquest ?? s.conquest, transactionReceipts:data.transactionReceipts ?? s.transactionReceipts, physicalWorld }; }),
 }));

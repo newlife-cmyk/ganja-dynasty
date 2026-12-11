@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -57,6 +57,35 @@ exports.create = function (initializer) {
   const household = Object.values(foodService.households).find(value => value.residentIds.length > 0);
   const residentId = household.residentIds[0];
   const pantry = state.physicalWorld.containers[household.pantryContainerId];
+  const approach = pantry.interactionPosition ?? pantry.position;
+  assert.ok(approach, 'each household pantry exposes a physical interaction point');
+  equal(useGameStore.getState().openPhysicalHouseholdPantry('not-a-household-pantry', [approach.x, approach.y, approach.z]), false,
+    'the UI command cannot open an arbitrary non-household container');
+  equal(useGameStore.getState().openPhysicalHouseholdPantry(pantry.id, [approach.x + 9, approach.y, approach.z]), false,
+    'the pantry inspection command enforces physical interaction range');
+  equal(useGameStore.getState().openPhysicalHouseholdPantry(pantry.id, [approach.x, approach.y, approach.z]), true,
+    'BUD can open the physical pantry when standing at its authored interaction point');
+  equal(useGameStore.getState().activePhysicalPantryId, pantry.id, 'the opened UI panel points to the real pantry ContainerEntity');
+  equal(useGameStore.getState().physicalWorld.containers[pantry.id].itemIds.length, pantry.itemIds.length,
+    'opening and inspecting the pantry never creates or removes food');
+  useGameStore.getState().closePhysicalHouseholdPantry();
+  equal(useGameStore.getState().activePhysicalPantryId, null, 'closing the pantry panel clears the active container');
+  const greenDistrictSource = await readFile(fileURLToPath(new URL('../src/world/GreenDistrict.tsx', import.meta.url)), 'utf8');
+  const pantryLayoutSource = await readFile(fileURLToPath(new URL('../src/simulation/physicalHouseholdPantryLayout.ts', import.meta.url)), 'utf8');
+  const hudSource = await readFile(fileURLToPath(new URL('../src/ui/HUD.tsx', import.meta.url)), 'utf8');
+  check(greenDistrictSource.includes('function PhysicalHouseholdPantries') && greenDistrictSource.includes('entityId: item.id, containerId: pantry.id'),
+    'the visible pantry shelf projects real ItemEntity and ContainerEntity IDs');
+  check(Object.values(foodService.households).every(home => pantryLayoutSource.includes(`'${home.homeName}'`)),
+    'all five persisted household names resolve to a real Basse-Rive cottage through the shared layout authority');
+  check(greenDistrictSource.includes('getPhysicalHouseholdPantryLayout(household.homeName)'),
+    'the renderer uses the same authoritative pantry layout as physical container initialization');
+  check(greenDistrictSource.includes('<RigidBody type="fixed" colliders={false}') && greenDistrictSource.includes('<CuboidCollider args={[.60 * scale, .72 * scale, .27 * scale]}'),
+    'the pantry furniture has a fixed physical collider, not only a decorative mesh');
+  check(greenDistrictSource.includes("affordances: ['inspect', 'open']") && greenDistrictSource.includes('openPhysicalHouseholdPantry(nearbyPantry.container.id'),
+    'the in-world pantry has an inspect/open affordance wired to the store command');
+  check(hudSource.includes('activePantryItems.map') && hudSource.includes('item.lotId??item.id'),
+    'the pantry dialog displays actual stock lots from its active physical container');
+  state = useGameStore.getState();
   const galetteId = 'store-household:galette';
   const need = state.physicalWorld.householdFood.residents[residentId];
   const residents = { ...state.physicalWorld.householdFood.residents,

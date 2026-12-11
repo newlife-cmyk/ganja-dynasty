@@ -89,9 +89,9 @@ export function createBasseRivePhysicalCommandContext(): PhysicalWorldDomainCont
       return !!sourcePosition && pathIsClear(sourcePath) && pathIsClear(destinationPath)
         && Math.hypot(sourcePath[sourcePath.length - 1].x - sourcePosition.x,
           sourcePath[sourcePath.length - 1].z - sourcePosition.z) <= worker.interactionRangeMetres
-        && !!destination.position
-        && Math.hypot(destinationPath[destinationPath.length - 1].x - destination.position.x,
-          destinationPath[destinationPath.length - 1].z - destination.position.z) <= worker.interactionRangeMetres;
+        && !!(destination.interactionPosition ?? destination.position)
+        && Math.hypot(destinationPath[destinationPath.length - 1].x - (destination.interactionPosition ?? destination.position)!.x,
+          destinationPath[destinationPath.length - 1].z - (destination.interactionPosition ?? destination.position)!.z) <= worker.interactionRangeMetres;
     },
   };
 }

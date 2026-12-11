@@ -1118,11 +1118,12 @@ export function executeTransferItem(
   if (!canAccess(command.actorId, destination.access)) {
     return failure(state, command.commandId, 'NO_ACCESS', 'Accès refusé au conteneur de destination.');
   }
-  if (destination.position && distance(actor.position, destination.position) > actor.interactionRangeMetres + EPSILON) {
-    return failure(state, command.commandId, 'OUT_OF_RANGE', 'Le conteneur de destination est hors de portée.');
+  const destinationApproach = destination.interactionPosition ?? destination.position;
+  if (destinationApproach && distance(actor.position, destinationApproach) > actor.interactionRangeMetres + EPSILON) {
+    return failure(state, command.commandId, 'OUT_OF_RANGE', 'Le point d’accès au conteneur de destination est hors de portée.');
   }
-  if (destination.position && !context.hasLineOfSightToContainer(actor, destination)) {
-    return failure(state, command.commandId, 'NO_LINE_OF_SIGHT', 'La ligne de vue vers le conteneur est bloquée.');
+  if (destinationApproach && !context.hasLineOfSightToContainer(actor, { ...destination, position: destinationApproach })) {
+    return failure(state, command.commandId, 'NO_LINE_OF_SIGHT', 'La ligne de vue vers le point d’accès du conteneur est bloquée.');
   }
 
   let sourceContainer: ContainerEntity | undefined;

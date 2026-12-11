@@ -5,7 +5,7 @@
 2. `NEXT_TASK.md`
 3. `npm run context` et `git status --short`
 4. Charger `skills/project-onboarding/SKILL.md`, puis les skills réellement nécessaires.
-5. Pour toute modification d'inventaire, item, interaction monde, job, production, transport, commerce ou persistance : charger obligatoirement `skills/authoritative-gameplay-backend/SKILL.md` et `skills/physical-world-items-and-interactions/SKILL.md`, puis `skills/world-item-automation-and-simulation/SKILL.md` dès que le flux relie plusieurs domaines, et au plus un skill métier additionnel.
+5. Pour toute modification d'inventaire, item, interaction monde, job, production, transport, commerce ou persistance : charger obligatoirement `skills/authoritative-gameplay-backend/SKILL.md` et `skills/physical-world-items-and-interactions/SKILL.md`, puis `skills/world-item-automation-and-simulation/SKILL.md` dès que le flux relie plusieurs domaines, et au plus un skill métier additionnel (par exemple `physical-household-pantries-and-meal-service` pour foyers/repas).
 6. Lire uniquement les modules et tests concernés.
 
 ## Règles moteur / rendu

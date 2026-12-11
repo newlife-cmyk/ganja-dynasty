@@ -5,6 +5,7 @@
  */
 import { executeConsumeItem, type PhysicalWorldDomainResult } from './physicalWorldCommands';
 import { getResidentHomePoint } from './residentTravel';
+import { getPhysicalHouseholdPantryLayout } from './physicalHouseholdPantryLayout';
 import { getReservedItemQuantity, type ContainerEntity, type PhysicalHouseholdFoodNeed,
   type PhysicalWorldEvent, type PhysicalWorldState, type WorldVector3 } from './physicalWorldCore';
 import type { PhysicalWorldDomainContext } from './physicalWorldCommands';
@@ -93,28 +94,45 @@ export function ensurePhysicalHouseholdFoodInfrastructure(
     const householdId = `household-food:${slug(homeName)}`;
     const pantryContainerId = `household-food-pantry:${slug(homeName)}`;
     const [x, z] = getResidentHomePoint({ id: members[0].id, home: homeName, village: 'basse_rive' });
-    const position: WorldVector3 = { x, y: WORLD_SURFACE_Y, z };
+    const interactionPosition: WorldVector3 = { x, y: WORLD_SURFACE_Y, z };
+    const pantryLayout = getPhysicalHouseholdPantryLayout(homeName);
+    const pantryPosition: WorldVector3 = pantryLayout?.worldPosition ?? interactionPosition;
     const memberIds = members.map(member => member.id);
     const priorHousehold = households[householdId];
-    if (!containers[pantryContainerId]) {
+    const existingPantry = containers[pantryContainerId];
+    if (!existingPantry) {
       const pantry: ContainerEntity = {
         id: pantryContainerId, kind: 'shelf', itemIds: [], capacityMassKg: 48, capacityVolumeLitres: 64,
-        maxSlots: 48, access: { policy: 'open' }, position: { ...position }, interactionPosition: { ...position }, version: 0,
+        maxSlots: 48, access: { policy: 'open' }, position: { ...pantryPosition }, interactionPosition: { ...interactionPosition }, version: 0,
       };
       containers[pantry.id] = pantry;
       changed = true;
+    } else {
+      // Preview.18 stored the container at the door. Move only the container transform;
+      // preserve its identity, stock, permissions and capacity while keeping the doorway as access point.
+      const samePosition = (a: WorldVector3 | undefined, b: WorldVector3) => !!a
+        && Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.001;
+      if (!samePosition(existingPantry.position, pantryPosition) || !samePosition(existingPantry.interactionPosition, interactionPosition)) {
+        containers[pantryContainerId] = {
+          ...existingPantry,
+          position: { ...pantryPosition },
+          interactionPosition: { ...interactionPosition },
+          version: existingPantry.version + 1,
+        };
+        changed = true;
+      }
     }
     if (!priorHousehold || priorHousehold.residentIds.join('|') !== memberIds.join('|')) {
       households[householdId] = {
         id: householdId, villageId: 'basse_rive', homeName, residentIds: memberIds,
-        pantryContainerId, position: { ...position }, version: (priorHousehold?.version ?? -1) + 1,
+        pantryContainerId, position: { ...interactionPosition }, version: (priorHousehold?.version ?? -1) + 1,
       };
       changed = true;
     }
     for (const member of members) {
       const actorId = residentActorId(member.id);
       if (!actors[actorId]) {
-        actors[actorId] = { id: actorId, position: { ...position }, interactionRangeMetres: 1.8 };
+        actors[actorId] = { id: actorId, position: { ...interactionPosition }, interactionRangeMetres: 1.8 };
         changed = true;
       }
       const priorNeed = residents[member.id];
@@ -223,6 +241,7 @@ export function buildPhysicalHouseholdFoodPlan(state: PhysicalWorldState): Physi
     }, 0);
     let missing = Math.max(0, targetMeals - buffered - inbound);
     if (missing <= 0) continue;
+    const pantryApproach = pantry.interactionPosition ?? pantry.position!;
     const candidates = Object.values(state.items).flatMap(item => {
       const definition = state.definitions[item.definitionId];
       if (!definition?.tags.includes('food') || !definition.tags.includes('meal') || getReservedItemQuantity(state, item.id) > 0
@@ -232,8 +251,8 @@ export function buildPhysicalHouseholdFoodPlan(state: PhysicalWorldState): Physi
       const source = state.containers[item.location.containerId];
       if (!source || !['market', 'workbench-output'].includes(source.kind) || source.id === pantry.id || !source.position) return [];
       return [{ item, source, position: source.interactionPosition ?? source.position }];
-    }).sort((a, b) => Math.hypot(a.position.x - pantry.position!.x, a.position.z - pantry.position!.z)
-      - Math.hypot(b.position.x - pantry.position!.x, b.position.z - pantry.position!.z) || a.item.id.localeCompare(b.item.id));
+    }).sort((a, b) => Math.hypot(a.position.x - pantryApproach.x, a.position.z - pantryApproach.z)
+      - Math.hypot(b.position.x - pantryApproach.x, b.position.z - pantryApproach.z) || a.item.id.localeCompare(b.item.id));
     let availableMeals = 0;
     for (const candidate of candidates) {
       availableMeals += candidate.item.quantity;

@@ -24,6 +24,7 @@ try {
   const industry = require(join(buildDir, 'simulation/physicalHempIndustry.js'));
   const food = require(join(buildDir, 'simulation/physicalHouseholdFood.js'));
   const automation = require(join(buildDir, 'simulation/physicalWorldAutomation.js'));
+  const pantryLayout = require(join(buildDir, 'simulation/physicalHouseholdPantryLayout.js'));
   const spatial = require(join(buildDir, 'simulation/physicalWorldSpatial.js'));
   const { HEMP_SEED_KITCHEN_OUTPUT_ID, HEMP_SEED_GALETTE_ID } = industry;
   const ctx = spatial.createBasseRivePhysicalCommandContext();
@@ -33,11 +34,36 @@ try {
   const community = villages.initialVillageWorld();
   let world = food.ensurePhysicalHouseholdFoodInfrastructure(factory.createBasseRivePhysicalWorld().state, community.residents);
   check(Object.keys(world.householdFood.households).length === 5, 'Basse-Rive permanent and itinerant residents are grouped into five physical home pantries');
+  check(Object.values(world.householdFood.households).every(household => {
+    const layout = pantryLayout.getPhysicalHouseholdPantryLayout(household.homeName);
+    const pantry = world.containers[household.pantryContainerId];
+    return !!layout && !!pantry?.position && !!pantry.interactionPosition
+      && Math.hypot(pantry.position.x - layout.worldPosition.x, pantry.position.y - layout.worldPosition.y, pantry.position.z - layout.worldPosition.z) < .001
+      && Math.hypot(pantry.position.x - pantry.interactionPosition.x, pantry.position.z - pantry.interactionPosition.z) > .5;
+  }), 'all five pantry ContainerEntity positions match their visible shelf transforms and keep a separate door interaction point');
   check(Object.keys(world.householdFood.residents).length === community.residents.filter(r => r.village === 'basse_rive').length, 'every Basse-Rive resident receives a persisted physical food need record');
   check(Object.values(world.householdFood.households).every(h => world.containers[h.pantryContainerId]?.kind === 'shelf'), 'every household pantry is a real shelf container');
   check(core.validatePhysicalWorldInvariants(world).length === 0, `household infrastructure preserves physical invariants: ${core.validatePhysicalWorldInvariants(world).join('; ')}`);
   check(food.ensurePhysicalHouseholdFoodInfrastructure(world, community.residents) === world, 'household infrastructure migration is idempotent');
 
+  const migrationHousehold = Object.values(world.householdFood.households).sort((a, b) => a.id.localeCompare(b.id))[0];
+  const migrationPantry = world.containers[migrationHousehold.pantryContainerId];
+  const retainedFoodId = 'legacy-pantry-food-retained';
+  const legacyPantryWorld = { ...world, worldVersion: world.worldVersion + 1,
+    items: { ...world.items, [retainedFoodId]: { id: retainedFoodId, definitionId: HEMP_SEED_GALETTE_ID, quantity: 1,
+      location: { kind: 'container', containerId: migrationPantry.id }, condition: 100, quality: 70,
+      provenance: ['legacy-save:preview18'], version: 0 } },
+    containers: { ...world.containers, [migrationPantry.id]: { ...migrationPantry,
+      position: { ...migrationPantry.interactionPosition }, itemIds: [...migrationPantry.itemIds, retainedFoodId], version: migrationPantry.version + 1 } } };
+  const migratedPantryWorld = food.ensurePhysicalHouseholdFoodInfrastructure(legacyPantryWorld, community.residents);
+  check(migratedPantryWorld.containers[migrationPantry.id].position.x === pantryLayout.getPhysicalHouseholdPantryLayout(migrationHousehold.homeName).worldPosition.x
+    && migratedPantryWorld.containers[migrationPantry.id].position.z === pantryLayout.getPhysicalHouseholdPantryLayout(migrationHousehold.homeName).worldPosition.z,
+    'preview.18 pantry transform migrates from the doorway to the real shelf position');
+  check(migratedPantryWorld.items[retainedFoodId]?.location.kind === 'container'
+    && migratedPantryWorld.containers[migrationPantry.id].itemIds.includes(retainedFoodId),
+    'pantry transform migration preserves the same existing food ItemEntity and stock membership');
+  check(food.ensurePhysicalHouseholdFoodInfrastructure(migratedPantryWorld, community.residents) === migratedPantryWorld,
+    'pantry transform migration is idempotent after its first application');
   const targetHousehold = Object.values(world.householdFood.households).sort((a, b) => a.id.localeCompare(b.id))[0];
   const hungryResidentId = targetHousehold.residentIds[0];
   world = { ...world, worldVersion: world.worldVersion + 1, householdFood: { ...world.householdFood,

@@ -8,7 +8,7 @@ import { pointOnRoadPath, type RoadPoint } from '../simulation/roadNetwork';
 import { createShipmentMotionState, sampleShipmentVisualProgress } from '../simulation/shipmentMotion';
 import { WORLD_HOUR_SECONDS } from '../simulation/simulationClock';
 import { findVillageRoadPath } from '../simulation/roadRouting';
-import { BASSE_RIVE_SOLID_OBSTACLES, VILLAGE_PLOTS, getResidentStation } from '../simulation/villageLayout';
+import { BASSE_RIVE_SOLID_OBSTACLES, VILLAGE_BUILDINGS, VILLAGE_PLOTS, getResidentStation } from '../simulation/villageLayout';
 import { releaseResidentCrowdActor, resolveResidentCrowdTarget, residentRoutinePose, updateResidentCrowdCorrection } from '../simulation/npcRoutines';
 import { advanceResidentJourney, assignResidentWorkSlots, buildResidentJourney, createResidentMotionState } from '../simulation/residentTravel';
 import { agedWoodMaterial, hempcreteMaterial, soilMaterial, thatchMaterial } from '../systems/assets/proceduralMaterials';
@@ -26,6 +26,7 @@ import { HEMP_FRESH_STALK_DEFINITION_ID, HEMP_PLOT_ID, HEMP_RAW_SEED_DEFINITION_
 import { HEMP_SEED_PROCESSING_POSITIONS, HEMP_SEED_CLEANER_ID, HEMP_SEED_DEHULLER_ID, HEMP_SEED_OIL_PRESS_ID, HEMP_SEED_BUTTER_MILL_ID, HEMP_SEED_PROTEIN_MILL_ID, HEMP_SEED_HULL_MILL_ID, HEMP_SEED_KITCHEN_ID, HEMP_SEED_OIL_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_GALETTE_ID } from '../simulation/physicalHempIndustry';
 import { BASSE_RIVE_HEMP_MARKET_CONTAINER_ID, BASSE_RIVE_HEMP_MARKET_POSITION } from '../simulation/physicalHempCommerce';
 import { getHempSeedStationLayout } from '../simulation/physicalHempIndustryLayout';
+import { getPhysicalHouseholdPantryLayout } from '../simulation/physicalHouseholdPantryLayout';
 
 
 const CART_WHEELS = createCartWheelLayout();
@@ -344,6 +345,7 @@ export function GreenDistrict({ playerPosition, onReturn }: { playerPosition: Mu
   const craftRepairKit = useGameStore(s => s.craftRepairKit);
   const craftAtWorkshop = useGameStore(s => s.craftAtWorkshop);
   const repairRelay = useGameStore(s => s.repairRelay);
+  const openPhysicalHouseholdPantry = useGameStore(s => s.openPhysicalHouseholdPantry);
 
   const allCommunityResidents = useGameStore(s => s.economy.community.residents);
   const communityResidents = useMemo(
@@ -373,6 +375,19 @@ export function GreenDistrict({ playerPosition, onReturn }: { playerPosition: Mu
     }
     if (!pressed.current) return;
     pressed.current = false;
+    const nearbyPantry = Object.values(physicalWorld.householdFood?.households ?? {})
+      .flatMap(household => {
+        const container = physicalWorld.containers[household.pantryContainerId];
+        if (!container?.position) return [];
+        const approach = container.interactionPosition ?? container.position;
+        return [{ household, container, distance: Math.hypot(x - approach.x, z - approach.z) }];
+      })
+      .filter(entry => entry.distance < 1.95)
+      .sort((a, b) => a.distance - b.distance || a.household.id.localeCompare(b.household.id))[0];
+    if (nearbyPantry) {
+      openPhysicalHouseholdPantry(nearbyPantry.container.id, playerPosition.current);
+      return;
+    }
     if (Math.hypot(x - BASSE_RIVE_HEMP_MARKET_POSITION.x, z - BASSE_RIVE_HEMP_MARKET_POSITION.z) < 2.0) {
       setFlag('physical_hemp_market_open', true);
       setMessage('Comptoir coopératif ouvert · les produits déposés ici restent des lots physiques vendables et traçables.');
@@ -489,6 +504,7 @@ export function GreenDistrict({ playerPosition, onReturn }: { playerPosition: Mu
     <BudBanner/>
     <MarketStall/>
     <PhysicalHempMarketStall world={physicalWorld} />
+    <PhysicalHouseholdPantries world={physicalWorld} />
     <HempWorkshopProps/>
     <PhysicalHempSeedIndustryProps world={physicalWorld} />
     <group position={[0, WORLD_SURFACE_Y, -8]} userData={{ cameraOccluder: true }}>
@@ -602,6 +618,63 @@ function PhysicalHempSeedIndustryProps({ world }: { world: ReturnType<typeof use
               : item.definitionId === HEMP_SEED_GALETTE_ID ? <mesh castShadow><cylinderGeometry args={[.13, .14, .055, 14]} /><meshStandardMaterial color="#bd9250" roughness={.92} /></mesh>
               : <mesh castShadow><boxGeometry args={[.2, .12, .16]} /><meshStandardMaterial color={item.definitionId === HEMP_SEED_PROTEIN_FLOUR_ID ? '#b9aa83' : '#988665'} roughness={.96} /></mesh>}
         </group>)}
+      </group>;
+    })}
+  </group>;
+}
+
+/**
+ * Visible pantry furniture is a projection of each household's persisted ContainerEntity.
+ * Item meshes keep their physical item IDs; no render-only inventory is created.
+ */
+function PhysicalHouseholdPantries({ world }: { world: ReturnType<typeof useGameStore.getState>['physicalWorld'] }) {
+  const households = Object.values(world.householdFood?.households ?? {});
+  return <group>
+    {households.map(household => {
+      const layout = getPhysicalHouseholdPantryLayout(household.homeName);
+      const pantry = world.containers[household.pantryContainerId];
+      if (!layout || !pantry) return null;
+      const { building, scale, localFurniturePosition, worldPosition } = layout;
+      const items = pantry.itemIds.map(id => world.items[id]).filter(item => !!item
+        && item.location.kind === 'container' && item.location.containerId === pantry.id);
+      return <group key={household.id}>
+        <RigidBody type="fixed" colliders={false} position={[worldPosition.x, worldPosition.y, worldPosition.z]} rotation={[0, building.yaw, 0]}>
+          <CuboidCollider args={[.60 * scale, .72 * scale, .27 * scale]} />
+        </RigidBody>
+        <group position={[building.position[0], WORLD_SURFACE_Y, building.position[1]]}
+          rotation={[0, building.yaw, 0]} scale={scale}>
+        <group position={localFurniturePosition}
+          userData={{ entityId: household.id, containerId: pantry.id, affordances: ['inspect', 'open'], label: `Garde-manger · ${household.homeName}` }}>
+          {/* Timber carcass and shelves: one physical prop per saved household container. */}
+          <mesh castShadow receiveShadow position={[0, .66, 0]}><boxGeometry args={[1.12, 1.30, .40]} /><meshStandardMaterial color="#543d29" roughness={.96} /></mesh>
+          <mesh position={[0, .66, .215]}><boxGeometry args={[.98, 1.13, .035]} /><meshStandardMaterial color="#342b20" roughness={.98} /></mesh>
+          {[-.50, .50].map(x => <mesh key={`post-${x}`} castShadow position={[x, .69, .03]}><boxGeometry args={[.075, 1.36, .48]} /><meshStandardMaterial color="#8a6842" roughness={.94} /></mesh>)}
+          {[.16, .57, .98, 1.34].map(y => <mesh key={`shelf-${y}`} castShadow receiveShadow position={[0, y, 0]}><boxGeometry args={[1.18, .075, .52]} /><meshStandardMaterial color="#9a784f" roughness={.91} /></mesh>)}
+          <mesh castShadow position={[0, 1.52, .02]}><boxGeometry args={[1.28, .12, .56]} /><meshStandardMaterial color="#493522" roughness={.95} /></mesh>
+          <mesh position={[0, 1.53, .31]}><boxGeometry args={[.76, .20, .035]} /><meshStandardMaterial color="#334b32" roughness={.92} /></mesh>
+          <mesh position={[0, 1.53, .333]}><boxGeometry args={[.60, .025, .012]} /><meshStandardMaterial color="#d0bb8d" roughness={.94} /></mesh>
+          {items.slice(0, 16).map((item, index) => {
+            const definition = world.definitions[item.definitionId];
+            const tags = definition?.tags ?? [];
+            const row = index % 4;
+            const tier = Math.floor(index / 4);
+            const x = -.37 + row * .245;
+            const y = [.29, .70, 1.11, 1.44][tier] ?? 1.11;
+            const z = .04;
+            return <group key={item.id} position={[x, y, z]}
+              userData={{ entityId: item.id, containerId: pantry.id, affordances: ['inspect'], label: item.definitionId.replaceAll('_', ' ') }}>
+              {tags.includes('food') && tags.includes('meal')
+                ? <mesh castShadow><cylinderGeometry args={[.085, .09, .045, 12]} /><meshStandardMaterial color="#c49a55" roughness={.92} /></mesh>
+                : tags.includes('food') && (item.definitionId.includes('huile') || item.definitionId.includes('oil'))
+                  ? <><mesh castShadow><cylinderGeometry args={[.055, .06, .16, 9]} /><meshStandardMaterial color="#718049" roughness={.34} /></mesh><mesh position={[0, .09, 0]}><cylinderGeometry args={[.027, .027, .035, 8]} /><meshStandardMaterial color="#bda36d" /></mesh></>
+                  : tags.includes('food')
+                    ? <mesh castShadow><boxGeometry args={[.14, .13, .12]} /><meshStandardMaterial color="#b2a17c" roughness={.97} /></mesh>
+                    : <mesh castShadow><boxGeometry args={[.15, .12, .13]} /><meshStandardMaterial color="#8d704d" roughness={.97} /></mesh>}
+            </group>;
+          })}
+          {items.length > 16 && <mesh position={[.36, .19, .29]}><boxGeometry args={[.16, .08, .018]} /><meshStandardMaterial color="#d8c99f" /></mesh>}
+        </group>
+        </group>
       </group>;
     })}
   </group>;

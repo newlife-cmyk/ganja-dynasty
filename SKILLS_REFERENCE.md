@@ -1,11 +1,12 @@
 # Registre des skills canoniques
 
-**31 Agent Skills** sous `skills/<nom>/SKILL.md`. `skills/README.md` donne l’index complet. Lire `MEMORY.md`, `NEXT_TASK.md`, `AGENTS.md`; pour tout changement backend ou item, charger obligatoirement `authoritative-gameplay-backend` et `physical-world-items-and-interactions`, puis `world-item-automation-and-simulation` pour les chaînes multi-domaines et le skill métier concerné.
+**32 Agent Skills** sous `skills/<nom>/SKILL.md`. `skills/README.md` donne l’index complet. Lire `MEMORY.md`, `NEXT_TASK.md`, `AGENTS.md`; pour tout changement backend ou item, charger obligatoirement `authoritative-gameplay-backend` et `physical-world-items-and-interactions`, puis `world-item-automation-and-simulation` pour les chaînes multi-domaines et le skill métier concerné.
 
 | Domaine | Skills |
 |---|---|
 | Onboarding et reprise | `project-onboarding` |
 | Backend métier et identité des objets | `authoritative-gameplay-backend`, `physical-world-items-and-interactions` |
+| Foyers et repas physiques | `physical-household-pantries-and-meal-service`, `physical-hemp-food-and-market` |
 | Conception plaisir / progression | `gameplay-fun-and-loop-design`, `gameplay-ui-and-progression`, `survival-gameplay-and-progression`, `open-world-quest-and-faction-design` |
 | Simulation économique | `simulation-economy`, `global-trade-network` |
 | Persistance / transactions | `persistence-and-transactions` |

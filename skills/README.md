@@ -1,6 +1,6 @@
 # Agent Skills — Ganja Dynasty
 
-Index des **31 skills canoniques**. Un agent commence par `../MEMORY.md`, `../NEXT_TASK.md`, `../AGENTS.md` et `npm run context`, puis charge les skills spécialisés nécessaires ; pour un flux multi-domaines d’objets, appliquer le trio obligatoire backend + items physiques + automation.
+Index des **32 skills canoniques**. Un agent commence par `../MEMORY.md`, `../NEXT_TASK.md`, `../AGENTS.md` et `npm run context`, puis charge les skills spécialisés nécessaires ; pour un flux multi-domaines d’objets, appliquer le trio obligatoire backend + items physiques + automation.
 
 | Skill | Quand le charger |
 |---|---|
@@ -23,6 +23,7 @@ Index des **31 skills canoniques**. Un agent commence par `../MEMORY.md`, `../NE
 | [persistence-and-transactions](./persistence-and-transactions/SKILL.md) | ledger, lots, transactions et sauvegardes |
 | [physical-agriculture-and-harvest](./physical-agriculture-and-harvest/SKILL.md) | parcelles, croissance, double récolte tiges/graines et semences physiques |
 | [physical-hemp-food-and-market](./physical-hemp-food-and-market/SKILL.md) | étal physique, vente/achat ItemEntity, cuisine et alimentation chanvrière |
+| [physical-household-pantries-and-meal-service](./physical-household-pantries-and-meal-service/SKILL.md) | garde-manger 3D, inspection des vrais lots, besoins et repas physiques des foyers |
 | [physical-world-items-and-interactions](./physical-world-items-and-interactions/SKILL.md) | objets identifiés, conteneurs et interactions physiques |
 | [playcanvas-engine-migration](./playcanvas-engine-migration/SKILL.md) | migration renderer PlayCanvas |
 | [project-onboarding](./project-onboarding/SKILL.md) | reprise, audit et transfert |
