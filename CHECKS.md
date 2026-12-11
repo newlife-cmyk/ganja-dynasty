@@ -315,6 +315,16 @@ Tout objet physique contenant de la nourriture doit déclarer les tags `food` et
 - `node tools/verify-physical-household-goods-store.mjs` : 16 assertions ; compilation stricte store/save, démarrage avec étal vide, conteneurs et paniers, action BUD vers le bon marché, projection de l'étal/coffres, interaction `E`, terminal HUD et historique.
 - `node tools/verify-physical-agriculture-store.mjs` : 41 assertions ; culture, récolte, huile réelle de presse, vente de la même instance au magasin des foyers, portefeuille et sauvegarde.
 - Régressions ciblées passées : achats foyer 39, repas 142, store repas 37, marché chanvrier 39, scheduler transport 11, compost 29, agriculture 47, filière graines 33, pose repas 105.
-- TypeScript strict des modules simulation ; transpilation/syntaxe TSX `HUD.tsx` et `GreenDistrict.tsx` ; contrat version 5/5 ; 34 skills valides ; 243 liens Markdown valides ; intégrité Three.js 43 ; adaptation graphique 28 ; budget animations 13 ; migration PlayCanvas 42/42.
+- TypeScript strict des modules simulation ; transpilation/syntaxe TSX `HUD.tsx` et `GreenDistrict.tsx` ; contrat version 5/5 ; 34 skills valides ; 243 liens Markdown valides sur 157 fichiers ; intégrité Three.js 43 ; adaptation graphique 28 ; budget animations 13 ; migration PlayCanvas 42/42.
 - Un test agricole-store a d'abord révélé une attente obsolète (ancienne destination du produit huile) : elle a été mise à jour pour refléter explicitement le nouveau marché biens, puis ses 41 assertions ont passé.
 - Limites : `node_modules/` absent. Le test Vitest complet, le build Vite/Netlify et le parcours réel navigateur ne sont pas déclarés validés. Les catégories cataloguées n'ont pas toutes leurs chaînes de production ; aucun article n'est injecté pour combler ce manque.
+
+
+## Preview.26 — eau physique et hydratation du compost
+
+- `npm run check:physical-organic-compost-water` : **22 assertions** — source finie/recharge, absence de stock magique, portée, puisage idempotent, ItemEntity transportable, hydratation du lot réel, masse transférée, bilan conservé en aval, refus atomique si l'eau manque, migration save v14 sans réserve gratuite et round-trip JSON.
+- `npm run check:physical-organic-compost` : 33 ; `check:physical-organic-compost-management` : 26 ; `check:simulation-types` : TypeScript strict simulation.
+- Régressions ciblées : core 50, commandes 142, boucle Basse-Rive 62, coursier 62/store 24, scheduler 11, workstation supply 27, navigation 29, agriculture 47/store 41, graines 33, marché chanvrier 39, achats foyer 39, nourriture foyer 142/store 37, biens foyer 45/store 16, pose repas 105, résidents 754.
+- Contrôles transversaux : skills 34, docs 245 liens valides/157 fichiers Markdown, version 5/5, render integrity 43, adaptive graphics 28, animation budget 13, PlayCanvas 42/42, runtime diagnostics 76 ; parsing syntaxique TS/TSX passé sur les neuf fichiers source modifiés ; store/save strict ciblé avec stub de type Zustand.
+- `npm test` ne démarre pas : `vitest: not found`. `npm run build` échoue à l'étape `tsc -b` faute de paquets/types (`zustand`, React, Three.js, Vite, plugin React) ; les erreurs d'inférence JSX/store suivent les types manquants. `node_modules/` ne contient que des fichiers `.tmp` tsbuildinfo (20 Ko) et aucun `package-lock.json`. Pas de build Vite/Netlify, navigateur ou WebGL validé.
+- `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` restent inchangés.

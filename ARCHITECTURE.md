@@ -1,6 +1,6 @@
 # Architecture vivante — Ganja Dynasty
 
-**Version documentée :** `0.12.3-preview.25` — laboratoire PlayCanvas expérimental, runtime Three.js/R3F historique encore par défaut.
+**Version documentée :** `0.12.3-preview.26` — laboratoire PlayCanvas expérimental, runtime Three.js/R3F historique encore par défaut.
 
 ## Stack
 - Application/HUD : React 19, TypeScript strict, Vite 7.
@@ -52,7 +52,7 @@ Le magasin démarre volontairement sans marchandise inventée. Le catalogue et l
 
 Les ticks de simulation font progresser les lots actifs uniquement tant qu'ils restent dans le conteneur de maturation, que l'humidité est comprise entre 45 et 65 % et que la dette d'aération reste sous le seuil. À 65 % le lot passe en curing ; à 100 % et après refroidissement il devient mûr. Un sac déplacé de l'aire de maturation ne mûrit plus. Les lots contaminés/rejetés sont mis en quarantaine à partir de la provenance des intrants et des tags de définition, et ne peuvent pas être épandus.
 
-Le retournement utilise la commande `turnPhysicalCompostBatch` : acteur, portée, visibilité, conteneur accessible, vrai outil `outil_jardin`, réservation, durabilité, version du monde, anti-rejeu et événements sont contrôlés par la simulation. Dans cette version l'action est exposée au joueur BUD ; ce n'est pas encore une tâche assignée automatiquement à un PNJ. Les anciennes sauvegardes avec compost mais sans métadonnées reçoivent un batch `legacy` mûr, sans création d'item. L'humidité est déterminée par les recettes et n'est pas ajustable faute de ressource eau physique ; aucun volume d'eau n'est inventé. Voir le skill `physical-organic-compost-and-soil` et les notes preview.25.
+Le retournement utilise la commande `turnPhysicalCompostBatch` : acteur, portée, visibilité, conteneur accessible, vrai outil `outil_jardin`, réservation, durabilité, version du monde, anti-rejeu et événements sont contrôlés par la simulation. Dans cette version l'action est exposée au joueur BUD ; ce n'est pas encore une tâche assignée automatiquement à un PNJ. Les anciennes sauvegardes avec compost mais sans métadonnées reçoivent un batch `legacy` mûr, sans création d'item. À la preview.25 l'humidité était déterminée par les recettes, sans eau physique. L'extension preview.26 décrite ci-dessous ajoute le puisage et le contrôle hydrique à partir d'un vrai objet eau. Voir le skill `physical-organic-compost-and-soil`.
 
 ## Assets et art direction cible
 - PBR : albedo en sRGB; normal/roughness en data; matériaux pierre, torchis chanvre, bois ancien, bois sombre, chaume, fer, verre, toile/argile, terre, gravier, service track et pavés.
@@ -78,3 +78,11 @@ Contrats normatifs :
 - skills obligatoires : `authoritative-gameplay-backend` + `physical-world-items-and-interactions` pour toute feature interactive ou transactionnelle.
 
 Cette architecture est une cible progressive ; l'inventaire `id + count`, le ledger partiel et les actions spécifiques existantes ne sont pas encore remplacés. `SAVE_VERSION=14` reste inchangé tant que la première verticale n'a pas son migrateur et ses tests.
+
+## Eau physique et hydratation du compost — preview.26
+
+`physicalWorld.organicCompost.waterSource` est un nœud de ressource fini : une réserve 4 000 ml sur monde neuf, capacité 12 000 ml et recharge déterministe de 125 ml par tick logique. Les sauvegardes v14 existantes reçoivent un nœud vide, pas un stock d'eau initial. Le puisage par `drawPhysicalCompostWater` débite cette réserve et crée le même volume en `ItemEntity` `eau_compost_physique`, dans un conteneur réellement accessible.
+
+`hydratePhysicalCompostBatch` consomme les millilitres exacts d'un item eau porté et augmente la masse unitaire du même sac de compost. `PhysicalOrganicCompostBatch` conserve masse sèche et masse d'eau par unité ; l'humidité est recomputée depuis le bilan massique. Les événements `CompostWaterDrawn`, `CompostWaterSourceRecharged` et `CompostBatchHydrated` sont persistés et les opérations supportent le rejeu idempotent. Les transferts et bilans d'intrants de recette utilisent la masse dynamique de l'ItemEntity lorsque présente. Le rendu du puits et son collider sont des projections ; les débits et l'hydratation restent dans les commandes de simulation.
+
+Limites : le suintement n'est pas un modèle météo/hydrologie ; pas encore d'évaporation/ruissellement, d'affectation PNJ de tâches de retournement/arrosage, de rebut physique sécurisé en quarantaine ou de distribution régionale du compost. `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`.

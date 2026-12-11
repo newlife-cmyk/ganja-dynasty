@@ -46,6 +46,8 @@ export interface ItemEntity {
   /** Optional authored safe pickup point, distinct from the visible mesh centre. */
   interactionPosition?: WorldVector3;
   condition: number;
+  /** Optional per-unit mass override for physically hydrated/processed goods. */
+  massKgPerUnit?: number;
   ownerId?: string;
   lotId?: string;
   /** Lot properties survive physical transfers and are inherited by processing outputs. */
@@ -193,7 +195,8 @@ export interface PhysicalWorldEvent {
     | 'MarketItemListed' | 'MarketItemPurchased' | 'HouseholdWalletFunded' | 'HouseholdFoodOrderStarted' | 'HouseholdFoodOrderFailed' | 'HouseholdFoodDelivered'
     | 'HouseholdGoodsOrderStarted' | 'HouseholdGoodsOrderFailed' | 'HouseholdGoodsDelivered'
     | 'FoodConsumed' | 'FoodSpoiled' | 'ResidentMealStarted' | 'ResidentMealArrived' | 'ResidentMealMissed' | 'CompostApplied'
-    | 'CompostBatchRegistered' | 'CompostBatchTurned' | 'CompostBatchMatured' | 'CompostBatchQuarantined';
+    | 'CompostBatchRegistered' | 'CompostBatchTurned' | 'CompostBatchMatured' | 'CompostBatchQuarantined'
+    | 'CompostWaterDrawn' | 'CompostBatchHydrated' | 'CompostWaterSourceRecharged';
   actorId: string;
   itemId?: string;
   quantity?: number;
@@ -473,13 +476,30 @@ export interface PhysicalOrganicCompostBatch {
   startedTick: number;
   lastUpdatedTick: number;
   lastTurnTick?: number;
+  /** Per-unit dry and water mass (grams), allowing water additions to conserve mass. */
+  dryMassGramsPerUnit?: number;
+  waterMassGramsPerUnit?: number;
   /** Marks a compost bag that existed in a pre-management SAVE_VERSION=14 save. */
   legacy?: boolean;
   version: number;
 }
 
+export interface PhysicalCompostWaterSource {
+  id: string;
+  position: WorldVector3;
+  interactionPosition: WorldVector3;
+  availableMillilitres: number;
+  capacityMillilitres: number;
+  /** Natural seep replenishment, in millilitres per logical world tick. */
+  rechargeMillilitresPerTick: number;
+  lastRechargeTick: number;
+  version: number;
+}
+
 export interface PhysicalOrganicCompostState {
   batches: Readonly<Record<string, PhysicalOrganicCompostBatch>>;
+  /** Natural source node, not a product inventory; pumped water becomes a real ItemEntity. */
+  waterSource?: PhysicalCompostWaterSource;
 }
 
 export interface PhysicalWorldState {
@@ -690,7 +710,7 @@ export function getContainerLoad(state: PhysicalWorldState, containerId: string)
     if (!item || !definition || item.location.kind !== 'container' || item.location.containerId !== containerId) {
       return null;
     }
-    massKg += definition.unitMassKg * item.quantity;
+    massKg += (item.massKgPerUnit ?? definition.unitMassKg) * item.quantity;
     volumeLitres += definition.unitVolumeLitres * item.quantity;
     slots += 1;
   }
@@ -778,6 +798,7 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     if (!Array.isArray(item.provenance) || item.provenance.some(entry => typeof entry !== 'string' || !entry.trim())) errors.push(`invalid item provenance: ${itemId}`);
     if (item.ownerId !== undefined && !validId(item.ownerId)) errors.push(`invalid item owner: ${itemId}`);
     if (item.lotId !== undefined && !validId(item.lotId)) errors.push(`invalid item lot: ${itemId}`);
+    if (item.massKgPerUnit !== undefined && !finiteNonNegative(item.massKgPerUnit)) errors.push(`invalid item mass override: ${itemId}`);
     if (item.foodFreshness && (!Number.isSafeInteger(item.foodFreshness.producedTick) || item.foodFreshness.producedTick < 0
         || !Number.isSafeInteger(item.foodFreshness.expiresAtTick) || item.foodFreshness.expiresAtTick < item.foodFreshness.producedTick
         || item.foodFreshness.producedTick > state.worldTick
@@ -867,7 +888,7 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     if (event.haulingJobId && !state.haulingJobs?.[event.haulingJobId]) errors.push(`event hauling job missing: ${event.eventId}`);
     for (const entityId of event.entityIds ?? []) {
       if (!state.items[entityId] && !state.containers[entityId] && !state.actors[entityId]
-          && !state.workstations?.[entityId] && !state.installSockets?.[entityId] && !state.workOrders?.[entityId]
+          && state.organicCompost?.waterSource?.id !== entityId && !state.workstations?.[entityId] && !state.installSockets?.[entityId] && !state.workOrders?.[entityId]
           && !state.haulingJobs?.[entityId] && !state.agriculture?.plots[entityId] && !state.agriculture?.crops[entityId]
           && !state.commerce?.markets[entityId] && !state.commerce?.listings[entityId]
           && !state.householdFood?.households[entityId]) {
@@ -1303,6 +1324,25 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
         if (batch.stage === 'quarantined' && batch.contaminationGrade !== 'contaminated' && batch.contaminationGrade !== 'rejected') {
           errors.push(`clean compost cannot be placed in contamination quarantine: ${itemId}`);
         }
+        if ((batch.dryMassGramsPerUnit === undefined) !== (batch.waterMassGramsPerUnit === undefined)) errors.push(`incomplete compost mass composition: ${itemId}`);
+        if (batch.dryMassGramsPerUnit !== undefined && (!finiteNonNegative(batch.dryMassGramsPerUnit)
+            || !finiteNonNegative(batch.waterMassGramsPerUnit!) || batch.dryMassGramsPerUnit + batch.waterMassGramsPerUnit! <= 0)) errors.push(`invalid compost mass composition: ${itemId}`);
+        if (batch.dryMassGramsPerUnit !== undefined && batch.waterMassGramsPerUnit !== undefined) {
+          const derivedMoisture = batch.waterMassGramsPerUnit / (batch.dryMassGramsPerUnit + batch.waterMassGramsPerUnit) * 100;
+          if (Math.abs(derivedMoisture - batch.moisturePercent) > 0.15) errors.push(`compost mass/moisture mismatch: ${itemId}`);
+        }
+      }
+      const waterSource = state.organicCompost.waterSource;
+      if (waterSource) {
+        if (!validId(waterSource.id) || !validVector3(waterSource.position) || !validVector3(waterSource.interactionPosition)) errors.push('invalid compost water source placement');
+        if (!Number.isSafeInteger(waterSource.availableMillilitres) || waterSource.availableMillilitres < 0
+            || !Number.isSafeInteger(waterSource.capacityMillilitres) || waterSource.capacityMillilitres < 1
+            || waterSource.availableMillilitres > waterSource.capacityMillilitres) errors.push('invalid compost water reserve');
+        if (!Number.isSafeInteger(waterSource.rechargeMillilitresPerTick) || waterSource.rechargeMillilitresPerTick < 0
+            || !Number.isSafeInteger(waterSource.lastRechargeTick) || waterSource.lastRechargeTick < 0
+            || waterSource.lastRechargeTick > state.worldTick || !Number.isSafeInteger(waterSource.version) || waterSource.version < 0) {
+          errors.push('invalid compost water source timeline');
+        }
       }
     }
   }
@@ -1456,7 +1496,7 @@ export function executeTransferItem(
 
   const destinationLoad = getContainerLoad(state, destination.id);
   if (!destinationLoad) return failure(state, command.commandId, 'WORLD_INVARIANT_FAILED', 'Contenu de destination incohérent.');
-  const movedMass = definition.unitMassKg * command.quantity;
+  const movedMass = (item.massKgPerUnit ?? definition.unitMassKg) * command.quantity;
   const movedVolume = definition.unitVolumeLitres * command.quantity;
   const reservedOutput = getReservedOutputCapacity(state, destination.id);
   const reservedHaul = getReservedHaulCapacity(state, destination.id, haulingJob?.id);

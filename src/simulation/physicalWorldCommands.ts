@@ -543,7 +543,7 @@ export function executeAssignHaulJob(
   const workerLoad = getContainerLoad(state, workerContainer.id);
   const destinationLoad = getContainerLoad(state, destination.id);
   if (!definition || !workerLoad || !destinationLoad) return fail(state, command.commandId, 'WORLD_INVARIANT_FAILED', 'Charge du transport impossible à calculer.');
-  const mass = definition.unitMassKg * command.quantity;
+  const mass = (item.massKgPerUnit ?? definition.unitMassKg) * command.quantity;
   const volume = definition.unitVolumeLitres * command.quantity;
   if (workerLoad.massKg + mass > workerContainer.capacityMassKg + EPSILON) return fail(state, command.commandId, 'CAPACITY_MASS_EXCEEDED', 'Le sac du transporteur ne peut pas porter cette masse.');
   if (workerLoad.volumeLitres + volume > workerContainer.capacityVolumeLitres + EPSILON) return fail(state, command.commandId, 'CAPACITY_VOLUME_EXCEEDED', 'Le sac du transporteur ne peut pas contenir ce volume.');
@@ -980,11 +980,17 @@ export function executeCompleteRecipe(
   if (inputContainer.id === outputContainer.id) return fail(state, command.commandId, 'INVALID_COMMAND', 'Les buffers d’entrée et de sortie doivent être distincts.');
   if (recipe.toolWearPerBatch !== undefined && (!Number.isFinite(recipe.toolWearPerBatch) || recipe.toolWearPerBatch < 0)) return fail(state, command.commandId, 'INVALID_COMMAND', 'Usure des outils invalide.');
 
+  // Weigh the exact reserved ItemEntity allocations. Some physical goods (for
+  // example watered compost) have a per-instance mass that differs from the
+  // catalogue's dry/base unit mass; recipe balances must use that real mass.
   let inputMassKg = 0;
-  for (const requirement of recipe.inputs) {
-    const def = state.definitions[requirement.definitionId];
-    if (!def) return fail(state, command.commandId, 'DEFINITION_NOT_FOUND', `Définition d’intrant absente: ${requirement.definitionId}`);
-    inputMassKg += def.unitMassKg * requirement.quantity * command.batchCount;
+  for (const planned of allocation.allocations) {
+    const item = state.items[planned.sourceItemId];
+    const definition = state.definitions[planned.definitionId];
+    if (!item || !definition) {
+      return fail(state, command.commandId, 'DEFINITION_NOT_FOUND', `Intrant physique introuvable: ${planned.sourceItemId}`);
+    }
+    inputMassKg += (item.massKgPerUnit ?? definition.unitMassKg) * planned.quantity;
   }
   let outputMassKg = 0;
   let outputVolumeLitres = 0;

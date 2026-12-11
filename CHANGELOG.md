@@ -1,3 +1,13 @@
+## 0.12.3-preview.26 — eau physique et hydratation du compost
+
+- Ajout d'un puits environnemental fini à Basse-Rive : réserve initiale de 4 L sur monde neuf, capacité maximale de 12 L, suintement de 125 ml par tick logique. Les anciennes sauvegardes v14 reçoivent un nœud vide à la migration, sans eau gratuite.
+- Ajout du puisage autoritaire : contrôle acteur/portée/ligne de vue/capacité, débit réel du puits, création d'un `ItemEntity` d'eau avec provenance, événement et reçu idempotent.
+- Ajout de l'arrosage d'un lot actif/curing à partir de l'eau portée réellement ; les ml consommés sont transférés dans la masse du même sac et le bilan matière reste conservé.
+- Les charges, transferts, transports et bilans d'intrants des work orders tiennent compte de `massKgPerUnit` lorsqu'il diffère du poids catalogue.
+- Ajout du puits 3D/collider et des interactions `E` de puisage et d'hydratation.
+- `check:physical-organic-compost-water` : 22 assertions, dont migration, idempotence, bilan matière en aval et round-trip JSON. `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` inchangés.
+- Limites : le retournement autonome par PNJ, la dépollution/rebut de quarantaine, la distribution régionale, l'évaporation/ruissellement et une hydrologie météo complète restent à développer.
+
 ## 0.12.3-preview.25 — maturation physique du compost
 
 - Chaque sac de compost issu d'un vrai work order reçoit un état de lot persistant indexé par le même `ItemEntity.id` : humidité de recette, température, maturité, contamination, aération et retournements.

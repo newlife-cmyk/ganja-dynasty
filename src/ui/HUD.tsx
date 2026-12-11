@@ -21,6 +21,9 @@ const itemInfo: Record<string, { label: string; description: string; action?: st
   capsule_graines: { label: 'Capsule de graines', description: 'À planter dans un bac de culture de la Serre 7.', action: 'Planter' },
   ferraille: { label: 'Ferraille', description: 'Des pièces récupérées dans les décombres.' },
   kit_reparation: { label: 'Kit de réparation', description: 'À utiliser sur le relais radio en panne.' },
+  eau_compost_physique: { label: 'Eau de puits', description: 'Eau réellement prélevée et transportée. La quantité affichée est exprimée en millilitres et sert à hydrater un lot de compost.' },
+  compost_amendement_physique: { label: 'Sac de compost mûr', description: 'Amendement organique issu du compostage des coproduits et déchets biodégradables.' },
+  outil_jardin: { label: 'Outil de jardinage', description: 'Outil durable nécessaire au retournement manuel du compost.' },
 };
 
 function VillageMetricsBoard({ community }: { community: VillageWorld }) {

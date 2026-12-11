@@ -125,7 +125,8 @@ export function dispatchPhysicalHaulingRequests(
         const load = getContainerLoad(state, container.id);
         const definition = state.definitions[item.definitionId];
         if (!load || !definition || load.slots >= container.maxSlots) return null;
-        const massUnits = definition.unitMassKg > 0 ? Math.floor((container.capacityMassKg - load.massKg) / definition.unitMassKg) : request.quantity;
+        const unitMassKg = item.massKgPerUnit ?? definition.unitMassKg;
+        const massUnits = unitMassKg > 0 ? Math.floor((container.capacityMassKg - load.massKg) / unitMassKg) : request.quantity;
         const volumeUnits = definition.unitVolumeLitres > 0 ? Math.floor((container.capacityVolumeLitres - load.volumeLitres) / definition.unitVolumeLitres) : request.quantity;
         const carryQuantity = Math.min(request.quantity, availableQuantity, definition.maxStack, massUnits, volumeUnits);
         return carryQuantity > 0 ? { actor, container, carryQuantity, distance: Math.hypot(actor.position.x - sourcePosition.x, actor.position.z - sourcePosition.z) } : null;

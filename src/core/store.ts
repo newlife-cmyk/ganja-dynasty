@@ -16,7 +16,7 @@ import { executeConsumeItem, executePhysicalWorldDomainCommand } from '../simula
 import { createBasseRivePhysicalWorld, BUD_ACTOR_ID, BUD_BACKPACK_ID, GREENHOUSE_CAPSULE_WORLD_ITEM_ID, REPAIR_BENCH_ID, REPAIR_BENCH_INPUT_ID, REPAIR_BENCH_OUTPUT_ID, REPAIR_RECIPE_ID, REPAIR_RELAY_SOCKET_ID, REPAIR_WORK_ORDER_ID, SCRAP_WORLD_ITEM_ID } from '../simulation/physicalWorldFactory';
 import { applyPhysicalCompostToPlot, harvestPhysicalCrop, HEMP_CULTIVAR_ID, HEMP_FRESH_STALK_DEFINITION_ID, HEMP_PLOT_ID, HEMP_RAW_SEED_DEFINITION_ID, HEMP_CLEANED_SEED_DEFINITION_ID, HEMP_SEED_CHAFF_DEFINITION_ID, HEMP_SEED_DEFINITION_ID, HEMP_SEED_WORLD_ITEM_ID, plantPhysicalCrop } from '../simulation/physicalAgriculture';
 import { PHYSICAL_COMPOST_ITEM_ID } from '../simulation/physicalCompostTypes';
-import { PHYSICAL_COMPOST_GARDEN_TOOL_ID, PHYSICAL_COMPOST_STATION_ID, turnPhysicalCompostBatch } from '../simulation/physicalOrganicCompost';
+import { PHYSICAL_COMPOST_GARDEN_TOOL_ID, PHYSICAL_COMPOST_STATION_ID, PHYSICAL_COMPOST_WATER_DRAW_MILLILITRES, PHYSICAL_COMPOST_WATER_ITEM_ID, drawPhysicalCompostWater, hydratePhysicalCompostBatch, turnPhysicalCompostBatch } from '../simulation/physicalOrganicCompost';
 import { createBasseRivePhysicalCommandContext } from '../simulation/physicalWorldSpatial';
 import { BASSE_RIVE_HEMP_MARKET_ID, buyPhysicalHempListing, getPhysicalHempMarketBalance, sellPhysicalHempItem } from '../simulation/physicalHempCommerce';
 import { HEMP_SEED_HEARTS_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_CAKE_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_HULL_FLOUR_ID, HEMP_SEED_PROCESSING_FINES_ID, HEMP_SEED_GALETTE_ID } from '../simulation/physicalHempIndustry';
@@ -25,7 +25,7 @@ import { ensurePhysicalHouseholdGoodsInfrastructure, BASSE_RIVE_HOUSEHOLD_GOODS_
 import { getPhysicalHouseholdGoodsCategory } from '../simulation/physicalHouseholdGoodsPricing';
 type PlayerPosition = readonly [number, number, number];
 const physicalContext = createBasseRivePhysicalCommandContext();
-const PHYSICAL_WORLD_ITEM_DEFINITIONS = new Set(['ferraille', 'capsule_graines', 'kit_reparation', HEMP_SEED_DEFINITION_ID, HEMP_RAW_SEED_DEFINITION_ID, HEMP_CLEANED_SEED_DEFINITION_ID, HEMP_SEED_CHAFF_DEFINITION_ID, HEMP_FRESH_STALK_DEFINITION_ID, HEMP_SEED_HEARTS_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_CAKE_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_HULL_FLOUR_ID, HEMP_SEED_PROCESSING_FINES_ID, HEMP_SEED_GALETTE_ID, PHYSICAL_COMPOST_ITEM_ID]);
+const PHYSICAL_WORLD_ITEM_DEFINITIONS = new Set(['ferraille', 'capsule_graines', 'kit_reparation', HEMP_SEED_DEFINITION_ID, HEMP_RAW_SEED_DEFINITION_ID, HEMP_CLEANED_SEED_DEFINITION_ID, HEMP_SEED_CHAFF_DEFINITION_ID, HEMP_FRESH_STALK_DEFINITION_ID, HEMP_SEED_HEARTS_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_CAKE_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_HULL_FLOUR_ID, HEMP_SEED_PROCESSING_FINES_ID, HEMP_SEED_GALETTE_ID, PHYSICAL_COMPOST_ITEM_ID, PHYSICAL_COMPOST_WATER_ITEM_ID]);
 
 function movePhysicalActor(world: PhysicalWorldState, position?: PlayerPosition): PhysicalWorldState {
   if (!position || position.length !== 3 || !position.every(Number.isFinite)) return world;
@@ -112,6 +112,8 @@ interface GameState {
   eatPhysicalHempFood: (itemId: string, position?: PlayerPosition) => boolean;
   collectHempIndustryProduct: (workstationId: string, position?: PlayerPosition) => boolean;
   turnPhysicalCompost: (position?: PlayerPosition) => boolean;
+  drawPhysicalCompostWater: (position?: PlayerPosition) => boolean;
+  hydratePhysicalCompost: (position?: PlayerPosition) => boolean;
   depositHempIndustryInput: (workstationId: string, position?: PlayerPosition) => boolean;
   plantHempSeed: (position?: PlayerPosition) => boolean; harvestHempCrop: (position?: PlayerPosition) => boolean; applyCompostToHempPlot: (position?: PlayerPosition) => boolean; collectHempStalks: (position?: PlayerPosition) => boolean;
   collectDistrictScrap: (position?: PlayerPosition) => boolean; craftRepairKit: (position?: PlayerPosition) => boolean; craftAtWorkshop: (workshop: WorkshopId, transactionId: string) => boolean;
@@ -455,6 +457,51 @@ export const useGameStore = create<GameState>((set, get) => ({
       return { physicalWorld: result.state, message: 'Semence plantée dans la parcelle pilote · la graine a été consommée et la plante possède maintenant son identité, sa provenance, sa qualité et sa croissance persistantes.' };
     });
     return planted;
+  },
+  drawPhysicalCompostWater: position => {
+    let drawn = false;
+    set(s => {
+      const world = movePhysicalActor(s.physicalWorld, position);
+      const result = drawPhysicalCompostWater(world, {
+        type: 'draw-physical-compost-water', commandId: nextPhysicalCommandId(world, 'draw-compost-water'),
+        actorId: BUD_ACTOR_ID, destinationContainerId: BUD_BACKPACK_ID,
+        quantityMillilitres: PHYSICAL_COMPOST_WATER_DRAW_MILLILITRES, expectedWorldVersion: world.worldVersion,
+      }, physicalContext);
+      if (!result.ok) return { physicalWorld: world, message: `Puisage impossible · ${result.error.message}` };
+      drawn = true;
+      return { physicalWorld: result.state, message: `Puits rempli · ${PHYSICAL_COMPOST_WATER_DRAW_MILLILITRES} ml d’eau réelle dans la sacoche (${(PHYSICAL_COMPOST_WATER_DRAW_MILLILITRES / 1000).toFixed(1)} L). La réserve naturelle a été débitée.` };
+    });
+    return drawn;
+  },
+  hydratePhysicalCompost: position => {
+    let hydrated = false;
+    set(s => {
+      const world = movePhysicalActor(s.physicalWorld, position);
+      const workstation = world.workstations?.[PHYSICAL_COMPOST_STATION_ID];
+      const output = workstation ? world.containers[workstation.outputContainerId] : undefined;
+      if (!workstation || !output) return { physicalWorld: world, message: 'Composteur organique introuvable.' };
+      const batch = output.itemIds.map(itemId => world.organicCompost?.batches[itemId])
+        .filter((candidate): candidate is NonNullable<typeof candidate> => !!candidate && (candidate.stage === 'active' || candidate.stage === 'curing'))
+        .sort((a, b) => a.moisturePercent - b.moisturePercent)[0];
+      if (!batch) return { physicalWorld: world, message: 'Aucun lot actif à arroser. Les lots mûrs ou contaminés ne sont pas modifiables.' };
+      const waterItemId = world.containers[BUD_BACKPACK_ID]?.itemIds.find(id => {
+        const item = world.items[id];
+        return item?.definitionId === PHYSICAL_COMPOST_WATER_ITEM_ID && item.quantity > 0
+          && item.location.kind === 'container' && item.location.containerId === BUD_BACKPACK_ID;
+      });
+      if (!waterItemId) return { physicalWorld: world, message: `Humidité du lot ${Math.round(batch.moisturePercent)}% · aucune eau physique disponible dans la sacoche. Va en prélever au puits voisin.` };
+      const result = hydratePhysicalCompostBatch(world, {
+        type: 'hydrate-physical-compost-batch', commandId: nextPhysicalCommandId(world, `hydrate-compost:${batch.itemId}`),
+        actorId: BUD_ACTOR_ID, itemId: batch.itemId, waterItemId, waterContainerId: BUD_BACKPACK_ID,
+        expectedWorldVersion: world.worldVersion,
+      }, physicalContext);
+      if (!result.ok) return { physicalWorld: world, message: `Arrosage refusé · ${result.error.message}` };
+      hydrated = true;
+      const updated = result.state.organicCompost?.batches[batch.itemId];
+      const used = result.state.events[result.state.events.length - 1]?.quantity ?? 0;
+      return { physicalWorld: result.state, message: `Lot arrosé · ${used} ml transférés depuis l’eau transportée · humidité ${Math.round(batch.moisturePercent)}% → ${Math.round(updated?.moisturePercent ?? batch.moisturePercent)}% · masse du même sac augmentée de ${(used / 1000).toFixed(3)} kg.` };
+    });
+    return hydrated;
   },
   turnPhysicalCompost: position => {
     let turned = false;

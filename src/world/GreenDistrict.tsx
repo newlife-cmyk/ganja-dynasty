@@ -27,7 +27,7 @@ import { HEMP_SEED_PROCESSING_POSITIONS, HEMP_SEED_CLEANER_ID, HEMP_SEED_DEHULLE
 import { BASSE_RIVE_HEMP_MARKET_CONTAINER_ID, BASSE_RIVE_HEMP_MARKET_POSITION } from '../simulation/physicalHempCommerce';
 import { BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_CONTAINER_ID, BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_POSITION } from '../simulation/physicalHouseholdGoods';
 import { getHempSeedStationLayout } from '../simulation/physicalHempIndustryLayout';
-import { PHYSICAL_COMPOST_ITEM_ID, PHYSICAL_COMPOST_STATION_ID } from '../simulation/physicalOrganicCompost';
+import { PHYSICAL_COMPOST_ITEM_ID, PHYSICAL_COMPOST_STATION_ID, PHYSICAL_COMPOST_TARGET_MOISTURE_PERCENT, PHYSICAL_COMPOST_WATER_ITEM_ID } from '../simulation/physicalOrganicCompost';
 import { getPhysicalHouseholdPantryLayout } from '../simulation/physicalHouseholdPantryLayout';
 import { getPhysicalHouseholdDiningSeat, PHYSICAL_HOUSEHOLD_DINING_BENCHES, PHYSICAL_HOUSEHOLD_DINING_TABLE_BOUNDS, PHYSICAL_HOUSEHOLD_DINING_TABLE_POSITION } from '../simulation/physicalHouseholdDiningLayout';
 
@@ -428,6 +428,8 @@ export function GreenDistrict({ playerPosition, onReturn }: { playerPosition: Mu
   const applyCompostToHempPlot = useGameStore(s => s.applyCompostToHempPlot);
   const harvestHempCrop = useGameStore(s => s.harvestHempCrop);
   const collectHempStalks = useGameStore(s => s.collectHempStalks);
+  const drawPhysicalCompostWater = useGameStore(s => s.drawPhysicalCompostWater);
+  const hydratePhysicalCompost = useGameStore(s => s.hydratePhysicalCompost);
   const craftRepairKit = useGameStore(s => s.craftRepairKit);
   const craftAtWorkshop = useGameStore(s => s.craftAtWorkshop);
   const repairRelay = useGameStore(s => s.repairRelay);
@@ -474,6 +476,11 @@ export function GreenDistrict({ playerPosition, onReturn }: { playerPosition: Mu
       openPhysicalHouseholdPantry(nearbyPantry.container.id, playerPosition.current);
       return;
     }
+    const compostWaterSource = physicalWorld.organicCompost?.waterSource;
+    if (compostWaterSource && Math.hypot(x - compostWaterSource.interactionPosition.x, z - compostWaterSource.interactionPosition.z) < 1.75) {
+      drawPhysicalCompostWater(playerPosition.current);
+      return;
+    }
     if (Math.hypot(x - BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_POSITION.x, z - BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_POSITION.z) < 2.0) {
       setFlag('physical_household_goods_market_open', true);
       setMessage('Magasin des foyers ouvert · outils, vêtements, matériaux et dérivés du chanvre.');
@@ -496,10 +503,15 @@ export function GreenDistrict({ playerPosition, onReturn }: { playerPosition: Mu
           return batch ? [batch] : [];
         });
         const mature = compostBatches.some(batch => batch.stage === 'mature' && !['contaminated', 'rejected'].includes(batch.contaminationGrade));
-        const active = compostBatches.some(batch => batch.stage === 'active' || batch.stage === 'curing');
+        const activeBatch = compostBatches.filter(batch => batch.stage === 'active' || batch.stage === 'curing')
+          .sort((a, b) => a.moisturePercent - b.moisturePercent)[0];
         const quarantined = compostBatches.some(batch => batch.stage === 'quarantined');
+        const backpackItems = physicalWorld.containers[BUD_BACKPACK_ID]?.itemIds ?? [];
+        const hasCompostWater = backpackItems.some(itemId => physicalWorld.items[itemId]?.definitionId === PHYSICAL_COMPOST_WATER_ITEM_ID);
         if (mature) collectHempIndustryProduct(hempStation.id, playerPosition.current);
-        else if (active) turnPhysicalCompost(playerPosition.current);
+        else if (activeBatch && hasCompostWater && activeBatch.moisturePercent < PHYSICAL_COMPOST_TARGET_MOISTURE_PERCENT) hydratePhysicalCompost(playerPosition.current);
+        else if (activeBatch && activeBatch.moisturePercent < 45) setMessage(`Compost trop sec · ${Math.round(activeBatch.moisturePercent)}% · remplis un seau au puits puis arrose le lot avant de le retourner.`);
+        else if (activeBatch) turnPhysicalCompost(playerPosition.current);
         else if (quarantined) setMessage('Compost en quarantaine · le lot contaminé est conservé séparément et ne peut pas être épandu.');
         else collectHempIndustryProduct(hempStation.id, playerPosition.current);
       } else if (output?.itemIds.length) collectHempIndustryProduct(hempStation.id, playerPosition.current);
@@ -686,6 +698,8 @@ export function GreenDistrict({ playerPosition, onReturn }: { playerPosition: Mu
 
 /** Compact visible proxies for the persisted physical seed-processing stations. */
 function PhysicalHempSeedIndustryProps({ world }: { world: ReturnType<typeof useGameStore.getState>['physicalWorld'] }) {
+  const waterSource = world.organicCompost?.waterSource;
+  const waterFraction = waterSource ? Math.max(0, Math.min(1, waterSource.availableMillilitres / waterSource.capacityMillilitres)) : 0;
   const stations = [
     { id: HEMP_SEED_KITCHEN_ID, label: 'Cuisine chanvrière', tint: '#9c7049', kind: 'kitchen' },
     { id: PHYSICAL_COMPOST_STATION_ID, label: 'Composteur organique', tint: '#586044', kind: 'composter' },
@@ -748,6 +762,18 @@ function PhysicalHempSeedIndustryProps({ world }: { world: ReturnType<typeof use
         </group>)}
       </group>;
     })}
+    {waterSource && <group position={[waterSource.position.x, waterSource.position.y, waterSource.position.z]}
+      userData={{ entityId: waterSource.id, affordances: ['draw-water', 'inspect'], label: 'Puits du compost' }}>
+      <mesh castShadow receiveShadow position={[0, .21, 0]}><cylinderGeometry args={[.48, .52, .42, 12]} /><meshStandardMaterial color="#81796a" roughness={.96} /></mesh>
+      {waterFraction > 0 && <mesh position={[0, .16 + waterFraction * .25, 0]} scale={[1, Math.max(.12, waterFraction), 1]}><cylinderGeometry args={[.335, .335, .07, 16]} /><meshStandardMaterial color="#384d4b" roughness={.32} metalness={.08} /></mesh>}
+      <mesh castShadow position={[-.42, .75, 0]}><boxGeometry args={[.09, 1.05, .09]} /><primitive object={agedWoodMaterial} attach="material" /></mesh>
+      <mesh castShadow position={[.42, .75, 0]}><boxGeometry args={[.09, 1.05, .09]} /><primitive object={agedWoodMaterial} attach="material" /></mesh>
+      <mesh castShadow position={[0, 1.29, 0]}><boxGeometry args={[1.02, .09, .11]} /><primitive object={agedWoodMaterial} attach="material" /></mesh>
+      <mesh castShadow position={[0, 1.05, 0]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[.055, .055, .66, 10]} /><meshStandardMaterial color="#6f5337" roughness={.82} /></mesh>
+      <mesh castShadow position={[.20, 1.02, .39]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[.035, .035, .42, 8]} /><meshStandardMaterial color="#8e8a7c" metalness={.55} roughness={.48} /></mesh>
+      <mesh castShadow position={[0, .30, .59]}><cylinderGeometry args={[.14, .12, .24, 10]} /><meshStandardMaterial color="#785b3c" roughness={.96} /></mesh>
+      <mesh position={[0, .44, .59]}><torusGeometry args={[.13, .018, 6, 10]} /><meshStandardMaterial color="#a28a62" roughness={.88} /></mesh>
+    </group>}
   </group>;
 }
 

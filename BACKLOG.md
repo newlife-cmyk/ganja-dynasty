@@ -28,7 +28,7 @@
 - [ ] Migrer la sortie papier et ses consommateurs/market/export vers une source physique unique.
 - [ ] Parcelles polygonales/splines, rotations, semences, sol, fertilité, météo, saisons et calendrier cultural.
 - [ ] Labour, semis, désherbage, irrigation, récolte, qualité et pertes.
-- [ ] Compost, fumier, paillage et amendements en boucle matière : maturation/retournement/quarantaine v25, puis eau physique, travailleurs PNJ et distribution multi-région.
+- [ ] Compost, fumier, paillage et amendements en boucle matière : maturation/retournement/quarantaine et eau physique/hydratation v25–26 ; restent les travailleurs PNJ, le rebut sécurisé et la distribution multi-région.
 - [ ] Travailleur agricole autonome, outils, stockage champ, charrette et transport.
 - [ ] Achever les chaînes fibre → traitement → fil → textile/corde; chènevotte → béton/isolation; graine → huile/alimentation; biomasse → compost/énergie.
 - [ ] Lots physiques : origine, quantité, grade, humidité fictive, profil qualité, dates, propriétaire et statut.

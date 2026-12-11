@@ -150,6 +150,8 @@ const LOCAL_BASSE_RIVE_SOLID_OBSTACLES: readonly VillageSolidObstacle[] = [
     { id: `${station.id}-input-solid`, position: station.input.position as RoadPoint, halfWidth: station.input.halfWidth, halfDepth: station.input.halfDepth, halfHeight: .20, centerYOffset: .20 },
     { id: `${station.id}-output-solid`, position: station.output.position as RoadPoint, halfWidth: station.output.halfWidth, halfDepth: station.output.halfDepth, halfHeight: .20, centerYOffset: .20 },
   ]),
+  // Physical masonry well next to the compost yard. Its north-side interaction apron remains walkable.
+  { id: 'br-compost-water-well', position: [5.7, -27.45], halfWidth: .48, halfDepth: .48, halfHeight: .42, centerYOffset: .42 },
 ];
 
 export const BASSE_RIVE_SOLID_OBSTACLES: readonly VillageSolidObstacle[] = LOCAL_BASSE_RIVE_SOLID_OBSTACLES.map(obstacle => ({

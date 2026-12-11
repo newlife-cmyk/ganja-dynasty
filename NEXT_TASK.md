@@ -1,8 +1,8 @@
 # Next task — Ganja Dynasty continuation
 
-**Current app build:** `0.12.3-preview.25`
+**Current app build:** `0.12.3-preview.26`
 **Current branch:** `feature/playcanvas-engine-migration-preview14`
-**Parent:** preview.24 household goods commerce, commit `70ce5e4` (`feat(households): add physical non-food goods market`).
+**Parent:** preview.25 compost batch management, commit `1ac6780` (`feat(compost): add physical batch maturation and turning`).
 
 ## Mandatory continuation rules
 
@@ -51,14 +51,26 @@
 - Added physical turning command with actor range/line-of-sight, item-at-yard validation, accessible tool-container policy, true garden-tool ItemEntity, reservation/durability checks, wear, one turn per tick, stable receipts/events and command replay protection. BUD can trigger it with `E` at the compost yard.
 - Contaminated/rejected input provenance and definition tags quarantine the resulting lot. Quarantined/immature lots cannot be collected or applied to plots. Existing v14 compost lots with no metadata migrate as mature legacy batches without changing their item IDs or creating new stock.
 - `SAVE_VERSION=14` and `physicalWorld.schemaVersion=1` remain unchanged. Added 26 management assertions in addition to the 33-assertion waste-to-soil integration test.
-- Explicit limits: there is no physical water system yet, so moisture is recipe metadata and cannot currently be adjusted; out-of-range batches stall instead of receiving water for free. Turning is player-operated; an autonomous resident compost-worker schedule, contamination cleanup/rejection disposal and off-site distribution remain future work.
+- At preview.25, there was no physical water system and moisture could not be adjusted. This was partially delivered in preview.26 below; autonomous turning, quarantine cleanup and regional distribution remain future work.
+
+## Completed in preview.26 — physical water and compost hydration
+
+- Added a finite environmental well node for Basse-Rive: 4,000 ml starter reserve only in a fresh world, 12,000 ml capacity and 125 ml deterministic seep recharge per logical world tick. Existing v14 saves migrate with an empty new source so no free legacy water is injected.
+- Added the authoritative `drawPhysicalCompostWater` transaction. It validates actor, source, range, line of sight, destination container access and mass/volume/slot capacity; it debits the node and creates the matching quantity of a real `eau_compost_physique` ItemEntity with source provenance and idempotent receipt/event.
+- Added `hydratePhysicalCompostBatch`: BUD must carry accessible physical water to the compost yard. The command transfers the required whole millilitres into the exact active/curing compost bag, updates the batch moisture and dynamic unit mass, consumes only the water used, and records a conserved mass-balance event.
+- Dynamic ItemEntity mass is used for container load, transfer, hauling capacity and work-order input mass balance, so downstream recipes weigh the hydrated compost rather than its dry catalogue mass.
+- Added the well collider and E affordance in GreenDistrict. E at the well draws 1 L; E at the composter hydrates an eligible dry lot first, otherwise preserves the existing turning action.
+- New `check:physical-organic-compost-water` currently covers 22 assertions, including no initial inventory fabrication, finite source debit/recharge, range and atomic failure, idempotent draw/hydration, exact mass transfer, downstream recipe mass conservation, legacy v14 migration and JSON round-trip.
+- `SAVE_VERSION=14` and `physicalWorld.schemaVersion=1` remain unchanged. The water node is a finite spring with a deterministic seep model, not a full hydrology/weather system.
 
 ## Next priorities
 
-1. Complete compost operations with a physical water source and moisture-control command, autonomous resident turning tasks, quarantine removal/disposal and distribution beyond Basse-Rive; retain real lots and mass balance.
-2. Expand the stalk/fibre chain: field cutting, retting, controlled drying, breaking, scutching, hackling, long/short fibre, shives, dust and residual biomass as traceable physical co-products with autonomous supply/transport.
-3. Add real production/work orders and supply for the remaining household-goods catalogue (tools, clothing, textiles, building materials and hemp-derived products); do not prefill the new market.
-4. Validate the same scenarios in an actual browser build after dependencies are restored; profile actor counts, draw calls, mesh/material reuse, collision and path costs.
+1. Autonomous resident compost work: assign a free villager a priority job to inspect humidity/aeration, fetch a real garden tool and water container, refill at the well, travel A*, hydrate/turn the specific lot, return tools and report blocked/contaminated jobs. Keep food-shopping, meal and hauling exclusions and reserve tool/stock/capacity.
+2. Quarantine management: isolate contaminants, identify a safe rejection route, physically carry unusable lots to a controlled disposal/recovery point and record irreversible loss/provenance; never allow contaminated compost into plots or markets.
+3. Compost distribution beyond Basse-Rive: reserve mature lots for village farms, haul the same ItemEntity by basket/cart/vehicle, receive at a real regional buffer and use only after arrival.
+4. Expand the stalk/fibre chain: field cutting, retting, controlled drying, breaking, scutching, hackling, long/short fibre, shives, dust and residual biomass as traceable physical co-products with autonomous supply/transport.
+5. Add real production/work orders and supply for the remaining household-goods catalogue (tools, clothing, textiles, building materials and hemp-derived products); do not prefill the new market.
+6. Restore dependencies and run Vitest, Vite/Netlify and browser scenarios; profile actor counts, draw calls, mesh/material reuse, collision and path costs.
 
 ## Preview.24 verification
 
@@ -73,3 +85,10 @@
 - `check:physical-organic-compost-management` (26): moisture stalls when too dry/wet, pause after the same ItemEntity leaves the yard, tool access/ownership, turning and tool wear, per-tick guard, command idempotency, rejected contamination quarantine, no application of quarantined output, legacy v14 migration and JSON round-trip.
 - `check:physical-courier-store` (24) also verifies the carried basket follows the courier. This exposed and fixed a previous stale container transform that could block a delivery at the far end of a route. `check:simulation-types` strict TypeScript compilation passed after compost changes. Remaining targeted regressions, docs/skills/version and final Git checks are listed in the preview.25 build report.
 - Full Vite/Vitest/Netlify and browser runtime remain unverified without `node_modules`; no visual runtime claim is made.
+
+## Preview.26 verification
+
+- `check:physical-organic-compost-water` : 22 assertions covering fresh/legacy source setup, finite draw and recharge, range checks, physical water ItemEntity, idempotence, water-to-compost mass transfer, downstream work-order mass balance, atomic insufficient-water failure, invariant checks and v14 JSON round-trip.
+- `check:physical-organic-compost` (33) and `check:physical-organic-compost-management` (26) remain required regression suites; `check:simulation-types` must compile all simulation TypeScript strictly.
+- The full Vite/Vitest/browser runtime is not certified unless dependencies are restored and those commands are executed.
+- Release note: [`RELEASE_NOTES-v0.12.3-preview.26-physical-compost-water.md`](RELEASE_NOTES-v0.12.3-preview.26-physical-compost-water.md). Build report: [`BUILD_REPORT-v0.12.3-preview.26-physical-compost-water.md`](BUILD_REPORT-v0.12.3-preview.26-physical-compost-water.md).

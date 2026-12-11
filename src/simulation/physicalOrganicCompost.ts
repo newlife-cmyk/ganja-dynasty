@@ -4,7 +4,10 @@
  * module stores only process state keyed by the exact compost ItemEntity ID.
  */
 import {
+  getContainerLoad,
+  getReservedHaulCapacity,
   getReservedItemQuantity,
+  getReservedOutputCapacity,
   validatePhysicalWorldInvariants,
   type CommandReceipt,
   type ContainerEntity,
@@ -30,6 +33,12 @@ export const PHYSICAL_COMPOST_INPUT_ID = `${PHYSICAL_COMPOST_STATION_ID}-input`;
 export const PHYSICAL_COMPOST_OUTPUT_ID = `${PHYSICAL_COMPOST_STATION_ID}-output`;
 export const PHYSICAL_COMPOST_ACTOR_ID = `automation:${PHYSICAL_COMPOST_STATION_ID}`;
 export const PHYSICAL_COMPOST_GARDEN_TOOL_ID = 'outil_jardin';
+export const PHYSICAL_COMPOST_WATER_SOURCE_ID = 'basse-rive-compost-well';
+export const PHYSICAL_COMPOST_WATER_ITEM_ID = 'eau_compost_physique';
+export const PHYSICAL_COMPOST_WATER_DRAW_MILLILITRES = 1000;
+export const PHYSICAL_COMPOST_TARGET_MOISTURE_PERCENT = 58;
+export const PHYSICAL_COMPOST_WATER_SOURCE_POSITION: WorldVector3 = { x: 5.7, y: -0.08, z: -27.45 };
+export const PHYSICAL_COMPOST_WATER_INTERACTION_POSITION: WorldVector3 = { x: 5.7, y: -0.08, z: -26.48 };
 export const PHYSICAL_COMPOST_SPOILED_GALETTE_ID = 'galette_chanvre_perimee_compost';
 export const PHYSICAL_COMPOST_RECIPE_SPOILED_FOOD = 'organic-composting-spoiled-hemp-food';
 export const PHYSICAL_COMPOST_RECIPE_KITCHEN_SCRAPS = 'organic-composting-kitchen-scraps';
@@ -51,6 +60,9 @@ const COMPOST_AERATION_DEBT_LIMIT = 8;
 const COMPOST_TURN_READY_DEBT = 5;
 const COMPOST_MATURITY_STEP = 4;
 const COMPOST_TOOL_WEAR_PER_TURN = 1;
+const COMPOST_WATER_SOURCE_CAPACITY_ML = 12_000;
+const COMPOST_WATER_SOURCE_RECHARGE_ML_PER_TICK = 125;
+const COMPOST_WATER_FRESH_STARTER_RESERVE_ML = 4_000;
 const COMPOST_POSITION = HEMP_SEED_PROCESSING_POSITIONS[PHYSICAL_COMPOST_STATION_ID]
   ?? { x: 8.6, y: -0.08, z: -26.4 };
 
@@ -68,6 +80,14 @@ const staleFoodDefinition: ItemDefinition = {
   unitMassKg: 0.115,
   unitVolumeLitres: 0.15,
   tags: ['material', 'organic-waste', 'food-waste', 'compost-input', 'hemp'],
+};
+
+const compostWaterDefinition: ItemDefinition = {
+  id: PHYSICAL_COMPOST_WATER_ITEM_ID,
+  maxStack: 1000,
+  unitMassKg: 0.001,
+  unitVolumeLitres: 0.001,
+  tags: ['material', 'liquid', 'water', 'compost-water', 'agriculture-input'],
 };
 
 const gardenToolDefinition: ItemDefinition = {
@@ -162,6 +182,7 @@ export function ensurePhysicalOrganicCompostInfrastructure(source: PhysicalWorld
   definitions[PHYSICAL_COMPOST_ITEM_ID] ??= compostDefinition;
   definitions[PHYSICAL_COMPOST_SPOILED_GALETTE_ID] ??= staleFoodDefinition;
   definitions[PHYSICAL_COMPOST_GARDEN_TOOL_ID] ??= gardenToolDefinition;
+  definitions[PHYSICAL_COMPOST_WATER_ITEM_ID] ??= compostWaterDefinition;
   const containers = { ...source.containers };
   containers[PHYSICAL_COMPOST_INPUT_ID] ??= buffer(PHYSICAL_COMPOST_INPUT_ID, 'workbench-input', layout.inputPosition, layout.inputAccess, ['compost-input', 'organic-waste']);
   containers[PHYSICAL_COMPOST_OUTPUT_ID] ??= buffer(PHYSICAL_COMPOST_OUTPUT_ID, 'workbench-output', layout.outputPosition, layout.outputAccess, ['soil-amendment', 'compost']);
@@ -201,18 +222,30 @@ export function ensurePhysicalOrganicCompostInfrastructure(source: PhysicalWorld
   for (const item of Object.values(source.items)) {
     if (isCompostItem(item) && !batches[item.id]) batches[item.id] = legacyBatch(item.id, item, source.worldTick);
   }
-  const organicCompost = source.organicCompost ?? { batches };
-  const organicCompostNext = source.organicCompost && Object.keys(batches).length !== Object.keys(source.organicCompost.batches).length
-    ? { batches } : organicCompost;
+  const existingCompost = source.organicCompost;
+  const waterSource = existingCompost?.waterSource ?? {
+    id: PHYSICAL_COMPOST_WATER_SOURCE_ID,
+    position: { ...PHYSICAL_COMPOST_WATER_SOURCE_POSITION },
+    interactionPosition: { ...PHYSICAL_COMPOST_WATER_INTERACTION_POSITION },
+    // A brand-new world starts beside a finite natural spring. Existing v14 saves
+    // receive an empty source node; they must wait for real seep recharge.
+    availableMillilitres: !existingCompost && source.worldTick === 0 ? COMPOST_WATER_FRESH_STARTER_RESERVE_ML : 0,
+    capacityMillilitres: COMPOST_WATER_SOURCE_CAPACITY_ML,
+    rechargeMillilitresPerTick: COMPOST_WATER_SOURCE_RECHARGE_ML_PER_TICK,
+    lastRechargeTick: source.worldTick, version: 0,
+  };
+  const organicCompostNext = { ...(existingCompost ?? {}), batches, waterSource };
 
   const unchanged = source.definitions[PHYSICAL_COMPOST_ITEM_ID]
     && source.definitions[PHYSICAL_COMPOST_SPOILED_GALETTE_ID]
     && source.definitions[PHYSICAL_COMPOST_GARDEN_TOOL_ID]
+    && source.definitions[PHYSICAL_COMPOST_WATER_ITEM_ID]
     && source.containers[PHYSICAL_COMPOST_INPUT_ID]
     && source.containers[PHYSICAL_COMPOST_OUTPUT_ID]
     && source.workstations?.[PHYSICAL_COMPOST_STATION_ID]
     && source.actors[PHYSICAL_COMPOST_ACTOR_ID]
     && source.organicCompost
+    && source.organicCompost.waterSource
     && Object.keys(batches).length === Object.keys(source.organicCompost.batches).length
     && PHYSICAL_COMPOST_RECIPE_IDS.every(id => source.recipes?.[id]?.outputMoisturePercent === recipesMap[id]?.outputMoisturePercent);
   if (unchanged) return source;
@@ -298,13 +331,18 @@ export function registerPhysicalCompostBatchesFromEvents(
       if (!isCompostItem(item) || !output.itemIds.includes(itemId) || batches[itemId]) continue;
       const contamination = contaminationFromInputs(source, item);
       const moisturePercent = item.moisturePercent ?? 55;
+      const definition = source.definitions[item.definitionId];
+      const massGramsPerUnit = (item.massKgPerUnit ?? definition?.unitMassKg ?? 0.045) * 1000;
+      const waterMassGramsPerUnit = massGramsPerUnit * moisturePercent / 100;
+      const dryMassGramsPerUnit = massGramsPerUnit - waterMassGramsPerUnit;
       const quarantined = contamination.grade === 'contaminated' || contamination.grade === 'rejected';
       const batch: PhysicalOrganicCompostBatch = {
         itemId, stationId: PHYSICAL_COMPOST_STATION_ID, recipeId: event.recipeId,
         stage: quarantined ? 'quarantined' : 'active', moisturePercent,
         temperatureC: quarantined ? 25 : 42, maturityPercent: 0,
         contaminationGrade: contamination.grade, contaminationReasons: contamination.reasons,
-        turnCount: 0, aerationDebt: 0, startedTick: source.worldTick, lastUpdatedTick: source.worldTick, version: 0,
+        turnCount: 0, aerationDebt: 0, startedTick: source.worldTick, lastUpdatedTick: source.worldTick,
+        dryMassGramsPerUnit, waterMassGramsPerUnit, version: 0,
       };
       batches[itemId] = batch;
       const eventId = `event:compost-register:${stableHash(event.commandId)}:${stableHash(itemId)}`;
@@ -318,21 +356,21 @@ export function registerPhysicalCompostBatchesFromEvents(
   if (newEvents.length === 0) return source;
   return {
     ...source, worldVersion: source.worldVersion + 1,
-    organicCompost: { batches }, events: [...source.events, ...newEvents],
+    organicCompost: { ...(source.organicCompost ?? {}), batches }, events: [...source.events, ...newEvents],
   };
 }
 
-/** Advances compost biology once per logical world tick, never per render frame. */
+/** Advances compost biology and natural spring recharge once per logical world tick, never per render frame. */
 export function advancePhysicalOrganicCompostBatches(source: PhysicalWorldState): PhysicalWorldState {
-  const current = source.organicCompost?.batches;
-  if (!current || Object.keys(current).length === 0) return source;
+  const compostState = source.organicCompost;
+  if (!compostState) return source;
+  const current = compostState.batches ?? {};
   const workstation = source.workstations?.[PHYSICAL_COMPOST_STATION_ID];
   const output = workstation ? source.containers[workstation.outputContainerId] : undefined;
-  if (!output) return source;
   const batches: Record<string, PhysicalOrganicCompostBatch> = { ...current };
   const newEvents: PhysicalWorldEvent[] = [];
   let changed = false;
-  for (const [itemId, previous] of Object.entries(current)) {
+  if (output) for (const [itemId, previous] of Object.entries(current)) {
     const item = source.items[itemId];
     const remainsOnMaturationYard = item?.location.kind === 'container'
       && item.location.containerId === output.id && output.itemIds.includes(itemId);
@@ -354,24 +392,227 @@ export function advancePhysicalOrganicCompostBatches(source: PhysicalWorldState)
       aerationDebt: Math.min(12, previous.aerationDebt + 1),
       lastUpdatedTick: source.worldTick, version: previous.version + 1,
     };
-    batches[itemId] = next;
-    changed = true;
-    if (next.stage === 'mature') {
-      const shortItemId = stableHash(itemId);
-      const commandId = `system:compost-matured:${shortItemId}:${source.worldTick}`;
-      newEvents.push({ schemaVersion: 1, eventId: `event:compost-matured:${shortItemId}:${source.worldTick}`, commandId,
+    if (stage === 'mature') {
+      const eventId = `event:compost-mature:${stableHash(itemId)}:${source.worldTick}`;
+      newEvents.push({
+        schemaVersion: 1, eventId, commandId: `compost-mature:${itemId}:${source.worldTick}`,
         sequence: source.events.length + newEvents.length + 1, worldTick: source.worldTick,
         type: 'CompostBatchMatured', actorId: PHYSICAL_COMPOST_ACTOR_ID, itemId,
-        entityIds: [itemId, PHYSICAL_COMPOST_STATION_ID], recipeId: previous.recipeId });
+        entityIds: [itemId, PHYSICAL_COMPOST_STATION_ID], recipeId: previous.recipeId,
+      });
+    }
+    batches[itemId] = next;
+    changed = true;
+  }
+
+  let waterSource = compostState.waterSource;
+  if (waterSource && source.worldTick > waterSource.lastRechargeTick) {
+    const elapsedTicks = source.worldTick - waterSource.lastRechargeTick;
+    const requestedRecharge = elapsedTicks * waterSource.rechargeMillilitresPerTick;
+    const recharged = Math.min(waterSource.capacityMillilitres - waterSource.availableMillilitres, requestedRecharge);
+    if (recharged > 0 || waterSource.lastRechargeTick !== source.worldTick) {
+      waterSource = { ...waterSource, availableMillilitres: waterSource.availableMillilitres + recharged,
+        lastRechargeTick: source.worldTick, version: waterSource.version + 1 };
+      changed = true;
+      if (recharged > 0) {
+        const commandId = `compost-water-recharge:${waterSource.id}:${source.worldTick}`;
+        newEvents.push({ schemaVersion: 1, eventId: `event:${commandId}`, commandId,
+          sequence: source.events.length + newEvents.length + 1, worldTick: source.worldTick,
+          type: 'CompostWaterSourceRecharged', actorId: PHYSICAL_COMPOST_ACTOR_ID,
+          quantity: recharged, entityIds: [waterSource.id],
+        });
+      }
     }
   }
   if (!changed) return source;
   const nextState: PhysicalWorldState = {
     ...source, worldVersion: source.worldVersion + 1,
-    organicCompost: { batches }, events: newEvents.length ? [...source.events, ...newEvents] : source.events,
+    organicCompost: { ...compostState, batches, ...(waterSource ? { waterSource } : {}) },
+    events: newEvents.length ? [...source.events, ...newEvents] : source.events,
   };
   const invariantErrors = validatePhysicalWorldInvariants(nextState);
   return invariantErrors.length === 0 ? nextState : source;
+}
+
+export interface DrawPhysicalCompostWaterCommand {
+  type: 'draw-physical-compost-water';
+  commandId: string;
+  actorId: string;
+  destinationContainerId: string;
+  quantityMillilitres: number;
+  expectedWorldVersion: number;
+}
+
+export interface HydratePhysicalCompostBatchCommand {
+  type: 'hydrate-physical-compost-batch';
+  commandId: string;
+  actorId: string;
+  itemId: string;
+  waterItemId: string;
+  waterContainerId: string;
+  targetMoisturePercent?: number;
+  expectedWorldVersion: number;
+}
+
+function canAccessContainer(actorId: string, container: ContainerEntity): boolean {
+  return container.access.policy === 'open'
+    || (container.access.policy === 'owner' && container.access.ownerId === actorId)
+    || (container.access.policy === 'allowlist' && container.access.actorIds.includes(actorId));
+}
+
+function makeReceipt(commandId: string, commandFingerprint: string, resultingWorldVersion: number,
+  eventId: string, affectedEntityIds: readonly string[]): CommandReceipt {
+  return { commandId, success: true, eventIds: [eventId], resultingWorldVersion, commandFingerprint, affectedEntityIds };
+}
+
+/** Draws water from the finite natural spring; the water itself is a real, mass-bearing ItemEntity. */
+export function drawPhysicalCompostWater(
+  source: PhysicalWorldState,
+  command: DrawPhysicalCompostWaterCommand,
+  context: PhysicalWorldDomainContext,
+): TransferItemResult {
+  const commandFingerprint = JSON.stringify(command);
+  const replay = commandReplay(source, command.commandId, commandFingerprint);
+  if (replay) return replay;
+  if (!command.commandId.trim() || command.commandId.length > 160 || !command.actorId.trim()
+      || !Number.isSafeInteger(command.expectedWorldVersion) || command.expectedWorldVersion < 0
+      || !Number.isSafeInteger(command.quantityMillilitres) || command.quantityMillilitres < 1
+      || command.quantityMillilitres > PHYSICAL_COMPOST_WATER_DRAW_MILLILITRES) {
+    return fail(source, command.commandId || 'invalid-command', 'INVALID_COMMAND', 'Quantité de puisage invalide (1 à 1 000 ml).');
+  }
+  if (command.expectedWorldVersion !== source.worldVersion) return fail(source, command.commandId, 'STALE_WORLD_VERSION', 'Le monde a changé ; inspecte de nouveau le puits.');
+  const actor = source.actors[command.actorId];
+  if (!actor) return fail(source, command.commandId, 'ACTOR_NOT_FOUND', 'Acteur introuvable.');
+  const waterSource = source.organicCompost?.waterSource;
+  if (!waterSource || waterSource.id !== PHYSICAL_COMPOST_WATER_SOURCE_ID) return fail(source, command.commandId, 'WORKSTATION_UNAVAILABLE', 'La source d’eau du compost est indisponible.');
+  if (distance(actor.position, waterSource.interactionPosition) > actor.interactionRangeMetres + 0.035) return fail(source, command.commandId, 'OUT_OF_RANGE', 'Approche-toi du puits pour prélever de l’eau.');
+  if (!context.hasLineOfSightToPosition(actor, waterSource.interactionPosition)) return fail(source, command.commandId, 'NO_LINE_OF_SIGHT', 'Le puits est masqué ou inaccessible.');
+  if (waterSource.availableMillilitres < command.quantityMillilitres) return fail(source, command.commandId, 'WORKSTATION_UNAVAILABLE', `Réserve insuffisante · ${waterSource.availableMillilitres} ml disponibles.`);
+  const destination = source.containers[command.destinationContainerId];
+  if (!destination || !canAccessContainer(actor.id, destination)) return fail(source, command.commandId, 'NO_ACCESS', 'Le récipient de transport ne t’appartient pas ou est inaccessible.');
+  const definition = source.definitions[PHYSICAL_COMPOST_WATER_ITEM_ID];
+  const load = getContainerLoad(source, destination.id);
+  if (!definition || !load) return fail(source, command.commandId, 'WORLD_INVARIANT_FAILED', 'Le récipient ou la définition de l’eau est invalide.');
+  if (destination.allowedTags?.length && !definition.tags.some(tag => destination.allowedTags?.includes(tag))) return fail(source, command.commandId, 'TAG_NOT_ACCEPTED', 'Ce récipient ne peut pas transporter d’eau.');
+  const reservedOutput = getReservedOutputCapacity(source, destination.id);
+  const reservedHaul = getReservedHaulCapacity(source, destination.id);
+  const massKg = definition.unitMassKg * command.quantityMillilitres;
+  const volumeLitres = definition.unitVolumeLitres * command.quantityMillilitres;
+  if (load.massKg + reservedOutput.massKg + reservedHaul.massKg + massKg > destination.capacityMassKg + 1e-6) return fail(source, command.commandId, 'CAPACITY_MASS_EXCEEDED', 'Le sac ne peut pas porter davantage d’eau.');
+  if (load.volumeLitres + reservedOutput.volumeLitres + reservedHaul.volumeLitres + volumeLitres > destination.capacityVolumeLitres + 1e-6) return fail(source, command.commandId, 'CAPACITY_VOLUME_EXCEEDED', 'Le sac ne peut pas contenir davantage d’eau.');
+  if (load.slots + reservedOutput.slots + reservedHaul.slots + 1 > destination.maxSlots) return fail(source, command.commandId, 'CAPACITY_SLOTS_EXCEEDED', 'Aucun emplacement libre pour le récipient d’eau.');
+  const itemId = `compost-water-${stableHash(command.commandId)}`;
+  if (source.items[itemId]) return fail(source, command.commandId, 'ITEM_ID_CONFLICT', 'Ce puisage possède déjà un objet associé.');
+  const item = {
+    id: itemId, definitionId: PHYSICAL_COMPOST_WATER_ITEM_ID, quantity: command.quantityMillilitres,
+    location: { kind: 'container' as const, containerId: destination.id }, condition: 100, ownerId: actor.id,
+    provenance: [`world-node:${waterSource.id}`, `water-draw:${command.commandId}`, 'unit:millilitre'], version: 0,
+  };
+  const eventId = `event:compost-water-drawn:${stableHash(command.commandId)}`;
+  const nextWorldVersion = source.worldVersion + 1;
+  const nextSource = { ...waterSource, availableMillilitres: waterSource.availableMillilitres - command.quantityMillilitres, version: waterSource.version + 1 };
+  const event: PhysicalWorldEvent = { schemaVersion: 1, eventId, commandId: command.commandId,
+    sequence: source.events.length + 1, worldTick: source.worldTick, type: 'CompostWaterDrawn',
+    actorId: actor.id, itemId, quantity: command.quantityMillilitres, entityIds: [itemId, destination.id, waterSource.id],
+  };
+  const receipt = makeReceipt(command.commandId, commandFingerprint, nextWorldVersion, eventId, [itemId, destination.id, waterSource.id]);
+  const nextState: PhysicalWorldState = { ...source, worldVersion: nextWorldVersion,
+    items: { ...source.items, [itemId]: item },
+    containers: { ...source.containers, [destination.id]: { ...destination, itemIds: [...destination.itemIds, itemId], version: destination.version + 1 } },
+    organicCompost: { ...(source.organicCompost ?? { batches: {} }), waterSource: nextSource },
+    events: [...source.events, event], receipts: { ...source.receipts, [command.commandId]: receipt },
+  };
+  const invariantErrors = validatePhysicalWorldInvariants(nextState);
+  if (invariantErrors.length) return fail(source, command.commandId, 'WORLD_INVARIANT_FAILED', invariantErrors.join('; '));
+  return { ok: true, state: nextState, receipt };
+}
+
+/** Applies only water carried as a real ItemEntity; water mass is transferred into the exact compost bag. */
+export function hydratePhysicalCompostBatch(
+  source: PhysicalWorldState,
+  command: HydratePhysicalCompostBatchCommand,
+  context: PhysicalWorldDomainContext,
+): TransferItemResult {
+  const commandFingerprint = JSON.stringify(command);
+  const replay = commandReplay(source, command.commandId, commandFingerprint);
+  if (replay) return replay;
+  const targetMoisture = command.targetMoisturePercent ?? PHYSICAL_COMPOST_TARGET_MOISTURE_PERCENT;
+  if (!command.commandId.trim() || command.commandId.length > 160 || !command.actorId.trim()
+      || !Number.isSafeInteger(command.expectedWorldVersion) || command.expectedWorldVersion < 0
+      || !Number.isFinite(targetMoisture) || targetMoisture < COMPOST_ACTIVE_MOISTURE_MIN || targetMoisture > COMPOST_ACTIVE_MOISTURE_MAX) {
+    return fail(source, command.commandId || 'invalid-command', 'INVALID_COMMAND', 'Commande d’arrosage invalide.');
+  }
+  if (command.expectedWorldVersion !== source.worldVersion) return fail(source, command.commandId, 'STALE_WORLD_VERSION', 'Le monde a changé ; inspecte de nouveau le lot.');
+  const actor = source.actors[command.actorId];
+  if (!actor) return fail(source, command.commandId, 'ACTOR_NOT_FOUND', 'Acteur introuvable.');
+  const workstation = source.workstations?.[PHYSICAL_COMPOST_STATION_ID];
+  if (!workstation || !workstation.active || workstation.condition <= 0) return fail(source, command.commandId, 'WORKSTATION_UNAVAILABLE', 'Le composteur est hors service.');
+  if (distance(actor.position, workstation.position) > actor.interactionRangeMetres + 0.035) return fail(source, command.commandId, 'OUT_OF_RANGE', 'Approche-toi du composteur pour arroser le lot.');
+  if (!context.hasLineOfSightToWorkstation(actor, workstation)) return fail(source, command.commandId, 'NO_LINE_OF_SIGHT', 'Le composteur est masqué ou inaccessible.');
+  const batch = source.organicCompost?.batches[command.itemId];
+  const compostItem = source.items[command.itemId];
+  const output = source.containers[workstation.outputContainerId];
+  if (!batch || !compostItem || !isCompostItem(compostItem) || compostItem.location.kind !== 'container'
+      || compostItem.location.containerId !== output?.id || !output?.itemIds.includes(compostItem.id)) {
+    return fail(source, command.commandId, 'ITEM_NOT_FOUND', 'Ce lot physique n’est plus dans la zone de maturation.');
+  }
+  if (batch.stage === 'mature' || batch.stage === 'quarantined' || batch.contaminationGrade === 'contaminated' || batch.contaminationGrade === 'rejected') {
+    return fail(source, command.commandId, 'WORKSTATION_UNAVAILABLE', 'Seul un lot actif ou en maturation, non contaminé, peut être arrosé.');
+  }
+  if (batch.moisturePercent >= targetMoisture) return fail(source, command.commandId, 'WORKSTATION_UNAVAILABLE', `Le lot est déjà à ${Math.round(batch.moisturePercent)}% d’humidité.`);
+  const water = source.items[command.waterItemId];
+  const waterContainer = source.containers[command.waterContainerId];
+  if (!water || water.definitionId !== PHYSICAL_COMPOST_WATER_ITEM_ID || water.location.kind !== 'container'
+      || water.location.containerId !== command.waterContainerId || !waterContainer?.itemIds.includes(water.id)
+      || !waterContainer || !canAccessContainer(actor.id, waterContainer)) {
+    return fail(source, command.commandId, 'ITEM_NOT_FOUND', 'Aucun lot d’eau physique accessible dans le récipient.');
+  }
+  if (getReservedItemQuantity(source, water.id) > 0) return fail(source, command.commandId, 'ITEM_RESERVED', 'Cette eau est réservée à une autre tâche.');
+  if (water.ownerId && water.ownerId !== actor.id && !context.canTransferOwnedItem?.(actor, water, waterContainer)) return fail(source, command.commandId, 'NO_ACCESS', 'Cette eau appartient à un autre acteur.');
+  const definition = source.definitions[PHYSICAL_COMPOST_ITEM_ID];
+  const waterDefinition = source.definitions[PHYSICAL_COMPOST_WATER_ITEM_ID];
+  if (!definition || !waterDefinition || water.quantity < 1) return fail(source, command.commandId, 'DEFINITION_NOT_FOUND', 'Définition du compost ou de l’eau introuvable.');
+  const massGramsPerUnit = (compostItem.massKgPerUnit ?? definition.unitMassKg) * 1000;
+  const waterMassGramsPerUnit = batch.waterMassGramsPerUnit
+    ?? massGramsPerUnit * batch.moisturePercent / 100;
+  const dryMassGramsPerUnit = batch.dryMassGramsPerUnit
+    ?? massGramsPerUnit - waterMassGramsPerUnit;
+  if (!(dryMassGramsPerUnit > 0) || waterMassGramsPerUnit < 0) return fail(source, command.commandId, 'WORLD_INVARIANT_FAILED', 'Composition massique du compost invalide.');
+  const targetWaterGramsPerUnit = dryMassGramsPerUnit * targetMoisture / (100 - targetMoisture);
+  const requiredMillilitres = Math.max(1, Math.ceil((targetWaterGramsPerUnit - waterMassGramsPerUnit) * compostItem.quantity - 1e-7));
+  if (water.quantity < requiredMillilitres) return fail(source, command.commandId, 'CAPACITY_MASS_EXCEEDED', `Il manque ${requiredMillilitres - water.quantity} ml d’eau pour atteindre ${targetMoisture}%.`);
+  const nextWaterMassPerUnit = waterMassGramsPerUnit + requiredMillilitres / compostItem.quantity;
+  const nextTotalMassPerUnit = dryMassGramsPerUnit + nextWaterMassPerUnit;
+  const nextMoisture = nextWaterMassPerUnit / nextTotalMassPerUnit * 100;
+  const remainingWater = water.quantity - requiredMillilitres;
+  const nextWaterItem = remainingWater > 0
+    ? { ...water, quantity: remainingWater, version: water.version + 1 }
+    : { ...water, quantity: 0, location: { kind: 'consumed' as const, reason: `compost-hydration:${command.commandId}` }, version: water.version + 1 };
+  const nextBatch: PhysicalOrganicCompostBatch = { ...batch, moisturePercent: nextMoisture,
+    dryMassGramsPerUnit, waterMassGramsPerUnit: nextWaterMassPerUnit, lastUpdatedTick: source.worldTick, version: batch.version + 1 };
+  const nextCompostItem = { ...compostItem, moisturePercent: nextMoisture, massKgPerUnit: nextTotalMassPerUnit / 1000, version: compostItem.version + 1 };
+  const nextWaterContainer = { ...waterContainer, itemIds: remainingWater > 0 ? waterContainer.itemIds : waterContainer.itemIds.filter(id => id !== water.id), version: waterContainer.version + 1 };
+  const waterMassKg = requiredMillilitres * waterDefinition.unitMassKg;
+  const eventId = `event:compost-hydrate:${stableHash(command.commandId)}`;
+  const nextWorldVersion = source.worldVersion + 1;
+  const event: PhysicalWorldEvent = { schemaVersion: 1, eventId, commandId: command.commandId,
+    sequence: source.events.length + 1, worldTick: source.worldTick, type: 'CompostBatchHydrated',
+    actorId: actor.id, itemId: compostItem.id, quantity: requiredMillilitres,
+    entityIds: [compostItem.id, water.id, waterContainer.id, workstation.id], recipeId: batch.recipeId,
+    massBalance: { mode: 'conserved', inputMassKg: waterMassKg, outputMassKg: waterMassKg, deltaKg: 0 },
+  };
+  const receipt = makeReceipt(command.commandId, commandFingerprint, nextWorldVersion, eventId,
+    [compostItem.id, water.id, waterContainer.id, workstation.id]);
+  const nextState: PhysicalWorldState = { ...source, worldVersion: nextWorldVersion,
+    items: { ...source.items, [compostItem.id]: nextCompostItem, [water.id]: nextWaterItem },
+    containers: { ...source.containers, [waterContainer.id]: nextWaterContainer },
+    organicCompost: { ...(source.organicCompost ?? { batches: {} }),
+      batches: { ...source.organicCompost?.batches, [compostItem.id]: nextBatch } },
+    events: [...source.events, event], receipts: { ...source.receipts, [command.commandId]: receipt },
+  };
+  const invariantErrors = validatePhysicalWorldInvariants(nextState);
+  if (invariantErrors.length) return fail(source, command.commandId, 'WORLD_INVARIANT_FAILED', invariantErrors.join('; '));
+  return { ok: true, state: nextState, receipt };
 }
 
 export interface TurnPhysicalCompostCommand {
@@ -476,7 +717,7 @@ export function turnPhysicalCompostBatch(
     ...source, worldVersion: nextWorldVersion,
     items: { ...source.items, [tool.id]: { ...tool, condition: Math.max(0, tool.condition - COMPOST_TOOL_WEAR_PER_TURN), version: tool.version + 1 } },
     workstations: { ...source.workstations, [workstation.id]: { ...workstation, version: workstation.version + 1 } },
-    organicCompost: { batches: { ...source.organicCompost?.batches, [compostItem.id]: nextBatch } },
+    organicCompost: { ...(source.organicCompost ?? { batches: {} }), batches: { ...source.organicCompost?.batches, [compostItem.id]: nextBatch } },
     events: [...source.events, event], receipts: { ...source.receipts, [command.commandId]: receipt },
   };
   const invariantErrors = validatePhysicalWorldInvariants(nextState);
