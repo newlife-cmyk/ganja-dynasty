@@ -1,12 +1,9 @@
 import type { PhysicalWorldState, PhysicalHaulingJob, WorldVector3 } from './physicalWorldCore';
 import { executeTransferItem, type TransferValidationContext } from './physicalWorldCore';
 import { executePhysicalWorldDomainCommand, type PhysicalWorldDomainContext } from './physicalWorldCommands';
-import { findPedestrianPath } from './localPedestrianNavigation';
+import { dispatchPhysicalHaulingRequests } from './physicalHaulingScheduler';
 import {
-  BASSE_RIVE_COURIER_ACTOR_ID,
-  BASSE_RIVE_COURIER_BASKET_ID,
   BASSE_RIVE_LOGISTICS_DISPATCHER_ID,
-  BASSE_RIVE_REPAIR_POSITIONS,
   BASSE_RIVE_SCRAP_HAUL_JOB_ID,
   BASSE_RIVE_SCRAP_HAUL_RESERVATION_ID,
   REPAIR_BENCH_INPUT_ID,
@@ -35,19 +32,10 @@ export interface PhysicalHaulAssignmentResult {
   jobId?: string;
 }
 
-const SOURCE_APPROACH: readonly [number, number] = [5, 1.85];
-const DESTINATION_APPROACH: readonly [number, number] = [3.5, 2];
 const COURIER_SPEED_METRES_PER_TICK = 4.2;
 const POSITION_EPSILON = 0.035;
 
-function toWorldPath(points: readonly (readonly [number, number])[], y: number): WorldVector3[] {
-  return points.map(([x, z]) => ({ x, y, z }));
-}
-
-/**
- * Starts the first authored NPC courier job using the same local A* corridor
- * used by resident navigation. No item is spawned or moved by this function.
- */
+/** Starts the authored Basse-Rive quest delivery through the generic dispatcher. */
 export function assignBasseRiveScrapCourier(
   source: PhysicalWorldState,
   context: PhysicalWorldDomainContext,
@@ -56,45 +44,22 @@ export function assignBasseRiveScrapCourier(
   if (existing && existing.phase !== 'cancelled') {
     return { ok: true, state: source, alreadyAssigned: true, jobId: existing.id };
   }
-  const worker = source.actors[BASSE_RIVE_COURIER_ACTOR_ID];
-  const scrap = source.items[SCRAP_WORLD_ITEM_ID];
-  if (!worker || !source.actors[BASSE_RIVE_LOGISTICS_DISPATCHER_ID]
-      || !source.containers[BASSE_RIVE_COURIER_BASKET_ID]
-      || !source.containers[REPAIR_BENCH_INPUT_ID]) {
-    return { ok: false, state: source, error: 'Infrastructure du transporteur de Basse-Rive incomplète.' };
-  }
-  if (!scrap || scrap.location.kind !== 'world') {
-    return { ok: false, state: source, error: 'La palette de ferraille n’est plus disponible au sol ; aucune marchandise ne sera créée pour remplacer la charge.' };
-  }
-  const sourcePath = findPedestrianPath([worker.position.x, worker.position.z], SOURCE_APPROACH, {
-    clearance: 0.34, cellSize: 0.5, maxCells: 24_000, searchMargin: 8,
-  });
-  const destinationPath = findPedestrianPath(SOURCE_APPROACH, DESTINATION_APPROACH, {
-    clearance: 0.34, cellSize: 0.5, maxCells: 24_000, searchMargin: 8,
-  });
-  if (!sourcePath || !destinationPath || sourcePath.points.length < 2 || destinationPath.points.length < 2) {
-    return { ok: false, state: source, error: 'Aucun chemin piéton sûr ne relie le domicile de Mireille, la palette et l’établi.' };
-  }
-  const y = worker.position.y;
-  const commandId = `logistics:assign:${BASSE_RIVE_SCRAP_HAUL_JOB_ID}:${source.worldVersion}`;
-  const assigned = executePhysicalWorldDomainCommand(source, {
-    type: 'assign-haul-job',
-    commandId,
-    actorId: BASSE_RIVE_LOGISTICS_DISPATCHER_ID,
+  const result = dispatchPhysicalHaulingRequests(source, BASSE_RIVE_LOGISTICS_DISPATCHER_ID, [{
+    id: BASSE_RIVE_SCRAP_HAUL_JOB_ID,
     jobId: BASSE_RIVE_SCRAP_HAUL_JOB_ID,
-    workerActorId: BASSE_RIVE_COURIER_ACTOR_ID,
-    workerContainerId: BASSE_RIVE_COURIER_BASKET_ID,
-    itemId: scrap.id,
-    quantity: scrap.quantity,
     reservationId: BASSE_RIVE_SCRAP_HAUL_RESERVATION_ID,
+    itemId: SCRAP_WORLD_ITEM_ID,
+    quantity: source.items[SCRAP_WORLD_ITEM_ID]?.quantity ?? 0,
     destinationContainerId: REPAIR_BENCH_INPUT_ID,
-    sourcePath: toWorldPath(sourcePath.points, y),
-    destinationPath: toWorldPath(destinationPath.points, y),
+    priority: 100,
+    createdTick: source.worldTick,
     speedMetresPerTick: COURIER_SPEED_METRES_PER_TICK,
-    expectedWorldVersion: source.worldVersion,
-  }, context);
-  if (!assigned.ok) return { ok: false, state: source, error: assigned.error.message };
-  return { ok: true, state: assigned.state, jobId: BASSE_RIVE_SCRAP_HAUL_JOB_ID };
+    sourceApproach: [5, 1.85],
+    destinationApproach: [3.5, 2],
+  }], context);
+  const assigned = result.assigned[0];
+  if (assigned) return { ok: true, state: result.state, jobId: assigned.jobId };
+  return { ok: false, state: source, error: result.failures[0]?.message ?? 'Aucun transporteur disponible pour cette course.' };
 }
 
 function moveWorkerTowardNextPoint(

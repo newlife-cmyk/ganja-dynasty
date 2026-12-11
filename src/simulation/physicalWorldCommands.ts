@@ -1,6 +1,7 @@
 import {
   getContainerLoad,
   getReservedItemQuantity,
+  getReservedHaulCapacity,
   getReservedOutputCapacity,
   validatePhysicalWorldInvariants,
   type CommandReceipt,
@@ -533,9 +534,11 @@ export function executeAssignHaulJob(
   if (workerLoad.massKg + mass > workerContainer.capacityMassKg + EPSILON) return fail(state, command.commandId, 'CAPACITY_MASS_EXCEEDED', 'Le sac du transporteur ne peut pas porter cette masse.');
   if (workerLoad.volumeLitres + volume > workerContainer.capacityVolumeLitres + EPSILON) return fail(state, command.commandId, 'CAPACITY_VOLUME_EXCEEDED', 'Le sac du transporteur ne peut pas contenir ce volume.');
   if (workerLoad.slots + 1 > workerContainer.maxSlots) return fail(state, command.commandId, 'CAPACITY_SLOTS_EXCEEDED', 'Le sac du transporteur ne possède plus de place.');
-  if (destinationLoad.massKg + mass > destination.capacityMassKg + EPSILON
-      || destinationLoad.volumeLitres + volume > destination.capacityVolumeLitres + EPSILON
-      || destinationLoad.slots + 1 > destination.maxSlots) {
+  const reservedDestination = getReservedHaulCapacity(state, destination.id);
+  const reservedProduction = getReservedOutputCapacity(state, destination.id);
+  if (destinationLoad.massKg + reservedDestination.massKg + reservedProduction.massKg + mass > destination.capacityMassKg + EPSILON
+      || destinationLoad.volumeLitres + reservedDestination.volumeLitres + reservedProduction.volumeLitres + volume > destination.capacityVolumeLitres + EPSILON
+      || destinationLoad.slots + reservedDestination.slots + reservedProduction.slots + 1 > destination.maxSlots) {
     return fail(state, command.commandId, 'OUTPUT_CAPACITY_EXCEEDED', 'La destination n’a pas la capacité de recevoir cette charge.');
   }
   if (destination.allowedTags?.length && !definition.tags.some(tag => destination.allowedTags?.includes(tag))) {
@@ -554,6 +557,7 @@ export function executeAssignHaulJob(
     destinationPath: command.destinationPath.map(point => ({ ...point })),
     phase: 'to-source', pathIndex: 1, speedMetresPerTick: command.speedMetresPerTick,
     createdTick: state.worldTick, updatedTick: state.worldTick, version: 0,
+    reservedDestinationMassKg: mass, reservedDestinationVolumeLitres: volume, reservedDestinationSlots: 1,
   };
   return commit(state, command, {
     type: 'HaulJobAssigned', itemId: item.id, quantity: command.quantity, reservationId: reservation.id,

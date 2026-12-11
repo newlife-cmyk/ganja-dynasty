@@ -88,6 +88,10 @@ export interface PhysicalHaulingJob {
   updatedTick: number;
   version: number;
   blockedReason?: string;
+  /** Destination capacity reserved atomically at dispatch; legacy jobs may omit these fields. */
+  reservedDestinationMassKg?: number;
+  reservedDestinationVolumeLitres?: number;
+  reservedDestinationSlots?: number;
 }
 
 export interface PhysicalWorldEvent {
@@ -237,6 +241,23 @@ export function advancePhysicalWorldTick(state: PhysicalWorldState, ticks = 1): 
 export function getReservedItemQuantity(state: PhysicalWorldState, itemId: string): number {
   return Object.values(state.reservations ?? {}).reduce((total, reservation) =>
     reservation.itemId === itemId ? total + reservation.quantity : total, 0);
+}
+
+/** Capacity promised to active physical hauls, excluding an optional receiving job. */
+export function getReservedHaulCapacity(
+  state: PhysicalWorldState, destinationContainerId: string, excludeJobId?: string,
+): { massKg: number; volumeLitres: number; slots: number } {
+  return Object.values(state.haulingJobs ?? {}).reduce((total, job) => {
+    if (job.id === excludeJobId || job.destinationContainerId !== destinationContainerId) return total;
+    const active = job.phase === 'to-source' || job.phase === 'to-destination'
+      || (job.phase === 'blocked' && !!job.resumePhase);
+    if (!active) return total;
+    return {
+      massKg: total.massKg + (job.reservedDestinationMassKg ?? 0),
+      volumeLitres: total.volumeLitres + (job.reservedDestinationVolumeLitres ?? 0),
+      slots: total.slots + (job.reservedDestinationSlots ?? 0),
+    };
+  }, { massKg: 0, volumeLitres: 0, slots: 0 });
 }
 
 export type PhysicalWorldErrorCode =
@@ -586,6 +607,9 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     if (!worker || !workerContainer || !item || !destination) errors.push(`hauling job reference missing: ${jobId}`);
     if (workerContainer?.access.policy === 'owner' && workerContainer.access.ownerId !== job.workerActorId) errors.push(`hauling basket is not owned by worker: ${jobId}`);
     if (!['to-source', 'to-destination', 'completed', 'blocked', 'cancelled'].includes(job.phase)) errors.push(`invalid hauling phase: ${jobId}`);
+    if ((job.reservedDestinationMassKg !== undefined && !finiteNonNegative(job.reservedDestinationMassKg))
+        || (job.reservedDestinationVolumeLitres !== undefined && !finiteNonNegative(job.reservedDestinationVolumeLitres))
+        || (job.reservedDestinationSlots !== undefined && (!Number.isSafeInteger(job.reservedDestinationSlots) || job.reservedDestinationSlots < 0))) errors.push(`invalid hauling destination reservation: ${jobId}`);
     if (!Number.isSafeInteger(job.quantity) || job.quantity < 1 || !Number.isFinite(job.speedMetresPerTick) || job.speedMetresPerTick <= 0
         || !Number.isSafeInteger(job.pathIndex) || job.pathIndex < 1 || !Number.isSafeInteger(job.createdTick) || job.createdTick < 0
         || job.createdTick > state.worldTick || !Number.isSafeInteger(job.updatedTick) || job.updatedTick < job.createdTick
@@ -804,13 +828,14 @@ export function executeTransferItem(
   const movedMass = definition.unitMassKg * command.quantity;
   const movedVolume = definition.unitVolumeLitres * command.quantity;
   const reservedOutput = getReservedOutputCapacity(state, destination.id);
-  if (destinationLoad.massKg + reservedOutput.massKg + movedMass > destination.capacityMassKg + EPSILON) {
+  const reservedHaul = getReservedHaulCapacity(state, destination.id, haulingJob?.id);
+  if (destinationLoad.massKg + reservedOutput.massKg + reservedHaul.massKg + movedMass > destination.capacityMassKg + EPSILON) {
     return failure(state, command.commandId, 'CAPACITY_MASS_EXCEEDED', 'La capacité de masse restante est réservée à une production.');
   }
-  if (destinationLoad.volumeLitres + reservedOutput.volumeLitres + movedVolume > destination.capacityVolumeLitres + EPSILON) {
+  if (destinationLoad.volumeLitres + reservedOutput.volumeLitres + reservedHaul.volumeLitres + movedVolume > destination.capacityVolumeLitres + EPSILON) {
     return failure(state, command.commandId, 'CAPACITY_VOLUME_EXCEEDED', 'La capacité de volume restante est réservée à une production.');
   }
-  if (destinationLoad.slots + reservedOutput.slots + 1 > destination.maxSlots) {
+  if (destinationLoad.slots + reservedOutput.slots + reservedHaul.slots + 1 > destination.maxSlots) {
     return failure(state, command.commandId, 'CAPACITY_SLOTS_EXCEEDED', 'Les emplacements restants sont réservés à une production.');
   }
 

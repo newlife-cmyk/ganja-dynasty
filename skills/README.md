@@ -1,10 +1,11 @@
 # Agent Skills — Ganja Dynasty
 
-Index des **28 skills canoniques**. Un agent commence par `../MEMORY.md`, `../NEXT_TASK.md`, `../AGENTS.md` et `npm run context`, puis charge les skills spécialisés nécessaires ; pour un flux multi-domaines d’objets, appliquer le trio obligatoire backend + items physiques + automation.
+Index des **29 skills canoniques**. Un agent commence par `../MEMORY.md`, `../NEXT_TASK.md`, `../AGENTS.md` et `npm run context`, puis charge les skills spécialisés nécessaires ; pour un flux multi-domaines d’objets, appliquer le trio obligatoire backend + items physiques + automation.
 
 | Skill | Quand le charger |
 |---|---|
 | [adaptive-world-simulation](./adaptive-world-simulation/SKILL.md) | simulation multi-échelle du monde |
+| [autonomous-physical-logistics](./autonomous-physical-logistics/SKILL.md) | dispatch multi-workers, capacité réservée et transports physiques |
 | [authoritative-gameplay-backend](./authoritative-gameplay-backend/SKILL.md) | commandes, transactions et simulation métier autoritaire |
 | [ai-tooling-and-plugin-integrations](./ai-tooling-and-plugin-integrations/SKILL.md) | plugins et outils externes pour agents |
 | [asset-pipeline](./asset-pipeline/SKILL.md) | modèles, textures, GLB et export |

@@ -39,8 +39,9 @@ Référence technique détaillée : [`docs/architecture/physical-hauling-jobs.md
 
 ## Priorité 1 — scheduler de hauling multi-workers
 
-- Remplacer le dispatch hardcodé par une file d'ordres typée alimentée par les besoins de bâtiments/stockages/work orders.
-- Ajouter capacités réservées de destination entre plusieurs hauling jobs, pour que deux travailleurs ne promettent pas le même slot/volume.
+- `physicalHaulingScheduler.ts` fournit maintenant un dispatch déterministe multi-workers ; `getReservedHaulCapacity` et les commandes protègent les slots/masse/volume réservés.
+- Il reste à alimenter automatiquement la file d'ordres par les besoins des bâtiments, stockages et work orders, puis à appeler le dispatcher depuis le tick/store du village.
+- Étendre les réservations de capacité aux flux de marché, livraison régionale et chargement de charrette.
 - Ajouter annulation/réaffectation avec libération atomique des réservations.
 - Ajouter retour au domicile/post, horaires, pause, fatigue, priorité bâtiment/worker/village et plusieurs courses ordonnées.
 - Replanifier une route avec A* si une route/porte/obstacle dynamique devient bloqué ; ne jamais téléporter acteur ou charge.
@@ -69,6 +70,13 @@ Référence technique détaillée : [`docs/architecture/physical-hauling-jobs.md
 `contrat → réservation du stock → emballage → chargement cargo → départ route → transit → réception/inspection → transfert propriété → règlement`.
 
 Aucun contrat ne crédite un stock abstrait sans item/lot, capacité cargo, itinéraire, événement de réception et journal monétaire équilibré.
+
+## État ajouté dans cette continuation
+
+- `physicalHaulingScheduler.ts` trie les demandes par priorité/tick/ID, sélectionne les résidents libres avec conteneur possédé, calcule les corridors A* et appelle `assign-haul-job`.
+- Les jobs réservent la capacité entrante de destination (masse, volume, slots) dès l'affectation. Les autres jobs et transferts ne peuvent plus consommer cette capacité ; le job livreur exclut uniquement sa propre réservation au moment du dépôt.
+- Le contexte spatial de la fixture Basse-Rive autorise plusieurs résidents, mais reste limité au dispatcher et au buffer de réparation de cette fixture. Le scheduler n'est pas encore connecté au store/tick général.
+- `npm run check:physical-hauling-scheduler` valide priorité, deux workers, réservations concurrentes, buffer à un slot et idempotence.
 
 ## Limites à ne pas masquer
 

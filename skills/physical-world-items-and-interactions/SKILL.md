@@ -113,3 +113,8 @@ Le pattern implémenté est documenté dans [`physical-hauling-jobs.md`](../../d
 Ne pas appeler cette verticale un système global de logistique : seul Mireille → établi de Basse-Rive est branché. Les capacités concurrentes de destination, replanification d'obstacles dynamiques, retours et file multi-workers restent à développer.
 
 Tests obligatoires spécifiques : `npm run check:physical-courier` et `npm run check:physical-courier-store` en plus des tests du core, commandes, recette et sauvegarde.
+
+
+## Dispatch multi-workers et capacité de destination
+
+Charger aussi [`autonomous-physical-logistics`](../autonomous-physical-logistics/SKILL.md) pour toute file de transport. Le scheduler trie les demandes de manière déterministe et ne choisit qu'un worker libre avec conteneur possédé. Les nouvelles affectations réservent simultanément la source et la masse/volume/slots de destination. `executeTransferItem` doit préserver les réservations d'autres jobs et de work orders ; une livraison ne consomme que la réservation de son propre job. Référence : [`physical-hauling-scheduler.md`](../../docs/architecture/physical-hauling-scheduler.md).

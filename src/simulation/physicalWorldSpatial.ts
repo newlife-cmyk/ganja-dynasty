@@ -3,7 +3,7 @@ import { isPedestrianSegmentClear } from './localPedestrianNavigation';
 // Mirrors WORLD_SURFACE_Y from scaleContract without pulling Three.js into the pure validator.
 const WORLD_SURFACE_Y = -0.08;
 import { OPEN_WORLD_BOUNDS } from './worldRegions';
-import { BASSE_RIVE_COURIER_ACTOR_ID, BASSE_RIVE_COURIER_BASKET_ID, BASSE_RIVE_LOGISTICS_DISPATCHER_ID, REPAIR_BENCH_AUTOMATION_ACTOR_ID, REPAIR_BENCH_INPUT_ID, SCRAP_WORLD_ITEM_ID } from './physicalWorldFactory';
+import { BASSE_RIVE_LOGISTICS_DISPATCHER_ID, REPAIR_BENCH_AUTOMATION_ACTOR_ID, REPAIR_BENCH_INPUT_ID } from './physicalWorldFactory';
 import type { PhysicalWorldDomainContext } from './physicalWorldCommands';
 import type { ItemEntity, PhysicalActor, PhysicalInstallSocket, PhysicalWorkstation, WorldVector3 } from './physicalWorldCore';
 
@@ -61,10 +61,10 @@ export function createBasseRivePhysicalCommandContext(): PhysicalWorldDomainCont
     canTransferOwnedItem: (actor, item, source) => !item.ownerId || item.ownerId === actor.id
       || (actor.id === REPAIR_BENCH_AUTOMATION_ACTOR_ID && source?.id === REPAIR_BENCH_INPUT_ID && item.ownerId === 'bud'),
     canAssignHaulJob: (dispatcher, worker, item, workerContainer, destination, sourcePath, destinationPath) => {
-      if (dispatcher.id !== BASSE_RIVE_LOGISTICS_DISPATCHER_ID || worker.id !== BASSE_RIVE_COURIER_ACTOR_ID
-          || workerContainer.id !== BASSE_RIVE_COURIER_BASKET_ID || item.id !== SCRAP_WORLD_ITEM_ID
-          || destination.id !== REPAIR_BENCH_INPUT_ID || item.location.kind !== 'world'
-          || item.location.zoneId !== 'zone_verte') return false;
+      if (dispatcher.id !== BASSE_RIVE_LOGISTICS_DISPATCHER_ID || !worker.id.startsWith('resident:')
+          || workerContainer.access.policy !== 'owner' || workerContainer.access.ownerId !== worker.id
+          || !['basket', 'backpack', 'cart'].includes(workerContainer.kind)
+          || destination.id !== REPAIR_BENCH_INPUT_ID || item.location.kind !== 'world') return false;
       const pathIsClear = (path: readonly WorldVector3[]) => path.length >= 2
         && path.slice(1).every((point, index) => isPedestrianSegmentClear(
           [path[index].x, path[index].z], [point.x, point.z], 0.34, 0.12));

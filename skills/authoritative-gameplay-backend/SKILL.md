@@ -101,3 +101,8 @@ Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/archite
 ## Commits automatiques de work orders
 
 Une machine peut valider un ordre arrivé à échéance via un acteur d'automation identifié et autorisé (`automation:<workstationId>`). Le commit appelle la même commande `complete-recipe` que l'action manuelle : aucune voie parallèle de consommation/création. L'acteur système doit être déclaré dans l'état sauvegardable et autorisé explicitement dans le contexte spatial ; il ne doit jamais être créé depuis le renderer. Les ordres dont la machine manque restent non terminés avec diagnostic.
+
+
+## Dispatch et capacités logistiques
+
+Le dispatch multi-workers est un planificateur pur qui soumet chaque affectation à la commande autoritaire `assign-haul-job`. Les capacités de destination réservées par les transports doivent être incluses dans les validations de toutes les autres commandes entrantes, exactement comme les sorties réservées des work orders. Voir [`physical-hauling-scheduler.md`](../../docs/architecture/physical-hauling-scheduler.md) et le skill `autonomous-physical-logistics`.
