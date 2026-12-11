@@ -1,6 +1,8 @@
-import { advancePhysicalWorldTick, type PhysicalWorldState } from './physicalWorldCore';
+import { advancePhysicalWorldTick, getReservedItemQuantity, type PhysicalWorldState } from './physicalWorldCore';
 import { executePhysicalWorldDomainCommand, type PhysicalWorldDomainContext } from './physicalWorldCommands';
 import { advancePhysicalHaulingJobs } from './physicalWorldHauling';
+import { dispatchPhysicalHaulingRequests } from './physicalHaulingScheduler';
+import { buildPhysicalWorkstationSupplyPlan } from './physicalWorkstationSupply';
 
 export interface PhysicalAutomationFailure {
   jobId: string;
@@ -16,6 +18,82 @@ export interface PhysicalAutomationTickResult {
   movedHaulJobIds: readonly string[];
   pickedUpItemIds: readonly string[];
   failures: readonly PhysicalAutomationFailure[];
+  assignedHaulJobIds: readonly string[];
+  startedWorkOrderIds: readonly string[];
+  supplyShortages: readonly { workstationId: string; recipeId: string; definitionId: string; missingQuantity: number; availablePhysicalQuantity: number }[];
+}
+
+export interface PhysicalAutomationOptions {
+  /** Used for policies gated by quest progression. Policies without a quest gate remain eligible. */
+  activeQuestIds?: readonly string[];
+}
+
+function hasAvailableRecipeInputs(state: PhysicalWorldState, workstationId: string, recipeId: string): boolean {
+  const workstation = state.workstations?.[workstationId];
+  const recipe = state.recipes?.[recipeId];
+  const input = workstation ? state.containers[workstation.inputContainerId] : undefined;
+  if (!workstation || !recipe || !input) return false;
+  for (const requirement of recipe.inputs) {
+    const available = input.itemIds.reduce((sum, itemId) => {
+      const item = state.items[itemId];
+      if (item?.definitionId !== requirement.definitionId) return sum;
+      return sum + Math.max(0, item.quantity - getReservedItemQuantity(state, item.id));
+    }, 0);
+    if (available < requirement.quantity) return false;
+  }
+  if (recipe.requiredToolTags?.length) {
+    const toolContainer = state.containers[workstation.toolContainerId ?? workstation.inputContainerId];
+    if (!toolContainer) return false;
+    for (const tag of recipe.requiredToolTags) {
+      const found = toolContainer.itemIds.some(itemId => {
+        const item = state.items[itemId];
+        const definition = item ? state.definitions[item.definitionId] : undefined;
+        return !!item && !!definition && item.quantity === 1 && item.condition > (recipe.toolWearPerBatch ?? 0)
+          && getReservedItemQuantity(state, item.id) === 0 && definition.tags.includes(tag);
+      });
+      if (!found) return false;
+    }
+  }
+  return true;
+}
+
+function startAutomaticWorkOrders(
+  source: PhysicalWorldState,
+  context: PhysicalWorldDomainContext,
+  activeQuestIds?: readonly string[],
+): { state: PhysicalWorldState; startedJobIds: string[]; failures: PhysicalAutomationFailure[] } {
+  let state = source;
+  const startedJobIds: string[] = [];
+  const failures: PhysicalAutomationFailure[] = [];
+  const activeQuests = activeQuestIds ? new Set(activeQuestIds) : undefined;
+  const workstations = Object.values(state.workstations ?? {}).sort((a, b) => a.id.localeCompare(b.id));
+  for (const workstation of workstations) {
+    const policy = workstation.autoSupply;
+    if (!policy?.enabled || !policy.autoStart || (policy.activationQuestId && activeQuests && !activeQuests.has(policy.activationQuestId))) continue;
+    if (!workstation.active || workstation.condition <= 0
+        || Object.values(state.workOrders ?? {}).some(job => job.workstationId === workstation.id && job.status === 'running')) continue;
+    const recipe = state.recipes?.[policy.recipeId];
+    const actorId = `automation:${workstation.id}`;
+    if (!recipe || !state.actors[actorId] || !hasAvailableRecipeInputs(state, workstation.id, recipe.id)) continue;
+    const jobId = `auto-work-order:${workstation.id}:${recipe.id}:${state.worldTick}`;
+    const result = executePhysicalWorldDomainCommand(state, {
+      type: 'start-work-order',
+      commandId: `auto-start:${jobId}`,
+      actorId,
+      workstationId: workstation.id,
+      recipeId: recipe.id,
+      jobId,
+      batchCount: 1,
+      expectedWorldVersion: state.worldVersion,
+    }, context);
+    if (!result.ok) {
+      failures.push({ jobId, code: result.error.code, message: result.error.message });
+      continue;
+    }
+    state = result.state;
+    startedJobIds.push(jobId);
+  }
+  return { state, startedJobIds, failures };
 }
 
 /**
@@ -27,10 +105,11 @@ export interface PhysicalAutomationTickResult {
 export function advancePhysicalWorldWithAutomation(
   source: PhysicalWorldState,
   context: PhysicalWorldDomainContext,
+  options: PhysicalAutomationOptions = {},
 ): PhysicalAutomationTickResult {
   let state = advancePhysicalWorldTick(source, 1);
   if (state === source) {
-    return { state: source, advanced: false, completedJobIds: [], completedHaulJobIds: [], movedHaulJobIds: [], pickedUpItemIds: [], failures: [] };
+    return { state: source, advanced: false, completedJobIds: [], completedHaulJobIds: [], movedHaulJobIds: [], pickedUpItemIds: [], failures: [], assignedHaulJobIds: [], startedWorkOrderIds: [], supplyShortages: [] };
   }
 
   const completedJobIds: string[] = [];
@@ -38,6 +117,28 @@ export function advancePhysicalWorldWithAutomation(
   const hauling = advancePhysicalHaulingJobs(state, context);
   state = hauling.state;
   for (const failure of hauling.failures) failures.push({ jobId: failure.jobId, code: failure.code, message: failure.message });
+
+  const supplyPlan = buildPhysicalWorkstationSupplyPlan(state, options.activeQuestIds ? new Set(options.activeQuestIds) : undefined);
+  const assignedHaulJobIds: string[] = [];
+  const byDispatcher = new Map<string, typeof supplyPlan.requests[number][]>();
+  for (const request of supplyPlan.requests) {
+    const dispatcherId = request.dispatcherActorId;
+    if (!dispatcherId) continue;
+    const group = byDispatcher.get(dispatcherId) ?? [];
+    group.push(request);
+    byDispatcher.set(dispatcherId, group);
+  }
+  for (const [dispatcherId, requests] of [...byDispatcher.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+    const dispatched = dispatchPhysicalHaulingRequests(state, dispatcherId, requests, context);
+    state = dispatched.state;
+    for (const assignment of dispatched.assigned) assignedHaulJobIds.push(assignment.jobId);
+    for (const failure of dispatched.failures) failures.push({ jobId: failure.requestId, code: failure.code, message: failure.message });
+  }
+
+  const autoStarted = startAutomaticWorkOrders(state, context, options.activeQuestIds);
+  state = autoStarted.state;
+  failures.push(...autoStarted.failures);
+
   const dueJobs = Object.values(state.workOrders ?? {})
     .filter(job => job.status === 'running' && job.dueTick <= state.worldTick)
     .sort((a, b) => a.dueTick - b.dueTick || a.id.localeCompare(b.id));
@@ -67,5 +168,5 @@ export function advancePhysicalWorldWithAutomation(
     completedJobIds.push(job.id);
   }
 
-  return { state, advanced: true, completedJobIds, completedHaulJobIds: hauling.deliveredJobIds, movedHaulJobIds: hauling.movedJobIds, pickedUpItemIds: hauling.pickedUpItemIds, failures };
+  return { state, advanced: true, completedJobIds, completedHaulJobIds: hauling.deliveredJobIds, movedHaulJobIds: hauling.movedJobIds, pickedUpItemIds: hauling.pickedUpItemIds, failures, assignedHaulJobIds, startedWorkOrderIds: autoStarted.startedJobIds, supplyShortages: supplyPlan.shortages };
 }

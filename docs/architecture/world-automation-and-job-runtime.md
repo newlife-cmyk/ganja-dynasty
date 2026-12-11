@@ -144,3 +144,12 @@ La récupération doit préciser : cause, propriétaire du problème, conséquen
 ## Première automatisation de station raccordée au runtime — Basse-Rive v1
 
 `advanceWorldHour()` appelle maintenant `advancePhysicalWorldWithAutomation()`. Le contrôleur persistant `automation:<workstationId>` permet à une machine enregistrée d'achever un work order à son échéance sans présence du joueur. Il utilise `complete-recipe`, donc les réservations, outils, buffers, reçus et événements ne sont pas dupliqués dans un scheduler parallèle. Basse-Rive est l'unique station autorisée pour cette première tranche. Ce mécanisme n'est pas l'autonomie PNJ : les tâches worker collect/haul/operate/deliver doivent encore être raccordées au même work order.
+
+
+## État runtime ajouté — demande de matière des stations (preview.15)
+
+Le premier pont entre demande de bâtiment et dispatcher existe désormais : une `PhysicalWorkstation` peut déclarer une policy `autoSupply`. Le planificateur lit la recette et son buffer, retranche les quantités qui sont déjà en route vers cette destination, puis émet des demandes ciblées vers des ItemEntity au sol ou rangés dans des coffres/étagères/stockages configurés. Le dispatcher affecte le worker, réserve source + destination et exécute le transfert physique. Après dépôt, le contrôleur peut auto-démarrer le work order dès que les intrants et outils sont réels.
+
+La policy peut être activée par une quête ; le tick du store passe les IDs des quêtes actives. L'établi de Basse-Rive utilise actuellement cette policy pour la ferraille uniquement. La capsule reste une action joueur. Le test `check:physical-workstation-supply` suit le lot depuis un coffre jusqu'au buffer, puis vérifie l'auto-start et la production.
+
+Cette implémentation est une verticale, pas une automatisation globale : les autres ateliers, cultures, postes, marchés, ménages et tournées de transport ne sont pas encore migrés, et le contexte spatial reste local à Basse-Rive.

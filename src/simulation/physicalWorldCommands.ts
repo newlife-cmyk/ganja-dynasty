@@ -90,6 +90,7 @@ export interface AssignHaulJobCommand {
   quantity: number;
   reservationId: string;
   destinationContainerId: string;
+  sourceContainerId?: string;
   sourcePath: readonly WorldVector3[];
   destinationPath: readonly WorldVector3[];
   speedMetresPerTick: number;
@@ -140,7 +141,7 @@ export interface PhysicalWorldDomainContext extends TransferValidationContext {
   canCommitWorkOrder?: (jobId: string, actor: PhysicalActor, workstation: PhysicalWorkstation, recipe: PhysicalRecipeDefinition, worldTick: number) => boolean;
   canTransferOwnedItem?: (actor: PhysicalActor, item: ItemEntity, source?: ContainerEntity) => boolean;
   /** Authorizes authored dispatcher/worker/destination combinations and validates every path segment. */
-  canAssignHaulJob?: (dispatcher: PhysicalActor, worker: PhysicalActor, item: ItemEntity, workerContainer: ContainerEntity, destination: ContainerEntity, sourcePath: readonly WorldVector3[], destinationPath: readonly WorldVector3[]) => boolean;
+  canAssignHaulJob?: (dispatcher: PhysicalActor, worker: PhysicalActor, item: ItemEntity, workerContainer: ContainerEntity, destination: ContainerEntity, sourcePath: readonly WorldVector3[], destinationPath: readonly WorldVector3[], sourceContainer?: ContainerEntity) => boolean;
 }
 
 export type PhysicalWorldDomainResult = TransferItemResult;
@@ -248,11 +249,12 @@ function validateSourceContainer(
     return fail(state, command.commandId, 'WORLD_INVARIANT_FAILED', 'L’objet ne se trouve pas dans le conteneur source indiqué.');
   }
   if (!canAccess(actor.id, container)) return fail(state, command.commandId, 'NO_ACCESS', 'Accès refusé au conteneur source.');
-  if (container.position) {
-    if (distance(actor.position, container.position) > actor.interactionRangeMetres + EPSILON) {
+  const sourceInteractionPosition = container.interactionPosition ?? container.position;
+  if (sourceInteractionPosition) {
+    if (distance(actor.position, sourceInteractionPosition) > actor.interactionRangeMetres + EPSILON) {
       return fail(state, command.commandId, 'OUT_OF_RANGE', 'Le conteneur source est hors de portée.');
     }
-    if (!context.hasLineOfSightToContainer(actor, container)) {
+    if (!context.hasLineOfSightToContainer(actor, { ...container, position: sourceInteractionPosition })) {
       return fail(state, command.commandId, 'NO_LINE_OF_SIGHT', 'La ligne de vue vers le conteneur source est bloquée.');
     }
   }
@@ -502,8 +504,16 @@ export function executeAssignHaulJob(
   const workerContainer = state.containers[command.workerContainerId];
   const destination = state.containers[command.destinationContainerId];
   if (!worker || !item || !workerContainer || !destination) return fail(state, command.commandId, 'CONTAINER_NOT_FOUND', 'Le travailleur, l’objet ou un conteneur du transport est introuvable.');
-  if (item.location.kind !== 'world' || command.quantity > item.quantity) return fail(state, command.commandId, 'ITEM_NOT_TRANSFERABLE', 'Le transport doit réserver une quantité disponible de la pile physique au sol.');
+  const sourceContainer = command.sourceContainerId ? state.containers[command.sourceContainerId] : undefined;
+  if (command.sourceContainerId && !sourceContainer) return fail(state, command.commandId, 'CONTAINER_NOT_FOUND', 'Le stock de départ du transport est introuvable.');
+  const sourceMatches = item.location.kind === 'world'
+    ? !command.sourceContainerId
+    : item.location.kind === 'container' && !!sourceContainer && item.location.containerId === sourceContainer.id
+      && sourceContainer.itemIds.includes(item.id);
+  if (!sourceMatches || command.quantity > item.quantity) return fail(state, command.commandId, 'ITEM_NOT_TRANSFERABLE', 'L’objet ne se trouve pas dans la source physique déclarée.');
   if (getReservedItemQuantity(state, item.id) > 0) return fail(state, command.commandId, 'ITEM_RESERVED', 'Cet objet est déjà réservé à une autre tâche.');
+  if (sourceContainer && (!sourceContainer.position || !canAccess(worker.id, sourceContainer))) return fail(state, command.commandId, 'NO_ACCESS', 'Le travailleur ne peut pas accéder au stock de départ ou celui-ci ne possède pas de position physique.');
+  if (sourceContainer && item.ownerId && item.ownerId !== worker.id && !context.canTransferOwnedItem?.(worker, item, sourceContainer)) return fail(state, command.commandId, 'NO_ACCESS', 'Le transfert du stock exige une délégation au travailleur.');
   if (workerContainer.access.policy !== 'owner' || workerContainer.access.ownerId !== worker.id) return fail(state, command.commandId, 'NO_ACCESS', 'Le sac de transport doit appartenir au travailleur affecté.');
   if (Object.values(state.haulingJobs ?? {}).some(job =>
     (job.phase === 'to-source' || job.phase === 'to-destination' || job.phase === 'blocked')
@@ -515,14 +525,18 @@ export function executeAssignHaulJob(
   if (!validPath(command.sourcePath) || !validPath(command.destinationPath)) {
     return fail(state, command.commandId, 'INVALID_COMMAND', 'Les chemins du transport doivent être des corridors finis et bornés.');
   }
+  const sourcePosition = item.location.kind === 'world'
+    ? (item.interactionPosition ?? item.location.position)
+    : (sourceContainer?.interactionPosition ?? sourceContainer?.position);
+  if (!sourcePosition) return fail(state, command.commandId, 'CONTAINER_NOT_FOUND', 'La source du transport ne possède pas de position dans le monde.');
   if (distance(worker.position, command.sourcePath[0]) > 0.12
-      || distance(command.sourcePath[command.sourcePath.length - 1], item.location.position) > worker.interactionRangeMetres + EPSILON
+      || distance(command.sourcePath[command.sourcePath.length - 1], sourcePosition) > worker.interactionRangeMetres + EPSILON
       || distance(command.sourcePath[command.sourcePath.length - 1], command.destinationPath[0]) > 0.12
       || !destination.position
       || distance(command.destinationPath[command.destinationPath.length - 1], destination.position) > worker.interactionRangeMetres + EPSILON) {
     return fail(state, command.commandId, 'OUT_OF_RANGE', 'Les extrémités du trajet ne correspondent pas aux points physiques d’interaction.');
   }
-  if (!context.canAssignHaulJob?.(dispatcher, worker, item, workerContainer, destination, command.sourcePath, command.destinationPath)) {
+  if (!context.canAssignHaulJob?.(dispatcher, worker, item, workerContainer, destination, command.sourcePath, command.destinationPath, sourceContainer)) {
     return fail(state, command.commandId, 'NO_ACCESS', 'Le dispatcher refuse cet ordre ou un segment du trajet n’est pas praticable.');
   }
   const definition = state.definitions[item.definitionId];
@@ -553,6 +567,7 @@ export function executeAssignHaulJob(
     id: command.jobId, workerActorId: worker.id, workerContainerId: workerContainer.id,
     itemId: item.id, quantity: command.quantity, reservationId: reservation.id,
     destinationContainerId: destination.id,
+    ...(sourceContainer ? { sourceContainerId: sourceContainer.id } : {}),
     sourcePath: command.sourcePath.map(point => ({ ...point })),
     destinationPath: command.destinationPath.map(point => ({ ...point })),
     phase: 'to-source', pathIndex: 1, speedMetresPerTick: command.speedMetresPerTick,

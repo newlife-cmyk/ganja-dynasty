@@ -3,7 +3,7 @@ name: physical-world-items-and-interactions
 description: "Obligatoire pour tout objet, item, inventaire, ressource, outil, récolte, coffre, machine, cargo, interaction et affichage d'objet physique dans Ganja Dynasty."
 metadata:
   project: ganja-dynasty
-  skill_version: "1.2"
+  skill_version: "1.3"
 ---
 
 # Physical World Items and Interactions
@@ -118,3 +118,11 @@ Tests obligatoires spécifiques : `npm run check:physical-courier` et `npm run c
 ## Dispatch multi-workers et capacité de destination
 
 Charger aussi [`autonomous-physical-logistics`](../autonomous-physical-logistics/SKILL.md) pour toute file de transport. Le scheduler trie les demandes de manière déterministe et ne choisit qu'un worker libre avec conteneur possédé. Les nouvelles affectations réservent simultanément la source et la masse/volume/slots de destination. `executeTransferItem` doit préserver les réservations d'autres jobs et de work orders ; une livraison ne consomme que la réservation de son propre job. Référence : [`physical-hauling-scheduler.md`](../../docs/architecture/physical-hauling-scheduler.md).
+
+
+## Dépôts physiques et points d'approche — source de transport
+
+- Un `PhysicalHaulingJob` peut commencer au sol ou dans un vrai stockage (`sourceContainerId`). Le pickup enlève la référence du conteneur source et entre le même ItemEntity dans le panier du worker ; la livraison le transfère ensuite au vrai buffer destination.
+- `ItemEntity.interactionPosition` et `ContainerEntity.interactionPosition` sont des points d'accès sûrs, distincts du centre du mesh. Portée, A*, LOS et interactions doivent viser ce point lorsqu'il est défini.
+- Une source rangée doit référencer l'item dans `itemIds`, avoir une position de monde, autoriser le worker et passer les règles de propriété/permission. Un item ne peut pas rester référencé dans le coffre après prélèvement.
+- Les piles fractionnées suivent le child ID dans le job ; le reliquat reste à la source. Le validateur d'invariants doit vérifier l'emplacement précis d'une course `to-source` et du cargo `to-destination`.

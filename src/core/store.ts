@@ -588,7 +588,8 @@ export const useGameStore = create<GameState>((set, get) => ({
     };
   }),
   advanceWorldHour: () => set(s => {
-    const automation = advancePhysicalWorldWithAutomation(s.physicalWorld, physicalContext);
+    const activeQuestIds = Object.entries(s.quests).filter(([, status]) => status === 'active').map(([questId]) => questId);
+    const automation = advancePhysicalWorldWithAutomation(s.physicalWorld, physicalContext, { activeQuestIds });
     const economyAdvanced = advanceEconomyHour(s.economy);
     const newDay = economyAdvanced.day > s.economy.day;
     const courierJob = Object.values(automation.state.haulingJobs ?? {}).find(job => job.id === 'basse-rive-scrap-courier-job');

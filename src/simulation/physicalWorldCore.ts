@@ -32,6 +32,8 @@ export interface ItemEntity {
   definitionId: string;
   quantity: number;
   location: ItemLocation;
+  /** Optional authored safe pickup point, distinct from the visible mesh centre. */
+  interactionPosition?: WorldVector3;
   condition: number;
   ownerId?: string;
   lotId?: string;
@@ -55,6 +57,8 @@ export interface ContainerEntity {
   access: ContainerAccess;
   allowedTags?: readonly string[];
   position?: WorldVector3;
+  /** Optional safe point for pedestrian interaction around the container mesh. */
+  interactionPosition?: WorldVector3;
   version: number;
 }
 
@@ -78,6 +82,8 @@ export interface PhysicalHaulingJob {
   quantity: number;
   reservationId: string;
   destinationContainerId: string;
+  /** Present when pickup starts from a real storage container rather than a world drop. */
+  sourceContainerId?: string;
   sourcePath: readonly WorldVector3[];
   destinationPath: readonly WorldVector3[];
   phase: PhysicalHaulingPhase;
@@ -138,6 +144,22 @@ export interface PhysicalInstallSocket {
   version: number;
 }
 
+export interface PhysicalWorkstationSupplyPolicy {
+  enabled: boolean;
+  recipeId: string;
+  /** Number of batches the input buffer should be able to feed, including inbound cargo. */
+  targetBatches: number;
+  priority: number;
+  dispatcherActorId: string;
+  /** Optional whitelist: an omitted list allows every recipe input. */
+  inputDefinitionIds?: readonly string[];
+  /** Storage kinds eligible for automatic pickup; world drops are always eligible. */
+  sourceContainerKinds?: readonly ContainerEntity['kind'][];
+  /** Optional quest gate. The store supplies enabled workstation IDs at each tick. */
+  activationQuestId?: string;
+  autoStart: boolean;
+}
+
 export interface PhysicalWorkstation {
   id: string;
   tags: readonly string[];
@@ -149,6 +171,7 @@ export interface PhysicalWorkstation {
   active: boolean;
   condition: number;
   version: number;
+  autoSupply?: PhysicalWorkstationSupplyPolicy;
 }
 
 export interface PhysicalRecipeRequirement {
@@ -503,13 +526,15 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     if (reservation.jobId !== undefined && !validId(reservation.jobId)) errors.push(`invalid reservation job: ${reservationId}`);
     const reservedItem = state.items[reservation.itemId];
     const haulingJob = reservation.jobId ? state.haulingJobs?.[reservation.jobId] : undefined;
-    const isWorldPickupReservation = !!haulingJob
+    const isHaulSourceReservation = !!haulingJob
       && haulingJob.reservationId === reservationId
       && haulingJob.itemId === reservation.itemId
       && haulingJob.workerActorId === reservation.actorId
       && (haulingJob.phase === 'to-source' || (haulingJob.phase === 'blocked' && haulingJob.resumePhase === 'to-source'))
-      && reservedItem?.location.kind === 'world';
-    if (reservedItem?.location.kind !== 'container' && !isWorldPickupReservation) errors.push(`reservation item is not physically available to its job: ${reservationId}`);
+      && (haulingJob.sourceContainerId
+        ? reservedItem?.location.kind === 'container' && reservedItem.location.containerId === haulingJob.sourceContainerId
+        : reservedItem?.location.kind === 'world');
+    if (reservedItem?.location.kind !== 'container' && !isHaulSourceReservation) errors.push(`reservation item is not physically available to its job: ${reservationId}`);
     reservedByItem.set(reservation.itemId, (reservedByItem.get(reservation.itemId) ?? 0) + reservation.quantity);
   }
   for (const [itemId, quantity] of reservedByItem) {
@@ -573,6 +598,16 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     if (!validAccess(workstation.access)) errors.push(`invalid workstation access: ${workstationId}`);
     if (typeof workstation.active !== 'boolean' || !Number.isFinite(workstation.condition) || workstation.condition < 0 || workstation.condition > 100) errors.push(`invalid workstation condition: ${workstationId}`);
     if (!Number.isSafeInteger(workstation.version) || workstation.version < 0) errors.push(`invalid workstation version: ${workstationId}`);
+    if (workstation.autoSupply) {
+      const policy = workstation.autoSupply;
+      if (typeof policy.enabled !== 'boolean' || typeof policy.autoStart !== 'boolean'
+          || !state.recipes?.[policy.recipeId] || !state.actors[policy.dispatcherActorId]
+          || !Number.isSafeInteger(policy.targetBatches) || policy.targetBatches < 1 || policy.targetBatches > 999
+          || !Number.isFinite(policy.priority) || (policy.inputDefinitionIds ?? []).some(id => !state.definitions[id])
+          || (policy.sourceContainerKinds ?? []).some(kind => !['backpack', 'chest', 'shelf', 'basket', 'cart', 'workbench-input', 'workbench-output', 'market', 'cargo', 'generic'].includes(kind))) {
+        errors.push(`invalid workstation auto-supply policy: ${workstationId}`);
+      }
+    }
   }
 
   for (const [recipeId, recipe] of Object.entries(state.recipes ?? {})) {
@@ -623,7 +658,10 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     }
     if (activePhase === 'to-source') {
       const reservation = state.reservations?.[job.reservationId];
-      if (item && item.location.kind !== 'world') errors.push(`hauling source item is not in world: ${jobId}`);
+      if (item && (job.sourceContainerId
+        ? item.location.kind !== 'container' || item.location.containerId !== job.sourceContainerId
+          || !state.containers[job.sourceContainerId]?.itemIds.includes(item.id)
+        : item.location.kind !== 'world')) errors.push(`hauling source item is not at its physical source: ${jobId}`);
       if (!reservation || reservation.jobId !== jobId || reservation.itemId !== job.itemId
           || reservation.actorId !== job.workerActorId || reservation.quantity !== job.quantity) errors.push(`hauling source reservation missing: ${jobId}`);
     } else if (activePhase === 'to-destination') {
@@ -740,7 +778,10 @@ export function executeTransferItem(
     return failure(state, command.commandId, 'ITEM_NOT_TRANSFERABLE', 'Le transporteur ne possède pas cet ordre de livraison.');
   }
   if (haulingJob) {
-    const pickup = haulingJob.phase === 'to-source' && item.location.kind === 'world'
+    const pickupLocationMatches = haulingJob.sourceContainerId
+      ? item.location.kind === 'container' && item.location.containerId === haulingJob.sourceContainerId
+      : item.location.kind === 'world';
+    const pickup = haulingJob.phase === 'to-source' && pickupLocationMatches
       && command.destinationContainerId === haulingJob.workerContainerId
       && command.reservationId === haulingJob.reservationId && command.quantity === haulingJob.quantity;
     const delivery = haulingJob.phase === 'to-destination' && item.location.kind === 'container'
@@ -806,10 +847,11 @@ export function executeTransferItem(
     if (!canAccess(command.actorId, sourceContainer.access)) {
       return failure(state, command.commandId, 'NO_ACCESS', 'Accès refusé au conteneur source.');
     }
-    if (sourceContainer.position && distance(actor.position, sourceContainer.position) > actor.interactionRangeMetres + EPSILON) {
+    const sourceInteractionPosition = sourceContainer.interactionPosition ?? sourceContainer.position;
+    if (sourceInteractionPosition && distance(actor.position, sourceInteractionPosition) > actor.interactionRangeMetres + EPSILON) {
       return failure(state, command.commandId, 'OUT_OF_RANGE', 'Le conteneur source est hors de portée.');
     }
-    if (sourceContainer.position && !context.hasLineOfSightToContainer(actor, sourceContainer)) {
+    if (sourceInteractionPosition && !context.hasLineOfSightToContainer(actor, { ...sourceContainer, position: sourceInteractionPosition })) {
       return failure(state, command.commandId, 'NO_LINE_OF_SIGHT', 'La ligne de vue vers le conteneur source est bloquée.');
     }
   }
@@ -926,11 +968,12 @@ export function executeTransferItem(
       ...haulingJob,
       itemId: movedItemId,
       quantity: command.quantity,
-      phase: previousLocation.kind === 'world' ? 'to-destination' as const : 'completed' as const,
+      phase: previousLocation.kind === 'container' && previousLocation.containerId === haulingJob.workerContainerId
+        ? 'completed' as const : 'to-destination' as const,
       pathIndex: 1,
       updatedTick: state.worldTick,
       version: haulingJob.version + 1,
-      ...(previousLocation.kind === 'container' ? { blockedReason: undefined, resumePhase: undefined } : {}),
+      blockedReason: undefined, resumePhase: undefined,
     } }
     : state.haulingJobs;
   const nextState: PhysicalWorldState = {

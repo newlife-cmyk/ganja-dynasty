@@ -1,31 +1,53 @@
-# Physical hauling scheduler
+# Physical hauling scheduler et demande automatique des bâtiments
 
-## État
+## État runtime
 
-Le runtime possède une verticale authored Mireille → établi. Cette tranche ajoute le premier ordonnanceur générique et les réservations de capacité entrante. La quête de réparation appelle maintenant ce dispatcher générique via `assignBasseRiveScrapCourier`, mais les besoins de tous les bâtiments ne sont pas encore publiés.
+Le dispatcher multi-worker est maintenant appelé par le tick logique `advancePhysicalWorldWithAutomation`. Le premier consommateur générique de cette file est `PhysicalWorkstation.autoSupply`, configuré sur l'établi de réparation de Basse-Rive pour la ferraille. Ce n'est pas encore une logistique globale : le contexte spatial actuel ne donne accès qu'à ce dispatcher et à cette destination.
 
-## Flux
+## Flux complet du premier consommateur
 
-`building/work-order/stock request → PhysicalHaulRequest[] → deterministic priority sort → eligible worker + owned carry container → A* source/destination corridors → assign-haul-job → source item reservation + destination capacity reservation → physical tick movement → executeTransferItem pickup/delivery`.
+`recipe deficit in input buffer + inbound cargo → PhysicalHaulRequest → deterministic priority sort → eligible worker + owned carry container → A* source/destination corridors → assign-haul-job → source item reservation + destination capacity reservation → tick movement → pickup → deposit → optional automated work-order start`.
 
-`dispatchPhysicalHaulingRequests` ne mute pas directement les items. Il cherche un worker libre disposant d'un panier/sac/chariot possédé, trie par distance au point source puis ID, calcule les chemins A* et soumet une commande `assign-haul-job` à chaque demande. La priorité décroissante et les tie-breaks par tick/ID assurent un ordre reproductible.
+`buildPhysicalWorkstationSupplyPlan` calcule pour chaque entrée configurée :
+
+- la quantité présente physiquement dans le buffer d'entrée ;
+- la quantité déjà engagée par les jobs entrants (`to-source`, `to-destination`, `blocked`) ;
+- la quantité cible `recipe input × targetBatches` ;
+- le déficit restant, puis les ItemEntity réels disponibles au sol ou dans les types de stockage autorisés.
+
+Le plan émet une demande par stack/source. Il ne crée pas de stock. S'il n'existe aucune source, il retourne un déficit de matière ; si aucun travailleur ou chemin ne peut être affecté, le dispatcher retourne une erreur sans changer l'emplacement de l'item.
+
+## Sources et points d'approche
+
+- Source monde : ItemEntity `location.kind='world'`.
+- Source rangement : ItemEntity dans un ContainerEntity réel, avec `sourceContainerId` persisté sur le job.
+- `ItemEntity.interactionPosition` et `ContainerEntity.interactionPosition` séparent le point de prélèvement du centre visuel de l'objet ou du stockage.
+- Le worker doit être autorisé à accéder au container source ; propriété, ligne de vue, portée, capacité du sac et capacité réservée de destination sont validées.
+- Le pickup depuis un stockage est un transfert `container → workerContainer`; un pickup du sol reste `world → workerContainer`. Les deux passent par `executeTransferItem`.
+- Un split de stack crée un child ID déterministe ; le job suit ce child et laisse le reliquat à la source.
+
+## Contrôleur de production
+
+Après le dispatch, le tick peut auto-démarrer le `PhysicalWorkOrder` lorsque `autoStart=true`, qu'aucun ordre de la station n'est déjà running et que les intrants non réservés ainsi que les outils existent réellement. Le contrôleur `automation:<workstationId>` exécute les commandes start/complete existantes. La production garde les réservations d'intrants/outils/capacité de sortie et respecte la durée en ticks. Le renderer n'est jamais autorité.
+
+Une politique peut porter `activationQuestId`. Le store transmet les quêtes actuellement actives ; la demande et l'auto-start restent inactifs avant cette progression. La policy Basse-Rive ne ravitaille automatiquement que `ferraille`, pas la capsule : BUD doit encore apporter cette seconde entrée.
 
 ## Réservations entrantes
 
-`PhysicalHaulingJob` stocke `reservedDestinationMassKg`, `reservedDestinationVolumeLitres` et `reservedDestinationSlots`. Les champs sont optionnels pour préserver la lecture des anciens jobs v1. Les nouvelles affectations les renseignent toujours.
+`PhysicalHaulingJob` stocke `reservedDestinationMassKg`, `reservedDestinationVolumeLitres` et `reservedDestinationSlots`. Les champs sont optionnels pour préserver les anciens jobs v1. Les nouvelles affectations les renseignent toujours.
 
 `getReservedHaulCapacity` additionne les jobs actifs (`to-source`, `to-destination`, `blocked`) pour un conteneur. `executeAssignHaulJob` tient compte de ces promesses et des réservations de sortie des work orders avant d'accepter une autre livraison. `executeTransferItem` protège aussi les transferts ordinaires contre l'occupation d'une capacité promise. Pendant la livraison, le job entrant est exclu de son propre calcul afin de consommer sa réservation, mais les autres réservations restent protégées.
 
-Une livraison réussie fait passer le job à `completed`, ce qui libère la capacité promise sans conserver de verrou permanent sur le conteneur. Un job `blocked` conserve la réservation tant que sa phase de reprise est active.
-
 ## Contraintes / limites connues
 
-- Le scheduler est un service pur callable, pas encore branché au tick global/store.
-- Les demandes sont fournies par appelant ; les bâtiments ne publient pas encore tous automatiquement leurs besoins.
-- Les points d'approche doivent être fournis par le level design si la géométrie de l'item ou du bâtiment bloque le pathfinder.
-- `createBasseRivePhysicalCommandContext` autorise maintenant plusieurs résidents avec conteneur possédé, mais garde une destination et un dispatcher de fixture Basse-Rive. Un contexte d'autorisation par district/faction sera nécessaire avant une migration multi-région.
-- Les chemins sont calculés à l'affectation ; replanification d'obstacles dynamiques et retour au poste ne sont pas encore implémentés.
+- Une seule station dispose d'une politique runtime ; les autres bâtiments et les métiers du chanvre ne sont pas encore connectés.
+- La politique active auto-approvisionne seulement la ferraille de Basse-Rive ; la capsule reste apportée par BUD.
+- Le contexte spatial ne gère pas encore toutes les régions/districts, les droits de faction ou les transports lourds par charrette.
+- Le scheduler ne planifie pas le retour au poste, la tournée multi-livraisons ni le repos/horaires des 40 habitants.
+- Les routes sont calculées à l'affectation ; replanification d'obstacles dynamiques et changement de destination pendant le trajet restent à faire.
 
 ## Vérification
 
-`npm run check:physical-hauling-scheduler` compile les modules purs et vérifie priorité, deux travailleurs, capacité entrante réservée, rejet d'un second transport vers un buffer à un slot, invariants et absence de doublon au replay.
+- `npm run check:physical-hauling-scheduler` : priorité, deux travailleurs, capacité entrante réservée, rejet d'un buffer à un slot, invariants et anti-doublon.
+- `npm run check:physical-workstation-supply` : 27 assertions, coffre réel → panier PNJ → buffer établi, pas de doublon inbound, BUD transfère la capsule, auto-start machine, recette terminée et output physique, save JSON round-trip.
+- `npm run check:physical-courier` et `npm run check:physical-courier-store` : non-régression de la course world-pickup existante et de sa boucle store.

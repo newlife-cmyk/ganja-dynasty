@@ -3,7 +3,7 @@ name: world-item-automation-and-simulation
 description: "À utiliser pour relier automatiquement les objets réels du monde, les PNJ, bâtiments, machines, cultures, marchés, transports, quêtes et simulations régionales dans Ganja Dynasty."
 metadata:
   project: ganja-dynasty
-  skill_version: "1.1"
+  skill_version: "1.2"
 ---
 
 # World Item Automation and Simulation
@@ -97,3 +97,14 @@ Simulation LOD et rendu LOD sont séparés. Les stocks rangés sont ancrés à l
 Pour la première verticalité PNJ, charger [`physical-hauling-jobs.md`](../../docs/architecture/physical-hauling-jobs.md). La commande `assign-haul-job` réserve l'item/stack et sa quantité avant départ, le worker suit un corridor piéton A* validé, prélève dans son propre panier, puis dépose dans le conteneur cible. La progression est au tick logique ; la représentation 3D lit l'acteur et le contenu du panier. Les ordres bloqués gardent le cargo et exposent une raison ; la reprise passe par un tick ultérieur. Les objets traversent ensuite le même work order machine, sans nouvelle source de stock.
 
 Le test `npm run check:physical-courier-store` traverse le vrai store : dispatcher → PNJ → item → buffer → capsule apportée par BUD → production → kit → socket relais. Cela couvre une verticalité seulement. Ne jamais généraliser les preuves d'une course à l'ensemble des métiers ou du monde.
+
+
+## Runtime workstation supply — première tranche branchée
+
+- Une workstation peut déclarer `autoSupply` : `recipeId`, `targetBatches`, `priority`, `dispatcherActorId`, whitelist facultative d'inputs, types de stockages sources, `activationQuestId` et `autoStart`.
+- `buildPhysicalWorkstationSupplyPlan` déduit le déficit depuis le buffer réel et les jobs de transport entrants. Un job `to-source`, `to-destination` ou `blocked` compte comme engagement entrant ; il ne crée jamais un item ou une quantité fictive.
+- Les candidats de source sont des ItemEntity au sol ou rangés dans des containers positionnés et autorisés. Les transferts depuis un coffre utilisent `sourceContainerId`, `interactionPosition`, la vérification d'accès/ligne de vue et la même commande transactionnelle que le pickup au sol.
+- `advancePhysicalWorldWithAutomation` fait progresser les courses, génère/dispatch les demandes de ravitaillement, puis peut lancer un work order avec l'acteur machine lorsque la recette et les outils sont disponibles. Le tick de simulation, jamais `useFrame`, contrôle ce cycle.
+- Migration additive : les anciens états physiques reçoivent la politique de l'établi de réparation et son point d'approche ; `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` ne changent pas.
+- Preuve headless `check:physical-workstation-supply` : 27 assertions sur gating quête, source coffre, identité, réservation anti-duplicate, livraison, transfert capsule, auto-start, commit output et round-trip JSON.
+- Portée réellement active : seule la réparation de Basse-Rive auto-approvisionne la ferraille. La capsule demeure apportée par BUD ; les autres ateliers, le chanvre, marchés, charrettes et 40 PNJ ne sont pas encore raccordés.

@@ -3,7 +3,7 @@
  * Requests are intentions only: assignment commits through the authoritative
  * domain command, which reserves the source item and destination capacity.
  */
-import type { PhysicalWorldState, WorldVector3 } from './physicalWorldCore';
+import { getContainerLoad, getReservedItemQuantity, type PhysicalWorldState, type WorldVector3 } from './physicalWorldCore';
 import { executePhysicalWorldDomainCommand, type PhysicalWorldDomainContext } from './physicalWorldCommands';
 import { findPedestrianPath } from './localPedestrianNavigation';
 
@@ -12,6 +12,9 @@ export interface PhysicalHaulRequest {
   itemId: string;
   quantity: number;
   destinationContainerId: string;
+  /** Explicit source container for stockpile pickup; omitted for a world item. */
+  sourceContainerId?: string;
+  dispatcherActorId?: string;
   priority: number;
   createdTick: number;
   speedMetresPerTick?: number;
@@ -32,7 +35,7 @@ export interface PhysicalHaulDispatchFailure {
 
 export interface PhysicalHaulDispatchResult {
   state: PhysicalWorldState;
-  assigned: readonly { requestId: string; jobId: string; workerActorId: string }[];
+  assigned: readonly { requestId: string; jobId: string; workerActorId: string; quantity: number }[];
   failures: readonly PhysicalHaulDispatchFailure[];
 }
 
@@ -63,7 +66,7 @@ export function dispatchPhysicalHaulingRequests(
   maxAssignments = Number.MAX_SAFE_INTEGER,
 ): PhysicalHaulDispatchResult {
   let state = source;
-  const assigned: { requestId: string; jobId: string; workerActorId: string }[] = [];
+  const assigned: { requestId: string; jobId: string; workerActorId: string; quantity: number }[] = [];
   const failures: PhysicalHaulDispatchFailure[] = [];
   if (!state.actors[dispatcherActorId] || !Number.isSafeInteger(maxAssignments) || maxAssignments < 0) {
     return { state, assigned, failures: requests.map(request => ({ requestId: request.id, code: 'INVALID_REQUEST', message: 'Dispatcher ou limite d’affectation invalide.' })) };
@@ -80,8 +83,17 @@ export function dispatchPhysicalHaulingRequests(
     }
     const item = state.items[request.itemId];
     const destination = state.containers[request.destinationContainerId];
-    if (!item || item.location.kind !== 'world' || request.quantity > item.quantity) {
-      failures.push({ requestId: request.id, code: 'ITEM_UNAVAILABLE', message: 'La marchandise physique demandée n’est pas disponible au sol.' });
+    const sourceContainer = item?.location.kind === 'container' ? state.containers[item.location.containerId] : undefined;
+    const sourcePosition = item?.location.kind === 'world'
+      ? (item.interactionPosition ?? item.location.position)
+      : (sourceContainer?.interactionPosition ?? sourceContainer?.position);
+    const sourceMatches = !!item && (item.location.kind === 'world'
+      ? !request.sourceContainerId
+      : item.location.kind === 'container' && !!sourceContainer
+        && (!request.sourceContainerId || request.sourceContainerId === sourceContainer.id));
+    const availableQuantity = item ? Math.max(0, item.quantity - getReservedItemQuantity(state, item.id)) : 0;
+    if (!item || !sourceMatches || !sourcePosition || request.quantity > availableQuantity) {
+      failures.push({ requestId: request.id, code: 'ITEM_UNAVAILABLE', message: 'La marchandise physique est absente, réservée ou sa source n’est pas accessible dans le monde.' });
       continue;
     }
     if (!destination?.position) {
@@ -89,14 +101,20 @@ export function dispatchPhysicalHaulingRequests(
       continue;
     }
 
-    const sourcePosition = item.location.position;
     const busy = activeWorkers(state);
     const candidates = Object.values(state.actors)
       .filter(actor => actor.id !== dispatcherActorId && !busy.has(actor.id))
       .map(actor => {
         const container = Object.values(state.containers).find(candidate =>
           WORKER_CONTAINER_KINDS.has(candidate.kind) && candidate.access.policy === 'owner' && candidate.access.ownerId === actor.id);
-        return container ? { actor, container, distance: Math.hypot(actor.position.x - sourcePosition.x, actor.position.z - sourcePosition.z) } : null;
+        if (!container) return null;
+        const load = getContainerLoad(state, container.id);
+        const definition = state.definitions[item.definitionId];
+        if (!load || !definition || load.slots >= container.maxSlots) return null;
+        const massUnits = definition.unitMassKg > 0 ? Math.floor((container.capacityMassKg - load.massKg) / definition.unitMassKg) : request.quantity;
+        const volumeUnits = definition.unitVolumeLitres > 0 ? Math.floor((container.capacityVolumeLitres - load.volumeLitres) / definition.unitVolumeLitres) : request.quantity;
+        const carryQuantity = Math.min(request.quantity, availableQuantity, definition.maxStack, massUnits, volumeUnits);
+        return carryQuantity > 0 ? { actor, container, carryQuantity, distance: Math.hypot(actor.position.x - sourcePosition.x, actor.position.z - sourcePosition.z) } : null;
       })
       .filter((candidate): candidate is NonNullable<typeof candidate> => !!candidate)
       .sort((a, b) => a.distance - b.distance || a.actor.id.localeCompare(b.actor.id));
@@ -131,7 +149,8 @@ export function dispatchPhysicalHaulingRequests(
         workerActorId: candidate.actor.id,
         workerContainerId: candidate.container.id,
         itemId: item.id,
-        quantity: request.quantity,
+        quantity: candidate.carryQuantity,
+        ...(sourceContainer ? { sourceContainerId: sourceContainer.id } : {}),
         reservationId: request.reservationId ?? `haul-reservation:${request.id}`,
         destinationContainerId: destination.id,
         sourcePath: worldPath(sourcePath.points, candidate.actor.position.y),
@@ -144,7 +163,7 @@ export function dispatchPhysicalHaulingRequests(
         continue;
       }
       state = result.state;
-      assigned.push({ requestId: request.id, jobId, workerActorId: candidate.actor.id });
+      assigned.push({ requestId: request.id, jobId, workerActorId: candidate.actor.id, quantity: candidate.carryQuantity });
       committed = true;
       break;
     }

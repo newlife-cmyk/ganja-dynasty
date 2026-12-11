@@ -1,5 +1,5 @@
 import type { InventoryStack } from '../systems/inventory/inventory';
-import type { PhysicalWorldState, ItemEntity, ItemDefinition, PhysicalInstallSocket, WorldVector3 } from './physicalWorldCore';
+import type { PhysicalWorldState, ItemEntity, ItemDefinition, PhysicalInstallSocket, ContainerEntity, WorldVector3 } from './physicalWorldCore';
 import { getResidentHomePoint } from './residentTravel';
 // Keep this authored world position aligned with WORLD_SURFACE_Y in scaleContract.
 const WORLD_SURFACE_Y = -0.08;
@@ -79,8 +79,22 @@ export function ensureBasseRiveCourierInfrastructure(source: PhysicalWorldState)
   const hasDispatcher = !!source.actors[BASSE_RIVE_LOGISTICS_DISPATCHER_ID];
   const hasBasket = !!source.containers[BASSE_RIVE_COURIER_BASKET_ID];
   const hasJobMap = !!source.haulingJobs;
-  if (hasActor && hasDispatcher && hasBasket && hasJobMap) return source;
+  const repairWorkstation = source.workstations?.[REPAIR_BENCH_ID];
+  const hasSupplyPolicy = !!repairWorkstation?.autoSupply;
+  const inputContainer = source.containers[REPAIR_BENCH_INPUT_ID];
+  const hasInputInteractionPoint = !!inputContainer?.interactionPosition;
+  if (hasActor && hasDispatcher && hasBasket && hasJobMap && hasSupplyPolicy && hasInputInteractionPoint) return source;
   const actorPosition = source.actors[BASSE_RIVE_COURIER_ACTOR_ID]?.position ?? courierHomePosition();
+  const nextContainers: Record<string, ContainerEntity> = {
+    ...source.containers,
+    [BASSE_RIVE_COURIER_BASKET_ID]: source.containers[BASSE_RIVE_COURIER_BASKET_ID] ?? {
+      id: BASSE_RIVE_COURIER_BASKET_ID, kind: 'basket', itemIds: [], capacityMassKg: 12, capacityVolumeLitres: 16,
+      maxSlots: 8, access: { policy: 'owner', ownerId: BASSE_RIVE_COURIER_ACTOR_ID }, version: 0,
+    },
+  };
+  if (inputContainer) nextContainers[REPAIR_BENCH_INPUT_ID] = {
+    ...inputContainer, interactionPosition: inputContainer.interactionPosition ?? { x: 3.5, y: WORLD_SURFACE_Y, z: 2 },
+  };
   return {
     ...source,
     worldVersion: source.worldVersion + 1,
@@ -91,13 +105,16 @@ export function ensureBasseRiveCourierInfrastructure(source: PhysicalWorldState)
       [BASSE_RIVE_LOGISTICS_DISPATCHER_ID]: source.actors[BASSE_RIVE_LOGISTICS_DISPATCHER_ID]
         ?? { id: BASSE_RIVE_LOGISTICS_DISPATCHER_ID, position: { ...BASSE_RIVE_REPAIR_POSITIONS.bench }, interactionRangeMetres: 4 },
     },
-    containers: {
-      ...source.containers,
-      [BASSE_RIVE_COURIER_BASKET_ID]: source.containers[BASSE_RIVE_COURIER_BASKET_ID]
-        ?? { id: BASSE_RIVE_COURIER_BASKET_ID, kind: 'basket', itemIds: [], capacityMassKg: 12, capacityVolumeLitres: 16,
-          maxSlots: 8, access: { policy: 'owner', ownerId: BASSE_RIVE_COURIER_ACTOR_ID }, version: 0 },
-    },
+    containers: nextContainers,
     haulingJobs: source.haulingJobs ?? {},
+    ...(repairWorkstation ? { workstations: { ...(source.workstations ?? {}), [REPAIR_BENCH_ID]: {
+      ...repairWorkstation,
+      autoSupply: repairWorkstation.autoSupply ?? {
+        enabled: true, recipeId: REPAIR_RECIPE_ID, targetBatches: 1, priority: 80,
+        dispatcherActorId: BASSE_RIVE_LOGISTICS_DISPATCHER_ID, inputDefinitionIds: ['ferraille'],
+        sourceContainerKinds: ['chest', 'shelf', 'generic', 'cargo'], activationQuestId: 'district_relay', autoStart: true,
+      },
+    } } } : {}),
   };
 }
 
@@ -154,6 +171,7 @@ export function createBasseRivePhysicalWorld(options: PhysicalWorldMigrationOpti
     items[SCRAP_WORLD_ITEM_ID] = {
       id: SCRAP_WORLD_ITEM_ID, definitionId: 'ferraille', quantity: remainingScrapOnWorld,
       location: { kind: 'world', zoneId: 'zone_verte', position: { ...BASSE_RIVE_REPAIR_POSITIONS.scrap } },
+      interactionPosition: { x: 5, y: WORLD_SURFACE_Y, z: 1.85 },
       condition: 100, provenance: ['world-node:basse-rive-scrap-pallet', 'quest:district-relay'], version: 0,
     };
   }
@@ -213,7 +231,8 @@ export function createBasseRivePhysicalWorld(options: PhysicalWorldMigrationOpti
         id: REPAIR_BENCH_INPUT_ID, kind: 'workbench-input', itemIds: [],
         capacityMassKg: 30, capacityVolumeLitres: 30, maxSlots: 12,
         access: { policy: 'open' }, allowedTags: ['material', 'metal', 'bio', 'repair-input'],
-        position: { ...BASSE_RIVE_REPAIR_POSITIONS.bench }, version: 0,
+        position: { ...BASSE_RIVE_REPAIR_POSITIONS.bench },
+        interactionPosition: { x: 3.5, y: WORLD_SURFACE_Y, z: 2 }, version: 0,
       },
       [REPAIR_BENCH_OUTPUT_ID]: {
         id: REPAIR_BENCH_OUTPUT_ID, kind: 'workbench-output', itemIds: [],
@@ -234,6 +253,12 @@ export function createBasseRivePhysicalWorld(options: PhysicalWorldMigrationOpti
         id: REPAIR_BENCH_ID, tags: ['repair', 'handcraft'], position: { ...BASSE_RIVE_REPAIR_POSITIONS.bench },
         inputContainerId: REPAIR_BENCH_INPUT_ID, outputContainerId: REPAIR_BENCH_OUTPUT_ID,
         toolContainerId: REPAIR_BENCH_TOOLS_ID, access: { policy: 'open' }, active: true, condition: 100, version: 0,
+        autoSupply: {
+          enabled: true, recipeId: REPAIR_RECIPE_ID, targetBatches: 1, priority: 80,
+          dispatcherActorId: BASSE_RIVE_LOGISTICS_DISPATCHER_ID,
+          inputDefinitionIds: ['ferraille'], sourceContainerKinds: ['chest', 'shelf', 'generic', 'cargo'],
+          activationQuestId: 'district_relay', autoStart: true,
+        },
       },
     },
     recipes: {

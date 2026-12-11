@@ -5,7 +5,7 @@ Index des **29 skills canoniques**. Un agent commence par `../MEMORY.md`, `../NE
 | Skill | Quand le charger |
 |---|---|
 | [adaptive-world-simulation](./adaptive-world-simulation/SKILL.md) | simulation multi-échelle du monde |
-| [autonomous-physical-logistics](./autonomous-physical-logistics/SKILL.md) | dispatch multi-workers, capacité réservée et transports physiques |
+| [autonomous-physical-logistics](./autonomous-physical-logistics/SKILL.md) | dispatch multi-workers, demande automatique des bâtiments, capacité réservée et transports physiques |
 | [authoritative-gameplay-backend](./authoritative-gameplay-backend/SKILL.md) | commandes, transactions et simulation métier autoritaire |
 | [ai-tooling-and-plugin-integrations](./ai-tooling-and-plugin-integrations/SKILL.md) | plugins et outils externes pour agents |
 | [asset-pipeline](./asset-pipeline/SKILL.md) | modèles, textures, GLB et export |
@@ -32,7 +32,7 @@ Index des **29 skills canoniques**. Un agent commence par `../MEMORY.md`, `../NE
 | [threejs-webgl-art-direction](./threejs-webgl-art-direction/SKILL.md) | direction visuelle Three/WebGL |
 | [world-rendering-and-performance](./world-rendering-and-performance/SKILL.md) | rendu 3D et optimisation |
 | [worldbuilding-and-systemic-events](./worldbuilding-and-systemic-events/SKILL.md) | univers, écologie et événements systémiques |
-| [world-item-automation-and-simulation](./world-item-automation-and-simulation/SKILL.md) | automatisations complètes, chaîne des objets, jobs et simulation du monde |
+| [world-item-automation-and-simulation](./world-item-automation-and-simulation/SKILL.md) | automatisations complètes, demandes d'atelier, chaîne des objets, jobs et simulation du monde |
 
 ## Règles
 

@@ -78,3 +78,10 @@ Les tests Vitest, le build Vite/Netlify et le test navigateur n'ont pas été ex
 - Les autres jobs des 40 résidents restent sur le système workforce existant ; ils ne transportent pas encore tous des `ItemEntity` par ce noyau.
 - Les autres objets, inventaires, machines, cultures, marchés, ménages et exportations ne sont pas tous migrés.
 - Il faut ensuite intégrer la file de hauling avec les demandes de work orders, les dépôts et les lots du chanvre sans créer de seconde autorité de stock.
+
+
+## Extension preview.15 — prélèvement depuis stockage réel
+
+`PhysicalHaulingJob.sourceContainerId` peut identifier un dépôt source. Le item doit être réellement présent dans `ContainerEntity.itemIds`, le dépôt doit avoir un `position` et éventuellement un `interactionPosition`, et le worker doit posséder un accès autorisé. La commande `assign-haul-job` réserve le même ItemEntity ; lors du pickup, `executeTransferItem` le retire de la source et l'ajoute au conteneur de portage. Un transport depuis un dépôt ne crée aucun clone ; seul un split partiel crée un child déterministe.
+
+Le validateur vérifie la source déclarée pendant la phase `to-source` et le conteneur porté pendant `to-destination`. Les points `interactionPosition` permettent d'éviter les centres de meshes/colliders qui bloquent les interactions ou le pathfinding. La livraison reste une transition vers `completed` et conserve son événement `ItemTransferred`.

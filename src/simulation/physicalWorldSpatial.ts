@@ -3,7 +3,7 @@ import { isPedestrianSegmentClear } from './localPedestrianNavigation';
 // Mirrors WORLD_SURFACE_Y from scaleContract without pulling Three.js into the pure validator.
 const WORLD_SURFACE_Y = -0.08;
 import { OPEN_WORLD_BOUNDS } from './worldRegions';
-import { BASSE_RIVE_LOGISTICS_DISPATCHER_ID, REPAIR_BENCH_AUTOMATION_ACTOR_ID, REPAIR_BENCH_INPUT_ID } from './physicalWorldFactory';
+import { BASSE_RIVE_LOGISTICS_DISPATCHER_ID, REPAIR_BENCH_AUTOMATION_ACTOR_ID, REPAIR_BENCH_INPUT_ID, SCRAP_WORLD_ITEM_ID } from './physicalWorldFactory';
 import type { PhysicalWorldDomainContext } from './physicalWorldCommands';
 import type { ItemEntity, PhysicalActor, PhysicalInstallSocket, PhysicalWorkstation, WorldVector3 } from './physicalWorldCore';
 
@@ -31,8 +31,9 @@ function targetObstacleForItem(item: ItemEntity): string | undefined {
   return item.id === SCRAP_WORLD_ITEM_ID ? 'br-scrap-pallet' : undefined;
 }
 
-function lineOfSightToContainer(actor: PhysicalActor, container: { id: string; position?: WorldVector3 }): boolean {
-  return !container.position || lineOfSightClear(actor.position, container.position, 'br-repair-workbench');
+function lineOfSightToContainer(actor: PhysicalActor, container: { id: string; position?: WorldVector3; interactionPosition?: WorldVector3 }): boolean {
+  const interactionPosition = container.interactionPosition ?? container.position;
+  return !interactionPosition || lineOfSightClear(actor.position, interactionPosition, 'br-repair-workbench');
 }
 
 /**
@@ -60,17 +61,20 @@ export function createBasseRivePhysicalCommandContext(): PhysicalWorldDomainCont
       (actor.id === 'bud' || (actor.id === `automation:${workstation.id}` && actor.id === REPAIR_BENCH_AUTOMATION_ACTOR_ID)) && worldTick >= 0,
     canTransferOwnedItem: (actor, item, source) => !item.ownerId || item.ownerId === actor.id
       || (actor.id === REPAIR_BENCH_AUTOMATION_ACTOR_ID && source?.id === REPAIR_BENCH_INPUT_ID && item.ownerId === 'bud'),
-    canAssignHaulJob: (dispatcher, worker, item, workerContainer, destination, sourcePath, destinationPath) => {
+    canAssignHaulJob: (dispatcher, worker, item, workerContainer, destination, sourcePath, destinationPath, sourceContainer) => {
       if (dispatcher.id !== BASSE_RIVE_LOGISTICS_DISPATCHER_ID || !worker.id.startsWith('resident:')
           || workerContainer.access.policy !== 'owner' || workerContainer.access.ownerId !== worker.id
           || !['basket', 'backpack', 'cart'].includes(workerContainer.kind)
-          || destination.id !== REPAIR_BENCH_INPUT_ID || item.location.kind !== 'world') return false;
+          || destination.id !== REPAIR_BENCH_INPUT_ID || (item.location.kind !== 'world' && item.location.kind !== 'container')) return false;
       const pathIsClear = (path: readonly WorldVector3[]) => path.length >= 2
         && path.slice(1).every((point, index) => isPedestrianSegmentClear(
           [path[index].x, path[index].z], [point.x, point.z], 0.34, 0.12));
-      return pathIsClear(sourcePath) && pathIsClear(destinationPath)
-        && Math.hypot(sourcePath[sourcePath.length - 1].x - item.location.position.x,
-          sourcePath[sourcePath.length - 1].z - item.location.position.z) <= worker.interactionRangeMetres
+      const sourcePosition = item.location.kind === 'world'
+        ? (item.interactionPosition ?? item.location.position)
+        : (sourceContainer?.interactionPosition ?? sourceContainer?.position);
+      return !!sourcePosition && pathIsClear(sourcePath) && pathIsClear(destinationPath)
+        && Math.hypot(sourcePath[sourcePath.length - 1].x - sourcePosition.x,
+          sourcePath[sourcePath.length - 1].z - sourcePosition.z) <= worker.interactionRangeMetres
         && !!destination.position
         && Math.hypot(destinationPath[destinationPath.length - 1].x - destination.position.x,
           destinationPath[destinationPath.length - 1].z - destination.position.z) <= worker.interactionRangeMetres;
