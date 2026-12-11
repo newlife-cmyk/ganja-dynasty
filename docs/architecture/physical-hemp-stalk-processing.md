@@ -1,60 +1,91 @@
-# Filière physique des tiges de chanvre — preview.28
+# Filière physique des tiges de chanvre — preview.29
 
-**Statut :** première verticale de préparation et de teillage intégrée au registre physique de Basse-Rive. La chaîne commence avec le lot de tiges fraîches créé par `harvestPhysicalCrop()` et se termine avec quatre lots distincts dans le buffer de la teilleuse. Les transformations aval en fil, toile, corde, papier, panneaux et isolants ne sont pas encore raccordées à ces nouvelles sorties.
+**Statut :** chaîne physique opérationnelle de la récolte au classement primaire des fibres longues et courtes. Le flux passe maintenant par cinq postes automatisés : rouissage, séchage, cassage, scutching/teillage à lames et hackling/peignage. Les fils, cordages, toiles, papiers et matériaux de construction ne sont pas encore fabriqués par cette verticale.
 
 ## Périmètre runtime
 
-Module métier : `src/simulation/physicalHempIndustry.ts`. Les trois installations sont déclarées dans `physicalHempIndustryLayout.ts`, reprises par les obstacles de `villageLayout.ts` et rendues par `PhysicalHempSeedIndustryProps` dans `GreenDistrict.tsx`.
+Module métier : `src/simulation/physicalHempIndustry.ts`. Les postes et leurs aires de manutention sont déclarés dans `physicalHempIndustryLayout.ts`, ajoutés aux obstacles de navigation/physique par `villageLayout.ts`, et rendus dans `GreenDistrict.tsx`.
 
-| Poste | Identifiant | Entrée | Sortie | Temps de jeu |
+| Poste | Identifiant | Entrée | Sortie par lot de deux tiges sèches | Durée de recette |
 |---|---|---|---|---:|
 | Aire extérieure de rouissage | `basse-rive-hemp-stalk-retting` | 2 `tige_chanvre_fraiche` | 2 `tige_chanvre_rouie` | 32 ticks |
-| Séchoir | `basse-rive-hemp-stalk-dryer` | 2 `tige_chanvre_rouie` | 2 `tige_chanvre_seche` | 10 ticks |
-| Teilleuse mécanique | `basse-rive-hemp-stalk-decorticator` | 2 `tige_chanvre_seche` | 4 coproduits séparés | 8 ticks |
+| Séchoir | `basse-rive-hemp-stalk-dryer` | 2 tiges rouies | 2 `tige_chanvre_seche` | 10 ticks |
+| Rouleaux de cassage | `basse-rive-hemp-stalk-decorticator` | 2 tiges sèches | 1 fibre bast cassée + chènevotte + poussières | 7 ticks |
+| Teilleuse à lames / scutching | `basse-rive-hemp-stalk-scutcher` | 1 fibre bast cassée | bast teillé + étoupe + fines | 6 ticks |
+| Peigne mécanique / hackling | `basse-rive-hemp-stalk-hackler` | 1 bast teillé | fibre longue peignée + étoupe + fines | 7 ticks |
 
-Chaque poste possède un acteur machine, des buffers d'entrée et de sortie réels et une politique `autoSupply`/`autoStart`. Les objets récoltés au sol sont collectés par le dispatcher physique existant. Les transferts conservent les `ItemEntity.id` ; les recettes produisent des IDs enfants, lots et provenances reliés à la récolte. Les buffers et définitions sont ajoutés par migration idempotente et restent vides au démarrage : l'ajout des machines ne crée pas de tiges, de fibres ni de stock fictif.
+Chaque poste possède un acteur machine, des buffers `ContainerEntity` réels, une politique `autoSupply`/`autoStart`, un ordre de travail et le dispatcher de transport commun. Les buffers sont vides à la création ; la capacité des trois postes mécaniques est volontairement bornée. Les `ItemEntity` sont transférés par A* entre les postes, pas copiés dans un compteur.
 
-## Graphe et bilan matière du prototype
+## Chaîne de transformation
 
 ```text
-Récolte du champ
-  └─ 2 tiges fraîches : 0,90 kg (64 % d'humidité de simulation)
-       ↓ rouissage (32 ticks compressés)
-     2 tiges rouies : 0,90 kg
-       ↓ séchage (10 ticks)
-     2 tiges sèches : 0,36 kg (12 % d'humidité de simulation)
-       + 0,54 kg de perte documentée : eau évaporée + volatils du rouissage
-       ↓ teillage mécanique (8 ticks)
-     0,075 kg fibre bast longue
-     0,030 kg étoupe (fibre courte)
-     0,225 kg chènevotte de teillage
-     0,030 kg poussières de teillage
-     Total : 0,360 kg — bilan conservé
+Culture récoltée
+  └─ tiges fraîches (lot physique, provenance crop/cultivar)
+       ↓ rouissage à la rosée — 32 ticks de jeu, abstraction temporisée
+     tiges rouies
+       ↓ séchage — 10 ticks
+     tiges sèches : 0,36 kg par lot de deux tiges
+       ↓ cassage aux rouleaux — 7 ticks
+     0,105 kg bast cassé (intermédiaire)
+     0,225 kg chènevotte
+     0,030 kg poussières de cassage
+       ↓ scutching/teillage à lames — 6 ticks
+     0,077 kg bast teillé (intermédiaire)
+     0,023 kg étoupe de teillage
+     0,005 kg fines de teillage
+       ↓ hackling/peignage — 7 ticks
+     0,060 kg fibre bast longue peignée
+     0,012 kg étoupe de peignage
+     0,005 kg fines de peignage
 ```
 
-Les IDs physiques de coproduits sont dédiés : `fibre_bast_longue_chanvre_physique`, `etoupe_chanvre_physique`, `chenevotte_teillage_chanvre_physique` et `poussiere_teillage_chanvre_physique`. En particulier, les deux derniers **ne réutilisent pas** les IDs legacy `chenevotte` et `poussiere_chanvre` : les anciens consommateurs et le `MaterialLedger` ne doivent pas voir une seconde autorité de stock avant migration coordonnée.
+Bilan total en sortie des fractions finales :
 
-Les fractions fibreuses et minérales sont quatre `ItemEntity` séparées. Elles héritent de la qualité et de la provenance récolte/cultivar, ont des masses et volumes catalogue, et sont placées dans le vrai buffer de sortie. La fibre longue, l'étoupe, la chènevotte et la poussière portent les tags `material`/`fiber`/`hemp` (selon la fraction) et des prix unitaires dans la catégorie matériaux du magasin des biens des foyers ; la vente exige toujours de transférer le vrai lot à l'étal. Cela n'implique pas encore qu'un atelier textile, un papetier ou un chantier consomme ces IDs.
+- Chènevotte : 0,225 kg
+- Poussières du cassage : 0,030 kg
+- Étoupe de teillage : 0,023 kg
+- Fines de teillage : 0,005 kg
+- Fibre longue peignée : 0,060 kg
+- Étoupe de peignage : 0,012 kg
+- Fines de peignage : 0,005 kg
+- **Total : 0,360 kg**, soit la masse sèche d'entrée. Les intermédiaires bast cassé et bast teillé sont consommés par l'étape suivante ; ils ne sont pas comptés une deuxième fois dans le produit final.
 
-## Paramètres : simplifications explicites
+Les masses, durées et proportions sont des paramètres de recettes déterministes du jeu, pas des rendements agricoles universels. Le séchage de deux tiges fraîches passe toujours de 0,90 kg à 0,36 kg dans ce scénario et documente une perte de 0,54 kg (eau évaporée et volatils du rouissage).
 
-- Les durées en ticks sont une **compression de temps de jeu**, pas une équivalence physique universelle. Le rouissage à la rosée est une transformation de lot temporisée pour cette verticale ; la météo, la pluie, le retournement des andains, la température, la microbiologie, la maturité et la couleur de la tige ne pilotent pas encore sa progression.
-- Le séchage fixe actuellement le produit à 12 % d'humidité de simulation, proche de la plage de stockage visée par des guides de production fibre, mais il ne possède pas encore de séchoir chauffant, d'énergie, de ventilation ou de consommation d'eau.
-- La distribution de masse au teillage est une recette de test déterministe. Pour deux tiges sèches de 0,36 kg, 0,105 kg de fibres bast (longue + étoupe), 0,225 kg de chènevotte et 0,030 kg de poussières sont obtenus. La part de fibres bast est d'environ 29 % de la masse sèche d'entrée dans ce scénario. C'est une cible de plausibilité, pas une garantie de rendement par cultivar ou machine.
-- Le poste appelé « teilleuse mécanique » regroupe pour l'instant la séparation primaire. Le cassage, le nettoyage/scutching, le peignage/hackling, le classement de longueur et l'égrenage restent des étapes futures séparées.
-- La chaîne s'appuie sur le dispatcher et les work orders génériques ; elle ne simule pas encore un métier de teilleur dédié, des compétences, des équipes, une maintenance/énergie ou des horaires spécialisés.
+## Profil de fibre et classement
 
-## Références agronomiques externes
+`ItemEntity.hempFiberProfile` transporte avec le même objet un profil mesuré de gameplay : `fiberClass`, grade, P10, longueur moyenne, P90, hurd résiduel, fines et humidité. Le profil est ajouté à l'objet de sortie par la recette, contrôlé par `isValidPhysicalHempFiberProfile`, puis conservé lors des transports et du round-trip JSON.
 
-- [Rutgers Cooperative Extension — Hemp Production for Fiber](https://extension.rutgers.edu/fs1343) : le rouissage au champ est dépendant de la rosée/pluie ; les références canadiennes données dans la fiche sont de l'ordre de 21 à 28 jours, et le stockage en balle vise une humidité sous 15 %.
-- [Manitoba Agriculture — Industrial Hemp Production and Management](https://www.gov.mb.ca/agriculture/crops/crop-management/hemp-production.html) : décrit un rouissage à la rosée au champ de 4 à 6 semaines selon la météo et une humidité de balle recherchée sous 14 %.
-- [BioResources — A critical review of industrial fiber hemp anatomy, agronomic practices, and valorization into sustainable bioproducts](https://bioresources.cnr.ncsu.edu/resources/a-critical-review-of-industrial-fiber-hemp-anatomy-agronomic-practices-and-valorization-into-sustainable-bioproducts/) : présente le séchage avant stockage, la séparation mécanique, la poussière comme fraction dépendante du procédé et les traitements de scutching/hackling pour préparer la fibre textile.
-- [University of Vermont Extension — Field Retting Photo Guide](https://www.uvm.edu/d10-files/documents/2025-12/Field-Retting-Fact-Sheet-4.pdf) : illustre les andains de tiges au sol et souligne la dépendance du processus à l'humidité et à la température.
+| Fraction fibreuse | P10 / moyenne / P90 | Hurd résiduel | Fines | Humidité | Grade interne |
+|---|---:|---:|---:|---:|---|
+| Bast teillé avant peignage | 230 / 460 / 700 mm | 2,2 % | 1,5 % | 12 % | B |
+| Étoupe de teillage | 50 / 125 / 240 mm | 2,4 % | 2,5 % | 12 % | C |
+| Fibre bast longue peignée | 360 / 580 / 760 mm | 0,7 % | 0,8 % | 12 % | A |
+| Étoupe de peignage | 30 / 85 / 180 mm | 2,0 % | 3,2 % | 12 % | C |
 
-Ces références justifient les distinctions de procédé, mais ne valident pas numériquement les durées ou rendements du jeu. Le modèle doit évoluer vers des lots météo-dépendants et une calibration par cultivar/équipement avant d'être présenté comme une simulation agronomique complète.
+Les grades A/B/C et les seuils de classement sont **une règle interne au jeu**, utile pour différencier les futures recettes aval et le prix de marché. Ce n'est ni une certification ni une transposition normative. Le système valide que P10 ≤ moyenne ≤ P90 et que chaque grade correspond bien au profil publié.
 
-## Tests d'acceptation
+## Identifiants et compatibilité sauvegarde
 
-`node tools/verify-physical-hemp-stalk-chain.mjs` compile les modules concernés en TypeScript strict, plante et récolte le cultivar réel, laisse le dispatcher transporter les mêmes lots entre les trois postes, avance les ticks jusqu'aux quatre coproduits, vérifie le bilan du séchage et du teillage, la parenté du lot, les IDs distincts du legacy, l'intégrité du monde et le round-trip JSON.
+- `HEMP_STALK_DECORTICATOR_ID` est conservé comme identifiant historique de la station de cassage (`HEMP_STALK_BREAKER_ID` est son alias). Les tags `hemp-stalk-decortication` et `hemp-stalk-breaking` coexistent pour éviter de casser les références de station.
+- La recette preview.28 `hemp-stalk-mechanical-decortication` est conservée dans `PHYSICAL_HEMP_LEGACY_STALK_RECIPE_IDS` pour qu'un ordre déjà en cours ou un reçu sauvegardé puisse encore la résoudre. La nouvelle politique de supply du poste sélectionne la recette de cassage, qui crée l'intermédiaire bast cassé et les fractions dures.
+- Les nouveaux IDs intermédiaires et coproduits physiques ne remplacent pas les anciens IDs du `MaterialLedger`. En particulier, la chènevotte et les poussières physiques restent distinctes des stocks agrégés historiques.
+- La fibre longue, l'étoupe et les intermédiaires fibreux sont classés dans la catégorie matériaux du marché des biens via leurs tags physiques ; cela ne crée pas une offre commerciale automatiquement. Il faut toujours déplacer le même objet vers le marché.
+- `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` restent inchangés ; les nouvelles définitions et stations sont ajoutées par migration idempotente sans préremplissage.
 
-La chaîne est considérée **opérationnelle jusqu'au teillage primaire**, pas jusqu'au textile, au papier ou à la construction. Voir `NEXT_TASK.md` pour la suite.
+## Limites et recherches
+
+Les sources techniques décrivent la séquence typique après rouissage : les rouleaux de cassage fragmentent la partie ligneuse, le scutching enlève les particules de chènevotte et fibres courtes, puis le hackling aligne et affine les faisceaux de fibres. Elles distinguent la filière de fibre longue peignée de la filière fibres courtes/tow, qui peut aller vers cardage ou produits non tissés. Voir notamment [Springer — Industrial hemp fibre processing review](https://link.springer.com/article/10.1007/s10570-020-03459-3), [MDPI — Hemp fibre processing and applications](https://www.mdpi.com/2073-4360/13/23/4191) et [BioResources — Critical review of industrial fiber hemp](https://bioresources.cnr.ncsu.edu/resources/a-critical-review-of-industrial-fiber-hemp-anatomy-agronomic-practices-and-valorization-into-sustainable-bioproducts/).
+
+Simplifications toujours présentes :
+
+- Le rouissage reste une durée de jeu fixe, non pilotée par rosée, pluie, température, humidité, microbiologie ou retournement d'andains.
+- Le séchage fixe l'humidité de simulation à 12 % sans ventilation, énergie, risque d'incendie ou contrôle de séchage.
+- Les propriétés de longueur et de propreté sont déterministes par recette ; elles ne varient pas encore selon cultivar, météo, maturité, état de tige, usure de machine ou compétence opérateur.
+- Le temps de recette, les masses et les grades sont des paramètres gameplay à calibrer, pas des mesures industrielles garanties.
+- Les machines ont des capacités et buffers réels, mais la maintenance, la puissance, les vitesses variables et les profils de métier restent à créer.
+- Les fibres ne sont pas encore consommées par une filature, un retordeur, un métier à tisser ou un papetier. La chènevotte et les fines ne sont pas encore raccordées à des recettes explicites de béton de chanvre/papier/compost.
+
+## Vérification d'acceptation
+
+`node tools/verify-physical-hemp-stalk-chain.mjs` compile les modules de simulation en TypeScript strict, sème et récolte une vraie parcelle, laisse le dispatcher transporter deux lots récoltés à travers les cinq postes, contrôle le nombre de work orders, les buffers bornés, les sorties et masses par recette, les quatre profils de fibre, le classement A/B/C, la provenance, la séparation d'IDs legacy, les invariants et le round-trip JSON. Ce test ne remplace pas un build Vite ni un test navigateur/WebGL.

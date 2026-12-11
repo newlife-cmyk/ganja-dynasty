@@ -23,7 +23,14 @@ import { VillagerAvatar } from '../entities/npcs/VillagerAvatar';
 import { crossedPortal, WORLD_PORTALS, workshopAt } from './worldNavigation';
 import { BUD_BACKPACK_ID, BASSE_RIVE_COURIER_ACTOR_ID, BASSE_RIVE_COURIER_BASKET_ID, BASSE_RIVE_SCRAP_HAUL_JOB_ID, REPAIR_BENCH_INPUT_ID, REPAIR_BENCH_OUTPUT_ID, REPAIR_BENCH_TOOLS_ID, REPAIR_RELAY_SOCKET_ID, REPAIR_WRENCH_ITEM_ID, SCRAP_WORLD_ITEM_ID } from '../simulation/physicalWorldFactory';
 import { HEMP_FRESH_STALK_DEFINITION_ID, HEMP_PLOT_ID, HEMP_RAW_SEED_DEFINITION_ID, HEMP_SEED_WORLD_ITEM_ID } from '../simulation/physicalAgriculture';
-import { HEMP_SEED_PROCESSING_POSITIONS, HEMP_SEED_CLEANER_ID, HEMP_SEED_DEHULLER_ID, HEMP_SEED_OIL_PRESS_ID, HEMP_SEED_BUTTER_MILL_ID, HEMP_SEED_PROTEIN_MILL_ID, HEMP_SEED_HULL_MILL_ID, HEMP_SEED_KITCHEN_ID, HEMP_SEED_OIL_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_GALETTE_ID, HEMP_STALK_RETTING_ID, HEMP_STALK_DRYER_ID, HEMP_STALK_DECORTICATOR_ID, HEMP_RETTED_STALK_ID, HEMP_DRY_STALK_ID, HEMP_LONG_BAST_FIBRE_ID, HEMP_TOW_FIBRE_ID, HEMP_DECORTICATION_HURD_ID, HEMP_DECORTICATION_DUST_ID } from '../simulation/physicalHempIndustry';
+import {
+  HEMP_SEED_PROCESSING_POSITIONS, HEMP_SEED_CLEANER_ID, HEMP_SEED_DEHULLER_ID, HEMP_SEED_OIL_PRESS_ID,
+  HEMP_SEED_BUTTER_MILL_ID, HEMP_SEED_PROTEIN_MILL_ID, HEMP_SEED_HULL_MILL_ID, HEMP_SEED_KITCHEN_ID,
+  HEMP_SEED_OIL_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_GALETTE_ID,
+  HEMP_STALK_RETTING_ID, HEMP_STALK_DRYER_ID, HEMP_STALK_DECORTICATOR_ID, HEMP_STALK_SCUTCHER_ID, HEMP_STALK_HACKLER_ID,
+  HEMP_RETTED_STALK_ID, HEMP_DRY_STALK_ID, HEMP_TOW_FIBRE_ID,
+  HEMP_DECORTICATION_HURD_ID,
+} from '../simulation/physicalHempIndustry';
 import { BASSE_RIVE_HEMP_MARKET_CONTAINER_ID, BASSE_RIVE_HEMP_MARKET_POSITION } from '../simulation/physicalHempCommerce';
 import { BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_CONTAINER_ID, BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_POSITION } from '../simulation/physicalHouseholdGoods';
 import { getHempSeedStationLayout } from '../simulation/physicalHempIndustryLayout';
@@ -748,7 +755,9 @@ function PhysicalHempIndustryProps({ world }: { world: ReturnType<typeof useGame
     { id: HEMP_SEED_HULL_MILL_ID, label: 'Moulin à coques', tint: '#776b55', kind: 'mill' },
     { id: HEMP_STALK_RETTING_ID, label: 'Aire de rouissage à la rosée', tint: '#8b7651', kind: 'retting' },
     { id: HEMP_STALK_DRYER_ID, label: 'Séchoir à tiges', tint: '#a58a60', kind: 'dryer' },
-    { id: HEMP_STALK_DECORTICATOR_ID, label: 'Teilleuse / décortiqueuse', tint: '#77766b', kind: 'decorticator' },
+    { id: HEMP_STALK_DECORTICATOR_ID, label: 'Rouleaux de cassage des tiges', tint: '#77766b', kind: 'breaker' },
+    { id: HEMP_STALK_SCUTCHER_ID, label: 'Teilleuse à lames · scutching', tint: '#8b806e', kind: 'scutcher' },
+    { id: HEMP_STALK_HACKLER_ID, label: 'Peigne mécanique · hackling', tint: '#8f866f', kind: 'hackler' },
   ] as const;
   return <group>
     {stations.map(station => {
@@ -787,11 +796,25 @@ function PhysicalHempIndustryProps({ world }: { world: ReturnType<typeof useGame
             <mesh castShadow position={[0, y + .07, 0]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[.045, .045, .72, 8]} /><meshStandardMaterial color="#aa9164" roughness={.95} /></mesh>
           </group>)}
           <mesh position={[0, 1.28, 0]}><boxGeometry args={[1.0, .06, .74]} /><meshStandardMaterial color="#796147" roughness={.95} /></mesh>
-        </group> : station.kind === 'decorticator' ? <group>
+        </group> : station.kind === 'breaker' ? <group>
           <mesh castShadow receiveShadow position={[0, .35, 0]}><boxGeometry args={[1.02, .58, .72]} /><meshStandardMaterial color="#67645a" metalness={.38} roughness={.58} /></mesh>
           {[-.22, .22].map(z => <mesh key={z} castShadow position={[0, .78, z]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[.19, .19, .11, 12]} /><meshStandardMaterial color="#9a9a8c" metalness={.68} roughness={.4} /></mesh>)}
           <mesh castShadow position={[.42, .54, .18]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[.25, .035, 8, 16]} /><meshStandardMaterial color="#7f765e" metalness={.6} roughness={.45} /></mesh>
           <mesh castShadow position={[-.48, .72, 0]}><boxGeometry args={[.12, .28, .18]} /><meshStandardMaterial color="#4d504a" metalness={.5} roughness={.52} /></mesh>
+        </group> : station.kind === 'scutcher' ? <group>
+          <mesh castShadow receiveShadow position={[0, .27, 0]}><boxGeometry args={[1.05, .42, .72]} /><meshStandardMaterial color="#6d6253" metalness={.28} roughness={.7} /></mesh>
+          <mesh castShadow position={[0, .53, -.20]}><boxGeometry args={[.94, .10, .10]} /><primitive object={agedWoodMaterial} attach="material" /></mesh>
+          {[-.34, -.17, 0, .17, .34].map((x, index) => <mesh key={x} castShadow position={[x, .68, .04]} rotation={[0, 0, index % 2 ? .22 : -.22]}><boxGeometry args={[.045, .34, .08]} /><meshStandardMaterial color="#8e8b7e" metalness={.58} roughness={.45} /></mesh>)}
+          <mesh castShadow position={[.42, .45, .20]} rotation={[0, 0, -.24]}><boxGeometry args={[.28, .10, .22]} /><meshStandardMaterial color="#4c4941" metalness={.42} roughness={.58} /></mesh>
+          <mesh castShadow position={[-.42, .49, -.22]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[.12, .12, .10, 12]} /><meshStandardMaterial color="#8f8d82" metalness={.64} roughness={.4} /></mesh>
+        </group> : station.kind === 'hackler' ? <group>
+          <mesh castShadow receiveShadow position={[0, .22, 0]}><boxGeometry args={[1.12, .24, .68]} /><meshStandardMaterial color="#71563a" roughness={.9} /></mesh>
+          {[-.38, .38].map(x => <mesh key={x} castShadow position={[x, .48, 0]}><boxGeometry args={[.07, .48, .58]} /><primitive object={agedWoodMaterial} attach="material" /></mesh>)}
+          {[-.25, -.08, .09, .26].map((z, row) => <group key={z} position={[0, .46, z]}>
+            <mesh castShadow><boxGeometry args={[.74, .045, .045]} /><meshStandardMaterial color="#a7a295" metalness={.52} roughness={.42} /></mesh>
+            {Array.from({ length: 9 }, (_, tooth) => <mesh key={tooth} castShadow position={[-.33 + tooth * .082, .11, 0]}><cylinderGeometry args={[.009, .014, .22, 5]} /><meshStandardMaterial color="#77766d" metalness={.62} roughness={.38} /></mesh>)}
+          </group>)}
+          <mesh castShadow position={[0, .78, -.31]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[.075, .075, .84, 10]} /><meshStandardMaterial color="#9a8c70" metalness={.42} roughness={.55} /></mesh>
         </group> : <>
           <mesh castShadow receiveShadow position={[0, .38, 0]}><boxGeometry args={[.82, .72, .62]} /><meshStandardMaterial color={station.tint} roughness={.82} metalness={.12} /></mesh>
           <mesh castShadow position={[0, .79, 0]}><cylinderGeometry args={[.2, .22, .16, 12]} /><meshStandardMaterial color="#4a4941" metalness={.58} roughness={.38} /></mesh>
@@ -799,11 +822,12 @@ function PhysicalHempIndustryProps({ world }: { world: ReturnType<typeof useGame
         <mesh castShadow position={[0, .2, .31]}><boxGeometry args={[.58, .18, .08]} /><meshStandardMaterial color="#443a2b" roughness={.9} /></mesh>
         <group position={[inputOffset[0], .18, inputOffset[2]]} userData={{ bufferId: world.workstations?.[station.id]?.inputContainerId, affordances: ['deposit', 'inspect'] }}>
           <mesh castShadow receiveShadow><boxGeometry args={[.38, .30, .40]} /><meshStandardMaterial color="#765a3d" roughness={.96} /></mesh>
-          {input.map((item, index) => <group key={item.id} position={[-.12 + (index % 3) * .12, .2, -.08 + Math.floor(index / 3) * .12]} userData={{ entityId: item.id, affordances: ['pickup', 'inspect'] }}>
+          {input.map((item, index) => <group key={item.id} position={[-.12 + (index % 3) * .12, .2, -.08 + Math.floor(index / 3) * .12]} userData={{ entityId: item.id, affordances: ['pickup', 'inspect'], label: item.hempFiberProfile ? `${item.definitionId} · Grade ${item.hempFiberProfile.grade} · ${item.hempFiberProfile.meanLengthMm} mm` : item.definitionId }}>
             {item.definitionId === 'graine_chanvre_brute' || item.definitionId === 'graine_chanvre_nettoyee' || item.definitionId === 'coeur_graines_chanvre'
               ? <mesh castShadow><sphereGeometry args={[.075, 8, 6]} /><meshStandardMaterial color="#ae9667" roughness={.94} /></mesh>
               : item.definitionId === 'tige_chanvre_fraiche' || item.definitionId === HEMP_RETTED_STALK_ID || item.definitionId === HEMP_DRY_STALK_ID
                 ? <group>{[-.04, 0, .04].map((z, strand) => <mesh key={strand} castShadow position={[0, .02, z]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[.022, .022, .28, 6]} /><meshStandardMaterial color={item.definitionId === HEMP_DRY_STALK_ID ? '#c0a66d' : '#8e9862'} roughness={.98} /></mesh>)}</group>
+                : world.definitions[item.definitionId]?.tags.includes('fiber') ? <group>{[-.045, 0, .045].map((z, strand) => <mesh key={strand} castShadow position={[0, .02, z]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[.015, .015, .27, 6]} /><meshStandardMaterial color="#c7b58a" roughness={.98} /></mesh>)}</group>
                 : <mesh castShadow><boxGeometry args={[.17, .12, .14]} /><meshStandardMaterial color="#9b8968" roughness={.96} /></mesh>}
           </group>)}
         </group>
@@ -812,19 +836,25 @@ function PhysicalHempIndustryProps({ world }: { world: ReturnType<typeof useGame
         </group>
         {station.kind === 'press' && <mesh castShadow position={[0, .85, .27]}><cylinderGeometry args={[.12, .12, .42, 10]} /><meshStandardMaterial color="#6b5736" metalness={.42} roughness={.5} /></mesh>}
         <mesh position={[0, 1.18, 0]}><sphereGeometry args={[.075, 8, 8]} /><meshStandardMaterial color={!active ? '#8b3434' : running ? '#e1b54d' : station.kind === 'composter' && compostQuarantined ? '#a84e40' : station.kind === 'composter' && compostMature ? '#6baf73' : station.kind === 'composter' && output.length ? '#d0a34d' : output.length ? '#6baf73' : '#73806e'} emissive={running ? '#a36b1c' : station.kind === 'composter' && compostQuarantined ? '#64251c' : '#000000'} emissiveIntensity={running || (station.kind === 'composter' && compostQuarantined) ? .5 : 0} /></mesh>
-        {output.map((item, index) => <group key={item.id} position={[outputOffset[0] - .12 + (index % 3) * .12, .42, outputOffset[2] - .08 + Math.floor(index / 3) * .12]} userData={{ entityId: item.id, affordances: ['pickup', 'inspect'] }}>
-          {item.definitionId === PHYSICAL_COMPOST_ITEM_ID ? <group><mesh castShadow><boxGeometry args={[.22, .16, .17]} /><meshStandardMaterial color="#80664a" roughness={1} /></mesh><mesh position={[0, .09, .087]}><boxGeometry args={[.12, .03, .01]} /><meshStandardMaterial color="#c1b08a" /></mesh></group>
-            : item.definitionId === HEMP_SEED_OIL_ID ? <><mesh castShadow><cylinderGeometry args={[.075, .075, .2, 10]} /><meshStandardMaterial color="#6c7a42" roughness={.38} /></mesh><mesh position={[0, .12, 0]}><cylinderGeometry args={[.035, .035, .05, 8]} /><meshStandardMaterial color="#aa9a70" /></mesh></>
-            : item.definitionId === HEMP_SEED_BUTTER_ID ? <mesh castShadow><cylinderGeometry args={[.12, .1, .1, 12]} /><meshStandardMaterial color="#b89a54" roughness={.84} /></mesh>
-              : item.definitionId === HEMP_SEED_GALETTE_ID ? <mesh castShadow><cylinderGeometry args={[.13, .14, .055, 14]} /><meshStandardMaterial color="#bd9250" roughness={.92} /></mesh>
-                : item.definitionId === HEMP_LONG_BAST_FIBRE_ID ? <group>
-                  {[-.045, 0, .045].map((z, strand) => <mesh key={strand} castShadow position={[0, .02, z]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[.018, .018, .30, 6]} /><meshStandardMaterial color="#c7b58a" roughness={.98} /></mesh>)}
-                </group>
-                  : item.definitionId === HEMP_TOW_FIBRE_ID ? <mesh castShadow><sphereGeometry args={[.10, 8, 6]} /><meshStandardMaterial color="#b29a70" roughness={1} /></mesh>
-                    : item.definitionId === HEMP_DECORTICATION_HURD_ID ? <mesh castShadow><boxGeometry args={[.19, .12, .16]} /><meshStandardMaterial color="#a88a5b" roughness={1} /></mesh>
-                      : item.definitionId === HEMP_DECORTICATION_DUST_ID ? <mesh castShadow><sphereGeometry args={[.075, 8, 6]} /><meshStandardMaterial color="#89775a" roughness={1} /></mesh>
-                        : <mesh castShadow><boxGeometry args={[.2, .12, .16]} /><meshStandardMaterial color={item.definitionId === HEMP_SEED_PROTEIN_FLOUR_ID ? '#b9aa83' : '#988665'} roughness={.96} /></mesh>}
-        </group>)}
+        {output.map((item, index) => {
+          const tags = world.definitions[item.definitionId]?.tags ?? [];
+          const isFiber = tags.includes('fiber');
+          const isFine = item.definitionId.includes('dust') || item.definitionId.includes('fines');
+          const isHurd = item.definitionId === HEMP_DECORTICATION_HURD_ID;
+          const isTow = item.hempFiberProfile?.fiberClass === 'tow' || item.definitionId === HEMP_TOW_FIBRE_ID;
+          return <group key={item.id} position={[outputOffset[0] - .12 + (index % 3) * .12, .42, outputOffset[2] - .08 + Math.floor(index / 3) * .12]}
+            userData={{ entityId: item.id, affordances: ['pickup', 'inspect'], label: item.hempFiberProfile ? `${item.definitionId} · Grade ${item.hempFiberProfile.grade} · moyenne ${item.hempFiberProfile.meanLengthMm} mm · P10/P90 ${item.hempFiberProfile.lengthP10Mm}/${item.hempFiberProfile.lengthP90Mm} mm` : item.definitionId }}>
+            {item.definitionId === PHYSICAL_COMPOST_ITEM_ID ? <group><mesh castShadow><boxGeometry args={[.22, .16, .17]} /><meshStandardMaterial color="#80664a" roughness={1} /></mesh><mesh position={[0, .09, .087]}><boxGeometry args={[.12, .03, .01]} /><meshStandardMaterial color="#c1b08a" /></mesh></group>
+              : item.definitionId === HEMP_SEED_OIL_ID ? <><mesh castShadow><cylinderGeometry args={[.075, .075, .2, 10]} /><meshStandardMaterial color="#6c7a42" roughness={.38} /></mesh><mesh position={[0, .12, 0]}><cylinderGeometry args={[.035, .035, .05, 8]} /><meshStandardMaterial color="#aa9a70" /></mesh></>
+                : item.definitionId === HEMP_SEED_BUTTER_ID ? <mesh castShadow><cylinderGeometry args={[.12, .1, .1, 12]} /><meshStandardMaterial color="#b89a54" roughness={.84} /></mesh>
+                  : item.definitionId === HEMP_SEED_GALETTE_ID ? <mesh castShadow><cylinderGeometry args={[.13, .14, .055, 14]} /><meshStandardMaterial color="#bd9250" roughness={.92} /></mesh>
+                    : isFiber && !isTow ? <group>{[-.045, 0, .045].map((z, strand) => <mesh key={strand} castShadow position={[0, .02, z]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[.018, .018, item.hempFiberProfile?.meanLengthMm && item.hempFiberProfile.meanLengthMm > 300 ? .34 : .25, 6]} /><meshStandardMaterial color={item.hempFiberProfile?.grade === 'A' ? '#d8c69a' : '#c7b58a'} roughness={.98} /></mesh>)}</group>
+                      : isTow ? <group>{[-.035, 0, .035].map((z, strand) => <mesh key={strand} castShadow position={[0, .015, z]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[.021, .021, .15, 6]} /><meshStandardMaterial color="#b29a70" roughness={1} /></mesh>)}</group>
+                        : isHurd ? <mesh castShadow><boxGeometry args={[.19, .12, .16]} /><meshStandardMaterial color="#a88a5b" roughness={1} /></mesh>
+                          : isFine ? <mesh castShadow><sphereGeometry args={[.075, 8, 6]} /><meshStandardMaterial color="#89775a" roughness={1} /></mesh>
+                            : <mesh castShadow><boxGeometry args={[.2, .12, .16]} /><meshStandardMaterial color={item.definitionId === HEMP_SEED_PROTEIN_FLOUR_ID ? '#b9aa83' : '#988665'} roughness={.96} /></mesh>}
+          </group>;
+        })}
       </group>;
     })}
     {waterSource && <group position={[waterSource.position.x, waterSource.position.y, waterSource.position.z]}

@@ -1,1 +1,1 @@
-export const GAME_VERSION = '0.12.3-preview.28' as const;
+export const GAME_VERSION = '0.12.3-preview.29' as const;

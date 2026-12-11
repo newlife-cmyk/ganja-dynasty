@@ -3,6 +3,7 @@ import {
   getReservedItemQuantity,
   getReservedHaulCapacity,
   getReservedOutputCapacity,
+  isValidPhysicalHempFiberProfile,
   validatePhysicalWorldInvariants,
   type CommandReceipt,
   type ContainerEntity,
@@ -995,11 +996,14 @@ export function executeCompleteRecipe(
   let outputMassKg = 0;
   let outputVolumeLitres = 0;
   let outputSlots = 0;
-  const outputPlans: { definitionId: string; quantity: number; stackIndex: number }[] = [];
+  const outputPlans: { definitionId: string; quantity: number; stackIndex: number; hempFiberProfile?: PhysicalRecipeDefinition['outputs'][number]['hempFiberProfile'] }[] = [];
   let outputIndex = 0;
   for (const requirement of recipe.outputs) {
     const definition = state.definitions[requirement.definitionId];
     if (!definition) return fail(state, command.commandId, 'DEFINITION_NOT_FOUND', `Définition de sortie absente: ${requirement.definitionId}`);
+    if (requirement.hempFiberProfile !== undefined && !isValidPhysicalHempFiberProfile(requirement.hempFiberProfile)) {
+      return fail(state, command.commandId, 'INVALID_COMMAND', `Profil de fibre chanvre invalide pour ${requirement.definitionId}.`);
+    }
     if (!Number.isSafeInteger(definition.maxStack) || definition.maxStack < 1
         || !Number.isFinite(definition.unitMassKg) || definition.unitMassKg < 0
         || !Number.isFinite(definition.unitVolumeLitres) || definition.unitVolumeLitres < 0) {
@@ -1014,7 +1018,8 @@ export function executeCompleteRecipe(
     let stackIndex = 0;
     while (remaining > 0) {
       const stackQuantity = Math.min(remaining, definition.maxStack);
-      outputPlans.push({ definitionId: definition.id, quantity: stackQuantity, stackIndex: outputIndex++ });
+      outputPlans.push({ definitionId: definition.id, quantity: stackQuantity, stackIndex: outputIndex++,
+        ...(requirement.hempFiberProfile ? { hempFiberProfile: requirement.hempFiberProfile } : {}) });
       stackIndex += 1;
       remaining -= stackQuantity;
     }
@@ -1116,6 +1121,7 @@ export function executeCompleteRecipe(
       condition: 100,
       ...(inheritedQuality !== undefined ? { quality: inheritedQuality } : {}),
       ...(recipe.outputMoisturePercent !== undefined ? { moisturePercent: recipe.outputMoisturePercent } : {}),
+      ...(plan.hempFiberProfile ? { hempFiberProfile: { ...plan.hempFiberProfile } } : {}),
       ...(definition.shelfLifeTicks !== undefined && definition.tags.includes('perishable') ? {
         foodFreshness: { producedTick: state.worldTick, expiresAtTick: state.worldTick + definition.shelfLifeTicks },
       } : {}),

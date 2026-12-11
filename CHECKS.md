@@ -344,3 +344,10 @@ Tout objet physique contenant de la nourriture doit déclarer les tags `food` et
 - Régressions passées : graines 33, agriculture 47/store 41, workstation supply 27, marché chanvrier 39, achats foyer 39, compost 33/26/22/36, noyau physique 50/commandes 142, navigation 29, résidents 754, nourriture foyer 142/store 37.
 - Contrôles : TypeScript strict simulation, version 5/5, skills 34, docs 252 liens/162 fichiers, layout logistique, rendu 43, graphismes adaptatifs 28, animation 13, PlayCanvas 42/42.
 - `npm test` non exécutable (`vitest: not found`). `npm run build` bloqué en `tsc -b` par les dépendances/types absents (`zustand`, React, Three.js, Vite). Aucun build ou test navigateur/WebGL revendiqué.
+
+
+## Preview.29 — cassage, scutching, hackling et profils fibre
+
+- `node tools/verify-physical-hemp-stalk-chain.mjs` : 114 assertions ; vraie culture et récolte de deux lots, cinq recettes physiques par lot, 25 hauls, buffers bornés, recipe legacy retenue, intermédiaires bast consommés par les étapes suivantes, sept fractions finales, bilan massique par étape, profils fibres P10/moyenne/P90 et classement A/B/C, marché, invariants et round-trip JSON.
+- `node tools/verify-physical-household-goods.mjs` étendu pour les IDs cassage/scutching/hackling, les prix du marché et la vente du même ItemEntity de fibre longue grade A.
+- `npm run check:simulation-types`, version (5/5), skills (34), docs (246/164), rendu (43), graphismes (22), adaptation (28), animation (13), PlayCanvas (42/42), nourriture (142/store 37) et pose repas (105) passent. `npm test` reste bloqué (`vitest: not found`), `npm run build` bloque sur les dépendances/types d’app manquants ; aucun test navigateur/WebGL.

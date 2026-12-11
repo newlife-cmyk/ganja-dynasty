@@ -58,3 +58,12 @@ Toute évolution qui modifie un contrat doit ajouter ou mettre à jour un test c
 - La route du composteur vise l'aire de manutention `PHYSICAL_COMPOST_LAYOUT.output.interactionPosition`, pas le centre du collider de la machine. Les commandes de compost vérifient encore la portée/ligne de vue du poste.
 - Les résidents actifs compost sont exclus des achats, repas et transports ; les paniers privés non vides ne sont jamais réutilisés. GreenDistrict doit interpoler vers `resident:<id>` et projeter seulement l'objet réellement dans leur sacoche.
 - Vérification : `check:physical-organic-compost-workers` plus les suites eau/compost/agriculture/courier/foyers. SAVE v14 et schema 1 inchangés.
+
+
+## Filière chanvre physique — preview.29
+
+- La chaîne tiges demeure autoritaire dans `PhysicalWorldState`: les cinq postes sont des `PhysicalWorkstation`, les buffers des `ContainerEntity`, les lots des `ItemEntity`, et les transferts utilisent le dispatcher A*.
+- Le vieux poste decorticator garde son ID et tag legacy; la recette historique reste enregistrée pour les ordres v28. Les nouveaux jobs prennent la recette de cassage. Ne pas renommer/supprimer avant migration.
+- `hempFiberProfile` est une métadonnée métier de l'ItemEntity, validée et sauvegardée ; ne pas la recalculer dans le rendu. Le grade A/B/C est le rubric de jeu, pas une certification.
+- Les IDs physical hurd/dust ne sont toujours pas les IDs `MaterialLedger` historiques. Les nouveaux produits fibres sont prix/marché via item réellement vendu, mais il n'y a pas encore de conversion yarn/cordage/tissu/papier/construction.
+- `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`, Three/R3F renderer par défaut, PlayCanvas preview isolé.

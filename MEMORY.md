@@ -287,3 +287,24 @@ Base reprise depuis l'archive `ganja-dynasty-v0.12.3-preview.15-physical-npc-cou
 - Contrôles transversaux : TypeScript strict simulation ; version 5/5 ; skills 34 ; 252 liens Markdown/162 fichiers ; logistique ; rendu 43 ; adaptation graphique 28 ; budget animation 13 ; PlayCanvas 42/42 ; `git diff --check`.
 - `npm test` reste bloqué (`vitest: not found`). `npm run build` s'arrête dans `tsc -b` à cause des dépendances/types absents (`zustand`, React, Three.js, Vite) ; aucun build navigateur/WebGL n'est revendiqué.
 - Le rouissage de 32 ticks est une abstraction de jeu, non météo-dépendante. La ligne s'arrête au teillage primaire ; brisage, scutching, peignage et consommateurs aval restent à développer.
+
+
+## Current continuation — staged hemp fibre grading (preview.29)
+
+- App version `0.12.3-preview.29`; continue on `feature/playcanvas-engine-migration-preview14` from the latest Git HEAD. `SAVE_VERSION=14` and `physicalWorld.schemaVersion=1` remain unchanged.
+- The physical stalk line is now five workstation stages: dew-retting → drying → roller breaking → blade scutching → comb hackling. The old `basse-rive-hemp-stalk-decorticator` station ID is reused for breaking; it retains the old `hemp-stalk-decortication` tag alongside `hemp-stalk-breaking`.
+- `hemp-stalk-mechanical-decortication` remains in the recipe registry as a legacy recipe so preview.28 in-flight work orders/replay can still resolve it. Current automation policy selects `hemp-stalk-fluted-roller-breaking`. New scutcher and hackler stations/buffers are additive and empty.
+- Stage outputs are traceable ItemEntities: breaking (0.105 kg broken bast + 0.225 kg hurd + 0.030 kg dust from 0.36 kg), scutching (0.077 kg scutched bast + 0.023 kg tow + 0.005 kg fines), hackling (0.060 kg hackled long bast + 0.012 kg tow + 0.005 kg fines). The full final fraction mass is conserved at 0.36 kg per two-dry-stalk batch; all masses are authored game recipe values.
+- `ItemEntity.hempFiberProfile` persists fibre class, grade A/B/C (game rubric only), P10/mean/P90 lengths, residual hurd, fines and moisture. `PhysicalRecipeRequirement` can author output profiles; recipe completion validates and copies profile to output ItemEntities, which keep it through transport/save.
+- The household goods market prices all new physical stalk IDs; no stock is created. The new hackled long-fibre product retains its profile and sells as a normal physical materials ItemEntity. Physical hurd/dust IDs remain separate from legacy ledger stocks.
+- Renderer adds roller, scutching blades and hackling comb proxies; input/output meshes project actual items and show profile grade/length in userData labels. No render-loop simulation was added.
+- `node tools/verify-physical-hemp-stalk-chain.mjs` passes 114 assertions: two actual harvest batches, 25 A* hauls, all five recipes per batch, intermediate parentage, mass balance, four grade-bearing fibre lots per batch, final products, profiles, legacy recipe ID, invariant and JSON save checks. The household-goods verifier has been extended to test new IDs and sale of a Grade-A hackled fibre.
+- Next: spin grade-qualified long bast to yarn, twist cordage, card/treat tow for paper/nonwoven, add real hurd products/compost routes, then environmental retting/drying and machine/worker skills. Read `NEXT_TASK.md` and `docs/architecture/physical-hemp-stalk-processing.md`.
+
+## Preview.29 — vérification finale et limites de livraison
+
+- Rapport et notes ajoutés : `BUILD_REPORT-v0.12.3-preview.29-hemp-fibre-grading.md` et `RELEASE_NOTES-v0.12.3-preview.29-hemp-fibre-grading.md`.
+- Vérifications ciblées exécutées : chaîne tiges 114 ; marché biens 50/store 16 ; graines 33 ; agriculture 47/store 41 ; marché chanvrier 39 ; achats foyers 39 ; compost 33/26/eau 22/travailleurs 36 ; noyau 50/commandes 142 ; scheduler 11 ; approvisionnement atelier 27 ; coursier 62/store-flow 24 ; navigation 29 ; résidents 754 ; nourriture 142/store 37 ; pose repas 105.
+- Rendu : intégrité 43, qualité 22, adaptation 28, animation 13, PlayCanvas 42/42. TypeScript strict simulation passe ; version 5/5 ; skills 34 ; documentation 246 liens / 164 Markdown.
+- `npm test` échoue car `vitest` n'est pas installé. `npm run build` échoue pendant `tsc -b` avec dépendances et types de l'app absents (`zustand`, React, Three/R3F/Rapier, Vite et plugin React). Aucun build Netlify ou test navigateur/WebGL n'a été fait. Aucun lockfile n'est présent. Ne pas présenter le rendu 3D comme certifié en runtime.
+- La filière s'arrête au peignage/classement primaire. Filature, cordage, cardage de tow, tissu, papier, hemp-lime et recettes de compost à partir des poussières restent à développer. Rouissage/séchage sans météo, temps fixes.

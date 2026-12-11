@@ -1,7 +1,7 @@
 # GANJA DYNASTY
 
-**Version source :** `0.12.3-preview.28`
-**État :** PlayCanvas reste expérimental; verticale physique Basse-Rive, filière graines/huile/beurre/farines, achats autonomes des foyers, repas PNJ assis, composteur à maturation, eau physique, entretien autonome du compost par PNJ et première chaîne de tiges (rouissage/séchage/teillage avec quatre coproduits physiques) intégrés au save v14; build navigateur non certifié.
+**Version source :** `0.12.3-preview.29`
+**État :** PlayCanvas reste expérimental; verticale physique Basse-Rive, filière graines/huile/beurre/farines, achats autonomes des foyers, repas PNJ assis, composteur à maturation, eau physique, entretien autonome du compost par PNJ et chaîne de tiges (rouissage/séchage/cassage/scutching/peignage avec profils de fibres et coproduits physiques) intégrés au save v14; build navigateur non certifié.
 
 Ganja Dynasty est un RPG médiéval de construction de village et de filières agricoles/industrielles autour du chanvre. La simulation, les métiers, l'économie, les commandes d'atelier, les routes et les sauvegardes doivent rester indépendants du framerate et du moteur de rendu.
 

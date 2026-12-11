@@ -66,3 +66,13 @@
 - Le magasin reconnaît notamment le véritable coproduit `huile_chanvre_physique` de la presse à graines ; le catalogue ne crée aucun stock. Les chaînes de production pour tous les outils/vêtements/matériaux restent à développer.
 - Intégration de l'étal 3D, des coffres visibles et de l'interaction `E` ; ajout de deux tests et mise à jour des contrats skills/docs.
 - `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` inchangés.
+
+
+## 0.12.3-preview.29 — cassage, scutching et peignage physiques du chanvre
+
+- Étend la chaîne réelle des tiges à cinq postes : rouissage, séchage, rouleaux de cassage, teilleuse à lames (scutching) et peigne mécanique (hackling). Les deux nouveaux ateliers ont leurs propres buffers bornés, acteurs d'automatisation, politiques autoSupply et obstacles/aires d'approche communs à A*/Rapier.
+- Les lots bast cassé et bast teillé sont des intermédiaires physiques ; les fractions restantes sont produites séparément : chènevotte, poussières du cassage, étoupe de teillage, fines de teillage, fibre longue peignée, étoupe de peignage et fines de peignage. Les recettes conservent la masse à chaque poste.
+- Ajoute `ItemEntity.hempFiberProfile` : classe fibre longue/étoupe, grade A/B/C de gameplay, P10/moyenne/P90, chènevotte résiduelle, fines et humidité. Le noyau valide les profils et les commandes de recette les attachent aux lots enfants.
+- Le marché des biens ajoute prix producteur/étal pour les nouveaux IDs et accepte un lot de fibre longue peignée avec profil sans remplacer son ItemEntity. Le rendu montre les rouleaux, lames, peignes et projections physiques fibre/tow/fines avec grades.
+- L'ID de la station décorticator preview.28 est conservé pour les rouleaux. L'ancienne recette `hemp-stalk-mechanical-decortication` reste enregistrée pour les work orders en vol ; les nouveaux lots utilisent la recette cassage. Pas de changement de `SAVE_VERSION=14` ni de `physicalWorld.schemaVersion=1`.
+- Les proportions de masse et les grades restent des paramètres gameplay explicites, pas des valeurs industrielles certifiées. La filature, corde, toile, papier, hemp-lime, compost des fines et séchage/rouissage météo-dépendants sont à venir.

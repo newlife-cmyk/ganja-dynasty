@@ -54,9 +54,12 @@ try {
   const goodsMarket = world.commerce.markets[goods.BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_ID];
   const goodsStock = world.containers[goods.BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_CONTAINER_ID];
   check(Number.isSafeInteger(goodsMarket.buyPricesMinorUnits.huile_chanvre_physique) && pricing.getPhysicalHouseholdGoodsCategory({ id: 'huile_chanvre_physique', maxStack: 20, unitMassKg: .035, unitVolumeLitres: .04, tags: ['food', 'hemp', 'oil', 'cosmetic-input'] }) === 'hemp-derived', 'the store can buy back the genuine physical hemp-seed oil co-product');
-  const physicalStalkGoods = [hempIndustry.HEMP_LONG_BAST_FIBRE_ID, hempIndustry.HEMP_TOW_FIBRE_ID, hempIndustry.HEMP_DECORTICATION_HURD_ID, hempIndustry.HEMP_DECORTICATION_DUST_ID];
+  const physicalStalkGoods = [hempIndustry.HEMP_LONG_BAST_FIBRE_ID, hempIndustry.HEMP_TOW_FIBRE_ID, hempIndustry.HEMP_DECORTICATION_HURD_ID, hempIndustry.HEMP_DECORTICATION_DUST_ID,
+    hempIndustry.HEMP_BROKEN_BAST_ID, hempIndustry.HEMP_SCUTCHED_BAST_ID, hempIndustry.HEMP_SCUTCH_TOW_ID, hempIndustry.HEMP_SCUTCHING_DUST_ID,
+    hempIndustry.HEMP_HACKLED_LONG_BAST_FIBRE_ID, hempIndustry.HEMP_HACKLED_TOW_FIBRE_ID, hempIndustry.HEMP_HACKLING_FINES_ID];
   check(physicalStalkGoods.every(id => Number.isSafeInteger(goodsMarket.buyPricesMinorUnits[id]) && Number.isSafeInteger(goodsMarket.sellPricesMinorUnits[id])), 'all four new physical stalk co-products have producer purchase and shelf sale prices');
   check(pricing.getPhysicalHouseholdGoodsCategory(world.definitions[hempIndustry.HEMP_LONG_BAST_FIBRE_ID]) === 'materials', 'long bast fibre is routed to household materials rather than cosmetic hemp-derived goods');
+  check(pricing.getPhysicalHouseholdGoodsCategory(world.definitions[hempIndustry.HEMP_HACKLED_LONG_BAST_FIBRE_ID]) === 'materials', 'the graded hackled long-fibre lot is routed to household materials');
   check(!!goodsMarket && goodsMarket.marketKind === 'household-goods' && goodsMarket.pricingPolicy === 'quality-seasonal', 'a dedicated household goods market uses quality-seasonal listings');
   check(goodsStock.kind === 'market' && goodsStock.itemIds.length === 0, 'the goods store starts as an empty physical market and never fabricates merchandise');
   check(goodsMarket.treasuryMinorUnits === 50_000 && world.commerce.markets[commerce.BASSE_RIVE_HEMP_MARKET_ID].treasuryMinorUnits === openingCoopTreasury - 50_000,
@@ -115,7 +118,7 @@ try {
   const fibreId = 'goods-test-real-hemp-bast';
   const fibreSourceBag = world.containers[factory.BUD_BACKPACK_ID];
   world = { ...world, worldVersion: world.worldVersion + 1,
-    items: { ...world.items, [fibreId]: { id: fibreId, definitionId: hempIndustry.HEMP_LONG_BAST_FIBRE_ID, quantity: 1, location: { kind: 'container', containerId: fibreSourceBag.id }, ownerId: factory.BUD_ACTOR_ID, condition: 100, quality: 86, lotId: 'lot:goods-test-bast', provenance: ['test-fixture:physical-hemp-decortication'], version: 0 } },
+    items: { ...world.items, [fibreId]: { id: fibreId, definitionId: hempIndustry.HEMP_HACKLED_LONG_BAST_FIBRE_ID, quantity: 1, location: { kind: 'container', containerId: fibreSourceBag.id }, ownerId: factory.BUD_ACTOR_ID, condition: 100, quality: 86, hempFiberProfile: { fiberClass: 'long-bast', grade: 'A', lengthP10Mm: 360, meanLengthMm: 580, lengthP90Mm: 760, residualHurdPercent: .7, finesPercent: .8, moisturePercent: 12 }, lotId: 'lot:goods-test-bast', provenance: ['test-fixture:physical-hemp-decortication'], version: 0 } },
     containers: { ...world.containers, [fibreSourceBag.id]: { ...fibreSourceBag, itemIds: [...fibreSourceBag.itemIds, fibreId], version: fibreSourceBag.version + 1 } },
   };
   const fibreSale = commerce.sellPhysicalHempItem(world, { transactionId: 'goods-test-bast-sale', actorId: factory.BUD_ACTOR_ID, itemId: fibreId, quantity: 1, sourceContainerId: factory.BUD_BACKPACK_ID, marketId: goods.BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_ID, expectedWorldVersion: world.worldVersion, dayOfYear: 5 }, ctx);
@@ -123,7 +126,7 @@ try {
   world = fibreSale.state;
   treasuryAfterProducerSale = world.commerce.markets[goods.BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_ID].treasuryMinorUnits;
   const fibreListing = Object.values(world.commerce.listings).find(entry => entry.marketId === goods.BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_ID && entry.itemId === fibreId);
-  check(fibreListing?.category === 'materials' && fibreListing.itemId === fibreId && world.items[fibreId].location.containerId === goods.BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_CONTAINER_ID, 'the real bast fibre lot appears on the materials shelf under the same ItemEntity ID');
+  check(fibreListing?.category === 'materials' && fibreListing.itemId === fibreId && world.items[fibreId].location.containerId === goods.BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_CONTAINER_ID, 'the real grade-A bast fibre lot appears on the materials shelf under the same ItemEntity ID');
 
   const plan = goods.buildPhysicalHouseholdGoodsPlan(world);
   const toolShortage = plan.shortages.find(row => row.householdId === household.id && row.category === 'tools');

@@ -12,6 +12,45 @@ export interface WorldVector3 {
   z: number;
 }
 
+/** Measured properties attached to a physical hemp-fibre lot after scutching/hackling. */
+export interface PhysicalHempFiberProfile {
+  fiberClass: 'long-bast' | 'tow';
+  grade: 'A' | 'B' | 'C';
+  lengthP10Mm: number;
+  meanLengthMm: number;
+  lengthP90Mm: number;
+  residualHurdPercent: number;
+  finesPercent: number;
+  moisturePercent: number;
+}
+
+/** Game-side grade rubric; it is a deterministic gameplay profile, not an industry certification. */
+export function classifyPhysicalHempFiberGrade(
+  profile: Omit<PhysicalHempFiberProfile, 'grade'>,
+): PhysicalHempFiberProfile['grade'] | undefined {
+  if (profile.lengthP10Mm >= 300 && profile.meanLengthMm >= 400
+      && profile.residualHurdPercent <= 1 && profile.finesPercent <= 1 && profile.moisturePercent <= 12) return 'A';
+  if (profile.lengthP10Mm >= 50 && profile.meanLengthMm >= 100
+      && profile.residualHurdPercent <= 3 && profile.finesPercent <= 2 && profile.moisturePercent <= 15) return 'B';
+  if (profile.meanLengthMm >= 25 && profile.residualHurdPercent <= 15
+      && profile.finesPercent <= 5 && profile.moisturePercent <= 15) return 'C';
+  return undefined;
+}
+
+export function isValidPhysicalHempFiberProfile(value: unknown): value is PhysicalHempFiberProfile {
+  if (!value || typeof value !== 'object') return false;
+  const profile = value as Partial<PhysicalHempFiberProfile>;
+  if (profile.fiberClass !== 'long-bast' && profile.fiberClass !== 'tow') return false;
+  if (profile.grade !== 'A' && profile.grade !== 'B' && profile.grade !== 'C') return false;
+  const measurements = [profile.lengthP10Mm, profile.meanLengthMm, profile.lengthP90Mm,
+    profile.residualHurdPercent, profile.finesPercent, profile.moisturePercent];
+  if (!measurements.every(value => typeof value === 'number' && Number.isFinite(value) && value >= 0)) return false;
+  if (profile.lengthP10Mm! > profile.meanLengthMm! || profile.meanLengthMm! > profile.lengthP90Mm!) return false;
+  if (profile.residualHurdPercent! > 100 || profile.finesPercent! > 100 || profile.moisturePercent! > 100) return false;
+  const { grade: _grade, ...measurementsOnly } = profile as PhysicalHempFiberProfile;
+  return classifyPhysicalHempFiberGrade(measurementsOnly) === profile.grade;
+}
+
 export interface ItemDefinition {
   id: string;
   maxStack: number;
@@ -53,6 +92,8 @@ export interface ItemEntity {
   /** Lot properties survive physical transfers and are inherited by processing outputs. */
   quality?: number;
   moisturePercent?: number;
+  /** Optional measured bast-fibre length/cleanliness profile; transferred and saved with the same lot ID. */
+  hempFiberProfile?: PhysicalHempFiberProfile;
   parentStackId?: string;
   foodFreshness?: ItemFoodFreshness;
   provenance: readonly string[];
@@ -319,6 +360,8 @@ export interface PhysicalWorkstation {
 export interface PhysicalRecipeRequirement {
   definitionId: string;
   quantity: number;
+  /** Output-only material measurements, copied to each created ItemEntity stack. */
+  hempFiberProfile?: PhysicalHempFiberProfile;
 }
 
 export interface PhysicalRecipeDefinition {
@@ -837,6 +880,7 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     if (!Number.isFinite(item.condition) || item.condition < 0 || item.condition > 100) errors.push(`invalid item condition: ${itemId}`);
     if (item.quality !== undefined && (!Number.isFinite(item.quality) || item.quality < 0 || item.quality > 100)) errors.push(`invalid item quality: ${itemId}`);
     if (item.moisturePercent !== undefined && (!Number.isFinite(item.moisturePercent) || item.moisturePercent < 0 || item.moisturePercent > 100)) errors.push(`invalid item moisture: ${itemId}`);
+    if (item.hempFiberProfile !== undefined && !isValidPhysicalHempFiberProfile(item.hempFiberProfile)) errors.push(`invalid hemp fibre profile: ${itemId}`);
     if (!Array.isArray(item.provenance) || item.provenance.some(entry => typeof entry !== 'string' || !entry.trim())) errors.push(`invalid item provenance: ${itemId}`);
     if (item.ownerId !== undefined && !validId(item.ownerId)) errors.push(`invalid item owner: ${itemId}`);
     if (item.lotId !== undefined && !validId(item.lotId)) errors.push(`invalid item lot: ${itemId}`);
