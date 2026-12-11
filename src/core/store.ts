@@ -14,14 +14,15 @@ import { advancePhysicalWorldWithAutomation } from '../simulation/physicalWorldA
 import { assignBasseRiveScrapCourier } from '../simulation/physicalWorldHauling';
 import { executeConsumeItem, executePhysicalWorldDomainCommand } from '../simulation/physicalWorldCommands';
 import { createBasseRivePhysicalWorld, BUD_ACTOR_ID, BUD_BACKPACK_ID, GREENHOUSE_CAPSULE_WORLD_ITEM_ID, REPAIR_BENCH_ID, REPAIR_BENCH_INPUT_ID, REPAIR_BENCH_OUTPUT_ID, REPAIR_RECIPE_ID, REPAIR_RELAY_SOCKET_ID, REPAIR_WORK_ORDER_ID, SCRAP_WORLD_ITEM_ID } from '../simulation/physicalWorldFactory';
-import { harvestPhysicalCrop, HEMP_CULTIVAR_ID, HEMP_FRESH_STALK_DEFINITION_ID, HEMP_PLOT_ID, HEMP_RAW_SEED_DEFINITION_ID, HEMP_CLEANED_SEED_DEFINITION_ID, HEMP_SEED_CHAFF_DEFINITION_ID, HEMP_SEED_DEFINITION_ID, HEMP_SEED_WORLD_ITEM_ID, plantPhysicalCrop } from '../simulation/physicalAgriculture';
+import { applyPhysicalCompostToPlot, harvestPhysicalCrop, HEMP_CULTIVAR_ID, HEMP_FRESH_STALK_DEFINITION_ID, HEMP_PLOT_ID, HEMP_RAW_SEED_DEFINITION_ID, HEMP_CLEANED_SEED_DEFINITION_ID, HEMP_SEED_CHAFF_DEFINITION_ID, HEMP_SEED_DEFINITION_ID, HEMP_SEED_WORLD_ITEM_ID, plantPhysicalCrop } from '../simulation/physicalAgriculture';
+import { PHYSICAL_COMPOST_ITEM_ID } from '../simulation/physicalCompostTypes';
 import { createBasseRivePhysicalCommandContext } from '../simulation/physicalWorldSpatial';
 import { BASSE_RIVE_HEMP_MARKET_ID, buyPhysicalHempListing, getPhysicalHempMarketBalance, sellPhysicalHempItem } from '../simulation/physicalHempCommerce';
 import { HEMP_SEED_HEARTS_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_CAKE_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_HULL_FLOUR_ID, HEMP_SEED_PROCESSING_FINES_ID, HEMP_SEED_GALETTE_ID } from '../simulation/physicalHempIndustry';
 import { ensurePhysicalHouseholdFoodInfrastructure } from '../simulation/physicalHouseholdFood';
 type PlayerPosition = readonly [number, number, number];
 const physicalContext = createBasseRivePhysicalCommandContext();
-const PHYSICAL_WORLD_ITEM_DEFINITIONS = new Set(['ferraille', 'capsule_graines', 'kit_reparation', HEMP_SEED_DEFINITION_ID, HEMP_RAW_SEED_DEFINITION_ID, HEMP_CLEANED_SEED_DEFINITION_ID, HEMP_SEED_CHAFF_DEFINITION_ID, HEMP_FRESH_STALK_DEFINITION_ID, HEMP_SEED_HEARTS_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_CAKE_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_HULL_FLOUR_ID, HEMP_SEED_PROCESSING_FINES_ID, HEMP_SEED_GALETTE_ID]);
+const PHYSICAL_WORLD_ITEM_DEFINITIONS = new Set(['ferraille', 'capsule_graines', 'kit_reparation', HEMP_SEED_DEFINITION_ID, HEMP_RAW_SEED_DEFINITION_ID, HEMP_CLEANED_SEED_DEFINITION_ID, HEMP_SEED_CHAFF_DEFINITION_ID, HEMP_FRESH_STALK_DEFINITION_ID, HEMP_SEED_HEARTS_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_CAKE_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_HULL_FLOUR_ID, HEMP_SEED_PROCESSING_FINES_ID, HEMP_SEED_GALETTE_ID, PHYSICAL_COMPOST_ITEM_ID]);
 
 function movePhysicalActor(world: PhysicalWorldState, position?: PlayerPosition): PhysicalWorldState {
   if (!position || position.length !== 3 || !position.every(Number.isFinite)) return world;
@@ -108,7 +109,7 @@ interface GameState {
   eatPhysicalHempFood: (itemId: string, position?: PlayerPosition) => boolean;
   collectHempIndustryProduct: (workstationId: string, position?: PlayerPosition) => boolean;
   depositHempIndustryInput: (workstationId: string, position?: PlayerPosition) => boolean;
-  plantHempSeed: (position?: PlayerPosition) => boolean; harvestHempCrop: (position?: PlayerPosition) => boolean; collectHempStalks: (position?: PlayerPosition) => boolean;
+  plantHempSeed: (position?: PlayerPosition) => boolean; harvestHempCrop: (position?: PlayerPosition) => boolean; applyCompostToHempPlot: (position?: PlayerPosition) => boolean; collectHempStalks: (position?: PlayerPosition) => boolean;
   collectDistrictScrap: (position?: PlayerPosition) => boolean; craftRepairKit: (position?: PlayerPosition) => boolean; craftAtWorkshop: (workshop: WorkshopId, transactionId: string) => boolean;
   openPhysicalHouseholdPantry: (containerId: string, position?: PlayerPosition) => boolean; closePhysicalHouseholdPantry: () => void; setFlag: (id: string, value: boolean) => void; signVillagePact: (id: VillageKey) => boolean; constructEmploymentOffice: (village: VillageKey) => boolean; hireResidentForPost: (village: VillageKey, postId: string) => boolean; hireResidentAutomatically: (village: VillageKey) => boolean; setWorkPriority: (residentId: string, priority: number) => boolean; createWorkshopOrder: (residentId: string, recipeId: string, targetBatches: number, priority: number) => boolean; setWorkshopOrderAction: (orderId: string, action: WorkshopOrderAction) => boolean; meetResident:(id:string)=>void; chooseResident:(choice:VillageChoice)=>void; tradeVillage:(transactionId:string,village:VillageKey,good:Material,side:'buy'|'sell')=>boolean;
   depositVillageStock:(transactionId:string,village:VillageKey,locationId:string,material:Material,amount:number)=>boolean;
@@ -211,14 +212,15 @@ export const useGameStore = create<GameState>((set, get) => ({
       let world = movePhysicalActor(s.physicalWorld, position);
       const workstation = world.workstations?.[workstationId];
       const input = workstation ? world.containers[workstation.inputContainerId] : undefined;
-      const recipeId = workstation?.autoSupply?.recipeId
-        ?? (workstation ? Object.values(world.recipes ?? {}).find(candidate => candidate.stationTags.some(tag => workstation.tags.includes(tag)))?.id : undefined);
-      const recipe = recipeId ? world.recipes?.[recipeId] : undefined;
-      if (!workstation || !input || !recipe) return { physicalWorld: world, message: 'Atelier ou recette introuvable.' };
+      const recipeIds = workstation?.autoSupply?.recipeIds?.length
+        ? workstation.autoSupply.recipeIds
+        : [workstation?.autoSupply?.recipeId ?? (workstation ? Object.values(world.recipes ?? {}).find(candidate => candidate.stationTags.some(tag => workstation.tags.includes(tag)))?.id : undefined)].filter((id): id is string => !!id);
+      const recipes = recipeIds.map(id => world.recipes?.[id]).filter((recipe): recipe is NonNullable<typeof recipe> => !!recipe);
+      if (!workstation || !input || recipes.length === 0) return { physicalWorld: world, message: 'Atelier ou recette introuvable.' };
       const activeOrder = Object.values(world.workOrders ?? {}).find(order => order.workstationId === workstationId
         && order.status !== 'completed' && order.status !== 'cancelled');
       if (activeOrder) return { physicalWorld: world, message: `Un ordre ${activeOrder.status} réserve déjà cette machine.` };
-      for (const requirement of recipe.inputs) {
+      for (const recipe of recipes) for (const requirement of recipe.inputs) {
         const buffered = input.itemIds.reduce((sum, id) => {
           const item = world.items[id];
           return sum + (item?.definitionId === requirement.definitionId && item.location.kind === 'container' && item.location.containerId === input.id ? item.quantity : 0);
@@ -243,10 +245,10 @@ export const useGameStore = create<GameState>((set, get) => ({
         world = transfer.state;
         return { physicalWorld: world, message: `Intrant livré à l'atelier · ${item.definitionId} × ${quantity}. Le contrôleur démarrera la recette si tous les ingrédients et les capacités sont disponibles.` };
       }
-      const requested = recipe.inputs.map(requirement => {
+      const requested = recipes.flatMap(recipe => recipe.inputs.map(requirement => {
         const total = input.itemIds.reduce((sum, id) => sum + (world.items[id]?.definitionId === requirement.definitionId ? world.items[id].quantity : 0), 0);
         return `${requirement.definitionId}: ${Math.max(0, requirement.quantity - total)} manquant(s)`;
-      }).join(' · ');
+      })).join(' · ');
       return { physicalWorld: world, message: `Aucun intrant compatible dans ta sacoche ou les besoins sont déjà couverts. ${requested}` };
     });
     return deposited;
@@ -405,6 +407,25 @@ export const useGameStore = create<GameState>((set, get) => ({
       return { physicalWorld: result.state, message: 'Semence plantée dans la parcelle pilote · la graine a été consommée et la plante possède maintenant son identité, sa provenance, sa qualité et sa croissance persistantes.' };
     });
     return planted;
+  },
+  applyCompostToHempPlot: position => {
+    let applied = false;
+    set(s => {
+      const world = movePhysicalActor(s.physicalWorld, position);
+      const itemId = world.containers[BUD_BACKPACK_ID]?.itemIds.find(id => world.items[id]?.definitionId === PHYSICAL_COMPOST_ITEM_ID);
+      if (!itemId) return { physicalWorld: world, message: 'Aucun amendement disponible dans ta sacoche. Fais composter les déchets organiques puis récupère un sac de compost.' };
+      const result = applyPhysicalCompostToPlot(world, {
+        type: 'apply-physical-compost', commandId: nextPhysicalCommandId(world, 'apply-hemp-compost'),
+        actorId: BUD_ACTOR_ID, plotId: HEMP_PLOT_ID, itemId, sourceContainerId: BUD_BACKPACK_ID,
+        expectedWorldVersion: world.worldVersion,
+      }, physicalContext);
+      if (!result.ok) return { physicalWorld: world, message: `Amendement impossible : ${result.error.message}` };
+      const plot = result.state.agriculture?.plots[HEMP_PLOT_ID];
+      if (!plot) return { physicalWorld: result.state, message: 'Le compost a été consommé mais la parcelle n’est plus disponible. Le journal d’événements conserve la transaction.' };
+      applied = true;
+      return { physicalWorld: result.state, message: `Compost appliqué · fertilité ${Math.round(plot.soilQuality)}% · matière organique ${Math.round(plot.organicMatterPercent ?? 24)}%. Le même sac physique a été consommé et tracé.` };
+    });
+    return applied;
   },
   harvestHempCrop: position => {
     let harvested = false;

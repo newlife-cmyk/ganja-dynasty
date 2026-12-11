@@ -171,7 +171,7 @@ export interface PhysicalWorldEvent {
     | 'ItemReserved' | 'ItemReservationReleased' | 'RecipeCompleted' | 'WorkOrderStarted' | 'WorkOrderCancelled' | 'HaulJobAssigned'
     | 'CropPlanted' | 'CropMatured' | 'CropHarvested' | 'CropWithered'
     | 'MarketItemListed' | 'MarketItemPurchased' | 'FoodConsumed' | 'FoodSpoiled'
-    | 'ResidentMealStarted' | 'ResidentMealArrived' | 'ResidentMealMissed';
+    | 'ResidentMealStarted' | 'ResidentMealArrived' | 'ResidentMealMissed' | 'CompostApplied';
   actorId: string;
   itemId?: string;
   quantity?: number;
@@ -195,6 +195,8 @@ export interface PhysicalCropPlot {
   interactionPosition: WorldVector3;
   soilQuality: number;
   moisturePercent: number;
+  /** Humus/organic matter content, improved by physical compost application. */
+  organicMatterPercent?: number;
   cropId?: string;
   version: number;
 }
@@ -262,6 +264,8 @@ export interface PhysicalWorkstationSupplyPolicy {
   inputDefinitionIds?: readonly string[];
   /** Storage kinds eligible for automatic pickup; world drops are always eligible. */
   sourceContainerKinds?: readonly ContainerEntity['kind'][];
+  /** Ordered alternatives sharing one physical input/output buffer; only ready recipes may start. */
+  recipeIds?: readonly string[];
   /** Minimum total unreserved stock of each definition to leave across eligible source stores. */
   sourceReserveByDefinitionId?: Readonly<Record<string, number>>;
   /** Optional quest gate. The store supplies enabled workstation IDs at each tick. */
@@ -790,6 +794,9 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
       const policy = workstation.autoSupply;
       if (typeof policy.enabled !== 'boolean' || typeof policy.autoStart !== 'boolean'
           || !state.recipes?.[policy.recipeId] || !state.actors[policy.dispatcherActorId]
+          || (policy.recipeIds !== undefined && (!Array.isArray(policy.recipeIds) || policy.recipeIds.length < 1
+            || new Set(policy.recipeIds).size !== policy.recipeIds.length || !policy.recipeIds.includes(policy.recipeId)
+            || policy.recipeIds.some(recipeId => !state.recipes?.[recipeId])))
           || !Number.isSafeInteger(policy.targetBatches) || policy.targetBatches < 1 || policy.targetBatches > 999
           || !Number.isFinite(policy.priority) || (policy.inputDefinitionIds ?? []).some(id => !state.definitions[id])
           || Object.entries(policy.sourceReserveByDefinitionId ?? {}).some(([id, quantity]) => !state.definitions[id] || !Number.isSafeInteger(quantity) || quantity < 0)
@@ -919,6 +926,7 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     if (!validId(plot.zoneId) || !validVector3(plot.position) || !validVector3(plot.interactionPosition)) errors.push(`invalid crop plot position: ${plotId}`);
     if (!Number.isFinite(plot.soilQuality) || plot.soilQuality < 0 || plot.soilQuality > 100) errors.push(`invalid crop plot soil quality: ${plotId}`);
     if (!Number.isFinite(plot.moisturePercent) || plot.moisturePercent < 0 || plot.moisturePercent > 100) errors.push(`invalid crop plot moisture: ${plotId}`);
+    if (plot.organicMatterPercent !== undefined && (!Number.isFinite(plot.organicMatterPercent) || plot.organicMatterPercent < 0 || plot.organicMatterPercent > 100)) errors.push(`invalid crop plot organic matter: ${plotId}`);
     if (!Number.isSafeInteger(plot.version) || plot.version < 0) errors.push(`invalid crop plot version: ${plotId}`);
     if (plot.cropId) {
       const crop = state.agriculture?.crops[plot.cropId];

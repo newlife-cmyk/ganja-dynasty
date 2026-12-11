@@ -153,3 +153,8 @@ Le premier pont entre demande de bâtiment et dispatcher existe désormais : une
 La policy peut être activée par une quête ; le tick du store passe les IDs des quêtes actives. L'établi de Basse-Rive utilise actuellement cette policy pour la ferraille uniquement. La capsule reste une action joueur. Le test `check:physical-workstation-supply` suit le lot depuis un coffre jusqu'au buffer, puis vérifie l'auto-start et la production.
 
 Cette implémentation est une verticale, pas une automatisation globale : les autres ateliers, cultures, postes, marchés, ménages et tournées de transport ne sont pas encore migrés, et le contexte spatial reste local à Basse-Rive.
+
+
+## Alternatives de recettes sur un même atelier — preview.21
+
+`PhysicalWorkstation.autoSupply.recipeIds` permet de définir une liste ordonnée et non vide de recettes alternatives partageant les mêmes buffers physiques. `recipeId` reste l'alternative primaire pour compatibilité avec les stations existantes. Le planner demande les intrants manquants de chacune des recettes, en évitant les doubles réservations d'un même `ItemEntity`; `startAutomaticWorkOrders` ne lance qu'une recette à la fois, la première dont les intrants, outils et sorties sont réellement disponibles. Utilisé par le composteur organique de Basse-Rive pour les déchets de cuisine, aliments périmés et coproduits chanvre. Les tests `check:physical-organic-compost` vérifient l'arbitrage avec le moulin à coques et la conservation des lots excédentaires.

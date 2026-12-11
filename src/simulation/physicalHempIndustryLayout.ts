@@ -32,6 +32,8 @@ export const HEMP_SEED_PROCESSING_LAYOUT: readonly HempIndustryStationLayout[] =
   station('basse-rive-hemp-seed-butter-mill', -2.4, -22),
   station('basse-rive-hemp-seed-protein-mill', 0, -22),
   station('basse-rive-hemp-seed-hull-mill', 2.4, -22),
+  // The compost yard sits south-east of the processing apron, outside the market and worker stations.
+  station('basse-rive-organic-composter', 8.6, -26.4),
 ];
 
 export function getHempSeedStationLayout(id: string): HempIndustryStationLayout | undefined {

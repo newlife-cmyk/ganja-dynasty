@@ -81,7 +81,7 @@ function polylineDistance(points: readonly RoadPoint[]): number {
 }
 
 /** Checks a complete segment, not only its destination cell. */
-export function isPedestrianSegmentClear(a: RoadPoint, b: RoadPoint, clearance = 0.38, sampleSpacing = 0.16): boolean {
+export function isPedestrianSegmentClear(a: RoadPoint, b: RoadPoint, clearance = 0.38, sampleSpacing = 0.12): boolean {
   if (![...a, ...b, clearance, sampleSpacing].every(Number.isFinite) || clearance < 0 || sampleSpacing <= 0) return false;
   if (!isPedestrianObstacleFreePoint(a, clearance) || !isPedestrianObstacleFreePoint(b, clearance)) return false;
   const length = pointDistance(a, b);
@@ -155,7 +155,7 @@ function routeOnGrid(start: RoadPoint, end: RoadPoint, options: Required<Pedestr
     walkability[index] = walkable ? 1 : -1;
     return walkable;
   };
-  const segmentClear = (a: RoadPoint, b: RoadPoint) => isPedestrianSegmentClear(a, b, clearance, Math.min(0.16, cellSize * 0.35));
+  const segmentClear = (a: RoadPoint, b: RoadPoint) => isPedestrianSegmentClear(a, b, clearance, Math.min(0.12, cellSize * 0.25));
 
   const nearestCell = (point: RoadPoint): number | null => {
     const grid = toGrid(point);
@@ -270,7 +270,7 @@ export function findPedestrianPath(start: RoadPoint, end: RoadPoint, options: Pe
       points[0] = [start[0], start[1]];
       points[points.length - 1] = [end[0], end[1]];
       const safe = points.length >= 2 && points.slice(1).every((point, index) =>
-        isPedestrianSegmentClear(points[index], point, clearance, Math.min(0.16, cellSize * 0.35)));
+        isPedestrianSegmentClear(points[index], point, clearance, Math.min(0.12, cellSize * 0.25)));
       if (safe) {
         const result = createPathResult(points, cached.expandedNodes, cached.usedGrid);
         remember(key, result);

@@ -67,3 +67,8 @@ Un ordre logistique ne déplace jamais une quantité abstraite. Il référence u
 ## Limites
 
 Le dispatcher est toujours limité au contexte spatial et aux droits de Basse-Rive, avec Mireille comme seule transporteuse de la tranche. Les autres habitants, charrettes lourdes, tournées, retours, droits inter-régions et navmesh globale restent à migrer. Les sorties de graines sont dans les buffers physiques mais pas encore dans le marché ou les cuisines ; ne pas prétendre que le commerce est unifié.
+
+
+## Composteur comme destination logistique
+
+Le buffer `basse-rive-organic-composter-input` est une destination autorisée du dispatcher. Il partage l'arbitrage source avec les ateliers de transformation : les piles déjà réservées par le moulin à coques ou une autre commande ne sont pas réclamées une seconde fois. Garder les points `position` (buffer/meuble) et `interactionPosition` (approche) séparés.

@@ -11,6 +11,7 @@ import {
 } from './physicalAgriculture';
 import { ensurePhysicalHempIndustryInfrastructure } from './physicalHempIndustry';
 import { ensurePhysicalHempCommerceInfrastructure } from './physicalHempCommerce';
+import { ensurePhysicalOrganicCompostInfrastructure } from './physicalOrganicCompost';
 // Keep this authored world position aligned with WORLD_SURFACE_Y in scaleContract.
 const WORLD_SURFACE_Y = -0.08;
 
@@ -101,7 +102,7 @@ export function ensureBasseRiveCourierInfrastructure(source: PhysicalWorldState,
     && !!source.definitions[HEMP_FRESH_STALK_DEFINITION_ID]
     && source.agriculture.seedSourceItemId === HEMP_SEED_WORLD_ITEM_ID;
   if (hasActor && hasDispatcher && hasBasket && hasJobMap && hasSupplyPolicy && hasInputInteractionPoint && agricultureReady) {
-    return ensurePhysicalHempCommerceInfrastructure(ensurePhysicalHempIndustryInfrastructure(ensurePhysicalAgricultureInfrastructure(source)), startingBudBalanceMinorUnits);
+    return ensurePhysicalHempCommerceInfrastructure(ensurePhysicalOrganicCompostInfrastructure(ensurePhysicalHempIndustryInfrastructure(ensurePhysicalAgricultureInfrastructure(source))), startingBudBalanceMinorUnits);
   }
   const actorPosition = source.actors[BASSE_RIVE_COURIER_ACTOR_ID]?.position ?? courierHomePosition();
   const nextContainers: Record<string, ContainerEntity> = {
@@ -152,7 +153,7 @@ export function ensureBasseRiveCourierInfrastructure(source: PhysicalWorldState,
       },
     } } } : {}),
   };
-  return ensurePhysicalHempCommerceInfrastructure(ensurePhysicalHempIndustryInfrastructure(migrated), startingBudBalanceMinorUnits);
+  return ensurePhysicalHempCommerceInfrastructure(ensurePhysicalOrganicCompostInfrastructure(ensurePhysicalHempIndustryInfrastructure(migrated)), startingBudBalanceMinorUnits);
 }
 
 /**
@@ -321,7 +322,7 @@ export function createBasseRivePhysicalWorld(options: PhysicalWorldMigrationOpti
     agriculture: createDefaultPhysicalAgricultureState(),
   };
   const withAgriculture = ensurePhysicalAgricultureInfrastructure(state);
-  return { state: ensurePhysicalHempCommerceInfrastructure(ensurePhysicalHempIndustryInfrastructure(withAgriculture), options.startingBudBalanceMinorUnits ?? 800), remainingLegacyInventory };
+  return { state: ensurePhysicalHempCommerceInfrastructure(ensurePhysicalOrganicCompostInfrastructure(ensurePhysicalHempIndustryInfrastructure(withAgriculture)), options.startingBudBalanceMinorUnits ?? 800), remainingLegacyInventory };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

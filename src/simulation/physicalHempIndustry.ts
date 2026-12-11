@@ -197,5 +197,5 @@ export function ensurePhysicalHempIndustryInfrastructure(source: PhysicalWorldSt
   };
 }
 
-export const PHYSICAL_HEMP_HAUL_DESTINATION_IDS = new Set(specs.map(spec => spec.inputId));
+export const PHYSICAL_HEMP_HAUL_DESTINATION_IDS = new Set([...specs.map(spec => spec.inputId), 'basse-rive-organic-composter-input']);
 export const PHYSICAL_HEMP_SEED_RECIPE_IDS = recipes.map(recipe => recipe.id);

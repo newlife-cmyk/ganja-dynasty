@@ -82,9 +82,12 @@ function startAutomaticWorkOrders(
     if (!policy?.enabled || !policy.autoStart || (policy.activationQuestId && activeQuests && !activeQuests.has(policy.activationQuestId))) continue;
     if (!workstation.active || workstation.condition <= 0
         || Object.values(state.workOrders ?? {}).some(job => job.workstationId === workstation.id && job.status === 'running')) continue;
-    const recipe = state.recipes?.[policy.recipeId];
     const actorId = `automation:${workstation.id}`;
-    if (!recipe || !state.actors[actorId] || !hasAvailableRecipeInputs(state, workstation.id, recipe.id)) continue;
+    if (!state.actors[actorId]) continue;
+    const recipeIds = policy.recipeIds?.length ? policy.recipeIds : [policy.recipeId];
+    const recipe = recipeIds.map(recipeId => state.recipes?.[recipeId])
+      .find(candidate => !!candidate && hasAvailableRecipeInputs(state, workstation.id, candidate.id));
+    if (!recipe) continue;
     const jobId = `auto-work-order:${workstation.id}:${recipe.id}:${state.worldTick}`;
     const result = executePhysicalWorldDomainCommand(state, {
       type: 'start-work-order',

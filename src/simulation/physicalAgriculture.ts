@@ -15,6 +15,7 @@ import {
   type WorldVector3,
 } from './physicalWorldCore';
 import { executePhysicalWorldDomainCommand, type PhysicalWorldDomainContext } from './physicalWorldCommands';
+import { PHYSICAL_COMPOST_ITEM_ID } from './physicalCompostTypes';
 
 const WORLD_SURFACE_Y = -0.08;
 // Deliberately distinct from the legacy bulk commodity `chanvre_graine` used
@@ -43,6 +44,92 @@ export interface PlantPhysicalCropCommand {
   sourceContainerId: string;
   cultivarId: string;
   expectedWorldVersion: number;
+}
+
+export interface ApplyPhysicalCompostCommand {
+  type: 'apply-physical-compost';
+  commandId: string;
+  actorId: string;
+  plotId: string;
+  itemId: string;
+  sourceContainerId: string;
+  expectedWorldVersion: number;
+}
+
+/** A real compost item is consumed once and increases the plot's fertility/humus. */
+export function applyPhysicalCompostToPlot(
+  source: PhysicalWorldState,
+  command: ApplyPhysicalCompostCommand,
+  context: PhysicalWorldDomainContext,
+): TransferItemResult {
+  const fingerprint = JSON.stringify(command);
+  const replay = commandReplay(source, command.commandId, fingerprint);
+  if (replay) return replay;
+  const envelopeFailure = validCommandEnvelope(source, command.commandId, command.actorId, command.expectedWorldVersion);
+  if (envelopeFailure) return fail(source, command.commandId, 'INVALID_COMMAND', envelopeFailure);
+  const plot = source.agriculture?.plots[command.plotId];
+  const item = source.items[command.itemId];
+  const definition = item ? source.definitions[item.definitionId] : undefined;
+  if (!plot || !source.agriculture) return fail(source, command.commandId, 'WORKSTATION_NOT_FOUND', 'Parcelle agricole introuvable.');
+  if (!item || item.definitionId !== PHYSICAL_COMPOST_ITEM_ID || item.location.kind !== 'container'
+      || item.location.containerId !== command.sourceContainerId || !definition?.tags.includes('soil-amendment')) {
+    return fail(source, command.commandId, 'ITEM_NOT_FOUND', 'Un véritable sac de compost physique doit être présent dans le conteneur source.');
+  }
+  const crop = plot.cropId ? source.agriculture.crops[plot.cropId] : undefined;
+  if (crop && ['mature', 'withered'].includes(crop.stage)) {
+    return fail(source, command.commandId, 'WORKSTATION_UNAVAILABLE', 'Le compost doit être appliqué avant la maturité ou après la récolte.');
+  }
+  if ((plot.soilQuality >= 99 && (plot.organicMatterPercent ?? 24) >= 99)) {
+    return fail(source, command.commandId, 'WORKSTATION_UNAVAILABLE', 'Le sol est déjà saturé en matière organique et en fertilité.');
+  }
+  const accessFailure = validateActorAtPlot(source, command.actorId, plot, context);
+  if (accessFailure) return fail(source, command.commandId, 'OUT_OF_RANGE', accessFailure);
+  const consumed = executePhysicalWorldDomainCommand(source, {
+    type: 'consume-item', commandId: command.commandId, actorId: command.actorId,
+    itemId: item.id, sourceContainerId: command.sourceContainerId, quantity: 1,
+    reason: `soil-amendment:${plot.id}`, expectedWorldVersion: command.expectedWorldVersion,
+  }, context);
+  if (!consumed.ok) return consumed;
+  const strength = (item.quality ?? 70) >= 85 ? 10 : 8;
+  const nextPlot: PhysicalCropPlot = {
+    ...plot,
+    soilQuality: Math.min(100, plot.soilQuality + strength),
+    organicMatterPercent: Math.min(100, (plot.organicMatterPercent ?? 24) + strength + 2),
+    version: plot.version + 1,
+  };
+  const crops = { ...source.agriculture.crops };
+  if (crop && crop.stage !== 'harvested') {
+    const quality = Math.min(100, crop.quality + Math.max(2, Math.round(strength * 0.55)));
+    crops[crop.id] = {
+      ...crop, quality,
+      yieldQuantity: Math.max(1, Math.min(12, 2 + Math.floor(quality / 35))),
+      seedYieldQuantity: Math.max(6, Math.min(12, 4 + Math.floor(quality / 15))),
+      version: crop.version + 1,
+    };
+  }
+  const event: PhysicalWorldEvent = {
+    schemaVersion: 1,
+    eventId: `event:${command.commandId}:compost`,
+    commandId: command.commandId,
+    sequence: consumed.state.events.length + 1,
+    worldTick: consumed.state.worldTick,
+    type: 'CompostApplied',
+    actorId: command.actorId,
+    itemId: consumed.receipt.movedItemId ?? command.itemId,
+    quantity: 1,
+    entityIds: [command.plotId, item.id, ...(crop ? [crop.id] : [])],
+  };
+  const receipt = consumed.state.receipts[command.commandId];
+  const nextVersion = consumed.state.worldVersion + 1;
+  const nextReceipt = { ...receipt, eventIds: [...receipt.eventIds, event.eventId], resultingWorldVersion: nextVersion,
+    commandFingerprint: fingerprint, affectedEntityIds: [...new Set([...(receipt.affectedEntityIds ?? []), command.plotId, item.id, ...(crop ? [crop.id] : [])])] };
+  return {
+    ok: true,
+    state: { ...consumed.state, worldVersion: nextVersion,
+      agriculture: { ...source.agriculture, plots: { ...source.agriculture.plots, [plot.id]: nextPlot }, crops },
+      events: [...consumed.state.events, event], receipts: { ...consumed.state.receipts, [command.commandId]: nextReceipt } },
+    receipt: nextReceipt,
+  };
 }
 
 export interface HarvestPhysicalCropCommand {
@@ -87,6 +174,7 @@ export function createDefaultPhysicalAgricultureState(): PhysicalAgricultureStat
     interactionPosition: { ...HEMP_PLOT_INTERACTION_POSITION },
     soilQuality: 76,
     moisturePercent: 72,
+    organicMatterPercent: 24,
     version: 0,
   };
   return { seedSourceItemId: HEMP_SEED_WORLD_ITEM_ID, plots: { [plot.id]: plot }, crops: {} };
@@ -102,7 +190,8 @@ export function ensurePhysicalAgricultureInfrastructure(source: PhysicalWorldSta
   const hasSeedChaffDefinition = !!source.definitions[HEMP_SEED_CHAFF_DEFINITION_ID];
   const hasSeedItem = !!source.items[HEMP_SEED_WORLD_ITEM_ID];
   const cropYieldSchemaReady = Object.values(source.agriculture?.crops ?? {}).every(crop => Number.isSafeInteger(crop.seedYieldQuantity));
-  if (hasPlot && hasSeedDefinition && hasStalkDefinition && hasRawSeedDefinition && hasCleanedSeedDefinition && hasSeedChaffDefinition && hasSeedItem && cropYieldSchemaReady) return source;
+  const soilSchemaReady = Object.values(source.agriculture?.plots ?? {}).every(plot => Number.isFinite(plot.organicMatterPercent));
+  if (hasPlot && soilSchemaReady && hasSeedDefinition && hasStalkDefinition && hasRawSeedDefinition && hasCleanedSeedDefinition && hasSeedChaffDefinition && hasSeedItem && cropYieldSchemaReady) return source;
 
   const definitions = {
     ...source.definitions,
@@ -149,7 +238,7 @@ export function ensurePhysicalAgricultureInfrastructure(source: PhysicalWorldSta
     items,
     agriculture: source.agriculture ? {
       seedSourceItemId: source.agriculture.seedSourceItemId,
-      plots: source.agriculture.plots,
+      plots: Object.fromEntries(Object.entries(source.agriculture.plots).map(([id, plot]) => [id, { ...plot, organicMatterPercent: Number.isFinite(plot.organicMatterPercent) ? plot.organicMatterPercent : 24 }])),
       crops: Object.fromEntries(Object.entries(source.agriculture.crops).map(([id, crop]) => [id, {
         ...crop, seedYieldQuantity: Number.isSafeInteger(crop.seedYieldQuantity) ? crop.seedYieldQuantity : Math.max(6, Math.min(12, 4 + Math.floor(crop.quality / 15))),
       }])),
@@ -221,7 +310,7 @@ export function plantPhysicalCrop(
 
   const seedItemId = consumed.receipt.movedItemId ?? command.seedItemId;
   const cropId = `crop:${stableHash(`${plot.id}|${command.commandId}`)}`;
-  const quality = Math.max(0, Math.min(100, Math.round(plot.soilQuality * 0.7 + plot.moisturePercent * 0.3)));
+  const quality = Math.max(0, Math.min(100, Math.round(plot.soilQuality * 0.65 + plot.moisturePercent * 0.25 + (plot.organicMatterPercent ?? 24) * 0.1)));
   const crop: PhysicalCropEntity = {
     id: cropId,
     plotId: plot.id,

@@ -54,3 +54,8 @@ Les tiges récoltées sont `tige_chanvre_fraiche`, un matériau physique neuf di
 ## Portée réellement livrée
 
 Le pilote Basse-Rive couvre le paquet de départ, une parcelle interactive, croissance tick-based, stress hydrique, récolte duale tiges/graines et pickup BUD. La branche graines est raccordée à six machines physiques (nettoyage, décorticage, huile, beurre, farine protéinée et farine de coques) avec transports Mireille, coproduits, réserve de semence, qualité/provenance et bilans. Les autres parcelles/cultivars, saisons/météo, irrigation/compost, récolte PNJ, séchage/teillage des tiges, marchés, cuisines et commerce global restent à développer.
+
+
+## Compost et matière organique — preview.21
+
+`PhysicalCropPlot.organicMatterPercent` est une donnée persistée optionnelle pour compatibilité puis ajoutée par migration additive à 24% sur les anciens plots. `applyPhysicalCompostToPlot` exige un vrai `compost_amendement_physique`, une source `ContainerEntity`, un acteur à portée et une commande idempotente. L'item est consommé ; `soilQuality` et la matière organique augmentent, un crop en croissance reçoit le bonus de qualité/rendement, et `CompostApplied` trace la parcelle et l'item consommé. Mature/fanée doivent être récoltées/retirées avant application; une parcelle ayant déjà été récoltée peut recevoir du compost avant le cycle suivant.

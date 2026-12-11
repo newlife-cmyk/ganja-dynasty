@@ -115,3 +115,8 @@ Le test `npm run check:physical-courier-store` traverse le vrai store : dispatch
 La récolte duale produit un stack de tiges et un stack de graines brutes. `physicalHempIndustry.ts` configure la chaîne graines brutes → nettoyage/séchage → graine nettoyée + menue paille → décorticage → cœurs + coques → huile + tourteau ou beurre → farines. Les sorties intermédiaires dans `workbench-output` sont des sources des prochaines machines. Le planner protège une unité de graine nettoyée pour replantation via `sourceReserveByDefinitionId`; cette unité reste un ItemEntity.
 
 La sélection des postes se fait par priorité avant l'allocation de source, et une même pile source ne peut être demandée deux fois lors d'une passe. Un transport sans worker libre est différé (pas d'erreur, pas de téléport, pas de stock). Les travailleurs autonomes sont résidents; BUD reste le joueur. Vérification : `npm run check:physical-hemp-seed-chain`.
+
+
+## Alternatives de recettes sur une station
+
+Preview.21 introduit `PhysicalWorkstation.autoSupply.recipeIds` : liste ordonnée de recettes alternatives qui partagent un seul buffer d'entrée/sortie. `recipeId` doit rester inclus et sert de primaire. Le planner planifie les intrants manquants de chaque recette sans réserver deux fois la même pile ; la machine n'exécute qu'une recette complète à la fois. Le test de référence est `npm run check:physical-organic-compost`. Ne pas créer une station par recette lorsqu'un seul atelier physique peut traiter plusieurs flux organiques.

@@ -27,7 +27,7 @@ function capture(overrides = {}) {
   }));
   return {
     schema: 'ganja-dynasty-performance-v1',
-    build: '0.12.3-preview.20',
+    build: '0.12.3-preview.21',
     startedAt: '2026-12-10T20:00:00.000Z',
     endedAt: '2026-12-10T20:00:06.000Z',
     environment: {

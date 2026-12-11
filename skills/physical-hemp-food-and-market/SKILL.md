@@ -42,22 +42,23 @@ Exécuter `npm run check:physical-hemp-market`, `npm run check:physical-hemp-see
 
 - Implémenté : étal physique coopératif Basse-Rive, caisse, bourse BUD, tarifs achat/vente de produits graines, ventes depuis la sacoche, achats depuis l'étal, split/ownership/provenance, transaction idempotente, rendu d'un vrai stand et panneau d'économie physique.
 - Implémenté : cuisine chanvrière avec recette galette + résidus organiques, approvisionnement depuis les stocks du marché par Mireille, production automatique et collecte BUD.
-- Pas encore implémenté : clients villageois achetant eux-mêmes, contrats de vente multi-région, repas servis aux ménages, consommation PNJ et péremption des aliments. La consommation joueur BUD et sa satiété sont implémentées ; ne pas présenter le service aux ménages comme disponible.
+- Pas encore implémenté : clients villageois achetant eux-mêmes et contrats de vente multi-région. Le service coopératif des repas aux ménages, la consommation PNJ, la péremption et le compostage physique sont livrés ; ne pas présenter les foyers comme acheteurs payants tant que leurs portefeuilles individuels ne sont pas branchés.
 
 
-## Service alimentaire des ménages — preview.18
+## Service alimentaire des ménages et déchets organiques — preview.21
 
 - `PhysicalWorldState.householdFood` persiste les foyers Basse-Rive, leurs `pantryContainerId` et les besoins par résident (`hunger`, `health`, repas/missed meals, dernier repas).
 - `ensurePhysicalHouseholdFoodInfrastructure` est une migration additive/idempotente : elle regroupe les résidents (y compris itinérants hébergés) par domicile, crée les acteurs résidents et les garde-manger `ContainerEntity` ouverts. Elle ne crée jamais de denrée.
 - `buildPhysicalHouseholdFoodPlan` demande des repas uniquement si le résident a faim et qu'un ItemEntity `food + meal` existe réellement dans le buffer cuisine ou l'étal. Le scheduler réserve la quantité et utilise Mireille ; les demandes sans stock restent des pénuries, pas des repas virtuels.
 - Les livraisons vont dans le garde-manger physique du foyer. À 7h, 13h ou 19h de simulation, `advancePhysicalHouseholdFood` démarre une journey `to-pantry` → `to-table` → `eating` → `returning-home`. Le résident prélève un item réel dans son garde-manger, le porte dans son plateau propriétaire, rejoint une place A* à la table commune, puis `executeConsumeItem` ajoute `FoodConsumed` et réduit la faim uniquement après arrivée. Basse-Rive est exclue de l'ancien service de pain/rations agrégés afin d'éviter le double nourrissage. Les autres villages conservent leur modèle legacy jusqu'à migration.
 - Les `ItemDefinition` peuvent déclarer `shelfLifeTicks` et `nutrition`. Le work order copie une date de production et d'expiration dans le `ItemEntity`. Une galette expirée devient `galette_chanvre_perimee_compost` en conservant le même itemId/lot/provenance et ajoute `FoodSpoiled`.
-- `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` restent inchangés ; `householdFood`, fraîcheur et garde-manger sont des extensions optionnelles compatibles avec les anciennes sauvegardes.
-- Limites à ne pas masquer : la journey physique et la pose procédurale de repas sont livrées en preview.20, mais l'animation d'assise complète, le portefeuille autonome/achat payé par chaque ménage et le composteur physique restent à construire. La distribution actuelle est coopérative.
+- `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` restent inchangés ; `householdFood`, fraîcheur, garde-manger et matière organique du sol sont des extensions optionnelles compatibles avec les anciennes sauvegardes.
+- Preview.21 ajoute `physicalOrganicCompost.ts` : les déchets de galette et coproduits de graines sont collectés par le même dispatcher, transformés via cinq recettes alternatives, puis le compost physique peut amender une parcelle via une commande idempotente.
+- Limites à ne pas masquer : la journey physique et la pose procédurale de repas sont livrées en preview.20, mais l'animation d'assise complète et le portefeuille autonome/achat payé par chaque ménage restent à construire. Le composteur physique et l'application d'amendement à la parcelle sont livrés en preview.21. La distribution actuelle est coopérative.
 
 ### Tests obligatoires supplémentaires
 
-`npm run check:physical-household-food` valide cinq foyers, chaque résident, la migration idempotente, une demande réelle, le trajet et dépôt de Mireille, la consommation de même itemId, événement, faim/repas, la péremption, le déchet compostable, les invariants et la désactivation du repas agrégé de Basse-Rive. Toujours exécuter en plus `check:physical-hemp-market`, `check:physical-hemp-seed-chain`, `check:simulation-types`, `check:skills`, `check:docs` et `check:version`.
+`npm run check:physical-household-food` valide cinq foyers, chaque résident, la migration idempotente, une demande réelle, le trajet et dépôt de Mireille, la consommation du même itemId, événement, faim/repas, la péremption, le déchet compostable, les invariants et la désactivation du repas agrégé de Basse-Rive. Ajouter `npm run check:physical-organic-compost` pour les cinq recettes alternatives, les livraisons de déchets, les bilans matière, la traçabilité, l'application au sol et son replay idempotent. Toujours exécuter en plus `check:physical-hemp-market`, `check:physical-hemp-seed-chain`, `check:simulation-types`, `check:skills`, `check:docs` et `check:version`.
 
 
 ## Garde-manger 3D inspectable — preview.19
@@ -67,4 +68,4 @@ Exécuter `npm run check:physical-hemp-market`, `npm run check:physical-hemp-see
 - `E` à l'approche de la porte appelle `openPhysicalHouseholdPantry`; le store vérifie le foyer, le conteneur shelf et la portée. Le HUD est en lecture seule. Ouverture/fermeture n'ajoute, ne déplace et ne consomme rien.
 - Le test `check:physical-household-food-store` vérifie les IDs invalides, la portée, l'ouverture, les lots du conteneur, aucune mutation des stocks, la fermeture et les projections 3D/HUD.
 - Le trajet vers le service de repas et la table commune sont livrés en preview.20 ; lire `physical-household-pantries-and-meal-service/SKILL.md` pour les phases de journey et les validations.
-- Pas encore livré : retrait manuel de nourriture du garde-manger, vraie animation d'assise, portefeuille individuel des foyers, achat autonome et composteur.
+- Pas encore livré : retrait manuel de nourriture du garde-manger, vraie animation d'assise, portefeuille individuel des foyers, achat autonome et portefeuille individuel/achat autonome payé. Le compostage physique est désormais raccordé en preview.21.

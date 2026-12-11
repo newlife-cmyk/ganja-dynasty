@@ -44,13 +44,14 @@ export function buildPhysicalWorkstationSupplyPlan(
     const policy = workstation.autoSupply;
     if (!policy?.enabled || (policy.activationQuestId && activeQuestIds && !activeQuestIds.has(policy.activationQuestId))
         || !workstation.active || workstation.condition <= 0) continue;
-    const recipe = state.recipes?.[policy.recipeId];
+    const recipeIds = policy.recipeIds?.length ? policy.recipeIds : [policy.recipeId];
+    const recipes = recipeIds.map(recipeId => state.recipes?.[recipeId]).filter((recipe): recipe is NonNullable<typeof recipe> => !!recipe);
     const input = state.containers[workstation.inputContainerId];
-    if (!recipe || !input?.position || !workstation.position) continue;
+    if (recipes.length === 0 || !input?.position || !workstation.position) continue;
     const sourceKinds = new Set(policy.sourceContainerKinds ?? [...DEFAULT_SOURCE_KINDS]);
     const allowedDefinitions = policy.inputDefinitionIds ? new Set(policy.inputDefinitionIds) : null;
 
-    for (const requirement of [...recipe.inputs].sort((a, b) => a.definitionId.localeCompare(b.definitionId))) {
+    for (const recipe of recipes) for (const requirement of [...recipe.inputs].sort((a, b) => a.definitionId.localeCompare(b.definitionId))) {
       if (allowedDefinitions && !allowedDefinitions.has(requirement.definitionId)) continue;
       const definition = state.definitions[requirement.definitionId];
       if (!definition) continue;

@@ -43,13 +43,14 @@ Ce catalogue évite que « chanvre » devienne un item fourre-tout. Il distingue
 | Item | Transformation | Utilisateurs | Statut |
 |---|---|---|---|
 | chènevotte brute | teillage des tiges | calibration, construction, substrat | ledger/partiel ; vraie chaîne à migrer |
+| `compost_amendement_physique` | amendement organique de 45 g par portion | fertilisation physique des parcelles, amélioration de la matière organique | en jeu à Basse-Rive preview.21 |
 | poussière de teillage | fraction fine | pâte à papier, compost/biomasse selon grade | ledger/partiel |
 | chènevotte calibrée | tamisage/nettoyage | blocs, panneaux, enduits, litière | à construire |
 | bloc chaux-chanvre | chènevotte + liant + moule + séchage | bâtiments, isolation | à construire |
 | panneau de fibres | fibre + liant + presse | construction, mobilier | à construire |
 | pâte à papier / papier / carton | fibres courtes/fines + pulpage | livres, emballage, commerce | à construire |
 | emballage compostable | fibre/papier + moulage | transport/vente | à construire |
-| compost/amendement | menue paille/fines + autres matières organiques + temps | fertilité parcelles | compostage physique complet à migrer |
+| compost/amendement | galette périmée, résidus de cuisine, menue paille, fines et coques + temps | fertilité parcelles via application physique | en jeu à Basse-Rive, réseau multi-villages à construire |
 | absorbant / litière / substrat | chènevotte calibrée propre | élevage, horticulture, champignons | à construire ; admissibilité territoriale paramétrée |
 
 ## 4. Huile et produits de soin/entretien

@@ -19,7 +19,7 @@ description: "À utiliser pour les garde-manger physiques, les besoins alimentai
 2. Une demande de repas exige un `ItemEntity` réel avec les tags `food` et `meal`, disponible, non réservé et non périmé dans une source autorisée.
 3. La livraison déplace le même ID (ou un enfant déterministe pour transfert partiel) de la cuisine/du marché vers le panier du PNJ puis le garde-manger.
 4. Une consommation doit passer par `executeConsumeItem`, enregistrer `FoodConsumed`, mettre à jour le besoin et produire une localisation terminale. Le résident doit d'abord atteindre sa place de repas avec son `ItemEntity` dans son plateau personnel. Ne pas réduire la faim dans `useFrame`.
-5. Une denrée périmée doit conserver son identité/lot/provenance, être convertie vers une définition de déchet dédiée, être retirée d'une annonce commerciale dans la même mutation et rester disponible pour recyclage/compost.
+5. Une denrée périmée doit conserver son identité/lot/provenance, être convertie vers une définition de déchet dédiée, être retirée d'une annonce commerciale dans la même mutation et rester disponible pour le composteur physique via le dispatcher.
 6. Le meuble 3D lit `householdFood.households`, `ContainerEntity.itemIds` et `ItemEntity`; les meshes affichés sont une projection, pas une seconde inventaire.
 7. L'affordance `inspect/open` doit déclencher une action store avec vérification de l'identifiant, de la position, de la portée et du type de conteneur. La fenêtre d'inspection est une vue en lecture seule tant qu'une commande de transfert/retrait n'a pas été implémentée.
 8. Une journey de repas suit les phases persistées `to-pantry` → `to-table` → `eating` → `returning-home`. Chaque phase possède un chemin A* construit dans la simulation ; le renderer ne fait qu'interpoler l'acteur autoritaire. L'animation ne décide jamais de la consommation.
@@ -49,7 +49,7 @@ description: "À utiliser pour les garde-manger physiques, les besoins alimentai
 - La pose de repas est procédurale et les habitants restent debout près du banc ; une vraie animation d'assise/lever avec synchronisation de la chaise reste à produire.
 - Le foyer ne dispose pas encore d'un portefeuille autonome ni de commande d'achat payée ; l'approvisionnement actuel reste coopératif.
 - Le joueur peut inspecter le meuble mais le retrait manuel depuis la réserve n'est pas encore proposé. Ne pas ajouter un bouton qui modifierait directement `itemIds`.
-- Les déchets périmés et restes de repas ne sont pas encore ramassés par un composteur physique ; ils restent traçables mais la boucle compost n'est pas achevée.
+- En preview.21, les déchets alimentaires périmés et coproduits de graines peuvent être transportés vers le composteur physique multi-recettes ; le sac produit peut amender la parcelle. Le service de repas reste coopératif, sans débit d'un portefeuille individuel par foyer.
 
 ## Tests obligatoires
 
