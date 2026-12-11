@@ -290,9 +290,21 @@ La cible ci-dessus reste normative. Le code n'en réalise qu'une partie, avec le
 | Agriculture chanvre | graine brute, semence protégée, parcelle, crop, récolte duale tige/graines et lots | autres cultures et parcelles/régions non migrées |
 | Graines | nettoyage/séchage, décorticage, cœurs, coques, huile, beurre, tourteau, farines et fines | débouchés commerciaux/cuisine encore partiels et certaines pertes spécifiques à enrichir |
 | Cuisine/commerce | marché local physique, vente/achat de lots, cuisine de galette, coproduit et achat/consommation BUD | pas de clientèle complète, restauration publique et commerce global multi-régions |
-| Foyers Basse-Rive | garde-manger `ContainerEntity`, faim/santé/repas persistés, livraison Mireille, consommation PNJ, fraîcheur et péremption | garde-manger pas encore visible/interactif en 3D ; déplacement/avatar/animation du repas non connectés ; ration coopérative non débitée du portefeuille ménage ; composteur pas encore raccordé |
+| Foyers Basse-Rive | garde-manger 3D interactif, faim/santé/repas persistés, livraison Mireille, journeys A*, plateaux physiques, assise et consommation PNJ, fraîcheur/péremption, wallets et achats payés | achats autonomes encore limités aux denrées ; pas encore de catalogue ménage complet pour outils, vêtements, matériaux et biens chanvriers ; pas de commerce non-alimentaire multi-villages |
 | Automatisation | un dispatcher partagé pour les transports ateliers et repas ; capacité source/destination réservée | pool de travailleurs, horaires, outils et charrettes à généraliser à toute la population/industrie |
 
-`check:physical-household-food` (26 assertions) vérifie le domaine pur. `check:physical-household-food-store` (13 assertions) compile store/save avec un stub Zustand et vérifie `advanceWorldHour`, la consommation, la projection des besoins et l'absence du double service agrégé pour Basse-Rive. Ces tests ne remplacent pas un test de navigation/animation navigateur.
+`check:physical-household-food` valide maintenant les 16 places, les 80 corridors A*, le pickup et le retour, le plateau physique posé sur le couvert, le point d'interaction accessible et la consommation du même `ItemEntity`. `check:physical-household-food-store` compile store/save avec un stub Zustand et couvre `advanceWorldHour`, la consommation, la projection des besoins et l'absence du double service agrégé pour Basse-Rive. Ces tests headless ne remplacent pas un test de navigation/animation navigateur.
 
 Tout objet physique contenant de la nourriture doit déclarer les tags `food` et `perishable`, un `shelfLifeTicks` et une `nutrition` cohérents. L'item créé reçoit `foodFreshness`; l'expiration ne supprime pas l'ItemEntity : elle le transforme en définition organique de même masse/volume et supprime dans la même mutation son annonce de marché si elle existe. Le composteur aval doit réserver et consommer ces déchets, jamais les supprimer silencieusement.
+
+
+## Preview.23 — assise et présentation du repas des résidents
+
+- `npm run check:physical-household-food` : 142 assertions ; garde-manger/repas A*, arrivée, plateau physique posé sur la table avec interaction depuis le siège, consommation et retour.
+- `npm run check:physical-household-food-store` : 37 assertions ; ouverture, portée, projection et absence de mutation de stock par l'inspection.
+- `npm run check:physical-household-purchases` : 39 assertions ; comptes partagés, checkout physique, item porté, dépôt garde-manger et ration fallback.
+- `npm run check:villager-meal-pose` : 105 assertions ; blend debout/assis, hanches/genoux/coudes, 16 placements de banc, caps et positions d'assiettes.
+- `npm run check:physical-hemp-market` : 39 assertions ; transactions et transferts du marché/cuisine.
+- `npm run check:physical-hauling-scheduler` : 11 assertions ; worker, réservation de capacité et concurrence.
+- `npm run check:simulation-types`, `check:version`, `check:skills` et `check:docs` passent.
+- Le build Vite, Vitest complet et le rendu en navigateur ne sont pas certifiés : `node_modules/` demeure absent de l'archive de départ.

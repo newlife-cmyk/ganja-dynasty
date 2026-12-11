@@ -4,15 +4,15 @@
 
 ## État de reprise
 
-- Version source courante : `0.12.3-preview.22` — achats alimentaires autonomes payés par les foyers de Basse-Rive, en plus des garde-manger, repas physiques et compost.
-- Branche : `feature/playcanvas-engine-migration-preview14`. HEAD de développement : preview.22, enfant du commit preview.21 `2c454e7e435534520c55bad7f518e326c6e8a339`. Toujours résoudre le HEAD réel avec `git log -1` et reprendre le Git courant, pas une archive antérieure.
+- Version source courante : `0.12.3-preview.23` — assise/lever des résidents, plateau ContainerEntity réellement posé sur le couvert, même ItemEntity servi et animation de repas synchronisée à la journey physique.
+- Branche : `feature/playcanvas-engine-migration-preview14`. HEAD de développement : preview.23, enfant du commit preview.22 `abf5945c4d13c3016c75cba93c1b807c4645b50a`. Toujours résoudre le HEAD réel avec `git log -1` et reprendre le Git courant, pas une archive antérieure.
 - Base de sauvegarde : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`; aucun bump `SAVE_VERSION` n'est requis ; `ensurePhysicalHouseholdFoodInfrastructure` migre idempotemment les anciennes positions porte vers la position du meuble en conservant les stocks.
 - Renderer production : Three.js/R3F/Rapier. PlayCanvas reste laboratoire opt-in ; le runtime actuel ne bascule pas de moteur.
 - Règle de vérité : `PhysicalWorldState` possède les items/conteneurs, transactions, jobs, besoins et sauvegardes. Rendu/HUD ne font que projeter les IDs et envoyer des actions store validées.
-- Foyers Basse-Rive : cinq `ContainerEntity` shelf, besoins persistés, trajets A* vers garde-manger/table, plateaux physiques, consommation après arrivée et péremption vers déchet compostable. Preview.22 ajoute un portefeuille partagé par foyer, financé une seule fois depuis la caisse coopérative, et des courses payantes aller/retour vers le marché.
+- Foyers Basse-Rive : cinq `ContainerEntity` shelf, besoins persistés, trajets A* vers garde-manger/table, plateaux physiques, consommation après arrivée, péremption vers déchet compostable et portefeuille partagé financé une fois. Preview.23 ajoute la pose assise procédurale sur le banc ; le tick pose le plateau ContainerEntity sur la table avec un point d'interaction sûr, et le renderer projette sa position réelle ainsi que le même `ItemEntity`.
 - Preview.19 : cinq meubles garde-manger projetés dans les cottages via `PhysicalHouseholdPantries`; les visuels item utilisent le même `ItemEntity.id`/`ContainerEntity.id`. `ContainerEntity.position` est le meuble intérieur et `interactionPosition` le seuil. `E` près de la porte ouvre `openPhysicalHouseholdPantry` avec contrôle d'identité/type/portée. HUD inspecte habitants, faim/santé/repas, quantités, lot, qualité, condition et fraîcheur. Lecture seule : pas de transfert manuel inventé.
-- Suite réelle : terminer animation procédurale d'assise/lever et interactions de repas ; développer les achats d'autres produits chanvriers et clients PNJ hors foyer ; enrichir les opérations de compost et compléter la filière physique des tiges/fibres.
-- Tests ajoutés : `check:physical-household-food-store` passe avec 25 assertions (accès, portée, ouverture, aucun stock créé/retiré, fermeture et vérifications de projection). Tests complets Vite/React/Three/Netlify et navigateur restent à exécuter lorsque les dépendances seront installées ; ne pas revendiquer runtime validé.
+- Suite réelle : élargir les achats autonomes aux biens non alimentaires (outils, vêtements, matériaux et coproduits chanvriers) ; enrichir les opérations de compost (humidité, retournement, maturité, contamination) ; compléter la filière physique des tiges/fibres et ses débouchés.
+- Tests ajoutés : `check:physical-household-food-store` passe avec 37 assertions (accès, portée, ouverture, aucun stock créé/retiré, fermeture et vérifications de projection). Tests complets Vite/React/Three/Netlify et navigateur restent à exécuter lorsque les dépendances seront installées ; ne pas revendiquer runtime validé.
 
 
 ## Objectif artistique

@@ -28,7 +28,7 @@ import { BASSE_RIVE_HEMP_MARKET_CONTAINER_ID, BASSE_RIVE_HEMP_MARKET_POSITION } 
 import { getHempSeedStationLayout } from '../simulation/physicalHempIndustryLayout';
 import { PHYSICAL_COMPOST_ITEM_ID, PHYSICAL_COMPOST_STATION_ID } from '../simulation/physicalOrganicCompost';
 import { getPhysicalHouseholdPantryLayout } from '../simulation/physicalHouseholdPantryLayout';
-import { PHYSICAL_HOUSEHOLD_DINING_BENCHES, PHYSICAL_HOUSEHOLD_DINING_TABLE_BOUNDS, PHYSICAL_HOUSEHOLD_DINING_TABLE_POSITION } from '../simulation/physicalHouseholdDiningLayout';
+import { getPhysicalHouseholdDiningSeat, PHYSICAL_HOUSEHOLD_DINING_BENCHES, PHYSICAL_HOUSEHOLD_DINING_TABLE_BOUNDS, PHYSICAL_HOUSEHOLD_DINING_TABLE_POSITION } from '../simulation/physicalHouseholdDiningLayout';
 
 
 const CART_WHEELS = createCartWheelLayout();
@@ -43,6 +43,9 @@ const CART_TIRE_MATERIAL = new THREE.MeshStandardMaterial({ color: '#24231f', ro
 const CART_HUB_MATERIAL = new THREE.MeshStandardMaterial({ color: '#805b39', roughness: 0.88 });
 const CART_BODY_MATERIAL = new THREE.MeshStandardMaterial({ color: '#61482f', roughness: 0.96 });
 const CART_RAIL_MATERIAL = new THREE.MeshStandardMaterial({ color: '#715638', roughness: 0.95 });
+const DINING_PLATE_MATERIAL = new THREE.MeshStandardMaterial({ color: '#e5d8bd', roughness: 0.82 });
+const DINING_FOOD_MATERIAL = new THREE.MeshStandardMaterial({ color: '#b98342', roughness: 0.94 });
+const DINING_FOOD_TOP_MATERIAL = new THREE.MeshStandardMaterial({ color: '#d8b978', roughness: 0.9 });
 
 /** Each wheel has its own axle pivot; wheel positions remain fixed relative to the chassis. */
 function CartWheels({ linearSpeed }: { linearSpeed: number }) {
@@ -201,6 +204,7 @@ function AnimatedVillager({ resident, index, workPoint, playerPosition }: { resi
   const courierActor = useGameStore(state => resident.id === 'mireille-mendiante' ? state.physicalWorld.actors[BASSE_RIVE_COURIER_ACTOR_ID] ?? null : null);
   const courierJob = useGameStore(state => resident.id === 'mireille-mendiante' ? state.physicalWorld.haulingJobs?.[BASSE_RIVE_SCRAP_HAUL_JOB_ID] ?? null : null);
   const mealJourney = useGameStore(state => state.physicalWorld.householdFood?.residents[resident.id]?.mealJourney ?? null);
+  const mealSeat = mealJourney ? getPhysicalHouseholdDiningSeat(mealJourney.seatId) : undefined;
   const mealActor = useGameStore(state => state.physicalWorld.actors[`resident:${resident.id}`] ?? null);
   const mealTrayItem = useGameStore(state => {
     const journey = state.physicalWorld.householdFood?.residents[resident.id]?.mealJourney;
@@ -246,7 +250,8 @@ function AnimatedVillager({ resident, index, workPoint, playerPosition }: { resi
       carrying.current = !!mealTrayItem && mealJourney.status !== 'eating';
       workActive.current = false;
       eatingPose.current = mealJourney.status === 'eating';
-      const yaw = distance > .035 ? Math.atan2(dx, dz) : (mealActor.heading ?? actor.rotation.y);
+      const yaw = mealJourney.status === 'eating' ? (mealSeat?.heading ?? mealActor.heading ?? actor.rotation.y)
+        : distance > .035 ? Math.atan2(dx, dz) : (mealActor.heading ?? actor.rotation.y);
       const angleDelta = Math.atan2(Math.sin(yaw - actor.rotation.y), Math.cos(yaw - actor.rotation.y));
       actor.rotation.y += angleDelta * (1 - Math.exp(-delta * 7));
       return;
@@ -304,7 +309,9 @@ function AnimatedVillager({ resident, index, workPoint, playerPosition }: { resi
   return <group ref={ref} position={[x, WORLD_SURFACE_Y, z]} onClick={event => { if (!ref.current?.visible || !isObjectHierarchyVisible(event.object)) return; event.stopPropagation(); meetResident(resident.id); }}>
     <VillagerAvatar profession={resident.profession} activity={mealJourney?.status === 'eating' ? 'mange à la table commune' : mealJourney ? 'rejoint la table commune avec son repas' : resident.activity}
       seed={resident.id} movementSpeed={locomotion} workActive={workActive} carrying={carrying}
-      eating={eatingPose} carriedItem={mealTrayItem ?? carriedItem ?? undefined} playerPosition={playerPosition} />
+      eating={eatingPose} seated={eatingPose} sittingForwardOffset={mealSeat?.sittingForwardOffset ?? 0}
+      carriedItem={mealJourney?.status === 'eating' ? undefined : mealTrayItem ?? carriedItem ?? undefined}
+      playerPosition={playerPosition} />
   </group>;
 }
 
@@ -347,6 +354,19 @@ function VillageSolids() {
 
 /** Shared 3D canteen table; seat targets and its solid footprint come from the same dining layout module. */
 function CooperativeDiningTable() {
+  const residentNeeds = useGameStore(state => state.physicalWorld.householdFood?.residents);
+  const physicalItems = useGameStore(state => state.physicalWorld.items);
+  const physicalContainers = useGameStore(state => state.physicalWorld.containers);
+  const tableMeals = useMemo(() => Object.values(residentNeeds ?? {}).flatMap(need => {
+    const journey = need.mealJourney;
+    if (journey?.status !== 'eating') return [];
+    const seat = getPhysicalHouseholdDiningSeat(journey.seatId);
+    const tray = physicalContainers[journey.trayContainerId];
+    const item = physicalItems[journey.itemId];
+    if (!seat || !tray || !item || !tray.itemIds.includes(item.id)
+        || item.location.kind !== 'container' || item.location.containerId !== tray.id) return [];
+    return [{ itemId: item.id, definitionId: item.definitionId, trayContainerId: tray.id, seat, position: tray.position ?? PHYSICAL_HOUSEHOLD_DINING_TABLE_POSITION }];
+  }), [physicalContainers, physicalItems, residentNeeds]);
   return <group position={[PHYSICAL_HOUSEHOLD_DINING_TABLE_POSITION.x, WORLD_SURFACE_Y, PHYSICAL_HOUSEHOLD_DINING_TABLE_POSITION.z]}
     userData={{ entityId: 'basse-rive-cooperative-dining-table', affordances: ['inspect', 'dine'], label: 'Table commune de Basse-Rive' }}>
     <mesh castShadow receiveShadow position={[0, .88, 0]}><boxGeometry args={[PHYSICAL_HOUSEHOLD_DINING_TABLE_BOUNDS.halfWidth * 2, .16, PHYSICAL_HOUSEHOLD_DINING_TABLE_BOUNDS.halfDepth * 2]} /><primitive object={agedWoodMaterial} attach="material" /></mesh>
@@ -363,6 +383,14 @@ function CooperativeDiningTable() {
         </mesh>)}
       </group>;
     })}
+    {tableMeals.map(meal => <group key={meal.itemId} position={[meal.position.x - PHYSICAL_HOUSEHOLD_DINING_TABLE_POSITION.x, meal.position.y - WORLD_SURFACE_Y, meal.position.z - PHYSICAL_HOUSEHOLD_DINING_TABLE_POSITION.z]}
+      userData={{ entityId: meal.itemId, itemId: meal.itemId, trayContainerId: meal.trayContainerId, seatId: meal.seat.id, visualRole: 'resident-meal-on-table' }}>
+      <mesh castShadow receiveShadow><cylinderGeometry args={[.19, .2, .025, 18]} /><primitive object={DINING_PLATE_MATERIAL} attach="material" /></mesh>
+      {meal.definitionId === 'galette_chanvre' ? <>
+        <mesh castShadow position={[0, .035, 0]}><cylinderGeometry args={[.135, .14, .045, 18]} /><primitive object={DINING_FOOD_MATERIAL} attach="material" /></mesh>
+        <mesh position={[0, .061, 0]}><cylinderGeometry args={[.096, .1, .012, 16]} /><primitive object={DINING_FOOD_TOP_MATERIAL} attach="material" /></mesh>
+      </> : <mesh castShadow position={[0, .055, 0]}><sphereGeometry args={[.105, 12, 8]} /><primitive object={DINING_FOOD_MATERIAL} attach="material" /></mesh>}
+    </group>)}
   </group>;
 }
 export function GreenDistrict({ playerPosition, onReturn }: { playerPosition: MutableRefObject<[number, number, number]>; onReturn: () => void }) {

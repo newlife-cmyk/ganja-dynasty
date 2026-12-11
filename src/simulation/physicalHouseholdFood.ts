@@ -17,7 +17,7 @@ import {
   ensurePhysicalHempCommerceInfrastructure, getPhysicalHempMarketListings, buyPhysicalHempListing,
 } from './physicalHempCommerce';
 import { findPedestrianPath } from './localPedestrianNavigation';
-import { PHYSICAL_HOUSEHOLD_DINING_SEATS } from './physicalHouseholdDiningLayout';
+import { getPhysicalHouseholdDiningSeat, PHYSICAL_HOUSEHOLD_DINING_SEATS, PHYSICAL_HOUSEHOLD_DINING_TABLE_POSITION } from './physicalHouseholdDiningLayout';
 
 export const PHYSICAL_FOOD_SPOILED_GALETTE_ID = 'galette_chanvre_perimee_compost';
 const SPOILED_FOOD_DEFINITION_PREFIX = 'denree_perimee_';
@@ -828,6 +828,26 @@ function advanceExistingResidentMealJourneys(
       const nextJourney: PhysicalResidentMealJourney = moved.arrived
         ? { ...journey, pathIndex: moved.pathIndex, status: 'eating', eatUntilTick: state.worldTick + RESIDENT_MEAL_EATING_TICKS }
         : { ...journey, pathIndex: moved.pathIndex };
+      if (moved.arrived) {
+        // The carried tray is a real ContainerEntity. Set it down on this resident's
+        // authored table place in the simulation tick; the renderer only projects it.
+        const seat = getPhysicalHouseholdDiningSeat(journey.seatId);
+        const tray = state.containers[journey.trayContainerId];
+        if (seat && tray) {
+          const tablePosition = {
+            x: PHYSICAL_HOUSEHOLD_DINING_TABLE_POSITION.x + seat.plateOffset.x,
+            y: PHYSICAL_HOUSEHOLD_DINING_TABLE_POSITION.y + seat.plateOffset.y,
+            z: PHYSICAL_HOUSEHOLD_DINING_TABLE_POSITION.z + seat.plateOffset.z,
+          };
+          state = {
+            ...state,
+            worldVersion: state.worldVersion + 1,
+            containers: { ...state.containers, [tray.id]: {
+              ...tray, position: tablePosition, interactionPosition: { ...seat.position }, version: tray.version + 1,
+            } },
+          };
+        }
+      }
       state = updateResidentFoodNeed(state, residentId, current => ({ ...current, mealJourney: nextJourney, version: current.version + 1 }));
       if (moved.arrived) {
         state = appendSystemFoodEvent(state, 'ResidentMealArrived',

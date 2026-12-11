@@ -6,6 +6,7 @@ import { createNpcWorkMotionBuffer, getNpcWorkMotion } from '../../simulation/np
 import { registerNpcAnimation } from '../../systems/rendering/npcAnimationRegistry';
 import { readAdaptiveGraphicsState } from '../../systems/rendering/adaptiveGraphics';
 import { selectVillagerVisualDetail } from '../../systems/rendering/villagerVisualLod';
+import { sampleVillagerMealPose } from './villagerMealPose';
 
 const SKIN_TONES = ['#b77f61', '#d2a27e', '#95664f', '#dfb28d', '#a9795e'];
 const HAIR_TONES = ['#302820', '#493528', '#6d533a', '#a18a62', '#262522'];
@@ -116,13 +117,15 @@ type VillagerAvatarProps = {
   workActive?: MutableRefObject<boolean>;
   carrying?: MutableRefObject<boolean>;
   eating?: MutableRefObject<boolean>;
+  seated?: MutableRefObject<boolean>;
+  sittingForwardOffset?: number;
   playerPosition?: MutableRefObject<[number, number, number]>;
   carriedItem?: { itemId: string; definitionId: string; quantity: number };
 };
 
 /** Lightweight hierarchical villager rig: articulated shoulders, elbows, hips and knees;
  * procedural motion avoids one AnimationMixer/SkinnedMesh upload per resident. */
-export const VillagerAvatar = memo(function VillagerAvatar({ profession, activity = '', seed, scale = 1, movementSpeed, workActive, carrying, eating, carriedItem, playerPosition }: VillagerAvatarProps) {
+export const VillagerAvatar = memo(function VillagerAvatar({ profession, activity = '', seed, scale = 1, movementSpeed, workActive, carrying, eating, seated, sittingForwardOffset = 0, carriedItem, playerPosition }: VillagerAvatarProps) {
   const root = useRef<THREE.Group>(null);
   const fullDetail = useRef<THREE.Group>(null);
   const farDetail = useRef<THREE.Group>(null);
@@ -139,6 +142,8 @@ export const VillagerAvatar = memo(function VillagerAvatar({ profession, activit
   const rightKnee = useRef<THREE.Group>(null);
   const head = useRef<THREE.Group>(null);
   const torso = useRef<THREE.Group>(null);
+  const seatedBlend = useRef(0);
+  const previousAnimationTime = useRef<number | null>(null);
   const phase = seededIndex(seed, 1000) / 100;
   const workMotionBuffer = useMemo(() => createNpcWorkMotionBuffer(), []);
   const shirtMaterial = SHIRT_MATERIALS[profession] ?? DEFAULT_SHIRT;
@@ -146,11 +151,22 @@ export const VillagerAvatar = memo(function VillagerAvatar({ profession, activit
   const hairMaterial = HAIR_MATERIALS[seededIndex(`${seed}-hair`, HAIR_MATERIALS.length)];
   const normalizedActivity = activity.toLocaleLowerCase('fr');
   const working = /travaille|prépare|fabrique|alimente|actionne|inspecte|entretient|récolte|sépare|extrait|répare/.test(normalizedActivity);
-  const eatingNow = (eating?.current ?? false) || /mange à la table commune/.test(normalizedActivity);
-  const resting = eatingNow || /dort|repose|pause|mange|discute|échange/.test(normalizedActivity);
+  const activityResting = /dort|repose|pause|mange|discute|échange/.test(normalizedActivity);
 
   const updateAnimation = useCallback((elapsedTime: number) => {
-    if (!root.current || !isObjectHierarchyVisible(root.current)) return;
+    if (!root.current) return;
+    const previousTime = previousAnimationTime.current;
+    const delta = previousTime === null ? 0 : Math.max(0, Math.min(0.1, elapsedTime - previousTime));
+    previousAnimationTime.current = elapsedTime;
+    const eatingNow = (eating?.current ?? false) || /mange à la table commune/.test(normalizedActivity);
+    const resting = eatingNow || activityResting;
+    const seatedTarget = (seated?.current ?? false) || eatingNow;
+    const blendAlpha = 1 - Math.exp(-delta * 7.5);
+    seatedBlend.current += ((seatedTarget ? 1 : 0) - seatedBlend.current) * blendAlpha;
+    const mealPose = sampleVillagerMealPose(seatedBlend.current, sittingForwardOffset);
+    root.current.position.y = mealPose.rootYOffset;
+    root.current.position.z = mealPose.rootForwardOffset;
+    if (!isObjectHierarchyVisible(root.current)) return;
     if (playerPosition) {
       const viewer = playerPosition.current;
       root.current.getWorldPosition(worldPosition);
@@ -181,14 +197,16 @@ export const VillagerAvatar = memo(function VillagerAvatar({ profession, activit
     const gait = resting ? 0 : Math.max(0, Math.min(1, (movementSpeed?.current ?? 0) / 0.34));
     const legSwing = gait * 0.17;
     const kneeSwing = gait * 0.31;
+    const standingBlend = 1 - seatedBlend.current;
     if (leftArm.current) leftArm.current.rotation.x = leftArmPose;
     if (rightArm.current) rightArm.current.rotation.x = rightArmPose;
-    if (leftElbow.current) leftElbow.current.rotation.x = workMotion ? workMotion.leftElbow : carryingLoad ? 0.48 : 0.08 + Math.max(0, Math.sin(t + 0.6)) * 0.15;
-    if (rightElbow.current) rightElbow.current.rotation.x = workMotion ? workMotion.rightElbow : carryingLoad ? 0.48 : 0.08 + Math.max(0, Math.sin(t + Math.PI + 0.6)) * 0.15;
-    if (leftLeg.current) leftLeg.current.rotation.x = Math.sin(t + Math.PI) * legSwing;
-    if (rightLeg.current) rightLeg.current.rotation.x = Math.sin(t) * legSwing;
-    if (leftKnee.current) leftKnee.current.rotation.x = Math.max(0, Math.sin(t + Math.PI)) * kneeSwing;
-    if (rightKnee.current) rightKnee.current.rotation.x = Math.max(0, Math.sin(t)) * kneeSwing;
+    const restingElbow = eatingNow ? 0.22 : carryingLoad ? 0.48 : 0.08;
+    if (leftElbow.current) leftElbow.current.rotation.x = (workMotion ? workMotion.leftElbow : restingElbow + Math.max(0, Math.sin(t + 0.6)) * 0.15) * standingBlend + mealPose.elbowPitch;
+    if (rightElbow.current) rightElbow.current.rotation.x = (workMotion ? workMotion.rightElbow : restingElbow + Math.max(0, Math.sin(t + Math.PI + 0.6)) * 0.15) * standingBlend + mealPose.elbowPitch;
+    if (leftLeg.current) leftLeg.current.rotation.x = Math.sin(t + Math.PI) * legSwing * standingBlend + mealPose.hipPitch;
+    if (rightLeg.current) rightLeg.current.rotation.x = Math.sin(t) * legSwing * standingBlend + mealPose.hipPitch;
+    if (leftKnee.current) leftKnee.current.rotation.x = Math.max(0, Math.sin(t + Math.PI)) * kneeSwing * standingBlend + mealPose.kneePitch;
+    if (rightKnee.current) rightKnee.current.rotation.x = Math.max(0, Math.sin(t)) * kneeSwing * standingBlend + mealPose.kneePitch;
     if (head.current) {
       head.current.rotation.z = Math.sin(t * 0.48) * 0.035;
       head.current.rotation.y = workMotion?.headYaw ?? Math.sin(t * 0.3) * 0.09;
@@ -197,10 +215,10 @@ export const VillagerAvatar = memo(function VillagerAvatar({ profession, activit
     if (torso.current) {
       const contactImpulse = workMotion?.impact ?? 0;
       torso.current.position.y = 0.96 + Math.sin(t * 1.7) * (resting ? 0.008 : 0.014) + (workMotion?.weightShift ?? 0) * 0.12 + contactImpulse * 0.006;
-      torso.current.rotation.x = (eatingNow ? .045 : workMotion?.torsoLean ?? 0) - contactImpulse * 0.025;
+      torso.current.rotation.x = (eatingNow ? .045 : workMotion?.torsoLean ?? 0) * standingBlend + mealPose.torsoLean - contactImpulse * 0.025;
       torso.current.rotation.y = workMotion?.torsoTwist ?? 0;
     }
-  }, [carrying, eating, movementSpeed, phase, playerPosition, profession, resting, workActive, workMotionBuffer, working, worldPosition]);
+  }, [activityResting, carrying, eating, movementSpeed, phase, playerPosition, profession, seated, sittingForwardOffset, workActive, workMotionBuffer, working, worldPosition]);
 
   useEffect(() => registerNpcAnimation(updateAnimation), [updateAnimation]);
 

@@ -51,14 +51,21 @@ description: "À utiliser pour les garde-manger physiques, les besoins alimentai
 - En absence d’offre abordable, le secours `cooperative-ration` est permis selon le réglage du foyer ; les items déjà annoncés ne peuvent pas être détournés gratuitement.
 - Le panneau du garde-manger expose le solde et le sélecteur de mode. Le panier, la commande, la position du PNJ et le lot sont persistés.
 
+## Assise et repas — preview.23
+
+- Chaque place expose un côté, un cap vers la table, un décalage d'assise visuel et une position de couvert dans le repère de la table. Le point A* persistant demeure le point d'approche praticable devant le banc ; le renderer décale progressivement le rig sur le banc uniquement pendant `eating`.
+- `VillagerAvatar` interpole les hanches, genoux, coudes, buste et racine à travers `NpcAnimationSystem` / `npcAnimationRegistry`. Les poses restent cosmétiques : elles ne déplacent pas l'acteur ni l'item dans `PhysicalWorldState`. Le plateau, lui, est déplacé par le tick de simulation à l'arrivée, car le résident le pose réellement sur la table.
+- À l'arrivée, le tick place le `ContainerEntity` plateau à la position exacte du couvert réservé (`PHYSICAL_HOUSEHOLD_DINING_TABLE_POSITION + seat.plateOffset`). Son `interactionPosition` reste au point A* sûr du résident afin que la table ne bloque pas la ligne de vue de `executeConsumeItem`. Le renderer lit `tray.position` et projette l'assiette avec l'`entityId` exact ; il ne choisit pas sa position depuis un état local.
+- Les points A*, sièges réservés, positions de banc et collisions restent inchangés. Le plateau revient ensuite avec le résident via le chemin retour existant. Les positions physiques et le point d'interaction sont testés headless, en plus de l'alignement visuel des bancs.
+
 ## Limites à ne pas masquer
 
-- La pose de repas est procédurale et les habitants restent debout près du banc ; une vraie animation d'assise/lever avec synchronisation de la chaise reste à produire.
+- L'assise, le lever et la prise alimentaire sont des poses procédurales du rig partagé ; il ne s'agit pas encore d'une animation mocap ni d'une animation de chaise dédiée.
 - Le joueur peut inspecter le meuble mais le retrait manuel depuis la réserve n'est pas encore proposé. Ne pas ajouter un bouton qui modifierait directement `itemIds`.
 - En preview.21, les déchets alimentaires périmés et coproduits de graines peuvent être transportés vers le composteur physique multi-recettes ; le sac produit peut amender la parcelle. En preview.22, les achats autonomes payés sont disponibles, avec ration coopérative comme secours explicite.
 
 ## Tests obligatoires
 
-Exécuter `npm run check:physical-household-food`, `npm run check:physical-household-food-store`, `npm run check:physical-household-purchases`, `npm run check:physical-hemp-market`, `npm run check:physical-hauling-scheduler`, `npm run check:physical-workstation-supply`, `npm run check:residents`, `npm run check:simulation-types`, `npm run check:skills`, `npm run check:docs` et `npm run check:version`.
+Exécuter `npm run check:physical-household-food`, `npm run check:physical-household-food-store`, `npm run check:physical-household-purchases`, `npm run check:villager-meal-pose`, `npm run check:physical-hemp-market`, `npm run check:physical-hauling-scheduler`, `npm run check:physical-workstation-supply`, `npm run check:residents`, `npm run check:simulation-types`, `npm run check:skills`, `npm run check:docs` et `npm run check:version`.
 
-Le test repas valide les 16 places depuis les 5 maisons (80 corridors A*), le pickup pantry→plateau, le déplacement du même acteur, l'arrivée avant `FoodConsumed`, le retour au point d'origine, l'exclusion du dispatcher et les invariants. Le test store vérifie aussi l'ouverture du garde-manger réel, le refus d'un ID arbitraire, le refus hors portée, l'absence de mutation des stocks, la fermeture de l'UI et la projection des ItemEntity dans le meuble et le HUD.
+Le test repas valide les 16 places depuis les 5 maisons (80 corridors A*), le pickup pantry→plateau, le déplacement du même acteur, le dépôt du `ContainerEntity` plateau sur le couvert avec interaction sûre, l'arrivée avant `FoodConsumed`, le retour au point d'origine, l'exclusion du dispatcher et les invariants. `check:villager-meal-pose` vérifie la pose neutre/assise, le blend, les caps et la projection des 16 sièges sur leur banc. Le test store vérifie aussi l'ouverture du garde-manger réel, le refus d'un ID arbitraire, le refus hors portée, l'absence de mutation des stocks, la fermeture de l'UI et la projection des ItemEntity dans le meuble et le HUD.

@@ -54,6 +54,14 @@ try {
       check(!!route && route.points.length >= 1, `${resident.home} has a clear A* route to ${seat.id} around the authored dining table and benches`);
     }
   }
+  for (const seat of dining.PHYSICAL_HOUSEHOLD_DINING_SEATS) {
+    const bench = dining.PHYSICAL_HOUSEHOLD_DINING_BENCHES.find(candidate => candidate.id.endsWith(seat.side));
+    const sittingPosition = dining.getPhysicalHouseholdDiningSeatedPosition(seat);
+    check(!!bench && Math.abs(sittingPosition.z - bench.position.z) < .001
+      && Math.abs(sittingPosition.x - seat.position.x) < .001
+      && Math.abs(sittingPosition.x - bench.position.x) <= bench.halfWidth,
+      `${seat.id} renderer-only seated offset lands on its reserved bench slot without changing its A* approach point`);
+  }
   check(dining.PHYSICAL_HOUSEHOLD_DINING_SEATS.length >= Object.keys(world.householdFood.residents).length,
     'the shared dining layout has enough uniquely reservable seats for all Basse-Rive residents');
   check(core.validatePhysicalWorldInvariants(world).length === 0, `household infrastructure preserves physical invariants: ${core.validatePhysicalWorldInvariants(world).join('; ')}`);
@@ -122,6 +130,8 @@ try {
   const tableSeat = dining.PHYSICAL_HOUSEHOLD_DINING_SEATS.find(seat => seat.id === scheduledJourney.seatId);
   check(!!tableSeat, 'resident meal journey reserves one authored communal dining seat');
   let reachedTable = false;
+  let traySetOnTable = false;
+  let returnedTrayHome = false;
   let returnedHome = false;
   for (let i = 0; i < 12; i += 1) {
     current = automation.advancePhysicalWorldWithAutomation(current, ctx, { worldHourOfDay: 20 }).state;
@@ -129,15 +139,33 @@ try {
     const actorNow = current.actors[residentActorId];
     if (needNow.mealJourney?.status === 'eating') {
       reachedTable = Math.hypot(actorNow.position.x - tableSeat.position.x, actorNow.position.z - tableSeat.position.z) < .06;
+      const realTray = current.containers[needNow.mealJourney.trayContainerId];
+      const expectedPlatePosition = {
+        x: dining.PHYSICAL_HOUSEHOLD_DINING_TABLE_POSITION.x + tableSeat.plateOffset.x,
+        y: dining.PHYSICAL_HOUSEHOLD_DINING_TABLE_POSITION.y + tableSeat.plateOffset.y,
+        z: dining.PHYSICAL_HOUSEHOLD_DINING_TABLE_POSITION.z + tableSeat.plateOffset.z,
+      };
+      traySetOnTable = !!realTray
+        && Math.hypot(realTray.position.x - expectedPlatePosition.x, realTray.position.y - expectedPlatePosition.y,
+          realTray.position.z - expectedPlatePosition.z) < .001
+        && Math.hypot(realTray.interactionPosition.x - tableSeat.position.x, realTray.interactionPosition.y - tableSeat.position.y,
+          realTray.interactionPosition.z - tableSeat.position.z) < .001
+        && realTray.itemIds.includes(galetteId);
     }
     if (!needNow.mealJourney && current.items[galetteId].location.kind === 'consumed') {
       returnedHome = Math.hypot(actorNow.position.x - originalResidentPosition.x, actorNow.position.z - originalResidentPosition.z) < .06;
+      const returnedTray = current.containers[scheduledJourney.trayContainerId];
+      returnedTrayHome = !!returnedTray
+        && Math.hypot(returnedTray.position.x - actorNow.position.x, returnedTray.position.y - actorNow.position.y,
+          returnedTray.position.z - actorNow.position.z) < .06;
       break;
     }
   }
   check(reachedTable, 'resident actor physically reaches its reserved table seat before eating');
+  check(traySetOnTable, 'the real meal tray ContainerEntity and its interaction point are set down at the assigned table cover while retaining the same ItemEntity');
   check(current.items[galetteId].location.kind === 'consumed', 'resident consumes the exact delivered ItemEntity only after reaching the table');
   check(returnedHome, 'resident physically returns to the original home/work point after the meal');
+  check(returnedTrayHome, 'the same physical tray is carried back with the resident after the meal');
   check(current.items[galetteId].location.kind === 'consumed', 'consumed meal leaves the pantry and receives a terminal physical location');
   const need = current.householdFood.residents[hungryResidentId];
   check(need.mealsConsumed === 1 && need.hunger < 88, 'resident hunger and meal history update from physical consumption');
