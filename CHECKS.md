@@ -362,3 +362,12 @@ Tout objet physique contenant de la nourriture doit déclarer les tags `food` et
 - Contrôles transversaux passés : TypeScript strict simulation ; version 5/5 ; skills 34 ; docs 246 liens / 166 fichiers Markdown ; assets GLB/PBR/PNG ; preload 43 ; PlayCanvas 42/42 ; intégrité rendu 43 ; qualité graphique 22 ; adaptation 28 ; animation 13 ; diagnostics runtime 76.
 - `npm test` reste non exécutable (`vitest: not found`). `npm run build` échoue à `tsc -b` car les dépendances/types d'application sont absents (`zustand`, React, Three/R3F, Vite, plugin React) ; aucun build Netlify ni test navigateur/WebGL n'est revendiqué.
 - `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` inchangés ; magasin et nouveaux buffers ne sont pas préremplis ; le tissage, la confection, le cardage/papier des étoupes et les recettes de construction restent à développer.
+
+
+## Preview.31 — cardage tow, pulpage et papier utilitaire physique
+
+- `node tools/verify-physical-hemp-stalk-chain.mjs` : 232 assertions ; deux récoltes réelles, fibre/fil/cordage historiques de la verticale, cardage des deux sources d'étoupe, 600 ml d'eau physique puisée et déposée au réservoir, quatre lots de pâte, quatre opérations de formage, 12 feuilles A4 et quatre chutes, 32 transports cumulés, provenance, bilan, profils, invariants et round-trip JSON.
+- `node tools/verify-physical-hemp-paper-contract.mjs` : 19 assertions isolées ; trois postes et buffers vides, quatre recettes, tow grade C accepté, fibre bast grade A rejetée, filtres pâte contamination/humidité, profil A4, réservoir et délégations d'eau communautaire.
+- `node tools/verify-physical-household-goods.mjs` : 55 assertions ; prix achat/vente et catégorie matériaux pour tow cardé, fines, pâte, feuilles et chutes ; vente d'une feuille A4 au rayon matériaux en conservant le même ItemEntity et son profil. `verify-physical-household-goods-store.mjs` reste séparé.
+- `npm run check:simulation-types` passe. Vitest global et build Vite doivent être rapportés séparément selon les dépendances installées ; pas de test navigateur/WebGL revendiqué.
+- `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` inchangés ; réservoir, stations et buffers partent vides. Les masses/grammages sont des paramètres gameplay, pas certifications ou rendements industriels. Le feutre, le papier recyclé, l'impression, le couchage, les additifs et la construction chanvre-chaux restent à développer.

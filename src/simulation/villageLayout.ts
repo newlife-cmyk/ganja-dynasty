@@ -5,7 +5,7 @@ import { getBuildingRoadAccess, type BuildingRoadAccess } from './buildingRoadAc
 import { getRoadVisualShoulder } from './roadRouting';
 import { roadPointToWorld } from './worldRegions';
 import { COTTAGE_GEOMETRY } from '../world/architecture/houseGeometry';
-import { HEMP_SEED_PROCESSING_LAYOUT } from './physicalHempIndustryLayout';
+import { HEMP_PAPER_WATER_RESERVOIR_LAYOUT, HEMP_SEED_PROCESSING_LAYOUT } from './physicalHempIndustryLayout';
 import { PHYSICAL_HOUSEHOLD_DINING_BENCHES, PHYSICAL_HOUSEHOLD_DINING_TABLE_BOUNDS, PHYSICAL_HOUSEHOLD_DINING_TABLE_POSITION } from './physicalHouseholdDiningLayout';
 
 export interface VillageBuildingPlacement { id: string; village: VillageRoadId; position: RoadPoint; scale: number; kind: 'home' | 'teilleuse' | 'drying' | 'paper' | 'hemp-lime'; yaw: number; frontage: BuildingRoadAccess | null; }
@@ -151,6 +151,7 @@ const LOCAL_BASSE_RIVE_SOLID_OBSTACLES: readonly VillageSolidObstacle[] = [
     { id: `${station.id}-input-solid`, position: station.input.position as RoadPoint, halfWidth: station.input.halfWidth, halfDepth: station.input.halfDepth, halfHeight: .20, centerYOffset: .20 },
     { id: `${station.id}-output-solid`, position: station.output.position as RoadPoint, halfWidth: station.output.halfWidth, halfDepth: station.output.halfDepth, halfHeight: .20, centerYOffset: .20 },
   ]),
+  { id: 'br-paper-water-reservoir', position: HEMP_PAPER_WATER_RESERVOIR_LAYOUT.position as RoadPoint, halfWidth: HEMP_PAPER_WATER_RESERVOIR_LAYOUT.halfWidth, halfDepth: HEMP_PAPER_WATER_RESERVOIR_LAYOUT.halfDepth, halfHeight: .38, centerYOffset: .38 },
   // Physical masonry well next to the compost yard. Its north-side interaction apron remains walkable.
   { id: 'br-compost-water-well', position: [5.7, -27.45], halfWidth: .48, halfDepth: .48, halfHeight: .42, centerYOffset: .42 },
 ];

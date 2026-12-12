@@ -69,3 +69,12 @@ Toute évolution qui modifie un contrat doit ajouter ou mettre à jour un test c
 - Les masses par recette sont conservées : 0,060 kg fibre → 0,054 kg fil + 0,006 kg déchets ; 0,108 kg de deux fils → 0,100 kg cordage + 0,008 kg déchets. Ces valeurs sont authored gameplay recipe parameters.
 - Le marché des biens reconnaît et price les IDs physiques fil, cordage et déchets, mais crée zéro stock. Ils restent distincts des anciens IDs ledger `fil` et `corde`. Les chènevottes/poussières physiques restent aussi séparées du ledger.
 - `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`, renderer Three/R3F par défaut et PlayCanvas preview isolé sont conservés. Pas de changement de format de sauvegarde.
+
+
+## Papeterie physique tow/pâte/feuille — preview.31
+
+- `HEMP_TOW_CARDER_ID`, `HEMP_PAPER_PULP_VAT_ID` et `HEMP_PAPER_FORMER_ID` sont des postes physiques séparés. Les entrées viennent uniquement d'ItemEntity de tow grade C ; la fibre longue A/B n'est pas un substitut.
+- Le réservoir `HEMP_PAPER_WATER_RESERVOIR_ID` est vide, 12 L et limité au tag `paper-pulp-water`. L'eau vient du puits `eau_compost_physique`, est portée et déposée par BUD, puis transférée comme le même ItemEntity par le dispatcher. L'ownership `community:basse-rive-paper-mill` a des permissions de transfert explicites pour le résident porteur et l'automation de la cuve.
+- `hempPulpProfile` et `hempPaperProfile` sont des profils métier persistants validés par `physicalWorldCore`; `matchesPhysicalRecipeInput` est le point commun des filtres de qualité. L'égouttage/séchage est une perte déclarée, pas un delete non justifié.
+- Les prix papier/tow ne créent pas de stock. Les IDs de la filière physique ne sont pas aliasés au ledger papier legacy.
+- `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` restent inchangés ; la migration ajoute seulement les définitions, recettes, postes, buffers et réservoir vide.

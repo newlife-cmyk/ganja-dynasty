@@ -135,6 +135,71 @@ export function isValidPhysicalHempCordageProfile(value: unknown): value is Phys
     && Number.isFinite(profile.layTwistTurnsPerMetre) && (profile.layTwistTurnsPerMetre ?? 0) > 0;
 }
 
+/** Wet paper pulp keeps dry plant matter and added process water as separate measured quantities. */
+export interface PhysicalHempPulpProfile {
+  dryPlantMatterGrams: number;
+  addedWaterMillilitres: number;
+  contaminationPpm: number;
+  moisturePercent: number;
+  sourceTowGrade: 'C';
+}
+
+export function isValidPhysicalHempPulpProfile(value: unknown): value is PhysicalHempPulpProfile {
+  if (!value || typeof value !== 'object') return false;
+  const profile = value as Partial<PhysicalHempPulpProfile>;
+  if (profile.sourceTowGrade !== 'C'
+      || !Number.isFinite(profile.dryPlantMatterGrams) || (profile.dryPlantMatterGrams ?? 0) <= 0
+      || !Number.isFinite(profile.addedWaterMillilitres) || (profile.addedWaterMillilitres ?? 0) <= 0
+      || !Number.isFinite(profile.contaminationPpm) || (profile.contaminationPpm ?? -1) < 0 || (profile.contaminationPpm ?? 1_000_001) > 1_000_000
+      || !Number.isFinite(profile.moisturePercent) || (profile.moisturePercent ?? -1) < 0 || (profile.moisturePercent ?? 101) > 100) return false;
+  const expectedMoisture = (profile.addedWaterMillilitres! / (profile.dryPlantMatterGrams! + profile.addedWaterMillilitres!)) * 100;
+  return Math.abs(expectedMoisture - profile.moisturePercent!) <= 0.02;
+}
+
+export interface PhysicalHempPulpRequirement {
+  minimumDryMatterGrams?: number;
+  maximumContaminationPpm?: number;
+  minimumMoisturePercent?: number;
+  maximumMoisturePercent?: number;
+}
+
+export function isValidPhysicalHempPulpRequirement(value: unknown): value is PhysicalHempPulpRequirement {
+  if (!value || typeof value !== 'object') return false;
+  const requirement = value as PhysicalHempPulpRequirement;
+  for (const measure of [requirement.minimumDryMatterGrams, requirement.maximumContaminationPpm,
+    requirement.minimumMoisturePercent, requirement.maximumMoisturePercent]) {
+    if (measure !== undefined && (!Number.isFinite(measure) || measure < 0)) return false;
+  }
+  return (requirement.minimumMoisturePercent === undefined || requirement.minimumMoisturePercent <= 100)
+    && (requirement.maximumMoisturePercent === undefined || requirement.maximumMoisturePercent <= 100)
+    && (requirement.minimumMoisturePercent === undefined || requirement.maximumMoisturePercent === undefined
+      || requirement.minimumMoisturePercent <= requirement.maximumMoisturePercent);
+}
+
+/** Measured properties for one dried A4 utility-paper sheet. */
+export interface PhysicalHempPaperProfile {
+  sheetWidthMm: number;
+  sheetHeightMm: number;
+  basisWeightGsm: number;
+  dryPlantMatterGrams: number;
+  moisturePercent: number;
+  finish: 'utility';
+}
+
+export function isValidPhysicalHempPaperProfile(value: unknown): value is PhysicalHempPaperProfile {
+  if (!value || typeof value !== 'object') return false;
+  const profile = value as Partial<PhysicalHempPaperProfile>;
+  if (profile.finish !== 'utility'
+      || !Number.isFinite(profile.sheetWidthMm) || (profile.sheetWidthMm ?? 0) <= 0
+      || !Number.isFinite(profile.sheetHeightMm) || (profile.sheetHeightMm ?? 0) <= 0
+      || !Number.isFinite(profile.basisWeightGsm) || (profile.basisWeightGsm ?? 0) <= 0
+      || !Number.isFinite(profile.dryPlantMatterGrams) || (profile.dryPlantMatterGrams ?? 0) <= 0
+      || !Number.isFinite(profile.moisturePercent) || (profile.moisturePercent ?? -1) < 0 || (profile.moisturePercent ?? 100) >= 100) return false;
+  const areaSquareMetres = (profile.sheetWidthMm! / 1000) * (profile.sheetHeightMm! / 1000);
+  const expectedBasisWeight = profile.dryPlantMatterGrams! / areaSquareMetres;
+  return Math.abs(expectedBasisWeight - profile.basisWeightGsm!) <= Math.max(0.5, expectedBasisWeight * 0.02);
+}
+
 export interface ItemDefinition {
   id: string;
   maxStack: number;
@@ -182,6 +247,10 @@ export interface ItemEntity {
   hempYarnProfile?: PhysicalHempYarnProfile;
   /** Output construction for physically twisted hemp cordage. */
   hempCordageProfile?: PhysicalHempCordageProfile;
+  /** Wet pulp distinguishes dry plant matter from water introduced during pulping. */
+  hempPulpProfile?: PhysicalHempPulpProfile;
+  /** Per-sheet physical dimensions, dry basis weight and retained moisture. */
+  hempPaperProfile?: PhysicalHempPaperProfile;
   parentStackId?: string;
   foodFreshness?: ItemFoodFreshness;
   provenance: readonly string[];
@@ -326,7 +395,7 @@ export interface PhysicalWorldEvent {
     | 'FoodConsumed' | 'FoodSpoiled' | 'ResidentMealStarted' | 'ResidentMealArrived' | 'ResidentMealMissed' | 'CompostApplied'
     | 'CompostBatchRegistered' | 'CompostBatchTurned' | 'CompostBatchMatured' | 'CompostBatchQuarantined'
     | 'CompostWaterDrawn' | 'CompostBatchHydrated' | 'CompostWaterSourceRecharged'
-    | 'CompostEquipmentStocked' | 'CompostWorkerJobAssigned' | 'CompostWorkerJobBlocked' | 'CompostWorkerJobCompleted';
+    | 'CompostEquipmentStocked' | 'CompostWorkerJobAssigned' | 'CompostWorkerJobBlocked' | 'CompostWorkerJobCompleted' | 'PaperMillWaterStocked';
   actorId: string;
   itemId?: string;
   quantity?: number;
@@ -450,10 +519,30 @@ export interface PhysicalRecipeRequirement {
   quantity: number;
   /** Input-only acceptance contract; recipes cannot silently downgrade or mix unsuitable fibre. */
   hempFiberRequirement?: PhysicalHempFiberRequirement;
+  /** Input-only contract for wet pulp; prevents contaminated/incorrectly hydrated pulp reaching the paper former. */
+  hempPulpRequirement?: PhysicalHempPulpRequirement;
   /** Output-only measurements, copied to each created ItemEntity stack. */
   hempFiberProfile?: PhysicalHempFiberProfile;
   hempYarnProfile?: PhysicalHempYarnProfile;
   hempCordageProfile?: PhysicalHempCordageProfile;
+  hempPulpProfile?: PhysicalHempPulpProfile;
+  hempPaperProfile?: PhysicalHempPaperProfile;
+}
+
+export function matchesPhysicalRecipeInput(
+  item: Pick<ItemEntity, 'hempFiberProfile' | 'hempPulpProfile'>,
+  requirement: Pick<PhysicalRecipeRequirement, 'hempFiberRequirement' | 'hempPulpRequirement'>,
+): boolean {
+  if (!matchesPhysicalHempFiberRequirement(item, requirement.hempFiberRequirement)) return false;
+  if (!requirement.hempPulpRequirement) return true;
+  const profile = item.hempPulpProfile;
+  if (!profile || !isValidPhysicalHempPulpProfile(profile)) return false;
+  const contract = requirement.hempPulpRequirement;
+  if (contract.minimumDryMatterGrams !== undefined && profile.dryPlantMatterGrams < contract.minimumDryMatterGrams) return false;
+  if (contract.maximumContaminationPpm !== undefined && profile.contaminationPpm > contract.maximumContaminationPpm) return false;
+  if (contract.minimumMoisturePercent !== undefined && profile.moisturePercent < contract.minimumMoisturePercent) return false;
+  if (contract.maximumMoisturePercent !== undefined && profile.moisturePercent > contract.maximumMoisturePercent) return false;
+  return true;
 }
 
 export interface PhysicalRecipeDefinition {
@@ -975,6 +1064,20 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     if (item.hempFiberProfile !== undefined && !isValidPhysicalHempFiberProfile(item.hempFiberProfile)) errors.push(`invalid hemp fibre profile: ${itemId}`);
     if (item.hempYarnProfile !== undefined && !isValidPhysicalHempYarnProfile(item.hempYarnProfile)) errors.push(`invalid hemp yarn profile: ${itemId}`);
     if (item.hempCordageProfile !== undefined && !isValidPhysicalHempCordageProfile(item.hempCordageProfile)) errors.push(`invalid hemp cordage profile: ${itemId}`);
+    if (item.hempPulpProfile !== undefined) {
+      if (!isValidPhysicalHempPulpProfile(item.hempPulpProfile)) errors.push(`invalid hemp pulp profile: ${itemId}`);
+      else if (definition) {
+        const expectedUnitMassKg = (item.hempPulpProfile.dryPlantMatterGrams + item.hempPulpProfile.addedWaterMillilitres) / 1000;
+        if (Math.abs((item.massKgPerUnit ?? definition.unitMassKg) - expectedUnitMassKg) > 1e-6) errors.push(`hemp pulp mass does not match dry matter plus added water: ${itemId}`);
+      }
+    }
+    if (item.hempPaperProfile !== undefined) {
+      if (!isValidPhysicalHempPaperProfile(item.hempPaperProfile)) errors.push(`invalid hemp paper profile: ${itemId}`);
+      else if (definition) {
+        const expectedUnitMassKg = item.hempPaperProfile.dryPlantMatterGrams / (1 - item.hempPaperProfile.moisturePercent / 100) / 1000;
+        if (Math.abs((item.massKgPerUnit ?? definition.unitMassKg) - expectedUnitMassKg) > 1e-6) errors.push(`hemp paper mass does not match dry matter and retained moisture: ${itemId}`);
+      }
+    }
     if (!Array.isArray(item.provenance) || item.provenance.some(entry => typeof entry !== 'string' || !entry.trim())) errors.push(`invalid item provenance: ${itemId}`);
     if (item.ownerId !== undefined && !validId(item.ownerId)) errors.push(`invalid item owner: ${itemId}`);
     if (item.lotId !== undefined && !validId(item.lotId)) errors.push(`invalid item lot: ${itemId}`);
@@ -1128,13 +1231,17 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     }
     for (const requirement of recipe.inputs ?? []) {
       if (requirement.hempFiberRequirement !== undefined && !isValidPhysicalHempFiberRequirement(requirement.hempFiberRequirement)) errors.push(`invalid hemp fibre input contract: ${recipeId}/${requirement.definitionId}`);
-      if (requirement.hempFiberProfile !== undefined || requirement.hempYarnProfile !== undefined || requirement.hempCordageProfile !== undefined) errors.push(`output-only item profile declared on recipe input: ${recipeId}/${requirement.definitionId}`);
+      if (requirement.hempPulpRequirement !== undefined && !isValidPhysicalHempPulpRequirement(requirement.hempPulpRequirement)) errors.push(`invalid hemp pulp input contract: ${recipeId}/${requirement.definitionId}`);
+      if (requirement.hempFiberProfile !== undefined || requirement.hempYarnProfile !== undefined || requirement.hempCordageProfile !== undefined
+          || requirement.hempPulpProfile !== undefined || requirement.hempPaperProfile !== undefined) errors.push(`output-only item profile declared on recipe input: ${recipeId}/${requirement.definitionId}`);
     }
     for (const requirement of recipe.outputs ?? []) {
-      if (requirement.hempFiberRequirement !== undefined) errors.push(`input-only fibre contract declared on recipe output: ${recipeId}/${requirement.definitionId}`);
+      if (requirement.hempFiberRequirement !== undefined || requirement.hempPulpRequirement !== undefined) errors.push(`input-only material contract declared on recipe output: ${recipeId}/${requirement.definitionId}`);
       if (requirement.hempFiberProfile !== undefined && !isValidPhysicalHempFiberProfile(requirement.hempFiberProfile)) errors.push(`invalid hemp fibre output profile: ${recipeId}/${requirement.definitionId}`);
       if (requirement.hempYarnProfile !== undefined && !isValidPhysicalHempYarnProfile(requirement.hempYarnProfile)) errors.push(`invalid hemp yarn output profile: ${recipeId}/${requirement.definitionId}`);
       if (requirement.hempCordageProfile !== undefined && !isValidPhysicalHempCordageProfile(requirement.hempCordageProfile)) errors.push(`invalid hemp cordage output profile: ${recipeId}/${requirement.definitionId}`);
+      if (requirement.hempPulpProfile !== undefined && !isValidPhysicalHempPulpProfile(requirement.hempPulpProfile)) errors.push(`invalid hemp pulp output profile: ${recipeId}/${requirement.definitionId}`);
+      if (requirement.hempPaperProfile !== undefined && !isValidPhysicalHempPaperProfile(requirement.hempPaperProfile)) errors.push(`invalid hemp paper output profile: ${recipeId}/${requirement.definitionId}`);
     }
     if (recipe.toolWearPerBatch !== undefined && !finiteNonNegative(recipe.toolWearPerBatch)) errors.push(`invalid recipe tool wear: ${recipeId}`);
     if (recipe.massBalance && !['conserved', 'documented-loss', 'documented-gain'].includes(recipe.massBalance.mode)) errors.push(`invalid recipe mass balance mode: ${recipeId}`);

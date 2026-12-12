@@ -4,7 +4,7 @@ import { isPedestrianSegmentClear } from './localPedestrianNavigation';
 const WORLD_SURFACE_Y = -0.08;
 import { OPEN_WORLD_BOUNDS } from './worldRegions';
 import { BASSE_RIVE_LOGISTICS_DISPATCHER_ID, REPAIR_BENCH_AUTOMATION_ACTOR_ID, REPAIR_BENCH_INPUT_ID, SCRAP_WORLD_ITEM_ID } from './physicalWorldFactory';
-import { PHYSICAL_HEMP_HAUL_DESTINATION_IDS } from './physicalHempIndustry';
+import { HEMP_PAPER_WATER_RESERVOIR_ID, PHYSICAL_HEMP_HAUL_DESTINATION_IDS } from './physicalHempIndustry';
 import { PHYSICAL_COMPOST_EQUIPMENT_CONTAINER_ID } from './physicalOrganicCompost';
 import type { PhysicalWorldDomainContext } from './physicalWorldCommands';
 import type { ItemEntity, PhysicalActor, PhysicalInstallSocket, PhysicalWorkstation, WorldVector3 } from './physicalWorldCore';
@@ -71,13 +71,15 @@ export function createBasseRivePhysicalCommandContext(): PhysicalWorldDomainCont
       (actor.id === 'bud' || actor.id === `automation:${workstation.id}` || actor.id === REPAIR_BENCH_AUTOMATION_ACTOR_ID) && worldTick >= 0,
     canTransferOwnedItem: (actor, item, source) => !item.ownerId || item.ownerId === actor.id
       || (actor.id.startsWith('resident:') && source?.id === PHYSICAL_COMPOST_EQUIPMENT_CONTAINER_ID && item.ownerId === 'community:compost-yard')
+      || (actor.id.startsWith('resident:') && source?.id === HEMP_PAPER_WATER_RESERVOIR_ID && item.ownerId === 'community:basse-rive-paper-mill')
+      || (actor.id.startsWith('resident:') && source?.access.policy === 'owner' && source.access.ownerId === actor.id && item.ownerId === 'community:basse-rive-paper-mill')
       || (actor.id.startsWith('resident:') && source?.id.startsWith('resident-goods-bag:') === true && item.ownerId === 'community:compost-yard')
       || (actor.id.startsWith('resident:') && source?.kind === 'market' && item.ownerId.startsWith('market:'))
       || (actor.id.startsWith('resident:') && source?.access.policy === 'owner' && source.access.ownerId === actor.id && item.ownerId.startsWith('market:'))
       || (actor.id.startsWith('resident:') && source?.id.startsWith('household-food-pantry:') === true && item.ownerId.startsWith('household-food:'))
       || (actor.id === REPAIR_BENCH_AUTOMATION_ACTOR_ID && source?.id === REPAIR_BENCH_INPUT_ID && item.ownerId === 'bud')
       || (actor.id.startsWith('automation:') && source?.id === `${actor.id.slice('automation:'.length)}-input`
-        && (item.ownerId === 'bud' || item.ownerId.startsWith('market:'))),
+        && (item.ownerId === 'bud' || item.ownerId.startsWith('market:') || item.ownerId === 'community:basse-rive-paper-mill')),
     canAssignHaulJob: (dispatcher, worker, item, workerContainer, destination, sourcePath, destinationPath, sourceContainer) => {
       if (dispatcher.id !== BASSE_RIVE_LOGISTICS_DISPATCHER_ID || !worker.id.startsWith('resident:')
           || workerContainer.access.policy !== 'owner' || workerContainer.access.ownerId !== worker.id

@@ -6,7 +6,9 @@ import {
   isValidPhysicalHempFiberProfile,
   isValidPhysicalHempYarnProfile,
   isValidPhysicalHempCordageProfile,
-  matchesPhysicalHempFiberRequirement,
+  isValidPhysicalHempPulpProfile,
+  isValidPhysicalHempPaperProfile,
+  matchesPhysicalRecipeInput,
   validatePhysicalWorldInvariants,
   type CommandReceipt,
   type ContainerEntity,
@@ -681,7 +683,7 @@ function allocateRecipeInputs(
     const candidates = [...inputContainer.itemIds]
       .map(id => state.items[id])
       .filter((item): item is ItemEntity => !!item && item.definitionId === requirement.definitionId
-        && matchesPhysicalHempFiberRequirement(item, requirement.hempFiberRequirement))
+        && matchesPhysicalRecipeInput(item, requirement))
       .sort((a, b) => a.id.localeCompare(b.id));
     for (const item of candidates) {
       const alreadyAllocated = consumedByItem.get(item.id) ?? 0;
@@ -1005,6 +1007,8 @@ export function executeCompleteRecipe(
     hempFiberProfile?: PhysicalRecipeDefinition['outputs'][number]['hempFiberProfile'];
     hempYarnProfile?: PhysicalRecipeDefinition['outputs'][number]['hempYarnProfile'];
     hempCordageProfile?: PhysicalRecipeDefinition['outputs'][number]['hempCordageProfile'];
+    hempPulpProfile?: PhysicalRecipeDefinition['outputs'][number]['hempPulpProfile'];
+    hempPaperProfile?: PhysicalRecipeDefinition['outputs'][number]['hempPaperProfile'];
   }[] = [];
   let outputIndex = 0;
   for (const requirement of recipe.outputs) {
@@ -1018,6 +1022,12 @@ export function executeCompleteRecipe(
     }
     if (requirement.hempCordageProfile !== undefined && !isValidPhysicalHempCordageProfile(requirement.hempCordageProfile)) {
       return fail(state, command.commandId, 'INVALID_COMMAND', `Profil de cordage chanvre invalide pour ${requirement.definitionId}.`);
+    }
+    if (requirement.hempPulpProfile !== undefined && !isValidPhysicalHempPulpProfile(requirement.hempPulpProfile)) {
+      return fail(state, command.commandId, 'INVALID_COMMAND', `Profil de pâte chanvre invalide pour ${requirement.definitionId}.`);
+    }
+    if (requirement.hempPaperProfile !== undefined && !isValidPhysicalHempPaperProfile(requirement.hempPaperProfile)) {
+      return fail(state, command.commandId, 'INVALID_COMMAND', `Profil de feuille chanvre invalide pour ${requirement.definitionId}.`);
     }
     if (!Number.isSafeInteger(definition.maxStack) || definition.maxStack < 1
         || !Number.isFinite(definition.unitMassKg) || definition.unitMassKg < 0
@@ -1036,7 +1046,9 @@ export function executeCompleteRecipe(
       outputPlans.push({ definitionId: definition.id, quantity: stackQuantity, stackIndex: outputIndex++,
         ...(requirement.hempFiberProfile ? { hempFiberProfile: requirement.hempFiberProfile } : {}),
         ...(requirement.hempYarnProfile ? { hempYarnProfile: requirement.hempYarnProfile } : {}),
-        ...(requirement.hempCordageProfile ? { hempCordageProfile: requirement.hempCordageProfile } : {}) });
+        ...(requirement.hempCordageProfile ? { hempCordageProfile: requirement.hempCordageProfile } : {}),
+        ...(requirement.hempPulpProfile ? { hempPulpProfile: requirement.hempPulpProfile } : {}),
+        ...(requirement.hempPaperProfile ? { hempPaperProfile: requirement.hempPaperProfile } : {}) });
       stackIndex += 1;
       remaining -= stackQuantity;
     }
@@ -1141,6 +1153,8 @@ export function executeCompleteRecipe(
       ...(plan.hempFiberProfile ? { hempFiberProfile: { ...plan.hempFiberProfile } } : {}),
       ...(plan.hempYarnProfile ? { hempYarnProfile: { ...plan.hempYarnProfile } } : {}),
       ...(plan.hempCordageProfile ? { hempCordageProfile: { ...plan.hempCordageProfile } } : {}),
+      ...(plan.hempPulpProfile ? { hempPulpProfile: { ...plan.hempPulpProfile } } : {}),
+      ...(plan.hempPaperProfile ? { hempPaperProfile: { ...plan.hempPaperProfile } } : {}),
       ...(definition.shelfLifeTicks !== undefined && definition.tags.includes('perishable') ? {
         foodFreshness: { producedTick: state.worldTick, expiresAtTick: state.worldTick + definition.shelfLifeTicks },
       } : {}),

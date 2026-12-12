@@ -26,9 +26,9 @@ import { HEMP_FRESH_STALK_DEFINITION_ID, HEMP_PLOT_ID, HEMP_RAW_SEED_DEFINITION_
 import {
   HEMP_SEED_PROCESSING_POSITIONS, HEMP_SEED_CLEANER_ID, HEMP_SEED_DEHULLER_ID, HEMP_SEED_OIL_PRESS_ID,
   HEMP_SEED_BUTTER_MILL_ID, HEMP_SEED_PROTEIN_MILL_ID, HEMP_SEED_HULL_MILL_ID, HEMP_SEED_KITCHEN_ID,
-  HEMP_SEED_OIL_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_GALETTE_ID,
+  HEMP_SEED_OIL_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_GALETTE_ID, HEMP_PAPER_WATER_RESERVOIR_ID,
   HEMP_STALK_RETTING_ID, HEMP_STALK_DRYER_ID, HEMP_STALK_DECORTICATOR_ID, HEMP_STALK_SCUTCHER_ID, HEMP_STALK_HACKLER_ID,
-  HEMP_YARN_SPINNER_ID, HEMP_CORDAGE_TWISTER_ID,
+  HEMP_YARN_SPINNER_ID, HEMP_CORDAGE_TWISTER_ID, HEMP_TOW_CARDER_ID, HEMP_PAPER_PULP_VAT_ID, HEMP_PAPER_FORMER_ID,
   HEMP_RETTED_STALK_ID, HEMP_DRY_STALK_ID, HEMP_TOW_FIBRE_ID,
   HEMP_DECORTICATION_HURD_ID,
 } from '../simulation/physicalHempIndustry';
@@ -463,6 +463,7 @@ export function GreenDistrict({ playerPosition, onReturn }: { playerPosition: Mu
   const collectHempIndustryProduct = useGameStore(s => s.collectHempIndustryProduct);
   const turnPhysicalCompost = useGameStore(s => s.turnPhysicalCompost);
   const stockPhysicalCompostEquipment = useGameStore(s => s.stockPhysicalCompostEquipment);
+  const stockPhysicalPaperWaterReservoir = useGameStore(s => s.stockPhysicalPaperWaterReservoir);
   const depositHempIndustryInput = useGameStore(s => s.depositHempIndustryInput);
   const plantHempSeed = useGameStore(s => s.plantHempSeed);
   const applyCompostToHempPlot = useGameStore(s => s.applyCompostToHempPlot);
@@ -526,6 +527,12 @@ export function GreenDistrict({ playerPosition, onReturn }: { playerPosition: Mu
       drawPhysicalCompostWater(playerPosition.current);
       return;
     }
+    const paperWaterReservoir = physicalWorld.containers[HEMP_PAPER_WATER_RESERVOIR_ID];
+    const paperWaterApproach = paperWaterReservoir?.interactionPosition ?? paperWaterReservoir?.position;
+    if (paperWaterApproach && Math.hypot(x - paperWaterApproach.x, z - paperWaterApproach.z) < 1.7) {
+      stockPhysicalPaperWaterReservoir(playerPosition.current);
+      return;
+    }
     if (Math.hypot(x - BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_POSITION.x, z - BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_POSITION.z) < 2.0) {
       setFlag('physical_household_goods_market_open', true);
       setMessage('Magasin des foyers ouvert · outils, vêtements, matériaux et dérivés du chanvre.');
@@ -536,7 +543,7 @@ export function GreenDistrict({ playerPosition, onReturn }: { playerPosition: Mu
       setMessage('Comptoir coopératif ouvert · les produits déposés ici restent des lots physiques vendables et traçables.');
       return;
     }
-    const hempStation = [HEMP_SEED_CLEANER_ID, HEMP_SEED_DEHULLER_ID, HEMP_SEED_OIL_PRESS_ID, HEMP_SEED_BUTTER_MILL_ID, HEMP_SEED_PROTEIN_MILL_ID, HEMP_SEED_HULL_MILL_ID, HEMP_SEED_KITCHEN_ID, HEMP_STALK_RETTING_ID, HEMP_STALK_DRYER_ID, HEMP_STALK_DECORTICATOR_ID, HEMP_STALK_SCUTCHER_ID, HEMP_STALK_HACKLER_ID, HEMP_YARN_SPINNER_ID, HEMP_CORDAGE_TWISTER_ID, PHYSICAL_COMPOST_STATION_ID]
+    const hempStation = [HEMP_SEED_CLEANER_ID, HEMP_SEED_DEHULLER_ID, HEMP_SEED_OIL_PRESS_ID, HEMP_SEED_BUTTER_MILL_ID, HEMP_SEED_PROTEIN_MILL_ID, HEMP_SEED_HULL_MILL_ID, HEMP_SEED_KITCHEN_ID, HEMP_STALK_RETTING_ID, HEMP_STALK_DRYER_ID, HEMP_STALK_DECORTICATOR_ID, HEMP_STALK_SCUTCHER_ID, HEMP_STALK_HACKLER_ID, HEMP_YARN_SPINNER_ID, HEMP_CORDAGE_TWISTER_ID, HEMP_TOW_CARDER_ID, HEMP_PAPER_PULP_VAT_ID, HEMP_PAPER_FORMER_ID, PHYSICAL_COMPOST_STATION_ID]
       .map(id => ({ id, point: HEMP_SEED_PROCESSING_POSITIONS[id] }))
       .find(entry => Math.hypot(x - entry.point.x, z - entry.point.z) < 1.85);
     if (hempStation) {
@@ -745,6 +752,13 @@ export function GreenDistrict({ playerPosition, onReturn }: { playerPosition: Mu
 function PhysicalHempIndustryProps({ world }: { world: ReturnType<typeof useGameStore.getState>['physicalWorld'] }) {
   const waterSource = world.organicCompost?.waterSource;
   const waterFraction = waterSource ? Math.max(0, Math.min(1, waterSource.availableMillilitres / waterSource.capacityMillilitres)) : 0;
+  const paperWaterReservoir = world.containers[HEMP_PAPER_WATER_RESERVOIR_ID];
+  const paperWaterMillilitres = (paperWaterReservoir?.itemIds ?? []).reduce((sum, id) => {
+    const item = world.items[id];
+    return item?.definitionId === PHYSICAL_COMPOST_WATER_ITEM_ID && item.location.kind === 'container'
+      && item.location.containerId === paperWaterReservoir.id ? sum + item.quantity : sum;
+  }, 0);
+  const paperWaterFraction = Math.max(0, Math.min(1, paperWaterMillilitres / 12_000));
   const stations = [
     { id: HEMP_SEED_KITCHEN_ID, label: 'Cuisine chanvrière', tint: '#9c7049', kind: 'kitchen' },
     { id: PHYSICAL_COMPOST_STATION_ID, label: 'Composteur organique', tint: '#586044', kind: 'composter' },
@@ -761,8 +775,20 @@ function PhysicalHempIndustryProps({ world }: { world: ReturnType<typeof useGame
     { id: HEMP_STALK_HACKLER_ID, label: 'Peigne mécanique · hackling', tint: '#8f866f', kind: 'hackler' },
     { id: HEMP_YARN_SPINNER_ID, label: 'Rouet mécanique · filature', tint: '#947c5c', kind: 'spinner' },
     { id: HEMP_CORDAGE_TWISTER_ID, label: 'Banc de retordage · cordage', tint: '#84725a', kind: 'twister' },
+    { id: HEMP_TOW_CARDER_ID, label: 'Cardeuse de fibres courtes', tint: '#8b795d', kind: 'carder' },
+    { id: HEMP_PAPER_PULP_VAT_ID, label: 'Cuve de mise en pâte à papier', tint: '#596e61', kind: 'pulp-vat' },
+    { id: HEMP_PAPER_FORMER_ID, label: 'Formeuse et séchoir à papier', tint: '#9d8c6d', kind: 'paper-former' },
   ] as const;
   return <group>
+    {paperWaterReservoir?.position && <group position={[paperWaterReservoir.position.x, WORLD_SURFACE_Y, paperWaterReservoir.position.z]}
+      userData={{ entityId: HEMP_PAPER_WATER_RESERVOIR_ID, containerId: HEMP_PAPER_WATER_RESERVOIR_ID,
+        affordances: ['inspect', 'deposit'], label: `Réserve d’eau de la papeterie · ${paperWaterMillilitres} ml` }}>
+      <mesh castShadow receiveShadow position={[0, .43, 0]}><cylinderGeometry args={[.34, .38, .82, 12]} /><meshStandardMaterial color="#71543a" roughness={.92} /></mesh>
+      <mesh castShadow position={[0, .87, 0]}><cylinderGeometry args={[.35, .35, .07, 12]} /><meshStandardMaterial color="#5c4632" roughness={.9} /></mesh>
+      <mesh position={[0, .12 + paperWaterFraction * .56, 0]}><cylinderGeometry args={[.30, .30, Math.max(.015, paperWaterFraction * .56), 12]} /><meshStandardMaterial color="#6f9a9b" transparent opacity={.76} roughness={.24} metalness={.08} /></mesh>
+      {[-.18, .18].map(x => <mesh key={x} castShadow position={[x, .43, 0]}><boxGeometry args={[.035, .88, .72]} /><meshStandardMaterial color="#9b825e" roughness={.9} /></mesh>)}
+      <mesh position={[0, .91, 0]}><torusGeometry args={[.29, .025, 6, 12]} /><meshStandardMaterial color="#b49b73" roughness={.82} /></mesh>
+    </group>}
     {stations.map(station => {
       const point = HEMP_SEED_PROCESSING_POSITIONS[station.id];
       const active = !!world.workstations?.[station.id]?.active;
@@ -833,6 +859,25 @@ function PhysicalHempIndustryProps({ world }: { world: ReturnType<typeof useGame
           </group>)}
           <mesh castShadow position={[.46, .52, .15]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[.22, .025, 8, 18]} /><meshStandardMaterial color="#766b5a" metalness={.55} roughness={.45} /></mesh>
           <mesh castShadow position={[0, .48, .27]}><boxGeometry args={[.72, .055, .05]} /><meshStandardMaterial color="#b7a37b" roughness={.9} /></mesh>
+        </group> : station.kind === 'carder' ? <group>
+          <mesh castShadow receiveShadow position={[0, .29, 0]}><boxGeometry args={[1.08, .42, .72]} /><primitive object={agedWoodMaterial} attach="material" /></mesh>
+          {[-.22, .22].map((z, index) => <group key={z} position={[0, .63, z]}>
+            <mesh castShadow rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[.14, .14, .16, 12]} /><meshStandardMaterial color="#73736a" metalness={.68} roughness={.42} /></mesh>
+            {Array.from({ length: 12 }, (_, tooth) => <mesh key={tooth} castShadow position={[Math.cos(tooth * Math.PI / 6) * .14, Math.sin(tooth * Math.PI / 6) * .14, 0]}><boxGeometry args={[.025, .07, .19]} /><meshStandardMaterial color="#a49e88" metalness={.58} roughness={.5} /></mesh>)}
+          </group>)}
+          <mesh castShadow position={[0, .52, .37]}><boxGeometry args={[.86, .08, .10]} /><meshStandardMaterial color="#6c5339" roughness={.95} /></mesh>
+        </group> : station.kind === 'pulp-vat' ? <group>
+          <mesh castShadow receiveShadow position={[0, .32, 0]}><cylinderGeometry args={[.48, .42, .58, 14]} /><meshStandardMaterial color="#71573c" roughness={.94} /></mesh>
+          <mesh castShadow position={[0, .64, 0]}><cylinderGeometry args={[.43, .43, .055, 14]} /><meshStandardMaterial color="#586c62" roughness={.38} metalness={.08} /></mesh>
+          <mesh castShadow position={[0, .89, 0]}><cylinderGeometry args={[.045, .045, .62, 8]} /><meshStandardMaterial color="#92754d" roughness={.88} /></mesh>
+          <mesh castShadow position={[0, .64, 0]} rotation={[0, 0, .35]}><boxGeometry args={[.58, .035, .045]} /><meshStandardMaterial color="#b89b6b" roughness={.9} /></mesh>
+          {[-.36, .36].map(x => <mesh key={x} castShadow position={[x, .40, .34]}><boxGeometry args={[.12, .35, .10]} /><primitive object={agedWoodMaterial} attach="material" /></mesh>)}
+        </group> : station.kind === 'paper-former' ? <group>
+          <mesh castShadow receiveShadow position={[0, .25, 0]}><boxGeometry args={[1.12, .34, .78]} /><primitive object={agedWoodMaterial} attach="material" /></mesh>
+          <mesh castShadow position={[0, .52, -.04]} rotation={[-.08, 0, 0]}><boxGeometry args={[.92, .045, .66]} /><meshStandardMaterial color="#76654c" roughness={.94} /></mesh>
+          <mesh castShadow position={[0, .56, -.04]} rotation={[-.08, 0, 0]}><boxGeometry args={[.82, .018, .56]} /><meshStandardMaterial color="#d8cba7" roughness={.98} /></mesh>
+          {[-.36, .36].map(x => <mesh key={x} castShadow position={[x, .78, -.04]}><cylinderGeometry args={[.065, .065, .44, 10]} /><meshStandardMaterial color="#8b7657" metalness={.32} roughness={.72} /></mesh>)}
+          <mesh castShadow position={[0, .92, -.04]}><boxGeometry args={[.82, .08, .12]} /><meshStandardMaterial color="#a99b80" metalness={.35} roughness={.55} /></mesh>
         </group> : <>
           <mesh castShadow receiveShadow position={[0, .38, 0]}><boxGeometry args={[.82, .72, .62]} /><meshStandardMaterial color={station.tint} roughness={.82} metalness={.12} /></mesh>
           <mesh castShadow position={[0, .79, 0]}><cylinderGeometry args={[.2, .22, .16, 12]} /><meshStandardMaterial color="#4a4941" metalness={.58} roughness={.38} /></mesh>
@@ -863,6 +908,8 @@ function PhysicalHempIndustryProps({ world }: { world: ReturnType<typeof useGame
           return <group key={item.id} position={[outputOffset[0] - .12 + (index % 3) * .12, .42, outputOffset[2] - .08 + Math.floor(index / 3) * .12]}
             userData={{ entityId: item.id, affordances: ['pickup', 'inspect'], label: item.hempFiberProfile ? `${item.definitionId} · Grade ${item.hempFiberProfile.grade} · moyenne ${item.hempFiberProfile.meanLengthMm} mm · P10/P90 ${item.hempFiberProfile.lengthP10Mm}/${item.hempFiberProfile.lengthP90Mm} mm` : item.definitionId }}>
             {item.definitionId === PHYSICAL_COMPOST_ITEM_ID ? <group><mesh castShadow><boxGeometry args={[.22, .16, .17]} /><meshStandardMaterial color="#80664a" roughness={1} /></mesh><mesh position={[0, .09, .087]}><boxGeometry args={[.12, .03, .01]} /><meshStandardMaterial color="#c1b08a" /></mesh></group>
+              : item.hempPulpProfile ? <mesh castShadow><cylinderGeometry args={[.09, .10, .10, 10]} /><meshStandardMaterial color="#65796a" roughness={.78} /></mesh>
+                : item.hempPaperProfile || tags.includes('paper') ? <mesh castShadow><boxGeometry args={[.22, .018, .29]} /><meshStandardMaterial color="#d8cead" roughness={.96} /></mesh>
               : tags.includes('hemp-yarn') ? <group><mesh castShadow><cylinderGeometry args={[.085, .085, .16, 12]} /><meshStandardMaterial color="#8d7652" roughness={.86} /></mesh>{[-.10, -.06, -.02, .02, .06, .10].map(y => <mesh key={y} position={[0, y, 0]}><torusGeometry args={[.08, .012, 5, 14]} /><meshStandardMaterial color="#cfbd96" roughness={.95} /></mesh>)}</group>
                 : tags.includes('hemp-cordage') ? <group><mesh castShadow><torusGeometry args={[.115, .035, 8, 20]} /><meshStandardMaterial color="#bda67e" roughness={.96} /></mesh><mesh castShadow rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[.075, .026, 8, 16]} /><meshStandardMaterial color="#9e895f" roughness={.94} /></mesh></group>
               : item.definitionId === HEMP_SEED_OIL_ID ? <><mesh castShadow><cylinderGeometry args={[.075, .075, .2, 10]} /><meshStandardMaterial color="#6c7a42" roughness={.38} /></mesh><mesh position={[0, .12, 0]}><cylinderGeometry args={[.035, .035, .05, 8]} /><meshStandardMaterial color="#aa9a70" /></mesh></>

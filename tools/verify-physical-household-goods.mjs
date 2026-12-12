@@ -58,8 +58,13 @@ try {
     hempIndustry.HEMP_BROKEN_BAST_ID, hempIndustry.HEMP_SCUTCHED_BAST_ID, hempIndustry.HEMP_SCUTCH_TOW_ID, hempIndustry.HEMP_SCUTCHING_DUST_ID,
     hempIndustry.HEMP_HACKLED_LONG_BAST_FIBRE_ID, hempIndustry.HEMP_HACKLED_TOW_FIBRE_ID, hempIndustry.HEMP_HACKLING_FINES_ID,
     hempIndustry.HEMP_FINE_YARN_ID, hempIndustry.HEMP_STANDARD_YARN_ID, hempIndustry.HEMP_FINE_CORDAGE_ID, hempIndustry.HEMP_STANDARD_CORDAGE_ID,
-    hempIndustry.HEMP_SPINNING_WASTE_ID, hempIndustry.HEMP_CORDAGE_WASTE_ID];
-  check(physicalStalkGoods.every(id => Number.isSafeInteger(goodsMarket.buyPricesMinorUnits[id]) && Number.isSafeInteger(goodsMarket.sellPricesMinorUnits[id])), 'all physical stalk, yarn, cordage and processing by-product IDs have producer purchase and shelf sale prices');
+    hempIndustry.HEMP_SPINNING_WASTE_ID, hempIndustry.HEMP_CORDAGE_WASTE_ID,
+    hempIndustry.HEMP_CARDED_TOW_ID, hempIndustry.HEMP_CARDING_FINES_ID, hempIndustry.HEMP_WET_PAPER_PULP_ID,
+    hempIndustry.HEMP_PAPER_SHEET_ID, hempIndustry.HEMP_PAPER_TRIMMINGS_ID];
+  check(physicalStalkGoods.every(id => Number.isSafeInteger(goodsMarket.buyPricesMinorUnits[id]) && Number.isSafeInteger(goodsMarket.sellPricesMinorUnits[id])), 'all physical stalk, yarn, cordage, paper products and processing by-product IDs have producer purchase and shelf sale prices');
+  check([hempIndustry.HEMP_CARDED_TOW_ID, hempIndustry.HEMP_CARDING_FINES_ID, hempIndustry.HEMP_WET_PAPER_PULP_ID,
+    hempIndustry.HEMP_PAPER_SHEET_ID, hempIndustry.HEMP_PAPER_TRIMMINGS_ID]
+    .every(id => pricing.getPhysicalHouseholdGoodsCategory(world.definitions[id]) === 'materials'), 'carded tow, wet pulp, paper sheets, trimmings and carding fines are all catalogued in the materials category');
   check(pricing.getPhysicalHouseholdGoodsCategory(world.definitions[hempIndustry.HEMP_LONG_BAST_FIBRE_ID]) === 'materials', 'long bast fibre is routed to household materials rather than cosmetic hemp-derived goods');
   check(pricing.getPhysicalHouseholdGoodsCategory(world.definitions[hempIndustry.HEMP_HACKLED_LONG_BAST_FIBRE_ID]) === 'materials', 'the graded hackled long-fibre lot is routed to household materials');
   check([hempIndustry.HEMP_FINE_YARN_ID, hempIndustry.HEMP_STANDARD_YARN_ID, hempIndustry.HEMP_FINE_CORDAGE_ID, hempIndustry.HEMP_STANDARD_CORDAGE_ID]
@@ -133,6 +138,28 @@ try {
   treasuryAfterProducerSale = world.commerce.markets[goods.BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_ID].treasuryMinorUnits;
   const fibreListing = Object.values(world.commerce.listings).find(entry => entry.marketId === goods.BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_ID && entry.itemId === fibreId);
   check(fibreListing?.category === 'materials' && fibreListing.itemId === fibreId && world.items[fibreId].location.containerId === goods.BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_CONTAINER_ID, 'the real grade-A bast fibre lot appears on the materials shelf under the same ItemEntity ID');
+
+  const paperSheetId = 'goods-test-real-hemp-paper-sheet';
+  const paperSourceBag = world.containers[factory.BUD_BACKPACK_ID];
+  const paperProfile = { sheetWidthMm: 210, sheetHeightMm: 297, basisWeightGsm: 48.1000481,
+    dryPlantMatterGrams: 3, moisturePercent: 4, finish: 'utility' };
+  world = { ...world, worldVersion: world.worldVersion + 1,
+    items: { ...world.items, [paperSheetId]: { id: paperSheetId, definitionId: hempIndustry.HEMP_PAPER_SHEET_ID, quantity: 1,
+      location: { kind: 'container', containerId: paperSourceBag.id }, ownerId: factory.BUD_ACTOR_ID, condition: 100, quality: 82,
+      massKgPerUnit: 0.003125, hempPaperProfile: paperProfile, lotId: 'lot:goods-test-paper-sheet',
+      provenance: ['test-fixture:physical-hemp-paper-line'], version: 0 } },
+    containers: { ...world.containers, [paperSourceBag.id]: { ...paperSourceBag, itemIds: [...paperSourceBag.itemIds, paperSheetId], version: paperSourceBag.version + 1 } },
+  };
+  const paperSale = commerce.sellPhysicalHempItem(world, { transactionId: 'goods-test-paper-sheet-sale', actorId: factory.BUD_ACTOR_ID,
+    itemId: paperSheetId, quantity: 1, sourceContainerId: factory.BUD_BACKPACK_ID, marketId: goods.BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_ID,
+    expectedWorldVersion: world.worldVersion, dayOfYear: 5 }, ctx);
+  check(paperSale.ok, `a physical A4 sheet can be sold into the household materials market (${paperSale.ok ? 'ok' : paperSale.error.message})`);
+  world = paperSale.state;
+  treasuryAfterProducerSale = world.commerce.markets[goods.BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_ID].treasuryMinorUnits;
+  const paperListing = Object.values(world.commerce.listings).find(entry => entry.marketId === goods.BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_ID && entry.itemId === paperSheetId);
+  check(paperListing?.category === 'materials' && paperListing.itemId === paperSheetId
+    && world.items[paperSheetId].location.kind === 'container' && world.items[paperSheetId].location.containerId === goods.BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_CONTAINER_ID
+    && world.items[paperSheetId].hempPaperProfile?.sheetWidthMm === 210, 'the A4 paper listing retains its same profiled physical ItemEntity and lineage in market stock');
 
   const plan = goods.buildPhysicalHouseholdGoodsPlan(world);
   const toolShortage = plan.shortages.find(row => row.householdId === household.id && row.category === 'tools');

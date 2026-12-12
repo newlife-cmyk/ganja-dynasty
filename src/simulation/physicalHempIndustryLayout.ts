@@ -22,6 +22,13 @@ function station(id: string, x: number, z: number): HempIndustryStationLayout {
   };
 }
 
+export const HEMP_PAPER_WATER_RESERVOIR_LAYOUT = {
+  position: [4.8, -31.6] as const,
+  interactionPosition: [4.05, -31.6] as const,
+  halfWidth: .28,
+  halfDepth: .28,
+};
+
 export const HEMP_SEED_PROCESSING_LAYOUT: readonly HempIndustryStationLayout[] = [
   // Keep the kitchen and market on the far east apron. This preserves the
   // established internal corridor between the oil press and protein mill.
@@ -43,6 +50,10 @@ export const HEMP_SEED_PROCESSING_LAYOUT: readonly HempIndustryStationLayout[] =
   // Downstream long-fibre line remains west of the compost yard, with clear loading aprons.
   station('basse-rive-hemp-yarn-spinner', 2.4, -28.5),
   station('basse-rive-hemp-cordage-twister', 2.4, -31.2),
+  // Short-tow preparation and papermaking occupy a separate southern row.
+  station('basse-rive-hemp-tow-carder', -2.4, -34.2),
+  station('basse-rive-hemp-paper-pulp-vat', 0, -34.2),
+  station('basse-rive-hemp-paper-former', 2.4, -34.2),
   // The compost yard sits south-east of the processing apron, outside the market and worker stations.
   station('basse-rive-organic-composter', 8.6, -26.4),
 ];

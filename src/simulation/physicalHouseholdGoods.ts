@@ -63,6 +63,8 @@ const GOODS_BUY_PRICES: Readonly<Record<string, number>> = {
   fines_peignage_chanvre_physique: 4,
   fil_fin_chanvre_physique: 190, fil_standard_chanvre_physique: 145, dechets_filature_chanvre_physique: 5,
   cordage_fin_chanvre_physique: 245, cordage_standard_chanvre_physique: 205, dechets_torsion_chanvre_physique: 6,
+  fibre_courte_cardee_chanvre_physique: 44, fines_cardage_chanvre_physique: 3, pate_papier_chanvre_humide_physique: 18,
+  feuille_papier_chanvre_a4_physique: 26, chutes_papier_chanvre_physiques: 2,
 };
 const GOODS_SELL_PRICES: Readonly<Record<string, number>> = {
   marteau_charpentier: 650, hache_bois: 720, outil_jardin: 460, seau_arrosage_compost: 260, cle_mecanique: 510, vetement: 850, vetement_occasion: 430,
@@ -74,6 +76,8 @@ const GOODS_SELL_PRICES: Readonly<Record<string, number>> = {
   fines_peignage_chanvre_physique: 7,
   fil_fin_chanvre_physique: 295, fil_standard_chanvre_physique: 225, dechets_filature_chanvre_physique: 9,
   cordage_fin_chanvre_physique: 380, cordage_standard_chanvre_physique: 315, dechets_torsion_chanvre_physique: 11,
+  fibre_courte_cardee_chanvre_physique: 68, fines_cardage_chanvre_physique: 5, pate_papier_chanvre_humide_physique: 28,
+  feuille_papier_chanvre_a4_physique: 42, chutes_papier_chanvre_physiques: 4,
 };
 
 /** Idempotent migration: creates an empty stall, catalog definitions and household containers only. */

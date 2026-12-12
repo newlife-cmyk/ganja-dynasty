@@ -1,6 +1,6 @@
 # Contrat cible — filière industrielle intégrale du chanvre
 
-**Statut runtime :** sous-filière physique graines/alimentaire opérationnelle à Basse-Rive ; filière tiges/fibres jusqu’à la filature grade A/B et au cordage deux brins disponible depuis preview.30. Le tissage, la confection, le papier, les matériaux de construction et plusieurs branches aval restent partiellement legacy, ledger-backed ou en conception. Voir `docs/architecture/physical-agriculture.md` et `docs/architecture/physical-hemp-stalk-processing.md` pour le détail du code actif.
+**Statut runtime :** sous-filière physique graines/alimentaire opérationnelle à Basse-Rive ; filière tiges/fibres jusqu’à la filature grade A/B, cordage deux brins et papier utilitaire A4 disponible depuis preview.31. Le tissage, la confection, les feutres non tissés, les matériaux de construction et plusieurs branches aval restent partiellement legacy, ledger-backed ou en conception. Voir `docs/architecture/physical-agriculture.md` et `docs/architecture/physical-hemp-stalk-processing.md` pour le détail du code actif.
 **Dépendances :** lots et bilan matière, registre physique, réservations, transport PNJ, ateliers, cuisines, marchés et conformité territoriale.
 
 ## 1. Règle de découpage
@@ -18,7 +18,7 @@ Aucun débouché n'est disponible simplement parce qu'une matière existe dans `
 | Huile de graines | huile de chanvre | alimentation, sauces, savons/baumes/soins et certains usages techniques | produit ItemEntity dans le buffer de presse ; usages aval/commerce physique non migrés |
 | Tourteau | tourteau, farine protéinée | cuisine, ingrédients, marchés autorisés | ItemEntity produit puis moulu en farine protéinée ; cuisine/marché à raccorder |
 | Tiges | tige fraîche/rouie/sèche, bast cassé/teillé, fibres peignées, fil, cordage, étoupe, chènevotte, poussières | textile, corde, papier, construction, compost | rouissage, séchage, cassage, scutching, hackling, filature grade A/B et retordage deux brins physiques ; tissage, confection, papier et matériaux non raccordés |
-| Fibres | fibre longue/courte, fil fin/standard, cordage fin/standard, toile | vêtements, sacs, filets, cordages, géotextiles, composites | bast long peigné → fil → cordage est physique en preview.30 ; tissage/confection et ledger fibre/fil/toile historiques restent séparés, sans fusion automatique |
+| Fibres | fibre longue/courte, fil fin/standard, cordage fin/standard, toile | vêtements, sacs, filets, cordages, géotextiles, composites | bast long peigné → fil → cordage et tow cardé → pâte humide → feuilles A4 sont physiques en preview.31 ; tissage/confection et ledger fibre/fil/toile historiques restent séparés, sans fusion automatique |
 | Chènevotte | copeaux/particules de cœur | chaux-chanvre, isolation, panneaux, litière, substrat, absorbants, compost | sortie physique `chenevotte_teillage_chanvre_physique` en preview.28 ; l’ID legacy `chenevotte` et ses consommateurs restent séparés |
 | Poussières/fines | fines de teillage et mouture | papier, compost, biomasse selon qualité | poussière de teillage `poussiere_teillage_chanvre_physique` et fines de graines physiques séparées ; poussière legacy non fusionnée |
 | Feuilles/fleurs | matière botanique classée | recherche, infusions ou produits réglementés selon variété/juridiction | non migré en ItemEntity complet ; la filière botanique reste abstraite/réglementée |
@@ -145,3 +145,8 @@ Les prix dépendent des stocks, qualité, saison, demande, contrats, réputation
 9. Botanique/CBD sous licences et certification par région.
 
 Une filière n'est annoncée comme complète que si parcelle, récolte, transport, transformation, coproduits, stockage, vente, consommation, sauvegarde et représentation 3D partagent une autorité vérifiée.
+
+
+### 3.6 Papeterie physique des fibres courtes — preview.31
+
+Les étoupes de teillage et de peignage (grade C) passent par une cardeuse à deux recettes, puis une cuve à pâte alimentée avec de l'eau réellement puisée et déposée dans un réservoir de 12 L. Le pulpage consomme 10 g de tow sec et 150 ml d'eau par lot ; le profil conserve séparément les deux masses, l'humidité et la contamination. La formeuse égoutte/presse/sèche chaque pâte en trois feuilles A4 individuelles et une chute de bord, avec perte d'eau déclarée. Les stations et buffers sont vides à la migration, le dispatcher transporte les ItemEntity réels, et le marché des biens porte des prix mais aucun stock. Détails/bilans/tests : `physical-hemp-paper-processing.md`. Le papier utilitaire ne doit pas être confondu avec l'ancien ledger papier : pas d'alias automatique ou double stock.

@@ -1,6 +1,6 @@
 # Filière physique des tiges de chanvre — preview.30
 
-**Statut :** chaîne physique opérationnelle de la récolte jusqu’au fil de chanvre et au cordage deux brins. Les cinq postes de préparation de tige/fibre (rouissage, séchage, cassage, scutching et hackling) alimentent désormais un rouet mécanique et un banc de retordage. Le tissage, les vêtements, le papier, les matériaux de construction et la valorisation finale des fibres courtes restent à développer.
+**Statut :** chaîne physique opérationnelle de la récolte jusqu’au fil, cordage et papier utilitaire A4. Les postes de préparation des tiges alimentent le rouet, le banc de retordage et la branche tow court → pulpe → feuilles. Le tissage, les vêtements, les feutres non tissés, le papier fini et les matériaux de construction restent à développer.
 
 ## Périmètre runtime
 
@@ -114,3 +114,11 @@ Simplifications toujours présentes :
 ## Vérification d'acceptation
 
 `node tools/verify-physical-hemp-stalk-chain.mjs` compile les modules de simulation en TypeScript strict, sème et récolte une vraie parcelle, laisse le dispatcher transporter les lots à travers les sept postes, contrôle les work orders, buffers bornés, sorties et masses par recette, profils de fibre/fil/cordage, classement A/B/C, recettes grade-aware, fil/cordage, provenance, prix, séparation d’IDs legacy, invariants et round-trip JSON. Ce test ne remplace pas un build Vite ni un test navigateur/WebGL.
+
+## Papeterie à partir des étoupes — preview.31
+
+La filière secondaire utilise les étoupes de teillage et de peignage, toutes deux de classe tow/grade C. Une cardeuse commune dispose de deux recettes et produit 10 g de tow court cardé plus des fines distinctes. La cuve à pâte consomme 10 g de matière sèche et 150 ml d'eau physique issue du réservoir de la papeterie. Le profil de pâte mémorise matière sèche, eau ajoutée, humidité, contamination et origine grade C. La formeuse-presse-séchoir fabrique trois feuilles A4 individuelles et une chute de bord par lot ; l'eau égouttée/évaporée est déclarée comme perte de processus, sans perte de matière végétale sèche.
+
+Le réservoir de 12 L est une `ContainerEntity` vide, whitelistée `paper-pulp-water`. BUD doit y déposer un véritable `ItemEntity` obtenu au puits fini ; le dispatcher prélève ensuite l'eau, la transporte et la dépose à la cuve. L'ownership `community:basse-rive-paper-mill` est autorisé au résident pour le retrait, à sa sacoche privée pour la restitution et à l'automation uniquement depuis son entrée de cuve. Les nouveaux profils pâte/papier sont validés au cœur physique et le même `matchesPhysicalRecipeInput` filtre recette, auto-supply et dépôt manuel.
+
+Détails des recettes, bilans, profils, stockage, limites et tests : [`physical-hemp-paper-processing.md`](physical-hemp-paper-processing.md). Le scénario bout en bout est intégré à `node tools/verify-physical-hemp-stalk-chain.mjs` (232 assertions) ; le contrat isolé est `node tools/verify-physical-hemp-paper-contract.mjs` (19 assertions). Le marché des biens reconnaît les nouveaux IDs et la vente d'une feuille A4 est couverte (55 assertions). Les feuilles sont une catégorie utilitaire de gameplay, pas une certification. Le feutre, le papier recyclé, les additifs, l'impression et le hemp-lime restent à développer.

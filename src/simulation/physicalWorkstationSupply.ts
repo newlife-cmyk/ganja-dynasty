@@ -2,7 +2,7 @@
  * Turns workstation recipe deficits into requests for real, physically located items.
  * This module plans demand only; it never moves stock or creates inventory.
  */
-import { getReservedItemQuantity, matchesPhysicalHempFiberRequirement, type PhysicalWorldState } from './physicalWorldCore';
+import { getReservedItemQuantity, matchesPhysicalRecipeInput, type PhysicalWorldState } from './physicalWorldCore';
 import type { PhysicalHaulRequest } from './physicalHaulingScheduler';
 
 const DEFAULT_SOURCE_KINDS = new Set(['chest', 'shelf', 'generic', 'cargo']);
@@ -60,19 +60,19 @@ export function buildPhysicalWorkstationSupplyPlan(
 
       const buffered = input.itemIds.reduce((sum, itemId) => {
         const item = state.items[itemId];
-        return item?.definitionId === requirement.definitionId && matchesPhysicalHempFiberRequirement(item, requirement.hempFiberRequirement)
+        return item?.definitionId === requirement.definitionId && matchesPhysicalRecipeInput(item, requirement)
           && item.location.kind === 'container' && item.location.containerId === input.id ? sum + item.quantity : sum;
       }, 0);
       const inbound = Object.values(state.haulingJobs ?? {}).reduce((sum, job) => {
         if (job.destinationContainerId !== input.id || !ACTIVE_HAUL_PHASES.has(job.phase)) return sum;
         const item = state.items[job.itemId];
-        return item?.definitionId === requirement.definitionId && matchesPhysicalHempFiberRequirement(item, requirement.hempFiberRequirement) ? sum + job.quantity : sum;
+        return item?.definitionId === requirement.definitionId && matchesPhysicalRecipeInput(item, requirement) ? sum + job.quantity : sum;
       }, 0);
       let missing = Math.max(0, targetQuantity - buffered - inbound);
       if (missing <= 0) continue;
 
       const candidates = Object.values(state.items).flatMap(item => {
-        if (item.definitionId !== requirement.definitionId || !matchesPhysicalHempFiberRequirement(item, requirement.hempFiberRequirement)
+        if (item.definitionId !== requirement.definitionId || !matchesPhysicalRecipeInput(item, requirement)
             || getReservedItemQuantity(state, item.id) > 0 || activeHaulItemIds.has(item.id) || plannedSourceItemIds.has(item.id)) return [];
         if (item.location.kind === 'world') {
           return [{ item, sourceContainerId: undefined as string | undefined, position: item.interactionPosition ?? item.location.position }];

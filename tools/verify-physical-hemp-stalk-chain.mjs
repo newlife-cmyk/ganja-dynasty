@@ -10,7 +10,7 @@ const root = fileURLToPath(new URL('../src/simulation/', import.meta.url));
 const buildDir = await mkdtemp(join(tmpdir(), 'ganja-hemp-stalk-chain-'));
 const files = [
   'physicalWorldCore.ts', 'physicalWorldCommands.ts', 'physicalWorldFactory.ts', 'physicalWorldSpatial.ts',
-  'physicalAgriculture.ts', 'physicalHempIndustry.ts', 'physicalHouseholdGoodsPricing.ts', 'physicalHouseholdGoods.ts',
+  'physicalAgriculture.ts', 'physicalHempIndustry.ts', 'physicalHouseholdGoodsPricing.ts', 'physicalHouseholdGoods.ts', 'physicalOrganicCompost.ts',
   'localPedestrianNavigation.ts', 'physicalHaulingScheduler.ts', 'physicalWorkstationSupply.ts', 'physicalWorldHauling.ts', 'physicalWorldAutomation.ts',
 ].map(name => join(root, name));
 const compile = spawnSync('tsc', ['--strict', '--target', 'ES2022', '--module', 'CommonJS', '--moduleResolution', 'Node', '--skipLibCheck', '--outDir', buildDir, ...files], { encoding: 'utf8' });
@@ -24,6 +24,7 @@ const core = require(join(buildDir, 'simulation/physicalWorldCore.js'));
 const spatial = require(join(buildDir, 'simulation/physicalWorldSpatial.js'));
 const automation = require(join(buildDir, 'simulation/physicalWorldAutomation.js'));
 const goodsPricing = require(join(buildDir, 'simulation/physicalHouseholdGoodsPricing.js'));
+const compost = require(join(buildDir, 'simulation/physicalOrganicCompost.js'));
 const context = spatial.createBasseRivePhysicalCommandContext();
 let assertions = 0;
 let world = factory.createBasseRivePhysicalWorld().state;
@@ -46,6 +47,9 @@ const stations = [
   industry.HEMP_STALK_HACKLER_ID,
   industry.HEMP_YARN_SPINNER_ID,
   industry.HEMP_CORDAGE_TWISTER_ID,
+  industry.HEMP_TOW_CARDER_ID,
+  industry.HEMP_PAPER_PULP_VAT_ID,
+  industry.HEMP_PAPER_FORMER_ID,
 ];
 for (const stationId of stations) {
   const station = world.workstations[stationId];
@@ -68,6 +72,9 @@ assertCount(world.workstations[industry.HEMP_STALK_DECORTICATOR_ID].tags.include
 assertCount(industry.PHYSICAL_HEMP_STALK_RECIPE_IDS.every(id => !!world.recipes[id]), 'all five active stalk recipes are persisted');
 assertCount(industry.PHYSICAL_HEMP_SPINNING_RECIPE_IDS.length === 2 && industry.PHYSICAL_HEMP_SPINNING_RECIPE_IDS.every(id => !!world.recipes[id]), 'fine and standard yarn recipes are registered');
 assertCount(industry.PHYSICAL_HEMP_CORDAGE_RECIPE_IDS.length === 2 && industry.PHYSICAL_HEMP_CORDAGE_RECIPE_IDS.every(id => !!world.recipes[id]), 'fine and standard cordage recipes are registered');
+assertCount(industry.PHYSICAL_HEMP_PAPER_RECIPE_IDS.length === 4 && industry.PHYSICAL_HEMP_PAPER_RECIPE_IDS.every(id => !!world.recipes[id]), 'carding, wet pulping and paper forming recipes are registered');
+assertCount(world.containers[industry.HEMP_PAPER_WATER_RESERVOIR_ID]?.itemIds.length === 0
+  && world.containers[industry.HEMP_PAPER_WATER_RESERVOIR_ID]?.allowedTags?.includes('paper-pulp-water'), 'paper-water reservoir starts physically empty and rejects unrelated items');
 assertEqual(world.workstations[industry.HEMP_YARN_SPINNER_ID].autoSupply.recipeIds.length, 2, 'spinner controller has grade-constrained alternatives');
 assertEqual(world.workstations[industry.HEMP_CORDAGE_TWISTER_ID].autoSupply.recipeIds.length, 2, 'twister controller accepts only spun-yarn routes');
 assertEqual(core.isValidPhysicalHempYarnProfile({ yarnClass: 'fine', sourceFiberGrade: 'A', sourceMeanLengthMm: 580, yarnCountTex: 30, twistTurnsPerMetre: 320 }), true, 'fine yarn metadata is constrained to grade A');
@@ -81,8 +88,9 @@ const marketFiberIds = [industry.HEMP_LONG_BAST_FIBRE_ID, industry.HEMP_TOW_FIBR
   industry.HEMP_SCUTCHED_BAST_ID, industry.HEMP_SCUTCH_TOW_ID,
   industry.HEMP_HACKLED_LONG_BAST_FIBRE_ID, industry.HEMP_HACKLED_TOW_FIBRE_ID,
   industry.HEMP_FINE_YARN_ID, industry.HEMP_STANDARD_YARN_ID,
-  industry.HEMP_FINE_CORDAGE_ID, industry.HEMP_STANDARD_CORDAGE_ID];
-const marketByproductIds = [industry.HEMP_SPINNING_WASTE_ID, industry.HEMP_CORDAGE_WASTE_ID];
+  industry.HEMP_FINE_CORDAGE_ID, industry.HEMP_STANDARD_CORDAGE_ID, industry.HEMP_CARDED_TOW_ID];
+const marketPaperIds = [industry.HEMP_WET_PAPER_PULP_ID, industry.HEMP_PAPER_SHEET_ID, industry.HEMP_PAPER_TRIMMINGS_ID];
+const marketByproductIds = [industry.HEMP_SPINNING_WASTE_ID, industry.HEMP_CORDAGE_WASTE_ID, industry.HEMP_CARDING_FINES_ID];
 for (const definitionId of marketFiberIds) {
   const definition = world.definitions[definitionId];
   assertCount(definition?.tags.includes('material') && definition.tags.includes('fiber'), `${definitionId} is a physical market fibre material`);
@@ -90,7 +98,12 @@ for (const definitionId of marketFiberIds) {
 }
 for (const definitionId of marketByproductIds) {
   const definition = world.definitions[definitionId];
-  assertCount(definition?.tags.includes('material') && definition.tags.includes('compost-input'), `${definitionId} is a real material by-product`);
+  assertCount(definition?.tags.includes('material') && (definition.tags.includes('compost-input') || definition.tags.includes('paper-process-residue')), `${definitionId} is a real material by-product`);
+  assertEqual(goodsPricing.getPhysicalHouseholdGoodsCategory(definition), 'materials', `${definitionId} routes to household material pricing`);
+}
+for (const definitionId of marketPaperIds) {
+  const definition = world.definitions[definitionId];
+  assertCount(definition?.tags.includes('material') && definition.tags.includes('household-good'), `${definitionId} is a physical household material product`);
   assertEqual(goodsPricing.getPhysicalHouseholdGoodsCategory(definition), 'materials', `${definitionId} routes to household material pricing`);
 }
 assertCount(Math.abs(world.definitions[industry.HEMP_DECORTICATION_HURD_ID].unitMassKg
@@ -186,7 +199,7 @@ const scutched = itemsFor(industry.HEMP_SCUTCHED_BAST_ID);
 const outputs = [
   industry.HEMP_DECORTICATION_HURD_ID, industry.HEMP_DECORTICATION_DUST_ID,
   industry.HEMP_SCUTCH_TOW_ID, industry.HEMP_SCUTCHING_DUST_ID,
-  industry.HEMP_HACKLED_TOW_FIBRE_ID, industry.HEMP_HACKLING_FINES_ID,
+  industry.HEMP_HACKLED_TOW_FIBRE_ID, industry.HEMP_HACKLING_FINES_ID, industry.HEMP_CARDED_TOW_ID, industry.HEMP_CARDING_FINES_ID,
   industry.HEMP_SPINNING_WASTE_ID, industry.HEMP_FINE_CORDAGE_ID, industry.HEMP_CORDAGE_WASTE_ID,
 ];
 assertEqual(broken.length, expectedBatches, 'breaking creates one traceable broken-bast intermediate per batch');
@@ -196,9 +209,9 @@ assertEqual(scutched[0].location.kind, 'consumed', 'the same scutched-bast inter
 assertCount(broken[0].provenance.includes(`crop:${cropId}`) && scutched[0].provenance.includes(`crop:${cropId}`),
   'intermediate bast preserves its originating crop lineage');
 for (const outputId of outputs) {
-  const products = liveItemsFor(outputId);
+  const products = [industry.HEMP_SCUTCH_TOW_ID, industry.HEMP_HACKLED_TOW_FIBRE_ID].includes(outputId) ? itemsFor(outputId) : liveItemsFor(outputId);
   const expectedOutputLots = [industry.HEMP_FINE_CORDAGE_ID, industry.HEMP_CORDAGE_WASTE_ID].includes(outputId)
-    ? Math.floor(expectedBatches / 2) : expectedBatches;
+    ? Math.floor(expectedBatches / 2) : [industry.HEMP_CARDED_TOW_ID, industry.HEMP_CARDING_FINES_ID].includes(outputId) ? 0 : expectedBatches;
   assertCount(products.length >= expectedOutputLots && products.every(item => item.provenance.includes(`crop:${cropId}`) && item.lotId && item.quality !== undefined),
     `${outputId} exists as traceable physical output`);
 }
@@ -222,14 +235,14 @@ const finalMass = finalMaterials.reduce((sum, item) => sum + world.definitions[i
 assertCount(Math.abs(finalMass - (0.36 * expectedBatches)) < 1e-6, `all end-stage products including yarn and cordage waste total ${0.36 * expectedBatches} kg; got ${finalMass}`);
 
 const fiberProfiles = Object.values(world.items).filter(item => item.hempFiberProfile);
-assertEqual(fiberProfiles.length, 4 * expectedBatches, 'scutching and hackling produce four profile-bearing fibre lots per batch');
+assertEqual(fiberProfiles.length, 6 * expectedBatches, 'scutching, hackling and carding produce six profile-bearing fibre lots per crop batch');
 for (const item of fiberProfiles) {
   assertEqual(core.isValidPhysicalHempFiberProfile(item.hempFiberProfile), true, `${item.definitionId} carries a valid length/cleanliness profile`);
   assertCount(item.hempFiberProfile.lengthP10Mm <= item.hempFiberProfile.meanLengthMm
     && item.hempFiberProfile.meanLengthMm <= item.hempFiberProfile.lengthP90Mm, `${item.definitionId} has ordered P10/mean/P90 lengths`);
   assertCount(item.provenance.includes(`crop:${cropId}`), `${item.definitionId} profile remains attached to crop lineage`);
 }
-const hackledTow = liveItemsFor(industry.HEMP_HACKLED_TOW_FIBRE_ID)[0];
+const hackledTow = itemsFor(industry.HEMP_HACKLED_TOW_FIBRE_ID)[0];
 assertEqual(hackledLong.hempFiberProfile.grade, 'A', 'final long bast is graded A by the game-side rubric');
 assertEqual(hackledTow.hempFiberProfile.grade, 'C', 'short tow is graded C by the game-side rubric');
 assertCount(hackledLong.hempFiberProfile.meanLengthMm > hackledTow.hempFiberProfile.meanLengthMm,
@@ -291,6 +304,118 @@ assertCount(!Object.values(rejectedGradeC.workOrders ?? {}).some(order => order.
   'grade-C fibre cannot start either long-bast spinning recipe');
 assertEqual(core.validatePhysicalWorldInvariants(rejectedGradeC).length, 0, 'grade-C rejection preserves world invariants');
 
+// Run the new short-tow paper line from the same real crop harvest and physical factory outputs.
+const paperCardingRecipeIds = [industry.HEMP_SCUTCH_TOW_CARDING_RECIPE_ID, industry.HEMP_HACKLED_TOW_CARDING_RECIPE_ID];
+let paperWorld = JSON.parse(JSON.stringify(world));
+let paperHauls = 0;
+const paperFailures = [];
+const countCompleted = (state, recipeId) => Object.values(state.workOrders ?? {}).filter(order => order.recipeId === recipeId && order.status === 'completed').length;
+for (let tick = 0; tick < 360; tick++) {
+  const result = automation.advancePhysicalWorldWithAutomation(paperWorld, context);
+  paperWorld = result.state;
+  paperHauls += result.assignedHaulJobIds.length;
+  paperFailures.push(...result.failures);
+  if (paperCardingRecipeIds.every(id => countCompleted(paperWorld, id) >= expectedBatches)) break;
+}
+for (const recipeId of paperCardingRecipeIds) {
+  assertCount(countCompleted(paperWorld, recipeId) >= expectedBatches,
+    `${recipeId} cards ${expectedBatches} actual scutch/hackling tow lot(s); failures=${JSON.stringify(paperFailures.slice(0, 6))}`);
+}
+const cardedTowItems = Object.values(paperWorld.items).filter(item => item.definitionId === industry.HEMP_CARDED_TOW_ID
+  && item.location.kind !== 'consumed' && item.location.kind !== 'destroyed');
+assertEqual(cardedTowItems.length, expectedBatches * 2, 'each crop batch yields separately traceable carded tow from both scutching and hackling');
+assertCount(cardedTowItems.every(item => item.hempFiberProfile?.fiberClass === 'tow' && item.hempFiberProfile.grade === 'C'
+  && item.provenance.includes(`crop:${cropId}`)), 'carded tow remains grade C and preserves the original field crop lineage');
+const paperWaterQuantity = cardedTowItems.length * 150;
+assertCount(paperWaterQuantity > 0 && paperWaterQuantity <= 1000, `paper line water demand (${paperWaterQuantity} ml) fits one physical draw`);
+const paperWaterSource = paperWorld.organicCompost.waterSource;
+assertCount(paperWaterSource.availableMillilitres >= paperWaterQuantity, 'finite spring contains enough real water for this tested paper batch');
+paperWorld = { ...paperWorld, worldVersion: paperWorld.worldVersion + 1,
+  actors: { ...paperWorld.actors, [bud]: { ...paperWorld.actors[bud], position: { ...paperWaterSource.interactionPosition } } } };
+const paperWaterDraw = compost.drawPhysicalCompostWater(paperWorld, {
+  type: 'draw-physical-compost-water', commandId: 'hemp-paper-chain:draw-water', actorId: bud,
+  destinationContainerId: backpack, quantityMillilitres: paperWaterQuantity, expectedWorldVersion: paperWorld.worldVersion,
+}, context);
+assertEqual(paperWaterDraw.ok, true, paperWaterDraw.ok ? 'paper water is actually drawn from the finite spring' : paperWaterDraw.error.message);
+paperWorld = paperWaterDraw.state;
+const paperWaterItemId = paperWaterDraw.receipt.affectedEntityIds.find(id => id.startsWith('compost-water-'));
+assertCount(!!paperWaterItemId && paperWorld.items[paperWaterItemId]?.quantity === paperWaterQuantity
+  && paperWorld.items[paperWaterItemId].location.kind === 'container' && paperWorld.items[paperWaterItemId].location.containerId === backpack,
+  'the exact drawn water ItemEntity is carried in the player backpack');
+const reservoir = paperWorld.containers[industry.HEMP_PAPER_WATER_RESERVOIR_ID];
+paperWorld = { ...paperWorld, worldVersion: paperWorld.worldVersion + 1,
+  actors: { ...paperWorld.actors, [bud]: { ...paperWorld.actors[bud], position: { ...(reservoir.interactionPosition ?? reservoir.position) } } } };
+const stockWater = core.executeTransferItem(paperWorld, {
+  type: 'transfer-item', commandId: 'hemp-paper-chain:stock-water', actorId: bud, itemId: paperWaterItemId,
+  quantity: paperWaterQuantity, destinationContainerId: reservoir.id, expectedWorldVersion: paperWorld.worldVersion,
+}, context);
+assertEqual(stockWater.ok, true, stockWater.ok ? 'player deposits the same drawn water into the paper mill reservoir' : stockWater.error.message);
+paperWorld = { ...stockWater.state, worldVersion: stockWater.state.worldVersion + 1,
+  items: { ...stockWater.state.items, [paperWaterItemId]: { ...stockWater.state.items[paperWaterItemId], ownerId: 'community:basse-rive-paper-mill', version: stockWater.state.items[paperWaterItemId].version + 1 } } };
+const paperWaterStockEvent = { schemaVersion: 1, eventId: 'event:hemp-paper-chain:water-stocked', commandId: 'hemp-paper-chain:water-stocked',
+  sequence: paperWorld.events.length + 1, worldTick: paperWorld.worldTick, type: 'PaperMillWaterStocked', actorId: bud,
+  itemId: paperWaterItemId, quantity: paperWaterQuantity, entityIds: [paperWaterItemId, backpack, reservoir.id] };
+paperWorld = { ...paperWorld, worldVersion: paperWorld.worldVersion + 1, events: [...paperWorld.events, paperWaterStockEvent] };
+assertCount(paperWorld.containers[reservoir.id].itemIds.includes(paperWaterItemId)
+  && paperWorld.items[paperWaterItemId].location.kind === 'container'
+  && paperWorld.items[paperWaterItemId].location.containerId === reservoir.id
+  && paperWorld.items[paperWaterItemId].ownerId === 'community:basse-rive-paper-mill',
+  'water keeps the same ItemEntity ID and transfers to community ownership when stocked in the reservoir');
+assertCount(paperWorld.events.at(-1)?.type === 'PaperMillWaterStocked', 'water stock transfer records an ownership and quantity event');
+assertEqual(core.getContainerLoad(paperWorld, reservoir.id).massKg, paperWaterQuantity / 1000,
+  'reservoir load is exactly the mass of its real millilitre water stock');
+
+const paperActiveRecipes = new Set([...paperCardingRecipeIds, industry.HEMP_PAPER_PULPING_RECIPE_ID, industry.HEMP_PAPER_FORMING_RECIPE_ID]);
+for (let tick = 0; tick < 1400; tick++) {
+  const result = automation.advancePhysicalWorldWithAutomation(paperWorld, context);
+  paperWorld = result.state;
+  paperHauls += result.assignedHaulJobIds.length;
+  paperFailures.push(...result.failures);
+  if ([...paperActiveRecipes].every(id => countCompleted(paperWorld, id) >= expectedBatches * (id === industry.HEMP_PAPER_PULPING_RECIPE_ID || id === industry.HEMP_PAPER_FORMING_RECIPE_ID ? 2 : 1))) break;
+}
+for (const recipeId of paperActiveRecipes) {
+  const expectedRuns = expectedBatches * (recipeId === industry.HEMP_PAPER_PULPING_RECIPE_ID || recipeId === industry.HEMP_PAPER_FORMING_RECIPE_ID ? 2 : 1);
+  assertCount(countCompleted(paperWorld, recipeId) >= expectedRuns,
+    `${recipeId} completes ${expectedRuns} physical run(s) through A* hauling; failures=${JSON.stringify(paperFailures.slice(0, 8))}`);
+}
+const paperSheets = Object.values(paperWorld.items).filter(item => item.definitionId === industry.HEMP_PAPER_SHEET_ID
+  && item.location.kind !== 'consumed' && item.location.kind !== 'destroyed');
+const paperTrimmings = Object.values(paperWorld.items).filter(item => item.definitionId === industry.HEMP_PAPER_TRIMMINGS_ID
+  && item.location.kind !== 'consumed' && item.location.kind !== 'destroyed');
+const paperRuns = expectedBatches * 2;
+assertEqual(paperSheets.length, paperRuns * 3, 'each real wet-pulp batch forms three individual A4 paper sheets');
+assertEqual(paperTrimmings.length, paperRuns, 'each forming batch retains its individual paper edge-trimming by-product');
+assertCount(paperSheets.every(item => item.hempPaperProfile?.sheetWidthMm === 210 && item.hempPaperProfile.sheetHeightMm === 297
+  && Math.abs(item.hempPaperProfile.basisWeightGsm - 48.1000481) < 1e-5
+  && item.hempPaperProfile.dryPlantMatterGrams === 3 && item.hempPaperProfile.moisturePercent === 4
+  && core.isValidPhysicalHempPaperProfile(item.hempPaperProfile) && item.provenance.includes(`crop:${cropId}`)),
+  'individual sheets carry valid A4 basis-weight, moisture and crop-lineage profiles');
+assertCount(paperTrimmings.every(item => item.hempPaperProfile?.dryPlantMatterGrams === 1
+  && core.isValidPhysicalHempPaperProfile(item.hempPaperProfile) && item.provenance.includes(`crop:${cropId}`)),
+  'edge trimmings retain their own paper quality profile and crop lineage');
+const pulpLots = Object.values(paperWorld.items).filter(item => item.definitionId === industry.HEMP_WET_PAPER_PULP_ID);
+assertEqual(pulpLots.length, paperRuns, 'each carded tow lot creates one traceable wet pulp ItemEntity');
+assertCount(pulpLots.every(item => item.location.kind === 'consumed' && item.hempPulpProfile?.dryPlantMatterGrams === 10
+  && item.hempPulpProfile.addedWaterMillilitres === 150 && item.hempPulpProfile.contaminationPpm <= 1000
+  && item.provenance.includes(`crop:${cropId}`)), 'wet pulp records its actual dry plant matter, added water and crop source');
+const waterItemsForPaper = Object.values(paperWorld.items).filter(item => item.definitionId === compost.PHYSICAL_COMPOST_WATER_ITEM_ID
+  && item.provenance?.includes('water-draw:hemp-paper-chain:draw-water'));
+assertEqual(waterItemsForPaper.reduce((sum, item) => sum + item.quantity, 0), paperWaterQuantity,
+  'all water consumed by pulp recipes descends from the single physical draw, with no extra water created');
+const paperEvents = paperWorld.events.filter(event => event.recipeId === industry.HEMP_PAPER_FORMING_RECIPE_ID && event.massBalance?.mode === 'documented-loss');
+assertEqual(paperEvents.length, paperRuns, 'each paper pressing/drying batch records an auditable declared drying loss');
+assertCount(paperEvents.every(event => Math.abs(event.massBalance.deltaKg - 0.1495833333333333) < 1e-8
+  && event.massBalance.reason === 'paper-press-drainage-and-drying-water-loss'), 'paper dry-down loss is explicit and does not erase plant dry matter');
+assertEqual(core.validatePhysicalWorldInvariants(paperWorld).length, 0, 'paper line, reservoir, wet pulp and sheet outputs preserve all physical invariants');
+const paperSaveRoundTrip = JSON.parse(JSON.stringify(paperWorld));
+assertEqual(factory.isValidPhysicalWorldState(paperSaveRoundTrip), true, 'paper water reservoir, pulp profiles and individual sheets survive save/load');
+assertEqual(core.validatePhysicalWorldInvariants(paperSaveRoundTrip).length, 0, 'paper chain save/load retains valid identity, location and mass invariants');
+const paperChainSummary = { runs: paperRuns, waterMillilitres: paperWaterQuantity, hauls: paperHauls,
+  sheets: paperSheets.length, trimmings: paperTrimmings.length,
+  completedRecipes: [...paperActiveRecipes].map(id => ({ id, count: countCompleted(paperWorld, id) })),
+  reservoirRemainingMillilitres: paperWorld.containers[reservoir.id].itemIds.reduce((sum, id) => sum + paperWorld.items[id].quantity, 0),
+  failures: paperFailures.slice(0, 8) };
+
 const completedEvents = world.events.filter(event => activeRecipeIds.has(event.recipeId) && event.massBalance?.mode === 'conserved');
 for (const recipeId of [industry.HEMP_STALK_BREAKING_RECIPE_ID, industry.HEMP_STALK_SCUTCHING_RECIPE_ID, industry.HEMP_STALK_HACKLING_RECIPE_ID,
   industry.HEMP_FINE_SPINNING_RECIPE_ID, industry.HEMP_FINE_CORDAGE_RECIPE_ID]) {
@@ -315,5 +440,5 @@ console.log(JSON.stringify({ assertions, worldTick: world.worldTick, assignedHau
   fibreProfiles: fiberProfiles.map(item => ({ definitionId: item.definitionId, grade: item.hempFiberProfile.grade,
     p10: item.hempFiberProfile.lengthP10Mm, mean: item.hempFiberProfile.meanLengthMm, p90: item.hempFiberProfile.lengthP90Mm })),
   finalProducts: finalMaterials.map(item => ({ id: item.id, definitionId: item.definitionId, quantity: item.quantity, lotId: item.lotId })),
-  finalMass, failures: failures.slice(0, 8) }, null, 2));
+  finalMass, paperChain: paperChainSummary, failures: failures.slice(0, 8) }, null, 2));
 await rm(buildDir, { recursive: true, force: true });

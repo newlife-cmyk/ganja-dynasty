@@ -1,3 +1,13 @@
+## 0.12.3-preview.31 — papeterie physique à partir des étoupes de chanvre
+
+- Ajout d'une cardeuse tow à deux recettes : étoupe de teillage ou étoupe de peignage grade C → tow court cardé + fines distinctes. Bast long grade A/B refusé par les recettes papier.
+- Ajout d'une cuve à pâte consommant 10 g de tow sec et 150 ml d'eau `ItemEntity` par lot. Le `PhysicalHempPulpProfile` conserve matière sèche, ml ajoutés, humidité, contamination et grade source ; le profil est validé par le cœur physique.
+- Ajout d'un réservoir de papeterie 12 L vide et tag-restrictif. BUD doit puiser l'eau au puits et déposer le même ItemEntity ; propriété communauté transférée avec événement `PaperMillWaterStocked`. Le dispatcher A* apporte l'eau à la cuve ; les permissions de retrait/sacoche/automation sont explicitement limitées.
+- Ajout d'une formeuse-presse-séchoir : pâte humide → trois feuilles A4 individuelles (210 × 297 mm, 48,1 g/m², 3 g de fibre sèche chacune) + une chute de bord (1 g sec). L'égouttage/séchage déclare une perte de 149,583333 g par lot ; la matière sèche est conservée. Ces spécifications sont des paramètres gameplay, pas certification papier.
+- Le matcher `matchesPhysicalRecipeInput` applique filtre fibre et profil pâte à la recette, à l'auto-supply et au dépôt manuel. Le marché des biens price tow, fines, pâte, feuilles et chutes sans stock prérempli ; le même ItemEntity A4 peut être vendu.
+- Tests : filière complète 232 assertions ; contrat papeterie 19 ; biens physiques 55 ; TypeScript strict simulation passé. `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` conservés.
+- Limites : feutre non tissé, papier recyclé, additifs, blanchiment, couchage, impression, finition/emballage commercial, valorisation physique des fines, panneau et chanvre-chaux restent à développer.
+
 ## 0.12.3-preview.28 — transformation physique des tiges de chanvre
 
 - Ajout des ateliers physiques de rouissage extérieur, séchage et teillage mécanique avec buffers et approvisionnement autonomes.

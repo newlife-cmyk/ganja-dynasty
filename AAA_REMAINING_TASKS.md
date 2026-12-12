@@ -19,7 +19,7 @@ Le terme « AAA navigateur » décrit une ambition qualitative, pas une garantie
 
 ## Pilier C — agriculture et chanvre
 - Parcelles libres, rotation, semences, sol, météo, travail, récolte, qualité et rendements.
-- Filières fibre, textile, corde, chènevotte, matériaux, graines, huile, biomasse, compost et produits CBD fictifs.
+- Filières fibre, fil, cordage, papeterie A4, chènevotte, matériaux, graines, huile, biomasse, compost et produits CBD fictifs ; le textile et les matériaux chanvre-chaux restent des branches aval.
 - Lots traçables et physiques, contrôle qualité, laboratoire fictif, licences/conformité variable par territoire.
 - Boucles économiques crédibles entre travail, outil, stockage, transport, besoin et marché.
 

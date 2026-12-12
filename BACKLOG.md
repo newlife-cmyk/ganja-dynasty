@@ -25,12 +25,14 @@
 ## P1 — agriculture et chanvre
 - [x] Conserver la fibre et la poussière de teillage comme lots physiques; expédier la poussière par fret alloué et la consommer par la papeterie avec la chènevotte agrégée.
 - [ ] Migrer atomiquement le compostage (`circularCycle`) vers le ledger avant de déplacer la chènevotte dans le stock physique.
-- [ ] Migrer la sortie papier et ses consommateurs/market/export vers une source physique unique.
+- [x] Ajouter la papeterie physique tow → pâte humide → feuilles A4/chutes avec eau ItemEntity, profil pâte/papier, bilan de perte et marché vide — preview.31.
+- [ ] Examiner séparément les stocks/consommateurs/export du ledger papier historique et planifier une migration transactionnelle sans fusion ni double comptage.
 - [ ] Parcelles polygonales/splines, rotations, semences, sol, fertilité, météo, saisons et calendrier cultural.
 - [ ] Labour, semis, désherbage, irrigation, récolte, qualité et pertes.
 - [ ] Compost, fumier, paillage et amendements en boucle matière : maturation/retournement/quarantaine et eau physique/hydratation v25–26 ; restent les travailleurs PNJ, le rebut sécurisé et la distribution multi-région.
 - [ ] Travailleur agricole autonome, outils, stockage champ, charrette et transport.
-- [ ] Achever les chaînes fibre → traitement → fil → textile/corde; chènevotte → béton/isolation; graine → huile/alimentation; biomasse → compost/énergie.
+- [x] Déployer la ligne tiges → fibres → fil → cordage et la branche tow → papier A4 physique — preview.31.
+- [ ] Achever les chaînes fibre → textile, chènevotte → chanvre-chaux/panneaux/isolation, fines → consommateur compost contrôlé, et énergie/maintenance des ateliers.
 - [ ] Lots physiques : origine, quantité, grade, humidité fictive, profil qualité, dates, propriétaire et statut.
 - [ ] CBD fictif : analyses, étiquetage, traçabilité, licences et conformité variable par territoire. Ne pas présenter les données de jeu comme conseil légal/médical réel.
 

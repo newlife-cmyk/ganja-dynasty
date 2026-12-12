@@ -1,40 +1,44 @@
-# Next development task — preview.31
+# Next development task — preview.32
 
 ## Current base
 
-- App version: `0.12.3-preview.30`.
-- Branch: `feature/playcanvas-engine-migration-preview14`; continue from the current Git HEAD after preview.30 commit.
-- Preview.30 adds grade-aware physical spinning and separate two-ply cordage twisting after the preview.29 physical stalk/fibre line.
+- App version: `0.12.3-preview.31`.
+- Branch: `feature/playcanvas-engine-migration-preview14`; continue from the current Git HEAD after preview.31 commit.
+- Preview.31 adds a physical short-tow/papermaking branch after the preview.30 spinning/cordage and preview.29 fibre separation line.
 - Persistence contracts remain `SAVE_VERSION=14` and `physicalWorld.schemaVersion=1`.
 
-## Next priority — short tow and paper/nonwoven route
+## Next priority — hemp hurd to physical building material
 
-1. Add a physical carding/preparation station that consumes only real scutching/hackling tow `ItemEntity` lots; do not route long bast grades A/B into the tow recipes.
-2. Add a paper-pulp preparation stage with water as a real ItemEntity and documented wet mass/dry-matter balance. Reject contaminated tow/fines and enforce finite buffers.
-3. Add a paper-forming/drying consumer that creates individual physical paper bundles or sheets with lot provenance and declared moisture loss; no market stock counters.
-4. If a nonwoven/felt product is included, keep its recipe separate from papermaking and document the binder/energy/material requirements rather than sharing an unexplained output.
-5. Price all new physical tow/pulp/paper products in the household-goods market; only real producer ItemEntity can be sold or bought.
+1. Inspect the physical construction/building inventory and all existing material definitions before introducing lime/binder. Keep legacy `MaterialLedger` IDs distinct from physical ItemEntity IDs.
+2. Define the required physical inputs explicitly: clean hurd lot, binder/lime lot, water ItemEntity, and fuel/energy if the selected recipe actually consumes it. Do not create binder, water, fuel or building stock from migration or from the recipe itself.
+3. Add a physical mixer with finite input/output buffers, contamination/moisture constraints, traceable parent lots and explicit mass balance. Reject dirty/fines-heavy hurd until a cleaning/preparation consumer exists.
+4. Add a mould/board press and curing area as separate stations. The press creates physical blocks or boards; curing is tick-authoritative, persists its batch state and blocks construction use until mature/dry enough.
+5. Add construction-site acceptance and a material-market price for the new physical product. The same ItemEntity must be delivered to the site or market; do not mirror it into a legacy ledger count.
+6. Add a full physical test: source materials → A* transport → mixing → pressing → curing → construction/market delivery, including failed recipes, capacity, save/load and mass balance.
 
-## Follow-up industrial branches
+## Follow-up branches
 
-- Route clean physical hurd to a dedicated hemp-lime mixer or board press with real binder/lime/water inputs, finite output capacity and contamination controls.
-- Route clean fines/organic dust to a controlled compost recipe only when a consumer buffer and quarantine policy exist; do not map physical dust to legacy `MaterialLedger` stocks by name.
-- After downstream lines exist, add weather-dependent field retting/drying, machine condition/wear, energy, maintenance and specialist hemp-worker skills. Keep all work orders tick-driven and transport on the existing A* dispatcher.
-- Restore the full dependency graph and lockfile, then run full Vitest, Vite/Netlify and browser/WebGL scenarios. Profile draw calls, geometry/material reuse, collision and pathfinding costs.
+- Recycle paper trimmings and wet-pulp waste into a separate recycled-paper recipe; define the water and energy/process-loss model explicitly.
+- Give carding fines, scutching/hackling fines and spinning/cordage waste a real physical consumer (controlled compost or another material route) only when contamination and capacity rules exist.
+- Develop textile loom/weaving and garment manufacture from fine/standard yarn, with warp/weft requirements, loom tools, quality and cloth profiles.
+- Add paper finishing (sizing, pressing/flattening, cutting/reams, optional printing) and nonwoven/felt as separate recipes requiring explicit binders/energy.
+- Add field-weather retting/drying, machine wear/energy/maintenance and specialist hemp-worker skills after the core material branches exist.
+- Restore the full dependency graph and lockfile, then run full Vitest, Vite/Netlify and browser/WebGL scenarios. Benchmark draw calls, geometry/material reuse, collisions and pathfinding costs.
 
 ## Acceptance gates
 
-- Every product is an actual ItemEntity inside an actual ContainerEntity; no machine or market is prefilled with new stock.
-- Every operation reserves exact inputs, respects finite capacity, is idempotent and conserves dry matter or reports explicit process loss/water addition.
-- Fibre class, grade, length, moisture and contamination constraints apply equally to recipe selection, auto-supply and manual deposit.
-- All child lots retain source lot/crop lineage; wet pulp distinguishes added water from dry plant mass.
-- Simulation is tick-authoritative; no production/transport logic in `useFrame`.
-- Preserve `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` unless migration review requires a bump.
-- Update architecture, skills, `MEMORY.md`, `CHECKS.md`, `CHANGELOG.md`, reports and release notes; run targeted chain/market/supply/logistics tests, TypeScript strict simulation, skills/docs/version/asset/renderer validation.
+- Every new product is an actual `ItemEntity` in an actual `ContainerEntity`; new workstations, market and water reservoir start empty.
+- Every operation reserves exact inputs, respects finite capacity, is idempotent and conserves dry matter or reports an explicit addition/loss.
+- Inputs use the shared recipe matcher for recipe allocation, automation, workstation supply and manual deposit.
+- Profiles (fibre, pulp, paper, building batch) validate physically and child lots retain source/crop lineage.
+- Water and binder must be sourced and transferred as real objects; a station never creates its own process input.
+- Work orders and hauling advance on logical simulation ticks, not `useFrame`.
+- Preserve `SAVE_VERSION=14` and `physicalWorld.schemaVersion=1` unless a migration review requires a bump.
+- Update architecture, skill, memory, checks, changelog, reports and release notes; run targeted chain/market/supply/logistics tests, strict simulation TypeScript, skills/docs/version/asset/renderer checks.
 
-## Preview.30 verification
+## Preview.31 verification
 
-- Hemp stalk/spinning/cordage chain: 166 assertions; two real crop harvest batches; 31 A* hauls; 2 grade-A spinning completions and 1 fine cordage completion; grade-B fixture validates standard yarn/cordage and grade-C fixture is rejected; overall dry mass remains 0.720 kg for two 0.360 kg batches.
-- Household goods market: 52 assertions including explicit prices/categories for yarn, cordage and wastes; store flow 21.
-- Additional targeted suites: workstation supply 27; hauling scheduler 11; physical core 50; world commands 142; household purchases 39; agriculture 47/store 41; hemp seed chain 33.
-- Build/test/browser must be reported separately. Never claim Vitest, production Vite, Netlify or browser/WebGL passed unless actually executed successfully.
+- `node tools/verify-physical-hemp-stalk-chain.mjs`: 232 assertions; two actual harvest batches, previous stalk/fibre/spinning/cordage route, four tow-carding runs, 600 ml physically drawn and stocked water, four wet-pulp runs, four forming/drying runs, 12 A4 sheets and 4 edge trimmings, 32 cumulative A* hauls, profiles/provenance/mass/invariants/save-load.
+- `node tools/verify-physical-hemp-paper-contract.mjs`: 19 contract assertions for empty stations/reservoir, grade-C tow gating, rejection of grade-A long bast and contaminated pulp, A4 profile and community water permissions.
+- `node tools/verify-physical-household-goods.mjs`: 55 assertions; paper/card tow/fines product prices/categories and sale of an A4 sheet preserving its ItemEntity and profile. `verify-physical-household-goods-store.mjs` remains a separate manual store-flow test.
+- `npm run check:simulation-types` passed. Full `npm test`, production Vite/Netlify and browser/WebGL are to be reported independently; do not claim them passed unless actually executed.

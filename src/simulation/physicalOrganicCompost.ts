@@ -91,7 +91,7 @@ const compostWaterDefinition: ItemDefinition = {
   maxStack: 1000,
   unitMassKg: 0.001,
   unitVolumeLitres: 0.001,
-  tags: ['material', 'liquid', 'water', 'compost-water', 'agriculture-input'],
+  tags: ['material', 'liquid', 'water', 'compost-water', 'agriculture-input', 'industrial-process-water', 'paper-pulp-water'],
 };
 
 const gardenToolDefinition: ItemDefinition = {
@@ -191,7 +191,10 @@ export function ensurePhysicalOrganicCompostInfrastructure(source: PhysicalWorld
   definitions[PHYSICAL_COMPOST_ITEM_ID] ??= compostDefinition;
   definitions[PHYSICAL_COMPOST_SPOILED_GALETTE_ID] ??= staleFoodDefinition;
   definitions[PHYSICAL_COMPOST_GARDEN_TOOL_ID] ??= gardenToolDefinition;
-  definitions[PHYSICAL_COMPOST_WATER_ITEM_ID] ??= compostWaterDefinition;
+  const existingWaterDefinition = definitions[PHYSICAL_COMPOST_WATER_ITEM_ID];
+  definitions[PHYSICAL_COMPOST_WATER_ITEM_ID] = existingWaterDefinition
+    ? { ...existingWaterDefinition, tags: [...new Set([...existingWaterDefinition.tags, 'industrial-process-water', 'paper-pulp-water'])] }
+    : compostWaterDefinition;
   definitions[PHYSICAL_COMPOST_WATER_VESSEL_ID] ??= compostWaterVesselDefinition;
   const containers = { ...source.containers };
   containers[PHYSICAL_COMPOST_INPUT_ID] ??= buffer(PHYSICAL_COMPOST_INPUT_ID, 'workbench-input', layout.inputPosition, layout.inputAccess, ['compost-input', 'organic-waste']);
@@ -254,7 +257,8 @@ export function ensurePhysicalOrganicCompostInfrastructure(source: PhysicalWorld
   const unchanged = source.definitions[PHYSICAL_COMPOST_ITEM_ID]
     && source.definitions[PHYSICAL_COMPOST_SPOILED_GALETTE_ID]
     && source.definitions[PHYSICAL_COMPOST_GARDEN_TOOL_ID]
-    && source.definitions[PHYSICAL_COMPOST_WATER_ITEM_ID]
+    && source.definitions[PHYSICAL_COMPOST_WATER_ITEM_ID]?.tags.includes('industrial-process-water')
+    && source.definitions[PHYSICAL_COMPOST_WATER_ITEM_ID]?.tags.includes('paper-pulp-water')
     && source.definitions[PHYSICAL_COMPOST_WATER_VESSEL_ID]
     && source.containers[PHYSICAL_COMPOST_EQUIPMENT_CONTAINER_ID]
     && source.containers[PHYSICAL_COMPOST_INPUT_ID]
