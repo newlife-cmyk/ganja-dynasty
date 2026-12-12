@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "taskId": "lime-field-fuel-to-binder",
-  "goal": "Preview.38 — intégrer un unique scénario sans ItemEntity fixture : cultures réelles → tiges récoltées → rouissage/séchage/décortication → poussières de combustible A*; extraction réelle du calcaire → concassage → cuisson atomique avec les quatre lots de poussière → extinction avec eau du puits → broyage → livraison du liant réel à la palette, puis validation de son approvisionnement vers le mélangeur chanvre-chaux. Tester réservations, profils, propriétés, reprise JSON et absence de double débit.",
+  "taskId": "lime-material-quality-resilience",
+  "goal": "Preview.39 — classification qualité et quarantaine persistante des poussières de décortication de chanvre hors spécification; buffer physique fini; transport A* du même ItemEntity avec provenance; audit des phases réservé/en transit/isolé/bloqué/annulé; migration v14 idempotente et save/load/replay sans doublon; projection HUD et monde en lecture seule.",
   "selectedCanonicalSkills": [
     "project-onboarding",
     "authoritative-gameplay-backend",
@@ -17,7 +17,10 @@
     "recruitment-and-village-employment",
     "simulation-economy",
     "open-world-settlement-design",
-    "adaptive-world-simulation"
+    "adaptive-world-simulation",
+    "gameplay-ui-and-progression",
+    "threejs-webgl-art-direction",
+    "world-rendering-and-performance"
   ],
   "selectedSourceModules": [
     "architecture_jeu",
@@ -38,7 +41,10 @@
     "git_et_versioning",
     "documentation",
     "release_qa_et_telemetrie",
-    "securite_privacy_et_supply_chain"
+    "securite_privacy_et_supply_chain",
+    "audio_et_ui",
+    "pipeline_assets_3d",
+    "localisation_et_accessibilite"
   ],
   "loadedCanonicalSkills": [
     "project-onboarding",
@@ -55,7 +61,10 @@
     "recruitment-and-village-employment",
     "simulation-economy",
     "open-world-settlement-design",
-    "adaptive-world-simulation"
+    "adaptive-world-simulation",
+    "gameplay-ui-and-progression",
+    "threejs-webgl-art-direction",
+    "world-rendering-and-performance"
   ],
   "loadedSourceModules": [
     "architecture_jeu",
@@ -76,14 +85,18 @@
     "git_et_versioning",
     "documentation",
     "release_qa_et_telemetrie",
-    "securite_privacy_et_supply_chain"
+    "securite_privacy_et_supply_chain",
+    "audio_et_ui",
+    "pipeline_assets_3d",
+    "localisation_et_accessibilite"
   ],
   "selectionRationale": {
-    "authoritative_state": "Le PhysicalWorldState, ItemEntity, ContainerEntity, work orders, réservations et receipts sont les sources de vérité. Aucune logique de production ne doit être exécutée par le rendu.",
-    "production_chain": "La tâche traverse les cultures, la récolte, les co-produits de décortication, la carrière, le concassage, le four, le slaking, le broyage et le liant pour le mélangeur.",
-    "workers_and_navigation": "Les ouvriers mineurs, transporteurs et porteurs d’eau doivent employer les mêmes jobs persistés, sacs physiques, ownership grants et routes A* que le jeu.",
-    "persistence_and_qa": "Le scénario doit préserver les IDs et la provenance des ItemEntity, les réservations atomiques du four, les buffers, les recettes, les receipts et le JSON round-trip; vérifier les reprises et l’absence de débit partiel.",
-    "exclusions": "Combat, progression personnage, caméra, dialogues, quêtes, audio et rendu artistique sont exclus car cette tranche ne les modifie pas. La construction autonome n’est appelée que pour l’interface de consommation du liant par le mélangeur, pas pour la pose du bâtiment."
+    "authoritative_state": "PhysicalWorldState, ItemEntity, ContainerEntity, work orders, hauling jobs, reservations and receipts remain authoritative. Quarantine is a physical destination plus persisted classification metadata, not a parallel inventory.",
+    "quality_gate": "Use the exact kiln recipe requirement to distinguish missing/invalid profile, excessive moisture, contamination, insufficient dry matter or low heating value. Never mutate a rejected profile into an accepted one.",
+    "logistics_and_ownership": "Quarantine movement must be a real A* haul, retain the same item ID and owner, and use the same authorized community-source boundaries as existing physical transfers.",
+    "persistence_and_recovery": "Record deterministic reason/action/status and tick; save/load and retry must not duplicate a quarantine record or move. Existing work orders must keep input/output reservations across pauses.",
+    "exclusions": "Combat, caméra, dialogue, quêtes et audio interactif sont hors périmètre. Le module combiné audio_et_ui a été chargé uniquement pour ses règles de lisibilité/états HUD; aucun son n’est modifié. pipeline_assets_3d a été consulté pour les conventions de projection et de lifecycle des objets; aucun import ou nouveau fichier asset n’est créé. Les sockets de construction et l’équilibrage économique général sont exclus.",
+    "presentation_and_world_projection": "HUD and the visible quarantine bay are read-only projections of persisted quarantine records and the dedicated ContainerEntity; no gameplay decision or item mutation is delegated to React or Three.js."
   },
-  "readReceipt": "Pour preview.38, le profil lime-field-fuel-to-binder a été résolu. Les 15 skills canoniques et 19 modules source sont chargés avec SKILL.md, references.md et exemples; leurs contrats de transactions, ownership, A*, persistance, économie, QA et transformation ont guidé le test de chaîne intégrale sans fixtures. Vérifié avec npm run skills:resolve -- --task=lime-field-fuel-to-binder et npm run check:skills."
+  "readReceipt": "Preview.39 profile lime-material-quality-resilience: all 18 canonical skills and all 22 source modules (SKILL.md, references.md, minimal example) reviewed for ownership, recipe quality gates, deterministic hauling, persistence, read-only HUD/Three.js projection and release evidence."
 }

@@ -11,8 +11,8 @@
 - Ne pas charger combat, dialogue, caméra ou audio pour une tâche industrielle, sauf modification effective de ces domaines.
 
 
-- Version source courante : `0.12.3-preview.38` — scénario intégré sans ItemEntity fixtures du monde authored neuf jusqu'au liant hydraulique local livré à la palette chanvre-chaux : trois cultures, quatre lots de poussières, carrière finie, concassage, eau de source transportée, four, extinction et broyage. 81 assertions dédiées, provenance crop/quarry/eau, réservation atomique et save/resume four/slaker.
-- Branche : `feature/playcanvas-engine-migration-preview14`. Base release preview.38 : reprendre le HEAD Git courant. Le test permanent est `tools/verify-physical-lime-full-chain-integration.mjs`; carrière/four dans `src/simulation/physicalLimeIndustry.ts`; profil biomasse dans `physicalWorldCore.ts`; propriété de récolte/délégation destination-aware dans `physicalAgriculture.ts`, `physicalWorldCore.ts` et `physicalWorldSpatial.ts`.
+- Version source courante : `0.12.3-preview.39` — ajoute une quarantaine physique et persistante des poussières de décortication non conformes, avec classification qualité, buffer fini, transport A*, audit et projection HUD/3D. Le scénario complet preview.38 champ → combustible → carrière → four → liant reste préservé.
+- Branche : `feature/playcanvas-engine-migration-preview14`. Base preview.39 : HEAD de la release. Tests clés : `tools/verify-physical-lime-fuel-quarantine.mjs` (95 assertions) et `tools/verify-physical-lime-full-chain-integration.mjs` (81). La classification, planification et synchronisation sont dans `src/simulation/physicalLimeIndustry.ts`; orchestration tick dans `physicalWorldAutomation.ts`; état et invariants dans `physicalWorldCore.ts`.
 - Base de sauvegarde : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`; `constructionWorkerJobs` est une migration additive; les empreintes des transferts ordinaires conservent le format historique pour rejouer les reçus existants ; aucun bump `SAVE_VERSION` n'est requis ; `ensurePhysicalHouseholdFoodInfrastructure` migre idempotemment les anciennes positions porte vers la position du meuble en conservant les stocks.
 - Renderer production : Three.js/R3F/Rapier. PlayCanvas reste laboratoire opt-in ; le runtime actuel ne bascule pas de moteur.
 - Règle de vérité : `PhysicalWorldState` possède les items/conteneurs, transactions, jobs, besoins et sauvegardes. Rendu/HUD ne font que projeter les IDs et envoyer des actions store validées.
@@ -29,6 +29,15 @@
 - Pickup atomique vers le vrai panier du résident ; placement via `executePlaceConstructionBlock` en conservant le même ItemEntity. Un chemin bloqué garde le bloc dans son conteneur et la réservation, avec replanification ultérieure.
 - Les animations/HUD ne sont que des projections du job/actor/item autoritaires. Le chantier validé reste la cloison d'échantillon 4×2 ; annulation/réaffectation après décès, outils, autres modules et chantier multi-bâtiments restent à faire.
 - À la preview.34, le liant hydraulique était encore importé ; la chaîne locale a ensuite été ajoutée en previews.35–.38. La recette conserve l'option de liant existant, sans stock automatique.
+
+## Quarantaine qualité du combustible de chaux — preview.39
+
+- Le buffer `basse-rive-lime-fuel-quarantine` démarre vide, capacité finie 24 kg / 24 L / 48 slots, avec point A* et obstacle dans la layout industrielle.
+- Seuls les lots de poussière dans la sortie du décorticateur et l'entrée du four sont classifiés/planifiés à Basse-Rive. Seuils de recette : type `hemp-decortication-dust`, matière sèche ≥24 g, humidité ≤15 %, contamination ≤5 000 ppm, PCI ≥12 MJ/kg.
+- Motifs : profil absent/invalide, mauvais type, humidité/contamination excessives, matière sèche insuffisante, PCI insuffisant. Recommandations `dry`/`reject`/`compost` seulement : aucun traitement correctif n'est implémenté.
+- Chaque job transporte le même ItemEntity (ou le split enfant standard d'un transport partiel), conserve provenance et référence l'item source. Records persistants enregistrent job/item/source/destination/motif/action/statut/propriétaire/ticks/version/raison bloquée bornée; événements idempotents.
+- HUD/GreenDistrict sont des projections. Migration additive idempotente ; `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` inchangés.
+- Test `check:physical-lime-fuel-quarantine` : 95 assertions. Limites : portée actuelle limitée aux deux conteneurs authored; capacité pleine refuse un nouveau transfert sans déplacer l'item source; séchage/rebut/compostage réel restent à faire.
 
 ## Objectif artistique
 

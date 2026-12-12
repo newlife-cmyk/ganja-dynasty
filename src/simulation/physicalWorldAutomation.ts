@@ -8,7 +8,7 @@ import { advancePhysicalHempConstructionWorkers } from './physicalHempConstructi
 import { advancePhysicalAgriculture } from './physicalAgriculture';
 import { advancePhysicalOrganicCompostBatches, registerPhysicalCompostBatchesFromEvents } from './physicalOrganicCompost';
 import { advancePhysicalOrganicCompostWorkers } from './physicalOrganicCompostWorkers';
-import { advancePhysicalLimeWaterWorkers, advancePhysicalLimestoneQuarryWorkers, buildPhysicalLimeBinderDeliveryPlan } from './physicalLimeIndustry';
+import { advancePhysicalLimeWaterWorkers, advancePhysicalLimestoneQuarryWorkers, buildPhysicalLimeBinderDeliveryPlan, buildPhysicalLimeFuelQuarantinePlan, syncPhysicalLimeFuelQuarantineRecords } from './physicalLimeIndustry';
 import { advancePhysicalHouseholdFood, buildPhysicalHouseholdFoodPlan } from './physicalHouseholdFood';
 import { advancePhysicalHouseholdGoods, buildPhysicalHouseholdGoodsPlan } from './physicalHouseholdGoods';
 
@@ -168,7 +168,7 @@ export function advancePhysicalWorldWithAutomation(
   const completedJobIds: string[] = [];
   const failures: PhysicalAutomationFailure[] = [];
   const hauling = advancePhysicalHaulingJobs(state, context);
-  state = hauling.state;
+  state = syncPhysicalLimeFuelQuarantineRecords(hauling.state);
   for (const failure of hauling.failures) failures.push({ jobId: failure.jobId, code: failure.code, message: failure.message });
 
   const supplyPlan = buildPhysicalWorkstationSupplyPlan(state, options.activeQuestIds ? new Set(options.activeQuestIds) : undefined);
@@ -176,7 +176,8 @@ export function advancePhysicalWorldWithAutomation(
   const assignedHaulJobIds: string[] = [];
   const deferredHaulRequestIds: string[] = [];
   const byDispatcher = new Map<string, typeof supplyPlan.requests[number][]>();
-  const allHaulRequests = [...supplyPlan.requests, ...householdFoodPlan.requests, ...buildPhysicalHempConstructionDeliveryPlan(state), ...buildPhysicalLimeBinderDeliveryPlan(state)];
+  const allHaulRequests = [...supplyPlan.requests, ...householdFoodPlan.requests, ...buildPhysicalHempConstructionDeliveryPlan(state),
+    ...buildPhysicalLimeBinderDeliveryPlan(state), ...buildPhysicalLimeFuelQuarantinePlan(state)];
   for (const request of allHaulRequests) {
     const dispatcherId = request.dispatcherActorId;
     if (!dispatcherId) continue;
@@ -206,6 +207,8 @@ export function advancePhysicalWorldWithAutomation(
       else failures.push({ jobId: failure.requestId, code: failure.code, message: failure.message });
     }
   }
+
+  state = syncPhysicalLimeFuelQuarantineRecords(state);
 
   const autoStarted = startAutomaticWorkOrders(state, context, options.activeQuestIds);
   state = autoStarted.state;

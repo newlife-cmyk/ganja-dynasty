@@ -37,7 +37,7 @@ function load(relative) { return require(path.join(root, relative)); }
 const pkg = JSON.parse(read('package.json'));
 check(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(pkg.version), 'the project build has an explicit semantic version');
 check(pkg.scripts['check:026-rebuild'] === 'node tools/verify-026-rebuild.mjs', 'the targeted reconstruction check is available as an npm script');
-check(pkg.version === '0.12.3-preview.38', 'preview.38 is the current full field-to-local-binder integration release');
+check(pkg.version === '0.12.3-preview.39', 'preview.39 is the current physical biogenic-fuel quarantine release');
 const wallCommandSource = read('src/simulation/physicalWorldCommands.ts');
 const wallStoreSource = read('src/core/store.ts');
 const wallHudSource = read('src/ui/HUD.tsx');
@@ -70,6 +70,14 @@ check(physicalCore.includes('canTransferOwnedItem?: (actor: PhysicalActor, item:
 check(spatialSimulation.includes('PHYSICAL_HEMP_FARM_OWNER') && spatialSimulation.includes('HEMP_STALK_RETTING_INPUT_ID'), 'fresh stalk delegation is scoped to resident carry bags and the retting input');
 check(spatialSimulation.includes("actor.id === 'bud' && item.ownerId === PHYSICAL_HEMP_FARM_OWNER") && spatialSimulation.includes('destination?.id === BUD_BACKPACK_ID'), 'BUD can collect communal stalk harvest only into the canonical backpack');
 check(fieldFuelIntegration.includes('harvest-physical-crop') && fieldFuelIntegration.includes('four real field-derived dust ItemEntities reach the kiln input without fuel fixtures'), 'a no-fuel-fixture regression covers actual harvest through A* kiln delivery');
+const quarantineTest = read('tools/verify-physical-lime-fuel-quarantine.mjs');
+check(pkg.scripts['check:physical-lime-fuel-quarantine'] === 'node tools/verify-physical-lime-fuel-quarantine.mjs', 'fuel quality quarantine has a dedicated regression command');
+check(pkg.scripts['check:all'].includes('npm run check:physical-lime-fuel-quarantine'), 'fuel quality quarantine is mandatory in the full release suite');
+check(limeIndustry.includes('buildPhysicalLimeFuelQuarantinePlan') && limeIndustry.includes('syncPhysicalLimeFuelQuarantineRecords'), 'the lime industry schedules and persists off-spec fuel quarantine');
+check(limeAutomation.includes('buildPhysicalLimeFuelQuarantinePlan') && limeAutomation.includes('syncPhysicalLimeFuelQuarantineRecords'), 'fuel quarantine runs only through authoritative automation ticks');
+check(limeHud.includes('fuelQuarantineRecords') && limeHud.includes('PHYSICAL_LIME_FUEL_QUARANTINE_ID'), 'HUD reports quarantined fuel lots and their recommended remediation');
+check(limeRender.includes('PHYSICAL_LIME_FUEL_QUARANTINE_ID'), 'the quarantine buffer is projected as a physical world container');
+check(quarantineTest.includes('after the same ItemEntity arrives') && quarantineTest.includes('after JSON load') && quarantineTest.includes('A*'), 'quarantine tests preserve item identity, routing and persisted recovery');
 const fullLimeIntegration = read('tools/verify-physical-lime-full-chain-integration.mjs');
 check(pkg.scripts['check:physical-lime-full-chain-integration'] === 'node tools/verify-physical-lime-full-chain-integration.mjs', 'the full field-to-local-binder integration has a dedicated regression command');
 check(pkg.scripts['check:all'].includes('npm run check:physical-lime-full-chain-integration'), 'the no-fixture full lime chain is mandatory in the full regression suite');

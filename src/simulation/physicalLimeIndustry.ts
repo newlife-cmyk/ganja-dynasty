@@ -4,11 +4,15 @@ import {
   getContainerLoad,
   getReservedItemQuantity,
   validatePhysicalWorldInvariants,
+  isValidPhysicalBiogenicFuelProfile,
   type ContainerEntity,
   type ItemDefinition,
   type ItemEntity,
   type PhysicalLimeMineralProfile,
   type PhysicalLimeQuarryWorkerJob,
+  type PhysicalLimeFuelQuarantineAction,
+  type PhysicalLimeFuelQuarantineReason,
+  type PhysicalLimeFuelQuarantineRecord,
   type PhysicalLimeWaterWorkerJob,
   type PhysicalBiogenicFuelProfile,
   type PhysicalRecipeDefinition,
@@ -52,6 +56,7 @@ export const PHYSICAL_LIME_SLACKER_INPUT_ID = `${PHYSICAL_LIME_SLACKER_ID}-input
 export const PHYSICAL_LIME_SLACKER_OUTPUT_ID = `${PHYSICAL_LIME_SLACKER_ID}-output`;
 export const PHYSICAL_LIME_GRINDER_INPUT_ID = `${PHYSICAL_LIME_GRINDER_ID}-input`;
 export const PHYSICAL_LIME_GRINDER_OUTPUT_ID = `${PHYSICAL_LIME_GRINDER_ID}-output`;
+export const PHYSICAL_LIME_FUEL_QUARANTINE_ID = 'basse-rive-lime-fuel-quarantine';
 
 export const PHYSICAL_LIME_CRUSHING_RECIPE_ID = 'limestone-crushing-and-sizing';
 export const PHYSICAL_LIME_KILN_RECIPE_ID = 'natural-hydraulic-lime-calcination';
@@ -66,7 +71,7 @@ export const PHYSICAL_LIME_QUARRY_WEAR_PER_BATCH = 2;
 export const PHYSICAL_LIME_KILN_CO2_GRAMS_PER_BATCH = 253.44;
 export const PHYSICAL_LIME_HAUL_DESTINATION_IDS = new Set([
   PHYSICAL_LIME_CRUSHER_INPUT_ID, PHYSICAL_LIME_KILN_INPUT_ID, PHYSICAL_LIME_SLACKER_INPUT_ID,
-  PHYSICAL_LIME_GRINDER_INPUT_ID, HEMP_LIME_BINDER_PALLET_ID,
+  PHYSICAL_LIME_GRINDER_INPUT_ID, HEMP_LIME_BINDER_PALLET_ID, PHYSICAL_LIME_FUEL_QUARANTINE_ID,
 ]);
 
 const SURFACE_Y = -0.08;
@@ -243,6 +248,8 @@ export function ensurePhysicalLimeIndustryInfrastructure(source: PhysicalWorldSt
   }
   const binderLayout = layout.binderOutput;
   containers[HEMP_LIME_BINDER_PALLET_ID] ??= buffer(HEMP_LIME_BINDER_PALLET_ID, 'generic', binderLayout.position, binderLayout.interactionPosition, 36, 30, 24, ['hemp-lime-binder']);
+  const quarantineLayout = layout.fuelQuarantine;
+  containers[PHYSICAL_LIME_FUEL_QUARANTINE_ID] ??= buffer(PHYSICAL_LIME_FUEL_QUARANTINE_ID, 'generic', quarantineLayout.position, quarantineLayout.interactionPosition, 24, 24, 48, ['quarantine', 'hemp', 'byproduct', 'compost-input']);
 
   const items: Record<string, ItemEntity> = { ...source.items };
   if (firstCreation) {
@@ -292,11 +299,12 @@ export function ensurePhysicalLimeIndustryInfrastructure(source: PhysicalWorldSt
   }
   actors[HEMP_LOGISTICS_DISPATCHER_ID] ??= { id: HEMP_LOGISTICS_DISPATCHER_ID, position: stationPosition(layout.stations[0]), interactionRangeMetres: 4 };
   const nextLime = { ...(priorLime ?? { quarry, workerJobs: {}, starterToolSeeded: true }),
-    waterWorkerJobs: priorLime?.waterWorkerJobs ?? {}, waterVesselSeeded: true };
+    waterWorkerJobs: priorLime?.waterWorkerJobs ?? {}, fuelQuarantineRecords: priorLime?.fuelQuarantineRecords ?? {}, waterVesselSeeded: true };
   const changed = firstCreation || definitions.some(definition => !source.definitions[definition.id])
     || !source.containers[PHYSICAL_LIME_QUARRY_TOOLS_ID] || !source.containers[PHYSICAL_LIME_QUARRY_OUTPUT_ID]
     || stationSpecs.some(spec => !source.workstations?.[spec.id] || !source.containers[spec.inputId] || !source.containers[spec.outputId])
-    || !source.containers[HEMP_LIME_BINDER_PALLET_ID] || !priorWaterVesselSeeded
+    || !source.containers[HEMP_LIME_BINDER_PALLET_ID] || !source.containers[PHYSICAL_LIME_FUEL_QUARANTINE_ID]
+    || priorLime?.fuelQuarantineRecords === undefined || !priorWaterVesselSeeded
     || !containers[PHYSICAL_LIME_QUARRY_TOOLS_ID].allowedTags?.includes('tool:water-container')
     || recipes.some(recipe => !source.recipes?.[recipe.id]);
   if (!changed && source.limeIndustry) return source;
@@ -325,6 +333,156 @@ export function buildPhysicalLimeBinderDeliveryPlan(state: PhysicalWorldState): 
       sourceContainerId: source.id, destinationContainerId: destination.id, dispatcherActorId: HEMP_LOGISTICS_DISPATCHER_ID,
       priority: 72, createdTick: state.worldTick }];
   });
+}
+
+export interface PhysicalLimeFuelQuarantineDecision {
+  reason: PhysicalLimeFuelQuarantineReason;
+  recommendedAction: PhysicalLimeFuelQuarantineAction;
+}
+
+/** Uses the exact persisted kiln requirement; this classifies lots but never changes their profile. */
+export function classifyPhysicalLimeFuelForKiln(item: Pick<ItemEntity, 'biogenicFuelProfile'>): PhysicalLimeFuelQuarantineDecision | null {
+  const profile = item.biogenicFuelProfile as PhysicalBiogenicFuelProfile | undefined;
+  if (!profile) return { reason: 'missing-profile', recommendedAction: 'reject' };
+  if ((profile as { fuelType?: string }).fuelType !== kilnFuelRequirement.fuelType) {
+    return { reason: 'wrong-fuel-type', recommendedAction: 'reject' };
+  }
+  if (!isValidPhysicalBiogenicFuelProfile(profile)) return { reason: 'invalid-profile', recommendedAction: 'reject' };
+  if (profile.contaminationPpm > kilnFuelRequirement.maximumContaminationPpm) {
+    return { reason: 'excess-contamination', recommendedAction: 'reject' };
+  }
+  if (profile.moisturePercent > kilnFuelRequirement.maximumMoisturePercent) {
+    return { reason: 'excess-moisture', recommendedAction: 'dry' };
+  }
+  if (profile.dryMatterGrams < kilnFuelRequirement.minimumDryMatterGrams) {
+    return { reason: 'insufficient-dry-matter', recommendedAction: 'compost' };
+  }
+  if (profile.lowerHeatingValueMjPerKg < kilnFuelRequirement.minimumLowerHeatingValueMjPerKg) {
+    return { reason: 'low-heating-value', recommendedAction: 'compost' };
+  }
+  return null;
+}
+
+function quarantineToken(value: string): string {
+  let hash = 0xcbf29ce484222325n;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= BigInt(value.charCodeAt(index));
+    hash = (hash * 0x100000001b3n) & 0xffffffffffffffffn;
+  }
+  return hash.toString(36);
+}
+
+/** Only known hemp-dust storage locations may feed the quality quarantine. */
+export function buildPhysicalLimeFuelQuarantinePlan(state: PhysicalWorldState): PhysicalHaulRequest[] {
+  const destination = state.containers[PHYSICAL_LIME_FUEL_QUARANTINE_ID];
+  if (!destination) return [];
+  const sourceIds = [HEMP_STALK_DECORTICATOR_OUTPUT_ID, PHYSICAL_LIME_KILN_INPUT_ID];
+  const requests: PhysicalHaulRequest[] = [];
+  for (const sourceId of sourceIds) {
+    const source = state.containers[sourceId];
+    if (!source) continue;
+    for (const itemId of [...source.itemIds].sort()) {
+      const item = state.items[itemId];
+      if (!item || item.definitionId !== HEMP_DECORTICATION_DUST_ID || item.location.kind !== 'container'
+          || item.location.containerId !== source.id || !classifyPhysicalLimeFuelForKiln(item)) continue;
+      const activeJob = Object.values(state.haulingJobs ?? {}).some(job =>
+        job.destinationContainerId === destination.id && job.itemId === item.id
+        && ['to-source', 'to-destination', 'blocked'].includes(job.phase));
+      if (activeJob) continue;
+      const quantity = item.quantity - getReservedItemQuantity(state, item.id);
+      if (quantity <= 0) continue;
+      const token = quarantineToken(`${item.id}|${item.version}|${state.worldTick}`);
+      requests.push({
+        id: `lime-fuel-q:${token}`,
+        jobId: `lime-fuel-quarantine:${token}`,
+        reservationId: `lime-fuel-q-res:${token}`,
+        itemId: item.id,
+        quantity,
+        sourceContainerId: source.id,
+        destinationContainerId: destination.id,
+        dispatcherActorId: HEMP_LOGISTICS_DISPATCHER_ID,
+        priority: 91,
+        createdTick: state.worldTick,
+      });
+    }
+  }
+  return requests;
+}
+
+function appendQuarantineEvent(
+  state: PhysicalWorldState,
+  type: PhysicalWorldEvent['type'],
+  commandId: string,
+  actorId: string,
+  record: PhysicalLimeFuelQuarantineRecord,
+): PhysicalWorldState {
+  const prior = state.receipts[commandId];
+  if (prior) return state;
+  const eventId = `event:${commandId}`;
+  const event: PhysicalWorldEvent = {
+    schemaVersion: 1, eventId, commandId, sequence: state.events.length + 1, worldTick: state.worldTick,
+    type, actorId, itemId: record.itemId, jobId: record.haulingJobId,
+    haulingJobId: record.haulingJobId, entityIds: [record.itemId, record.sourceContainerId, record.quarantineContainerId],
+    qualityReason: record.reason, recommendedAction: record.recommendedAction,
+  };
+  return { ...state, worldVersion: state.worldVersion + 1, events: [...state.events, event], receipts: {
+    ...state.receipts,
+    [commandId]: { commandId, success: true, eventIds: [eventId], resultingWorldVersion: state.worldVersion + 1,
+      commandFingerprint: `lime-fuel-quarantine:${type}:${record.haulingJobId}:${record.itemId}`,
+      movedItemId: record.itemId, movedQuantity: state.items[record.itemId]?.quantity ?? 0,
+      affectedEntityIds: event.entityIds ?? [] },
+  } };
+}
+
+/** Persists lifecycle transitions for every physical haul into the quarantine bay. Safe on every tick and after JSON replay. */
+export function syncPhysicalLimeFuelQuarantineRecords(source: PhysicalWorldState): PhysicalWorldState {
+  const quarantineId = PHYSICAL_LIME_FUEL_QUARANTINE_ID;
+  if (!source.limeIndustry || !source.containers[quarantineId]) return source;
+  let state = source;
+  let records: Record<string, PhysicalLimeFuelQuarantineRecord> = { ...(source.limeIndustry.fuelQuarantineRecords ?? {}) };
+  for (const job of Object.values(source.haulingJobs ?? {}).filter(job => job.destinationContainerId === quarantineId).sort((a, b) => a.id.localeCompare(b.id))) {
+    const item = state.items[job.itemId];
+    if (!item || item.definitionId !== HEMP_DECORTICATION_DUST_ID) continue;
+    const previous = records[job.id];
+    const decision = classifyPhysicalLimeFuelForKiln(item) ?? (previous ? { reason: previous.reason, recommendedAction: previous.recommendedAction } : null);
+    if (!decision) continue;
+    const atQuarantine = item.location.kind === 'container' && item.location.containerId === quarantineId;
+    const status: PhysicalLimeFuelQuarantineRecord['status'] = job.phase === 'cancelled' ? 'cancelled'
+      : job.phase === 'blocked' ? 'blocked'
+        : job.phase === 'completed' && atQuarantine ? 'quarantined'
+          : job.phase === 'to-destination' || atQuarantine ? 'in-transit' : 'reserved';
+    const next: PhysicalLimeFuelQuarantineRecord = {
+      id: job.id, haulingJobId: job.id, itemId: item.id,
+      sourceItemId: previous?.sourceItemId ?? item.id,
+      sourceContainerId: job.sourceContainerId ?? previous?.sourceContainerId ?? (item.location.kind === 'container' ? item.location.containerId : quarantineId),
+      quarantineContainerId: quarantineId,
+      reason: decision.reason, recommendedAction: decision.recommendedAction, status,
+      ...(item.ownerId ? { ownerId: item.ownerId } : {}),
+      detectedTick: previous?.detectedTick ?? job.createdTick,
+      updatedTick: job.updatedTick,
+      version: previous ? previous.version + (previous.status !== status || previous.itemId !== item.id
+        || previous.reason !== decision.reason || previous.recommendedAction !== decision.recommendedAction
+        || previous.ownerId !== item.ownerId || previous.blockedReason !== job.blockedReason ? 1 : 0) : 0,
+      ...(job.blockedReason ? { blockedReason: job.blockedReason.slice(0, 512) } : {}),
+    };
+    if (previous && previous.status === next.status && previous.itemId === next.itemId
+        && previous.blockedReason === next.blockedReason && previous.ownerId === next.ownerId) continue;
+    records[job.id] = next;
+    state = { ...state, worldVersion: state.worldVersion + 1, limeIndustry: {
+      ...state.limeIndustry!, fuelQuarantineRecords: records,
+    } };
+    if (!previous) {
+      state = appendQuarantineEvent(state, 'BiogenicFuelQuarantineRegistered', `lime-fuel-quarantine-registered:${job.id}`,
+        job.workerActorId, next);
+    } else if (status === 'quarantined' && previous.status !== 'quarantined') {
+      state = appendQuarantineEvent(state, 'BiogenicFuelQuarantined', `lime-fuel-quarantined:${job.id}`,
+        job.workerActorId, next);
+    } else if (status === 'blocked' && previous.status !== 'blocked') {
+      state = appendQuarantineEvent(state, 'BiogenicFuelQuarantineBlocked', `lime-fuel-quarantine-blocked:${job.id}`,
+        job.workerActorId, next);
+    }
+  }
+  return state;
 }
 
 function route(start: WorldVector3, end: WorldVector3): WorldVector3[] | null {

@@ -1,3 +1,12 @@
+## 0.12.3-preview.39 — quarantaine physique de la biomasse hors spécification
+
+- Classifie les poussières de décortication selon les contraintes de la recette du four à chaux et recommande séchage, rejet ou compostage sans réétiqueter ni consommer le lot.
+- Ajoute un buffer de quarantaine physique fini, le routage A* via le dispatcher, les dossiers/événements persistants et les projections HUD/3D.
+- Ajoute `check:physical-lime-fuel-quarantine` à `check:all`; met à jour le contrat de reconstruction pour le nouveau numéro de version et les contrats UI/automation.
+- Conserve l'intégration complète champ → liant local de preview.38 ; `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` inchangés.
+- Validation ciblée : quarantaine 95 ; carrière/four 117 ; champ→combustible 44 ; chaîne intégrale 81 ; filière chanvre 252 ; construction 27+30+24 ; TypeScript strict ; version 5/5 ; rebuild 2 190/181 TS/TSX ; skills 39 + pack 60/60 ; docs 475/395 ; PlayCanvas 42/42 ; assets 36 PBR + 4 GLB.
+- Vitest complet, build Vite et navigateur/WebGL non revendiqués : dépendances applicatives manquantes.
+
 ## 0.12.3-preview.38 — scénario intégral sans fixtures champ → liant local
 
 - Ajout d'un scénario headless unique, à partir d'un monde authored neuf, qui fait traverser à des objets physiques réels les cultures de chanvre, récolte, rouissage, séchage, décortication, quatre combustibles, carrière finie, concassage, eau du puits, four, extinction, broyage et palette du mélangeur.

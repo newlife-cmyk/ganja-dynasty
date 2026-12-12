@@ -1,4 +1,10 @@
-# Audit projet — architecture backend et état courant preview.18
+# Audit projet — architecture backend et état courant preview.39
+
+## État actuel — preview.39
+
+La base release courante est `0.12.3-preview.39` sur `feature/playcanvas-engine-migration-preview14`. La filière physique champ de chanvre → combustible → carrière → four → chaux hydraulique est intégrée par le test headless sans matières premières/intermédiaires injectés (81 assertions). La preview.39 ajoute la quarantaine persistante des poussières hors spécification (95 assertions), A*, capacité finie et projections HUD/monde. `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`; PlayCanvas reste une route de laboratoire, le renderer de production Three.js/R3F.
+
+Le build Vite complet, Vitest global et une session navigateur/WebGL ne sont pas certifiés dans l'environnement de travail courant, faute de dépendances applicatives installées. Voir `BUILD_REPORT-v0.12.3-preview.39-biogenic-fuel-quarantine.md` pour les contrôles de release et les limites.
 
 ## Portée et base
 

@@ -37,6 +37,7 @@ export const PHYSICAL_LIME_INDUSTRY_LAYOUT = {
     station('basse-rive-lime-grinder', 40.0, -27.2),
   ] as readonly LimeIndustryStationLayout[],
   binderOutput: { position: world([41.8, -30.2]), interactionPosition: world([41.0, -30.2]), halfWidth: .42, halfDepth: .32 },
+  fuelQuarantine: { position: world([33.0, -31.0]), interactionPosition: world([31.8, -31.0]), halfWidth: .48, halfDepth: .36 },
 } as const;
 
 export const PHYSICAL_LIME_INDUSTRY_SOLID_OBSTACLES = [
@@ -49,4 +50,5 @@ export const PHYSICAL_LIME_INDUSTRY_SOLID_OBSTACLES = [
     { id: `${entry.id}-output-solid`, position: entry.output.position, halfWidth: entry.output.halfWidth, halfDepth: entry.output.halfDepth, halfHeight: .20, centerYOffset: .20 },
   ]),
   { id: 'basse-rive-local-hydraulic-lime-binder-pallet-solid', position: PHYSICAL_LIME_INDUSTRY_LAYOUT.binderOutput.position, halfWidth: .42, halfDepth: .32, halfHeight: .34, centerYOffset: .34 },
+  { id: 'basse-rive-lime-fuel-quarantine-solid', position: PHYSICAL_LIME_INDUSTRY_LAYOUT.fuelQuarantine.position, halfWidth: .48, halfDepth: .36, halfHeight: .38, centerYOffset: .38 },
 ] as const;

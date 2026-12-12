@@ -724,6 +724,7 @@ export interface PhysicalWorldEvent {
     | 'CompostEquipmentStocked' | 'CompostWorkerJobAssigned' | 'CompostWorkerJobBlocked' | 'CompostWorkerJobCompleted' | 'PaperMillWaterStocked'
     | 'HempLimeWaterStocked' | 'HempLimeBinderStocked' | 'HempLimeBinderExported' | 'ConstructionBlockPlaced'
     | 'LimeWaterWorkerJobAssigned' | 'LimeWaterWorkerJobCompleted'
+    | 'BiogenicFuelQuarantineRegistered' | 'BiogenicFuelQuarantined' | 'BiogenicFuelQuarantineBlocked'
     | 'ConstructionWorkerJobAssigned' | 'ConstructionWorkerJobCompleted' | 'ConstructionWorkerJobCancelled'
     | 'LimestoneQuarryWorkerJobAssigned' | 'LimestoneQuarryWorkerJobBlocked' | 'LimestoneQuarryWorkerJobCompleted' | 'LimestoneExtracted';
   actorId: string;
@@ -741,6 +742,8 @@ export interface PhysicalWorldEvent {
   amountMinorUnits?: number;
   constructionSiteId?: string;
   placementSlotId?: string;
+  qualityReason?: PhysicalLimeFuelQuarantineReason;
+  recommendedAction?: PhysicalLimeFuelQuarantineAction;
 }
 
 export type PhysicalCropStage = 'seedling' | 'vegetative' | 'flowering' | 'mature' | 'withered' | 'harvested';
@@ -1219,10 +1222,38 @@ export interface PhysicalLimeWaterWorkerJob {
   blockedReason?: string;
 }
 
+export type PhysicalLimeFuelQuarantineReason =
+  | 'missing-profile' | 'invalid-profile' | 'wrong-fuel-type' | 'excess-moisture'
+  | 'excess-contamination' | 'insufficient-dry-matter' | 'low-heating-value';
+export type PhysicalLimeFuelQuarantineAction = 'dry' | 'reject' | 'compost';
+export type PhysicalLimeFuelQuarantineStatus = 'reserved' | 'in-transit' | 'quarantined' | 'blocked' | 'cancelled';
+
+/** Persisted audit record for a real off-spec biomass lot moved to the isolated lime-yard quarantine. */
+export interface PhysicalLimeFuelQuarantineRecord {
+  id: string;
+  haulingJobId: string;
+  /** Current physical ItemEntity ID; may become a deterministic split child at pickup. */
+  itemId: string;
+  /** Original source-stack identity submitted to the dispatcher. */
+  sourceItemId: string;
+  sourceContainerId: string;
+  quarantineContainerId: string;
+  reason: PhysicalLimeFuelQuarantineReason;
+  recommendedAction: PhysicalLimeFuelQuarantineAction;
+  status: PhysicalLimeFuelQuarantineStatus;
+  ownerId?: string;
+  detectedTick: number;
+  updatedTick: number;
+  version: number;
+  blockedReason?: string;
+}
+
 export interface PhysicalLimeIndustryState {
   quarry: PhysicalLimestoneQuarryState;
   workerJobs: Readonly<Record<string, PhysicalLimeQuarryWorkerJob>>;
   waterWorkerJobs?: Readonly<Record<string, PhysicalLimeWaterWorkerJob>>;
+  /** Persistent one-record-per-haul audit trail for off-spec hemp fuel lots. */
+  fuelQuarantineRecords?: Readonly<Record<string, PhysicalLimeFuelQuarantineRecord>>;
   /** Prevents migration from respawning the one starter pick if it is consumed or lost. */
   starterToolSeeded: boolean;
   /** Additive one-time migration marker for the shared physical water vessel. */
@@ -2337,6 +2368,22 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
           || !Number.isSafeInteger(job.createdTick) || !Number.isSafeInteger(job.updatedTick) || !Number.isSafeInteger(job.version) || job.version < 0
           || !['to-tools', 'to-well', 'to-reservoir', 'return-tools', 'blocked', 'completed'].includes(job.phase)
           || !job.path.every(point => [point.x, point.y, point.z].every(Number.isFinite))) errors.push(`invalid lime water-worker job: ${jobId}`);
+    }
+    for (const [recordId, record] of Object.entries(state.limeIndustry.fuelQuarantineRecords ?? {})) {
+      if (!validId(recordId) || record.id !== recordId || !validId(record.haulingJobId)
+          || !validId(record.itemId) || !validId(record.sourceItemId)
+          || !state.items[record.itemId] || !state.containers[record.sourceContainerId]
+          || !state.containers[record.quarantineContainerId]
+          || !['missing-profile', 'invalid-profile', 'wrong-fuel-type', 'excess-moisture', 'excess-contamination', 'insufficient-dry-matter', 'low-heating-value'].includes(record.reason)
+          || !['dry', 'reject', 'compost'].includes(record.recommendedAction)
+          || !['reserved', 'in-transit', 'quarantined', 'blocked', 'cancelled'].includes(record.status)
+          || (record.ownerId !== undefined && !validId(record.ownerId))
+          || !Number.isSafeInteger(record.detectedTick) || record.detectedTick < 0 || record.detectedTick > state.worldTick
+          || !Number.isSafeInteger(record.updatedTick) || record.updatedTick < record.detectedTick || record.updatedTick > state.worldTick
+          || !Number.isSafeInteger(record.version) || record.version < 0
+          || (record.blockedReason !== undefined && (typeof record.blockedReason !== 'string' || record.blockedReason.length > 512))) {
+        errors.push(`invalid lime fuel quarantine record: ${recordId}`);
+      }
     }
   }
   return errors;

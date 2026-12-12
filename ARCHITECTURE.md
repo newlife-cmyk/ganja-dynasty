@@ -1,4 +1,13 @@
-## Filière complète champ → liant hydraulique local — preview.38
+## Quarantaine qualité du combustible — preview.39
+
+- `classifyPhysicalLimeFuelForKiln` utilise les seuils de la recette du four : type biomasse, matière sèche, humidité, contamination et PCI. Aucun profil n'est inventé ou corrigé.
+- `buildPhysicalLimeFuelQuarantinePlan` planifie seulement les poussières non conformes présentes dans le buffer de sortie du décorticateur ou dans l'entrée du four. Le dispatcher existant effectue les réservations et le transport A* vers le bac physique à capacité finie.
+- `syncPhysicalLimeFuelQuarantineRecords` synchronise statuts et événements au tick autoritaire. Les dossiers préservent le job, les IDs article/source, les conteneurs, la décision qualité, la recommandation, le propriétaire éventuel et les ticks. Les reprises JSON et replays sont idempotents.
+- Le HUD et `GreenDistrict` affichent les dossiers et le même conteneur, sans mutation de simulation.
+- Les recommandations séchage/rejet/compost ne déclenchent pas encore de traitement. Le bac plein refuse les nouveaux transferts et laisse l'article au stock source.
+- Test : `check:physical-lime-fuel-quarantine` — 95 assertions. `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` inchangés.
+
+## Filière complète champ → liant hydraulique local — preview.38 (historique)
 
 - `PhysicalBiogenicFuelProfile` est une métadonnée ItemEntity contrôlée au cœur : type, matière sèche en grammes, humidité, contamination et PCI. La masse unitaire doit être égale à matière sèche / (1 - humidité) ; les lots sans profil restent des matières ordinaires et ne sont pas combustibles par défaut.
 - Le décorticateur produit la poussière physique avec un profil énergie. La recette du four applique `biogenicFuelRequirement` dans `matchesPhysicalRecipeInput`, donc le contrôle est partagé par auto-supply, planification, démarrage, exécution et dépôt manuel.
@@ -9,9 +18,10 @@
 
 # Architecture vivante — Ganja Dynasty
 
-**Version documentée :** `0.12.3-preview.38` — laboratoire PlayCanvas expérimental, runtime Three.js/R3F historique encore par défaut.
+**Version documentée :** `0.12.3-preview.39` — laboratoire PlayCanvas expérimental, runtime Three.js/R3F historique encore par défaut.
 
-## Release actuelle — preview.38
+## Release actuelle — preview.39
+- La quarantaine du combustible est une extension additive du système carrière/four : voir la section détaillée en tête de document.
 - Les tiges récoltées sont propriété communautaire de la ferme; la délégation de transfert dépend de la destination, autorisant seulement le sac propre du résident puis l’entrée de rouissage.
 - Le test `check:physical-lime-full-chain-integration` couvre 81 assertions de la culture réelle à la livraison du liant grade A, avec calcaire et eau réels, cuisson atomique, save/resume, provenance et tests négatifs sans débit partiel. Le liant est reconnu par la recette existante du mélangeur.
 - Le routeur de skills charge plusieurs domaines pertinents à partir d’un profil explicite; `npm run check:skills` contrôle le registre et le reçu de lecture.

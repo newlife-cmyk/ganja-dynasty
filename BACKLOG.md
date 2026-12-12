@@ -1,3 +1,17 @@
+## Livré — preview.39
+
+- Quarantaine des poussières de combustible pour le four à chaux de Basse-Rive : filtres de qualité, buffer physique fini, acheminement A*, identité/provenance, événements et audit persistants, HUD/projection.
+- Les recommandations `dry`, `reject` et `compost` sont des décisions enregistrées uniquement ; les lignes de traitement correctif ne sont pas encore implémentées.
+
+## Prochaines priorités — preview.40
+
+1. Ajouter les flux correctifs réels de quarantaine : séchage des lots humides, tri/lavage selon profil, rebut sécurisé et compostage uniquement des matières compatibles ; les lots restent bloqués jusqu'à une nouvelle mesure conforme.
+2. Ajouter panne/maintenance/reprise des ateliers concasseur, four, extincteur et broyeur (état machine persistant, outils/pièces, coûts, buffers pleins, interruption de route, reprise après JSON save/load, aucun double débit).
+3. Tester sous charge la compétition entre puits, compost, papeterie, slaker et mélangeur ; allocations atomiques et planchers de réserve par usage.
+4. Étendre les gisements/fours à plusieurs zones et prioriser l'approvisionnement par demande, distance et spécialisation d'ouvrier.
+5. Étendre la construction au-delà du mur 4×2 : fondations, sockets d'ouverture, poteaux/poutres, planchers, charpente et toiture ; pose réelle des objets physiques et reprise après sauvegarde.
+6. Quand les dépendances reproductibles sont restaurées, exécuter Vitest, Vite/Netlify et une session navigateur/WebGL réelle.
+
 ## P0 — Preview.37 : fin de boucle du combustible et résilience four
 
 - Chaîne de test segmentée champ réel → poussière profilée → auto-supply → transport A* → buffer four → batch cuisson sans fixtures d'items, avec JSON snapshot entre les segments si nécessaire.

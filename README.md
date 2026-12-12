@@ -1,9 +1,9 @@
 # GANJA DYNASTY
 
-**Version source :** `0.12.3-preview.38`
-## Release courante — preview.38
+**Version source :** `0.12.3-preview.39`
+## Release courante — preview.39
 
-Le scénario physique complet relie désormais les cultures de chanvre réelles au combustible, à la carrière de calcaire, au four, à l'extinction, au broyage et à la palette du mélangeur, sans injection de matières premières ou d'intermédiaires. Le test dédié passe 81 assertions. La recette du mélangeur existante reconnaît le même liant physique grade A. `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` sont préservés. Voir `BUILD_REPORT-v0.12.3-preview.38-full-lime-chain-integration.md`.
+Ajoute une quarantaine qualité physique des poussières de chanvre destinées au four à chaux : classification des profils manquants/invalides et des lots trop humides, contaminés, trop pauvres en matière sèche ou en PCI ; buffer physique fini ; transport PNJ A* ; identité/provenance préservées ; enregistrements et événements persistants ; HUD et projection 3D. Le test dédié passe 95 assertions. La chaîne complète champ → combustible → carrière → liant local de preview.38 reste couverte par 81 assertions sans injection de matières premières/intermédiaires. Voir `BUILD_REPORT-v0.12.3-preview.39-biogenic-fuel-quarantine.md` et `docs/architecture/physical-lime-fuel-quality-quarantine.md`.
 
 **État :** PlayCanvas reste expérimental; verticale physique Basse-Rive, filière graines/huile/beurre/farines, achats autonomes des foyers, repas PNJ assis, composteur à maturation, eau physique, entretien autonome du compost par PNJ et chaîne de tiges (rouissage/séchage/cassage/scutching/peignage/filature/retordage, papeterie, chanvre-chaux, murs et ouvriers bâtisseurs), ainsi qu’une carrière et une ligne locale de liant hydraulique intégralement raccordée au champ de chanvre : extraction, concassage, combustible issu des poussières récoltées, eau apportée par PNJ, cuisson, extinction, broyage et livraison du liant grade A au mélangeur dans un scénario sans matière fixture; build navigateur non certifié.
 

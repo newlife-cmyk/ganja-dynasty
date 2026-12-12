@@ -2,70 +2,52 @@
 
 ## État courant
 
-- Version : `0.12.3-preview.38`
+- Version : `0.12.3-preview.39`
 - Branche : `feature/playcanvas-engine-migration-preview14`
-- Base : reprendre le HEAD Git courant.
+- Base : reprendre le HEAD Git courant après la release preview.39.
 - Sauvegardes : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` — migrations additives uniquement.
 - Renderer production : Three.js/R3F/Rapier. PlayCanvas reste opt-in/laboratoire. Ne pas annoncer un build navigateur sans dépendances et session navigateur réels.
-- Skills : profil `lime-field-fuel-to-binder` sélectionné pour la preview.38 ; 15 skills canoniques et 19 modules source chargés avec références/exemples. Pack de 60 sources fusionné dans 39 skills canoniques. Avant chaque tâche, résoudre son profil puis exécuter `npm run check:skills`.
+- Skills obligatoires : résoudre le profil à chaque tâche, charger tous les skills canoniques et modules source avec références/exemples, actualiser `skills/ACTIVE_TASK.json`, justifier les exclusions et exécuter `npm run check:skills`.
 
-## Livré en preview.38
+## Livré en preview.39
 
-- Scénario unique sans `ItemEntity` de matière première/intermédiaire injecté : monde authored neuf, trois cultures de chanvre, maturité, récolte, rouissage, séchage, décortication, quatre lots de poussières énergétiques, extraction réelle du calcaire fini, concassage, transport réel d'eau depuis le puits, cuisson, extinction, broyage et livraison A* du liant hydraulique grade A à la palette chanvre-chaux.
-- Les mêmes IDs physiques et leurs provenances sont suivis ; le liant final est traçable aux cultures et à la carrière. L'eau d'extinction conserve la provenance du nœud naturel.
-- Démarrage atomique du four : deux lots minéraux + quatre lots de combustible. Les cas combustible absent, trop humide ou buffer de sortie plein refusent sans débit partiel.
-- Sauvegarde/reprise JSON du four pendant cuisson et du slaker pendant extinction ; réservations restaurées et aucun double débit.
-- La palette fournit le vrai liant à la politique d'approvisionnement du mélangeur ; le profil grade A satisfait la recette existante. Le plan résout aussi deux lots de chènevotte propres et l'eau réelle du réservoir.
-- Test dédié : `npm run check:physical-lime-full-chain-integration` — 81 assertions. Ajouté à `check:all` et `check:lime-preview38`.
-- `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` préservés. Aucun miroir `MaterialLedger` créé.
+- Quarantaine persistante des poussières de décortication de chanvre destinées au four à chaux.
+- Seuils alignés sur la recette : type `hemp-decortication-dust`, matière sèche minimale 24 g, humidité maximale 15 %, contamination maximale 5 000 ppm, PCI minimal 12 MJ/kg.
+- Motifs : profil manquant/invalide, mauvais type, humidité excessive, contamination excessive, matière sèche trop faible, PCI trop bas.
+- Recommandations `dry`, `reject`, `compost` persistées ; aucune correction physique n'est effectuée dans cette version.
+- Buffer `basse-rive-lime-fuel-quarantine` vide à la migration, capacité 24 kg / 24 L / 48 slots ; point d'accès A* et obstacle de navigation.
+- Les poussières hors spécification vues dans la sortie du décorticateur et l'entrée du four reçoivent des demandes de transport. Le même ItemEntity (ou split enfant standard de la quantité transportée) et la provenance sont préservés.
+- Records persistants et événements idempotents enregistrent job, article/source, conteneurs, motif, recommandation, statut, propriétaire éventuel, ticks/version et raison de blocage bornée.
+- HUD/GreenDistrict projettent le buffer et les derniers dossiers. Les mises à jour proviennent des ticks de simulation, jamais du renderer.
+- `check:physical-lime-fuel-quarantine` : 95 assertions (migration v14, phases en transit/bloquée et bornage de cause inclus). Scénario complet preview.38 champ→liant local préservé : 81 assertions sans fixtures de matière première/intermédiaire.
+- `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` inchangés ; pas de miroir `MaterialLedger`.
 
-## Limites restantes
+## Validations preview.39
 
-- Les profils énergétiques, températures, conversions et bilans d'émission restent des paramètres de gameplay, non des certifications ni des consignes de production réelles. Le CO₂ reste un enregistrement de procédé, pas un gaz physique dans le monde.
-- Pas encore de quarantaine complète des poussières hors spécification avec séchage, tri, rebut ou valorisation.
-- Les réserves d'eau sont protégées par des planchers, mais la concurrence globale entre tous les consommateurs (compost, papeterie, extinction, mélangeur et foyers) doit être testée sous charge.
-- Le gisement authored est actuellement local à Basse-Rive. Plusieurs carrières/fours, pannes, maintenance, pièces de rechange et approvisionnement multi-villages restent à développer.
-- La construction physique complète reste centrée sur le mur d'échantillon 4×2 ; fondations, ouvertures, poteaux, poutres, charpentes, planchers, toiture, réparation et démolition doivent être ajoutés par sockets et vrais ItemEntity.
-- Vitest complet, build Vite/Netlify et navigateur/WebGL restent non validés si les dépendances applicatives manquent. Ne pas confondre tests headless et build de production.
+- Quarantaine 95 ; industrie chaux 117 ; champ→combustible 44 ; intégration totale champ→liant 81.
+- Chanvre 252 ; chanvre-chaux 27 ; mur 30 ; maçons 24.
+- Compost 33 ; gestion compost 26 ; eau 22 ; travailleurs compost 37.
+- Agriculture 47 / store 41 ; graines 33 ; papier 19 ; marché chanvrier 39.
+- Monde physique core 50 ; commandes 143 ; scheduler 11 ; workstation supply 27.
+- Repas foyers 142 / store 37 ; animation pose PNJ 105 ; achats 39 ; biens/store 55+21.
+- TypeScript strict ; version 5/5 ; rebuild 2 190 assertions / 181 TS/TSX transpilés ; PlayCanvas 42/42 ; 36 textures PBR + 4 GLB ; 39 skills canoniques, pack 60/60 ; 475 liens Markdown valides/395 fichiers.
 
-## Priorités preview.39
+## Limites explicites
 
-1. Ajouter une quarantaine persistante pour poussières/biomasses sans profil, trop humides, contaminées ou à PCI trop faible. Motif, propriétaire, destination et décision séchage/rebut/compost doivent être tracés ; aucun lot refusé n'est consommé ou re-étiqueté.
-2. Simuler les arrêts/reprises du concasseur, du four, du slaker et du broyeur : panne, outil/maintenance, buffer plein, manque d'eau/combustible, route bloquée, save/load et replay sans duplication.
-3. Tester la concurrence des puits et réserves entre compost, papeterie, slaker, mélangeur chanvre-chaux et autres usages, avec allocations atomiques et réserves minimales.
-4. Construire une vraie verticale fondations et soubassement, puis étendre les sockets de bâtiment aux ouvertures, charpente, planchers et toiture. Progression dérivée uniquement des matériaux installés.
-5. Ajouter réparation/démolition avec récupération physique, baisse de qualité, tri et transport des matériaux récupérés.
-6. Quand les dépendances reproductibles sont restaurées, exécuter Vitest, build Vite/Netlify et un test navigateur/WebGL réel ; ne pas masquer ces validations manquantes.
+- Séchage, lavage/tri, rebut et compostage des lots en quarantaine ne sont pas implémentés. Les décisions affichées sont des recommandations.
+- La planification observe uniquement la sortie du décorticateur et l'entrée du four de Basse-Rive ; extension multi-village à faire.
+- Le bac plein refuse un nouvel ordre et laisse l'article au stock source. Un job déjà assigné puis bloqué a un statut/raison persistés.
+- Vitest global et build Vite non validés : `vitest` absent, et les paquets/types Zustand, React, Three.js, Vite et plugin React ne sont pas installés. Pas de navigateur/WebGL ni de build Netlify revendiqué.
 
-## Profils skills obligatoires
+## Priorités preview.40
 
-- Filière champ → combustible → liant : `lime-field-fuel-to-binder`.
-- Quarantaine/qualité des matériaux : combiner le profil industriel avec économie/simulation des stocks et QA selon le routeur.
-- Construction autonome : `autonomous-construction`.
-- Agriculture : `agriculture-and-cultivation`.
-- Rendu monde ouvert : `open-world-rendering`.
-- Économie/commerce : `economy-and-trade`.
-- Release/outillage : `release-and-tooling`.
+1. Implémenter les traitements correctifs des lots en quarantaine : séchage, re-mesure, tri/rebut et compostage des matières compatibles ; lever la quarantaine seulement après un profil conforme et une nouvelle réservation.
+2. Ajouter une résilience industrielle de bout en bout : pannes, maintenance, pièces/outils, buffers pleins, manque d'eau/combustible, route bloquée, sauvegarde/reprise et idempotence pour concasseur, four, slaker et broyeur.
+3. Modéliser la compétition réelle des consommateurs d'eau (compost, papeterie, slaker, mélangeur et usages domestiques) avec allocations atomiques, planchers, priorités et diagnostics de pénurie.
+4. Étendre carrière/four et workers à d'autres gisements/villages ; éviter les réserves ou productions globales infinies.
+5. Étendre la construction physique au-delà du mur-échantillon : fondations, ouvertures, poteaux/poutres, charpente, planchers et toiture ; mêmes ItemEntity jusqu'à pose, réparation ou récupération.
+6. Restaurer un environnement de dépendances reproductible et exécuter Vitest, build Vite/Netlify et une vraie session navigateur/WebGL.
 
-Ne charger que les profils nécessaires, mais charger tous les skills et modules de chaque profil sélectionné. Justifier les exclusions.
+## Profil skills de la prochaine tâche
 
-## Contrôles obligatoires de la verticale actuelle
-
-```bash
-npm run check:skills
-npm run check:physical-lime-full-chain-integration
-npm run check:physical-lime-field-fuel-integration
-npm run check:physical-lime-industry
-npm run check:physical-hemp-stalk-chain
-npm run check:physical-hemp-construction
-npm run check:physical-organic-compost-workers
-npm run check:physical-organic-compost-water
-npm run check:physical-agriculture-store
-npm run check:physical-household-purchases
-npm run check:simulation-types
-npm run check:version
-npm run check:026-rebuild
-npm run check:playcanvas-preview
-npm run check:docs
-npm run assets:validate
-```
+Pour la qualité/maintenance industrielle, sélectionner le profil `lime-material-quality-resilience` ou le profil dédié de `skills/TASK_ROUTING.json` s'il évolue. Combiner les domaines réellement touchés (items physiques, automation, persistance, QA, hemp/biomass, logistique, économie, HUD/rendu si modifiés). Ne pas charger combat/dialogue/caméra sans changement réel.

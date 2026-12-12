@@ -13,7 +13,7 @@ import { BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_ID, BASSE_RIVE_HOUSEHOLD_GOODS_MARKET
 import { getPhysicalHouseholdGoodsCategory, quotePhysicalHouseholdGoods } from '../simulation/physicalHouseholdGoodsPricing';
 import { matchesPhysicalRecipeInput, type PhysicalWorldState } from '../simulation/physicalWorldCore';
 import { HEMP_LIME_BINDER_ID, HEMP_LIME_BINDER_PALLET_ID, HEMP_LIME_CURED_BLOCK_ID, HEMP_LIME_SITE_STAGING_ID, HEMP_LIME_WALL_SITE_ID, HEMP_LIME_WATER_RESERVOIR_ID } from '../simulation/physicalHempConstruction';
-import { PHYSICAL_QUICKLIME_ID, PHYSICAL_LIME_QUARRY_OUTPUT_ID, PHYSICAL_LIME_QUARRY_TOOLS_ID, PHYSICAL_LIME_KILN_RECIPE_ID, PHYSICAL_LIME_KILN_OUTPUT_ID, PHYSICAL_LIME_KILN_INPUT_ID, PHYSICAL_LIME_WATER_REPLENISH_TARGET_ML, PHYSICAL_LIME_WATER_SOURCE_RESERVE_ML, PHYSICAL_LIMESTONE_RAW_ID } from '../simulation/physicalLimeIndustry';
+import { PHYSICAL_QUICKLIME_ID, PHYSICAL_LIME_QUARRY_OUTPUT_ID, PHYSICAL_LIME_QUARRY_TOOLS_ID, PHYSICAL_LIME_KILN_RECIPE_ID, PHYSICAL_LIME_KILN_OUTPUT_ID, PHYSICAL_LIME_KILN_INPUT_ID, PHYSICAL_LIME_WATER_REPLENISH_TARGET_ML, PHYSICAL_LIME_WATER_SOURCE_RESERVE_ML, PHYSICAL_LIMESTONE_RAW_ID, PHYSICAL_LIME_FUEL_QUARANTINE_ID } from '../simulation/physicalLimeIndustry';
 import { HEMP_DECORTICATION_DUST_ID, HEMP_STALK_DECORTICATOR_OUTPUT_ID } from '../simulation/physicalHempIndustry';
 import { PHYSICAL_COMPOST_WATER_ITEM_ID } from '../simulation/physicalOrganicCompost';
 
@@ -135,6 +135,13 @@ function LimestoneQuarryBoard({ world }: { world: PhysicalWorldState }) {
  const rawCount = (raw?.itemIds ?? []).filter(id => world.items[id]?.location.kind === 'container' && world.items[id]?.definitionId === PHYSICAL_LIMESTONE_RAW_ID).length;
  const quicklimeCount = (kiln?.itemIds ?? []).filter(id => world.items[id]?.definitionId === PHYSICAL_QUICKLIME_ID).length;
  const binderCount = (pallet?.itemIds ?? []).filter(id => world.items[id]?.definitionId === HEMP_LIME_BINDER_ID).length;
+ const quarantine = world.containers[PHYSICAL_LIME_FUEL_QUARANTINE_ID];
+ const quarantineRecords = Object.values(world.limeIndustry?.fuelQuarantineRecords ?? {}).sort((a,b)=>b.updatedTick-a.updatedTick || a.id.localeCompare(b.id));
+ const quarantinedCount = quarantine?.itemIds.filter(id => world.items[id]?.location.kind === 'container' && world.items[id]?.location.containerId === PHYSICAL_LIME_FUEL_QUARANTINE_ID).length ?? 0;
+ const quarantineInTransit = quarantineRecords.filter(record => record.status === 'reserved' || record.status === 'in-transit').length;
+ const quarantineLabels: Record<string,string> = { 'missing-profile':'profil absent', 'invalid-profile':'profil invalide', 'wrong-fuel-type':'mauvais combustible', 'excess-moisture':'humidité excessive', 'excess-contamination':'contamination excessive', 'insufficient-dry-matter':'matière sèche insuffisante', 'low-heating-value':'PCI insuffisant' };
+ const quarantineActionLabels: Record<string,string> = { dry:'à sécher', reject:'à rebuter', compost:'à valoriser au compost' };
+ const quarantineStatusLabels: Record<string,string> = { reserved:'réservé', 'in-transit':'en transport', quarantined:'isolé', blocked:'transport bloqué', cancelled:'annulé' };
  const co2 = world.events.filter(event => event.type === 'RecipeCompleted' && event.recipeId === PHYSICAL_LIME_KILN_RECIPE_ID)
   .reduce((sum,event)=>sum+(event.massBalance?.processEmissions?.calcinationCo2Grams ?? 0),0);
  const percentage = quarry.initialReserveGrams > 0 ? quarry.remainingReserveGrams / quarry.initialReserveGrams * 100 : 0;
@@ -159,9 +166,11 @@ function LimestoneQuarryBoard({ world }: { world: PhysicalWorldState }) {
    <article><b>{binderCount}</b><span>Liant au magasin</span></article>
    <article><b>{waterMl} / {PHYSICAL_LIME_WATER_REPLENISH_TARGET_ML} ml</b><span>Eau au réservoir · printemps {springMl} ml (plancher {PHYSICAL_LIME_WATER_SOURCE_RESERVE_ML} ml)</span></article>
    <article><b>{fuelAtKiln} + {fuelAtDecorticator}</b><span>Lots de combustible admissible · four + teillage</span></article>
+   <article><b>{quarantinedCount} isolé(s) · {quarantineInTransit} en course</b><span>Combustibles hors spécification · quarantaine physique</span></article>
    <article><b>{Math.round(co2)} g</b><span>CO₂ de calcination comptabilisé</span></article>
   </div>
-  <small className="workshop-empty">Pioche(s) au râtelier : {tools?.itemIds.length ?? 0} · {completed} extraction(s) terminée(s). Le four refuse les poussières sans profil énergétique conforme ; le liant n’apparaît qu’après concassage, cuisson, extinction et broyage.</small>
+  {quarantineRecords.length > 0 && <div className="workshop-orders" aria-label="Lots de combustible en quarantaine">{quarantineRecords.slice(0,4).map(record=><article className="workshop-order" key={record.id} data-stage={record.status}><b>{quarantineLabels[record.reason] ?? record.reason}</b><span>{quarantineActionLabels[record.recommendedAction] ?? record.recommendedAction} · {quarantineStatusLabels[record.status] ?? record.status}</span><small>Item {record.itemId} · origine {record.sourceContainerId}</small>{record.blockedReason && <small>{record.blockedReason}</small>}</article>)}</div>}
+  <small className="workshop-empty">Pioche(s) au râtelier : {tools?.itemIds.length ?? 0} · {completed} extraction(s) terminée(s). Les poussières hors spécification sont isolées sans ré-étiquetage ; le séchage, le rebut et le compost restent des décisions ultérieures.</small>
  </section>;
 }
 

@@ -34,7 +34,7 @@ import {
 } from '../simulation/physicalHempIndustry';
 import { HEMP_LIME_BINDER_PALLET_ID, HEMP_LIME_HURD_CLEANER_ID, HEMP_LIME_MIXER_ID, HEMP_LIME_PRESS_ID, HEMP_LIME_CURING_ID, HEMP_LIME_WATER_RESERVOIR_ID, HEMP_LIME_SITE_STAGING_ID, HEMP_LIME_WALL_SITE_ID, HEMP_LIME_WET_BLOCK_ID, HEMP_LIME_CURED_BLOCK_ID } from '../simulation/physicalHempConstruction';
 import { HEMP_LIME_CONSTRUCTION_LAYOUT } from '../simulation/physicalHempConstructionLayout';
-import { PHYSICAL_LIME_QUARRY_PICKAXE_ID, PHYSICAL_LIME_QUARRY_TOOLS_ID, PHYSICAL_LIME_QUARRY_OUTPUT_ID, PHYSICAL_LIME_CRUSHER_ID, PHYSICAL_LIME_KILN_ID, PHYSICAL_LIME_SLACKER_ID, PHYSICAL_LIME_GRINDER_ID } from '../simulation/physicalLimeIndustry';
+import { PHYSICAL_LIME_QUARRY_PICKAXE_ID, PHYSICAL_LIME_QUARRY_TOOLS_ID, PHYSICAL_LIME_QUARRY_OUTPUT_ID, PHYSICAL_LIME_CRUSHER_ID, PHYSICAL_LIME_KILN_ID, PHYSICAL_LIME_SLACKER_ID, PHYSICAL_LIME_GRINDER_ID, PHYSICAL_LIME_FUEL_QUARANTINE_ID } from '../simulation/physicalLimeIndustry';
 import { PHYSICAL_LIME_INDUSTRY_LAYOUT } from '../simulation/physicalLimeIndustryLayout';
 import { BASSE_RIVE_HEMP_MARKET_CONTAINER_ID, BASSE_RIVE_HEMP_MARKET_POSITION } from '../simulation/physicalHempCommerce';
 import { BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_CONTAINER_ID, BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_POSITION } from '../simulation/physicalHouseholdGoods';
@@ -1202,8 +1202,10 @@ function PhysicalLimeIndustryProps({ world }: { world: ReturnType<typeof useGame
     return container?.itemIds.slice(0, 12).map((id, index) => {
       const item = world.items[id];
       if (!item || item.location.kind !== 'container' || item.location.containerId !== containerId) return null;
+      const quarantineRecord = Object.values(world.limeIndustry?.fuelQuarantineRecords ?? {}).find(record => record.itemId === id);
+      const displayLabel = quarantineRecord ? `Combustible isolé · ${quarantineRecord.reason} · ${quarantineRecord.recommendedAction}` : item.definitionId.replaceAll('_', ' ');
       return <mesh key={id} castShadow receiveShadow position={[offset + (index % 3 - 1) * .18, .30 + Math.floor(index / 3) * .12, (index % 2) * .12]}
-        userData={{ entityId: id, affordances: ['inspect', 'pickup'], label: item.definitionId.replaceAll('_', ' ') }}>
+        userData={{ entityId: id, affordances: ['inspect', 'pickup'], label: displayLabel }}>
         <boxGeometry args={[.16, .10, .14]} /><meshStandardMaterial color={tint} roughness={.96} />
       </mesh>;
     }) ?? null;
@@ -1266,6 +1268,14 @@ function PhysicalLimeIndustryProps({ world }: { world: ReturnType<typeof useGame
       userData={{ containerId: HEMP_LIME_BINDER_PALLET_ID, affordances: ['inspect','pickup'], label: 'Palettes de chaux hydraulique produite localement' }}>
       <mesh castShadow receiveShadow position={[0,.12,0]}><boxGeometry args={[.88,.22,.70]} /><meshStandardMaterial color="#805f43" roughness={.96} /></mesh>
       {itemStack(HEMP_LIME_BINDER_PALLET_ID, -.04, '#d0c6af')}
+    </group>}
+    {world.containers[PHYSICAL_LIME_FUEL_QUARANTINE_ID]?.position && <group position={[world.containers[PHYSICAL_LIME_FUEL_QUARANTINE_ID].position!.x,WORLD_SURFACE_Y,world.containers[PHYSICAL_LIME_FUEL_QUARANTINE_ID].position!.z]}
+      userData={{ containerId: PHYSICAL_LIME_FUEL_QUARANTINE_ID, affordances: ['inspect', 'pickup'], label: 'Quarantaine des combustibles hors spécification' }}>
+      <mesh castShadow receiveShadow position={[0,.13,0]}><boxGeometry args={[.98,.24,.76]} /><meshStandardMaterial color="#59483b" roughness={.98} /></mesh>
+      <mesh castShadow position={[0,.30,0]}><boxGeometry args={[.82,.10,.62]} /><meshStandardMaterial color="#a59a82" roughness={1} /></mesh>
+      <mesh castShadow position={[-.22,.49,.02]} rotation={[.04,0,.05]}><boxGeometry args={[.30,.30,.30]} /><meshStandardMaterial color="#68645c" roughness={1} /></mesh>
+      <mesh castShadow position={[.18,.46,-.04]} rotation={[0,.18,-.08]}><boxGeometry args={[.30,.25,.28]} /><meshStandardMaterial color="#777269" roughness={1} /></mesh>
+      {itemStack(PHYSICAL_LIME_FUEL_QUARANTINE_ID, -.06, '#77736a')}
     </group>}
   </group>;
 }

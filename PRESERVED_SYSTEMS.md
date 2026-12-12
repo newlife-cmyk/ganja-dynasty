@@ -2,7 +2,7 @@
 
 | Domaine | Source dominante | Contrat à préserver |
 |---|---|---|
-| Version / runtime | `package.json`, `src/main.tsx`, `src/ui/App.tsx` | preview.38; PlayCanvas uniquement route opt-in; legacy renderer par défaut jusqu'à acceptation |
+| Version / runtime | `package.json`, `src/main.tsx`, `src/ui/App.tsx` | preview.39; PlayCanvas uniquement route opt-in; legacy renderer par défaut jusqu'à acceptation |
 | Sauvegarde | `src/systems/save/saveGame.ts` | `SAVE_VERSION=14`; migration explicite, compatibilité anciennes données |
 | Simulation | `src/simulation/simulationClock.ts` | horloge/tick indépendant du rendu; pas de simulation dans RAF |
 | Navigation | `localPedestrianNavigation.ts`, `roadRouting.ts`, `worldNavigation.ts` | chemins dans obstacles, entrées libres, cache invalidé sur topologie |
@@ -18,9 +18,9 @@
 
 Toute évolution qui modifie un contrat doit ajouter ou mettre à jour un test ciblé et une note de migration. Le renderer ne crée jamais de stock, emploi ou transaction.
 
-## Release courante — preview.38
+## Release courante — preview.39
 
-La simulation physique reste la source de vérité. Le test intégral sans fixtures passe 81 assertions de la culture de chanvre au liant hydraulique livré sur la palette du mélangeur. Il préserve les IDs et provenance d'ItemEntity, les réservations atomiques du four, les sources réelles d'eau et de calcaire, les snapshots JSON et le contrat de la recette chanvre-chaux. Pas de duplication dans le ledger legacy.
+La simulation physique reste la source de vérité. Le test intégral sans fixtures passe 81 assertions de la culture de chanvre au liant hydraulique livré sur la palette du mélangeur. La preview.39 ajoute une quarantaine de poussières hors spécification : mêmes IDs/provenance, transport A*, capacité finie, motifs/recommandations persistés et événements idempotents (95 assertions). Le test de construction et le contrat de save v14 restent préservés. Pas de duplication dans le ledger legacy.
 
 
 ## Items physiques et interactions — migration progressive

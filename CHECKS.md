@@ -1,3 +1,11 @@
+## Preview.39 — quarantaine du combustible biomasse
+
+- `npm run check:physical-lime-fuel-quarantine` : 95 assertions ; migration additive idempotente depuis une save preview.38, phases en transit/bloquée et raison bornée ; profils absents/invalides, mauvais type, humidité/contamination excessives, matière sèche/PCI insuffisants, lots conformes exclus, planification A*, même ItemEntity/provenance, events idempotents, JSON round-trip, capacité de quarantaine pleine et absence de débit partiel.
+- `npm run check:026-rebuild` : 2 190 assertions ; 181 TS/TSX transpilés, incluant version preview.39, automatisation, enregistrements, HUD et projection 3D.
+- Release preview.39 : carrière/four 117 ; champ→combustible 44 ; chaîne champ→liant 81 ; filière chanvre 252 ; construction 27+30+24 ; compost 33+26+22+37 ; agriculture 47/store 41 ; graines 33 ; papeterie 19 ; marché chanvrier 39 ; monde physique 50/commandes 143/scheduler 11/ravitaillement 27 ; foyers repas 142/store 37/pose 105, achats 39, biens 55/store 21.
+- TypeScript strict simulation ; version 5/5 ; skills 39 canoniques + pack 60/60 et reçu actif ; PlayCanvas 42/42 ; docs 475 liens valides/395 fichiers ; assets 36 PBR + 4 GLB.
+- `npm test` et build Vite non validés : Vitest et dépendances applicatives absents ; aucun navigateur/WebGL ou build Netlify revendiqué.
+
 # Contrat — objets physiques, inventaires et interactions universelles
 
 **Statut :** cible normative. L'inventaire joueur actuel reste `id + count` et le ledger physique demeure partiel.

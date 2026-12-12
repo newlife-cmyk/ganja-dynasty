@@ -356,6 +356,7 @@ export function isValidPhysicalWorldState(value: unknown): value is PhysicalWorl
   }
   if (value.limeIndustry !== undefined) {
     if (!isRecord(value.limeIndustry) || !isRecord(value.limeIndustry.quarry) || !isRecord(value.limeIndustry.workerJobs)
+        || (value.limeIndustry.fuelQuarantineRecords !== undefined && !isRecord(value.limeIndustry.fuelQuarantineRecords))
         || typeof value.limeIndustry.starterToolSeeded !== 'boolean') return false;
   }
   if (value.commerce !== undefined) {
