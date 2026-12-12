@@ -1,3 +1,14 @@
+## 0.12.3-preview.37 — récolte réelle jusqu'au combustible de four et skills obligatoires
+
+- Le paquet de skills utilisateur est conservé intégralement sous `references/skills-rpg-ganja-cbd/` (60 SKILL, 60 références, 60 exemples). Fusion par thème dans 39 skills canoniques, dont cinq nouveaux domaines, avec mapping explicite pour éviter les doublons.
+- Ajout de profils de tâche, `skills/ACTIVE_TASK.json`, sélection multi-domaines et reçu de lecture. `npm run check:skills` valide le pack, le routeur, les skills canoniques et le profil actif; il reste inclus dans `check:all`.
+- Les tiges de chanvre issues des récoltes sont possédées par `community:basse-rive-hemp-farm`. Les transferts sont destination-aware : une tige récoltée ne peut rejoindre que le sac personnel du résident désigné, puis l'entrée de rouissage; contournement direct vers séchoir ou atelier aval refusé.
+- Nouveau test d'intégration sans fixture de combustible : trois cultures réelles traversent maturité/récolte, rouissage, séchage et décortication; quatre lots de poussières réels sont ensuite acheminés par A* et livrés à l'entrée du four avec profil énergétique, provenance et IDs conservés (44 assertions).
+- Extension des autorisations de transfert : un résident peut déposer la pierre de carrière qu'il a portée depuis son sac propre vers le concasseur; accès croisé à un sac d'un autre résident refusé.
+- Carrière/four : 117 assertions; filière champ→combustible : 44; agriculture-store 41; nourriture physique 142 et store repas 37; chaîne tiges et papeterie/hurds vérifiées par tests ciblés. `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` conservés.
+- Limite : le parcours monolithique combinant dans le même test la récolte/combustible, extraction de calcaire réelle, eau, cuisson et liant fini n'est pas encore livré. Le test champ→four utilise un gisement épuisé pour isoler cette tranche; l'industrie minérale reste validée séparément.
+- Documentation : 475 liens locaux sur 390 fichiers Markdown, aucun cassé. Vitest complet, build Vite/Netlify et navigateur/WebGL non validés faute de dépendances installées; seuls les contrôles ciblés listés dans le rapport sont revendiqués.
+
 ## 0.12.3-preview.36 — combustible chanvre qualifié et eau de chaux ravitaillée par PNJ
 
 - Ajout d'un `PhysicalBiogenicFuelProfile` persistant (type, matière sèche, humidité, contamination et PCI) porté par les poussières de décortication produites par les recettes actives et legacy. Les profils sont validés au cœur et leur masse unitaire doit correspondre à la matière sèche et à l'humidité.

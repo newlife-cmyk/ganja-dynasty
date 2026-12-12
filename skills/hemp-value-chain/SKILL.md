@@ -124,7 +124,7 @@ La cuisine chanvrière transforme huile de graines + farine protéinée + farine
 - Exécuter `npm run check:physical-lime-industry`, `npm run check:physical-hemp-stalk-chain`, `npm run check:physical-hemp-construction`, `npm run check:physical-world-commands`, `npm run check:physical-hauling-scheduler` et `npm run check:simulation-types`. La passe d'intégration teste la préservation des 500 ml pour le mélangeur et les routes A* vers les étapes du four.
 
 
-### Combustible de chanvre et carrière à chaux — preview.36
+### Combustible de chanvre et carrière à chaux — preview.37
 
 - La poussière de décortication physique peut servir de combustible de procédé, mais seulement si l'ItemEntity porte `biogenicFuelProfile` valide : type, matière sèche, humidité, contamination et PCI. Ne jamais considérer l'ancien stock agrégé `poussiere_chanvre` comme un combustible automatiquement admissible.
 - Le four utilise `biogenicFuelRequirement` via `matchesPhysicalRecipeInput`, afin que le planning, l'auto-supply, les work orders et les dépôts manuels appliquent les mêmes seuils. Le four rejette les lots sans profil, trop humides, contaminés ou de PCI insuffisant. Les valeurs 24 g, 15 %, 5 000 ppm et 12 MJ/kg sont des paramètres du jeu, pas une norme.

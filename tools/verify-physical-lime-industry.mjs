@@ -96,6 +96,37 @@ try {
   const mixerWaterRequest = reservePlan.requests.find(request => request.itemId === reserveWaterId && request.destinationContainerId === construction.HEMP_LIME_MIXER_INPUT_ID);
   equal(mixerWaterRequest?.quantity, 500, 'the existing mixer retains access to its full 500 ml recipe input');
 
+  // Lime-yard water and binder use a second community owner key in preview.35/36.
+  // The transfer policy must accept both owner namespaces at the correct buffers.
+  const limeOwnedWater = { ...reserveWater, id: 'lime-yard-owned-water-permission-check', ownerId: lime.PHYSICAL_LIME_YARD_OWNER };
+  const residentWaterHauler = { id: 'resident:lime-water-permission-check' };
+  verify(context.canTransferOwnedItem(residentWaterHauler, limeOwnedWater, world.containers[reserveContainerId]),
+    'a resident may move newly lime-yard-owned water out of the dedicated community reservoir');
+  verify(context.canTransferOwnedItem({ id: `automation:${construction.HEMP_LIME_MIXER_ID}` }, limeOwnedWater,
+    world.containers[construction.HEMP_LIME_MIXER_INPUT_ID]),
+  'the hemp-lime mixer may consume lime-yard-owned water from its own input buffer');
+  verify(context.canTransferOwnedItem({ id: `automation:${lime.PHYSICAL_LIME_SLACKER_ID}` }, limeOwnedWater,
+    world.containers[lime.PHYSICAL_LIME_SLACKER_INPUT_ID]),
+  'the slaker may consume lime-yard-owned water from its own input buffer');
+  verify(context.canTransferOwnedItem(residentWaterHauler, reserveWater, world.containers[reserveContainerId]),
+    'legacy hemp-lime-yard owner IDs remain transferable for existing saves');
+  verify(!context.canTransferOwnedItem({ id: 'resident:unrelated' }, limeOwnedWater,
+    world.containers[hemp.HEMP_PAPER_WATER_RESERVOIR_ID]),
+  'lime-yard water cannot be taken from an unrelated paper-mill container');
+  verify(!context.canTransferOwnedItem({ id: 'automation:unrelated-station' }, limeOwnedWater,
+    world.containers[construction.HEMP_LIME_MIXER_INPUT_ID]),
+  'lime-yard ownership cannot be consumed by an unrelated workstation actor');
+  const quarryHauler = { id: 'resident:quarry-hauler-permission-check' };
+  const quarryHaulerBag = { id: 'test-quarry-hauler-bag', kind: 'basket', itemIds: [], maxSlots: 8,
+    capacityMassKg: 20, capacityVolumeLitres: 20, access: { policy: 'owner', ownerId: quarryHauler.id }, version: 0 };
+  const carriedQuarryStone = { id: 'test-carried-quarry-stone', definitionId: lime.PHYSICAL_LIMESTONE_RAW_ID,
+    quantity: 1, location: { kind: 'container', containerId: quarryHaulerBag.id },
+    ownerId: lime.PHYSICAL_LIME_QUARRY_OWNER, provenance: ['test:quarry-extraction'], version: 0 };
+  verify(context.canTransferOwnedItem(quarryHauler, carriedQuarryStone, quarryHaulerBag),
+    'a resident can deliver quarry-owned stone from their own basket to the crusher after pickup');
+  verify(!context.canTransferOwnedItem({ id: 'resident:other-hauler' }, carriedQuarryStone, quarryHaulerBag),
+    'another resident cannot take a quarry-owned stone from a worker basket they do not own');
+
   const migrated = lime.ensurePhysicalLimeIndustryInfrastructure(world);
   verify(migrated === world, 'additive infrastructure migration is referentially idempotent');
   equal(migrated.containers[lime.PHYSICAL_LIME_QUARRY_TOOLS_ID].itemIds.length, 2, 'migration cannot duplicate the starter pick or water vessel');

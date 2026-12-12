@@ -1,7 +1,7 @@
 # GANJA DYNASTY
 
-**Version source :** `0.12.3-preview.36`
-**État :** PlayCanvas reste expérimental; verticale physique Basse-Rive, filière graines/huile/beurre/farines, achats autonomes des foyers, repas PNJ assis, composteur à maturation, eau physique, entretien autonome du compost par PNJ et chaîne de tiges (rouissage/séchage/cassage/scutching/peignage/filature/retordage, papeterie, chanvre-chaux, murs et ouvriers bâtisseurs), ainsi qu’une carrière et une ligne locale de liant hydraulique avec combustible biomasse qualifié, ravitaillement d’eau par PNJ et buffers physiques intégrés au save v14; build navigateur non certifié.
+**Version source :** `0.12.3-preview.37`
+**État :** PlayCanvas reste expérimental; verticale physique Basse-Rive, filière graines/huile/beurre/farines, achats autonomes des foyers, repas PNJ assis, composteur à maturation, eau physique, entretien autonome du compost par PNJ et chaîne de tiges (rouissage/séchage/cassage/scutching/peignage/filature/retordage, papeterie, chanvre-chaux, murs et ouvriers bâtisseurs), ainsi qu’une carrière et une ligne locale de liant hydraulique avec combustible biomasse qualifié, ravitaillement d’eau par PNJ et buffers physiques intégrés au save v14; intégration réelle champ→décortication→combustible livré au four sans poussière de fixture; build navigateur non certifié.
 
 Ganja Dynasty est un RPG médiéval de construction de village et de filières agricoles/industrielles autour du chanvre. La simulation, les métiers, l'économie, les commandes d'atelier, les routes et les sauvegardes doivent rester indépendants du framerate et du moteur de rendu.
 
@@ -28,7 +28,7 @@ Il ne doit devenir le renderer principal qu'après passage du build, des tests, 
 2. `NEXT_TASK.md` — prochaine tranche et critères de sortie.
 3. `AGENTS.md` — règles de modification et de validation.
 4. `npm run context` et `git status --short` — delta réel du dépôt.
-5. Charger seulement les skills nécessaires depuis `skills/README.md`.
+5. Résoudre le profil de tâche (`skills/TASK_ROUTING.json`), charger tous les skills canoniques et modules source listés par `skills/ACTIVE_TASK.json`, lire références + exemples, puis exécuter `npm run check:skills`. Ne pas réduire arbitrairement à un seul domaine.
 
 Les rapports et journaux historiques sont conservés dans `docs/archive/`; ils ne sont pas prioritaires pour chaque reprise. Git constitue l'historique des changements, `MEMORY.md` le contexte actuel et `NEXT_TASK.md` le travail suivant.
 

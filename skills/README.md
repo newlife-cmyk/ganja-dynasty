@@ -1,10 +1,15 @@
 # Agent Skills — Ganja Dynasty
 
-Index des **34 skills canoniques**. Un agent commence par `../MEMORY.md`, `../NEXT_TASK.md`, `../AGENTS.md` et `npm run context`, puis charge les skills spécialisés nécessaires ; pour un flux multi-domaines d’objets, appliquer le trio obligatoire backend + items physiques + automation.
+Index des **39 skills canoniques** (34 historiques + 5 compétences fusionnées du pack RPG Ganja CBD). Un agent commence par `../MEMORY.md`, `../NEXT_TASK.md`, `../AGENTS.md` et `npm run context`, puis charge les skills spécialisés nécessaires ; pour un flux multi-domaines d’objets, appliquer le trio obligatoire backend + items physiques + automation.
 
 | Skill | Quand le charger |
 |---|---|
 | [adaptive-world-simulation](./adaptive-world-simulation/SKILL.md) | simulation multi-échelle du monde |
+| [open-world-streaming-and-lod](./open-world-streaming-and-lod/SKILL.md) | streaming cellules, HLOD et LOD de simulation |
+| [weather-biomes-and-ecosystems](./weather-biomes-and-ecosystems/SKILL.md) | météo, saisons, biomes et écologie |
+| [rpg-combat-and-character-progression](./rpg-combat-and-character-progression/SKILL.md) | combat, stats et progression RPG |
+| [npc-social-relations-and-emergent-behavior](./npc-social-relations-and-emergent-behavior/SKILL.md) | relations PNJ et comportements émergents |
+| [world-authoring-and-telemetry](./world-authoring-and-telemetry/SKILL.md) | outils d'authoring monde et télémétrie |
 | [autonomous-physical-logistics](./autonomous-physical-logistics/SKILL.md) | dispatch multi-workers, demande automatique des bâtiments, capacité réservée et transports physiques |
 | [authoritative-gameplay-backend](./authoritative-gameplay-backend/SKILL.md) | commandes, transactions et simulation métier autoritaire |
 | [ai-tooling-and-plugin-integrations](./ai-tooling-and-plugin-integrations/SKILL.md) | plugins et outils externes pour agents |
@@ -41,10 +46,11 @@ Index des **34 skills canoniques**. Un agent commence par `../MEMORY.md`, `../NE
 
 ## Règles
 
-- Skills atomiques : charger seulement ceux nécessaires à la tâche.
-- Le code et les tests priment sur les documents anciens.
-- Les skills définissent la méthode; ils ne prouvent pas qu’une fonctionnalité existe.
-- Toute intégration externe suit `../ai/plugins/PLUGIN_REGISTRY.md`.
+- La sélection est pilotée par `TASK_ROUTING.json`; les 60 skills source sont fusionnés thématiquement dans 39 skills canoniques et le pack original reste archivé sans perte sous `../references/skills-rpg-ganja-cbd/`.
+- Charger les skills communs obligatoires et **tous** les domaines touchés. Aucun plafond arbitraire à un seul skill métier.
+- Enregistrer les fichiers lus dans `ACTIVE_TASK.json`. `npm run check:skills` valide l'intégrité du pack, la fusion et le profil actif.
+- Le code et les tests priment sur les documents anciens. Les skills définissent la méthode; ils ne prouvent pas qu’une fonctionnalité existe.
+- Toute intégration externe suit `../ai/plugins/PLUGIN_REGISTRY.md` et les contrôles de licence du pack source.
 
 ## Contrat de contenu
 
@@ -52,7 +58,14 @@ Tout nouvel item, recette, bâtiment, job ou interactable doit respecter [`docs/
 
 ## Chargement obligatoire pour le monde interactif
 
-Pour tout changement d'item, inventaire, collecte, interaction, outil, bâtiment, machine, métier, production, cargo, vente ou persistance, charger ensemble `authoritative-gameplay-backend` et `physical-world-items-and-interactions`. Ajouter ensuite au maximum un skill métier ciblé (par exemple `npc-ai-and-navigation`, `hemp-value-chain` ou `global-trade-network`). Ces deux skills définissent la frontière d'autorité et la physicalité ; ils ne déclarent pas les systèmes déjà implémentés.
+Pour tout changement d'item, inventaire, collecte, interaction, outil, bâtiment, machine, métier, production, cargo, vente ou persistance, charger ensemble `authoritative-gameplay-backend`, `physical-world-items-and-interactions`, `world-item-automation-and-simulation`, `persistence-and-transactions` et `quality-engineering-and-release`. Ajouter chaque domaine réellement touché (agriculture, chanvre, économie, PNJ, logistique, construction, compost, monde ouvert ou rendu). Ne pas charger des skills sans rapport. Les skills définissent la méthode ; ils ne déclarent pas les systèmes déjà implémentés.
+
+## Fusion du pack utilisateur
+
+- Pack source : [`../references/skills-rpg-ganja-cbd/`](../references/skills-rpg-ganja-cbd/).
+- Carte des 60 modules source et des 39 skills canoniques : [`PACK_SKILL_FUSION_MAP.md`](./PACK_SKILL_FUSION_MAP.md).
+- Profils de sélection : [`TASK_ROUTING.json`](./TASK_ROUTING.json).
+- Profil actif et reçu de lecture : [`ACTIVE_TASK.json`](./ACTIVE_TASK.json).
 
 ## Point d’entrée code (prototype isolé)
 

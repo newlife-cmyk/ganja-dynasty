@@ -1,0 +1,229 @@
+{
+  "schemaVersion": 1,
+  "routes": {
+    "lime-field-fuel-to-binder": {
+      "description": "Filière de chanvre du champ au combustible, carrière/four à chaux, transport physique et livraison du liant au stock chanvre-chaux.",
+      "canonicalSkills": [
+        "project-onboarding",
+        "authoritative-gameplay-backend",
+        "physical-world-items-and-interactions",
+        "world-item-automation-and-simulation",
+        "persistence-and-transactions",
+        "quality-engineering-and-release",
+        "hemp-value-chain",
+        "physical-agriculture-and-harvest",
+        "physical-organic-compost-and-soil",
+        "autonomous-physical-logistics",
+        "npc-ai-and-navigation",
+        "recruitment-and-village-employment",
+        "simulation-economy",
+        "open-world-settlement-design",
+        "adaptive-world-simulation"
+      ],
+      "sourceModules": [
+        "architecture_jeu",
+        "data_driven_design",
+        "tests_et_debug",
+        "navmesh_et_pathfinding",
+        "persistance_monde",
+        "chaines_de_production",
+        "logistique_et_caravanes",
+        "simulation_stocks_et_entrepots",
+        "job_system_et_priorites",
+        "utility_ai_goap",
+        "pathfinding_crowds",
+        "transport_ressources",
+        "cultivation_et_varietes",
+        "transformation_extraction",
+        "ecology_durabilite_et_ethique",
+        "git_et_versioning",
+        "documentation",
+        "release_qa_et_telemetrie",
+        "securite_privacy_et_supply_chain"
+      ]
+    },
+    "autonomous-construction": {
+      "description": "Chantiers physiques, ouvriers maçons, transport des matériaux, sockets et persistance des constructions.",
+      "canonicalSkills": [
+        "project-onboarding",
+        "authoritative-gameplay-backend",
+        "physical-world-items-and-interactions",
+        "world-item-automation-and-simulation",
+        "persistence-and-transactions",
+        "quality-engineering-and-release",
+        "autonomous-physical-logistics",
+        "npc-ai-and-navigation",
+        "recruitment-and-village-employment",
+        "open-world-settlement-design",
+        "simulation-economy"
+      ],
+      "sourceModules": [
+        "architecture_jeu",
+        "data_driven_design",
+        "tests_et_debug",
+        "navmesh_et_pathfinding",
+        "persistance_monde",
+        "chaines_de_production",
+        "simulation_stocks_et_entrepots",
+        "job_system_et_priorites",
+        "utility_ai_goap",
+        "pathfinding_crowds",
+        "transport_ressources",
+        "construction_et_colonie",
+        "git_et_versioning",
+        "documentation",
+        "release_qa_et_telemetrie"
+      ]
+    },
+    "agriculture-and-cultivation": {
+      "description": "Parcelles, semences, croissance, récolte, sol, eau et coproduits agricoles.",
+      "canonicalSkills": [
+        "project-onboarding",
+        "authoritative-gameplay-backend",
+        "physical-world-items-and-interactions",
+        "world-item-automation-and-simulation",
+        "persistence-and-transactions",
+        "quality-engineering-and-release",
+        "physical-agriculture-and-harvest",
+        "physical-organic-compost-and-soil",
+        "hemp-value-chain",
+        "adaptive-world-simulation",
+        "weather-biomes-and-ecosystems",
+        "simulation-economy"
+      ],
+      "sourceModules": [
+        "architecture_jeu",
+        "data_driven_design",
+        "tests_et_debug",
+        "persistance_monde",
+        "meteo_cycle_jour_nuit",
+        "vegetation_et_ecosystemes",
+        "biomes_et_terrain_procedural",
+        "cultivation_et_varietes",
+        "chaines_de_production",
+        "simulation_stocks_et_entrepots",
+        "job_system_et_priorites",
+        "transport_ressources",
+        "ecology_durabilite_et_ethique"
+      ]
+    },
+    "open-world-rendering": {
+      "description": "Streaming, LOD, world rendering, assets, visual performance and world telemetry.",
+      "canonicalSkills": [
+        "project-onboarding",
+        "quality-engineering-and-release",
+        "world-rendering-and-performance",
+        "threejs-webgl-art-direction",
+        "asset-pipeline",
+        "adaptive-world-simulation",
+        "open-world-streaming-and-lod",
+        "weather-biomes-and-ecosystems",
+        "world-authoring-and-telemetry",
+        "bud-character-art"
+      ],
+      "sourceModules": [
+        "architecture_jeu",
+        "performance_profiling",
+        "streaming_monde",
+        "world_partition_lod",
+        "meteo_cycle_jour_nuit",
+        "biomes_et_terrain_procedural",
+        "vegetation_et_ecosystemes",
+        "world_tools_et_telemetrie",
+        "pipeline_assets_3d",
+        "outils_editeur",
+        "release_qa_et_telemetrie",
+        "securite_privacy_et_supply_chain"
+      ]
+    },
+    "rpg-character-combat": {
+      "description": "Contrôles, caméra, combat, statistiques, progression, animation et feedback RPG.",
+      "canonicalSkills": [
+        "project-onboarding",
+        "authoritative-gameplay-backend",
+        "persistence-and-transactions",
+        "quality-engineering-and-release",
+        "rpg-combat-and-character-progression",
+        "survival-gameplay-and-progression",
+        "bud-character-art",
+        "npc-ai-and-navigation",
+        "gameplay-ui-and-progression",
+        "immersion-audio-and-game-feel"
+      ],
+      "sourceModules": [
+        "architecture_jeu",
+        "data_driven_design",
+        "tests_et_debug",
+        "controles_camera_3d",
+        "combat",
+        "stats_et_progression",
+        "inventaire_equipement",
+        "interaction_3d_et_inspection",
+        "animation_et_feedback",
+        "sauvegarde",
+        "git_et_versioning",
+        "release_qa_et_telemetrie"
+      ]
+    },
+    "economy-and-trade": {
+      "description": "Production, stocks, marché, prix, agents marchands, demande et logistique interrégionale.",
+      "canonicalSkills": [
+        "project-onboarding",
+        "authoritative-gameplay-backend",
+        "physical-world-items-and-interactions",
+        "world-item-automation-and-simulation",
+        "persistence-and-transactions",
+        "quality-engineering-and-release",
+        "simulation-economy",
+        "global-trade-network",
+        "autonomous-physical-logistics",
+        "physical-household-wallets-and-market-shopping"
+      ],
+      "sourceModules": [
+        "architecture_jeu",
+        "data_driven_design",
+        "tests_et_debug",
+        "simulation_offre_demande",
+        "chaines_de_production",
+        "prix_et_marches",
+        "logistique_et_caravanes",
+        "factions_et_contrats",
+        "consommation_et_besoins",
+        "equilibrage_economique",
+        "simulation_stocks_et_entrepots",
+        "commerce_et_agents_marchands"
+      ]
+    },
+    "release-and-tooling": {
+      "description": "CI/CD, Git, agent skills, documentation, QA, licences, tooling et telemetry.",
+      "canonicalSkills": [
+        "project-onboarding",
+        "authoritative-gameplay-backend",
+        "quality-engineering-and-release",
+        "ai-tooling-and-plugin-integrations",
+        "world-authoring-and-telemetry",
+        "asset-pipeline",
+        "gameplay-ui-and-progression"
+      ],
+      "sourceModules": [
+        "architecture_jeu",
+        "data_driven_design",
+        "prototype_rapide",
+        "tests_et_debug",
+        "performance_profiling",
+        "world_tools_et_telemetrie",
+        "git_et_versioning",
+        "ci_cd",
+        "outils_editeur",
+        "modding_et_data",
+        "documentation",
+        "audio_et_ui",
+        "pipeline_assets_3d",
+        "localisation_et_accessibilite",
+        "release_qa_et_telemetrie",
+        "securite_privacy_et_supply_chain",
+        "gestion_projet_et_production"
+      ]
+    }
+  }
+}

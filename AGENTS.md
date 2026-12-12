@@ -5,8 +5,9 @@
 2. `NEXT_TASK.md`
 3. `npm run context` et `git status --short`
 4. Charger `skills/project-onboarding/SKILL.md`, puis les skills réellement nécessaires.
-5. Pour toute modification d'inventaire, item, interaction monde, job, production, transport, commerce ou persistance : charger obligatoirement `skills/authoritative-gameplay-backend/SKILL.md` et `skills/physical-world-items-and-interactions/SKILL.md`, puis `skills/world-item-automation-and-simulation/SKILL.md` dès que le flux relie plusieurs domaines, et au plus un skill métier additionnel (par exemple `physical-household-pantries-and-meal-service` pour foyers/repas).
-6. Lire uniquement les modules et tests concernés.
+5. Résoudre le profil de tâche avec `npm run skills:resolve -- --task=<profil>` et charger **tous** les skills canoniques et modules source listés. Pour les modifications de monde physique multi-domaines, le socle obligatoire est `authoritative-gameplay-backend` + `physical-world-items-and-interactions` + `world-item-automation-and-simulation` + `persistence-and-transactions` + `quality-engineering-and-release`; ajouter tous les domaines réellement touchés (agriculture, chanvre, économie, logistique, PNJ, construction, météo, rendu, etc.). Il n'existe plus de limite arbitraire à un skill métier.
+6. Enregistrer le profil et les lectures dans `skills/ACTIVE_TASK.json`; `npm run check:skills` échoue si les skills/modules requis, références ou exemples sont absents du registre.
+7. Lire uniquement les modules de code et tests concernés.
 
 ## Règles moteur / rendu
 - `?renderer=playcanvas-preview` est le laboratoire PlayCanvas; le runtime Three/R3F demeure le jeu par défaut.
@@ -19,6 +20,7 @@
 - Assets partagés : owner explicite, aucun dispose prématuré, warm-up GPU mesuré, échec/timeout avec récupération.
 
 ## Contrats non négociables
+- Sélectionner les skills par profil de tâche explicite (`skills/TASK_ROUTING.json`), pas par recherche de sous-chaînes ou mot-clé ambigu. Chaque profil justifie les domaines inclus et les exclusions.
 - Préserver `SAVE_VERSION=14`; migration de sauvegarde seulement avec tests dédiés.
 - Simulation/économie/IA indépendantes du framerate et du moteur.
 - Aucun système automatique ne fabrique des stocks : réservations, transferts, transformation, sortie et stockage restent transactionnels.

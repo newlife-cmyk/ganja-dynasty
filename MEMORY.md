@@ -4,8 +4,15 @@
 
 ## État de reprise
 
-- Version source courante : `0.12.3-preview.36` — qualifie les poussières réelles de décortication comme combustible biomasse (matière sèche, humidité, contamination, PCI), filtre le four et les plans d’approvisionnement sur ce profil, transporte par A* les quatre lots depuis le buffer de décortication au four et ajoute un worker résident qui ravitaille le réservoir chanvre-chaux avec un seau et un ItemEntity d’eau réels. Réserves naturelles protégées : 500 ml compost, 1 500 ml lime yard; le slaker conserve 500 ml au mélangeur. Préserve mur preview.33 et bâtisseurs autonomes preview.34.
-- Branche : `feature/playcanvas-engine-migration-preview14`. Base de release preview.36 : continuer depuis le HEAD Git courant. La carrière/four résident dans `src/simulation/physicalLimeIndustry.ts`; les profils énergétiques vivent dans `physicalWorldCore.ts`; l’eau PNJ est pilotée par `advancePhysicalLimeWaterWorkers` dans le tick autoritaire. Toujours reprendre le Git courant, pas une archive antérieure.
+## Règle de skills obligatoire
+
+- Le pack fourni est archivé sans altération sous `references/skills-rpg-ganja-cbd/` (60 modules source avec références et exemples). La fusion maintient 39 skills canoniques et un mapping explicite source→canonique.
+- Avant chaque tranche, sélectionner un profil dans `skills/TASK_ROUTING.json`, charger tous ses skills canoniques et modules source (SKILL.md + references.md + exemples), puis mettre à jour `skills/ACTIVE_TASK.json` et justifier les exclusions. Le check `npm run check:skills` est obligatoire et inclus dans `check:all`.
+- Ne pas charger combat, dialogue, caméra ou audio pour une tâche industrielle, sauf modification effective de ces domaines.
+
+
+- Version source courante : `0.12.3-preview.37` — test d'intégration réel du champ de chanvre jusqu'à quatre lots de poussières de décortication livrés par A* à l'entrée du four, sans poussières fixture; délégation d'items récoltés via propriété communautaire de la ferme et destination autorisée (sac du résident → entrée de rouissage). Carrière/four maintenus, 117 assertions industrie et 44 assertions champ→combustible. Le parcours unique complet avec calcaire réel, eau et cuisson jusqu'au liant reste à fermer.
+- Branche : `feature/playcanvas-engine-migration-preview14`. Base release preview.37 : reprendre le HEAD Git courant. La carrière/four résident dans `src/simulation/physicalLimeIndustry.ts`; le profil biomasse est autoritaire dans `physicalWorldCore.ts`; la propriété de récolte et les transferts destination-aware résident dans `physicalAgriculture.ts`, `physicalWorldCore.ts` et `physicalWorldSpatial.ts`.
 - Base de sauvegarde : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`; `constructionWorkerJobs` est une migration additive; les empreintes des transferts ordinaires conservent le format historique pour rejouer les reçus existants ; aucun bump `SAVE_VERSION` n'est requis ; `ensurePhysicalHouseholdFoodInfrastructure` migre idempotemment les anciennes positions porte vers la position du meuble en conservant les stocks.
 - Renderer production : Three.js/R3F/Rapier. PlayCanvas reste laboratoire opt-in ; le runtime actuel ne bascule pas de moteur.
 - Règle de vérité : `PhysicalWorldState` possède les items/conteneurs, transactions, jobs, besoins et sauvegardes. Rendu/HUD ne font que projeter les IDs et envoyer des actions store validées.

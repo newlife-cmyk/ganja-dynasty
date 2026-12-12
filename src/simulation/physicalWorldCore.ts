@@ -1387,7 +1387,7 @@ export interface TransferValidationContext {
   hasLineOfSight: (actor: PhysicalActor, item: ItemEntity) => boolean;
   hasLineOfSightToContainer: (actor: PhysicalActor, container: ContainerEntity) => boolean;
   /** Optional explicit delegation/theft policy for items whose legal owner differs from the actor. */
-  canTransferOwnedItem?: (actor: PhysicalActor, item: ItemEntity, source?: ContainerEntity) => boolean;
+  canTransferOwnedItem?: (actor: PhysicalActor, item: ItemEntity, source?: ContainerEntity, destination?: ContainerEntity) => boolean;
 }
 
 const EPSILON = 1e-8;
@@ -2512,7 +2512,7 @@ export function executeTransferItem(
   }
 
   if (item.ownerId && item.ownerId !== actor.id
-      && !context.canTransferOwnedItem?.(actor, item, sourceContainer)) {
+      && !context.canTransferOwnedItem?.(actor, item, sourceContainer, destination)) {
     return failure(state, command.commandId, 'NO_ACCESS', 'Le transfert nécessite une délégation ou une autorisation explicite du propriétaire.');
   }
 

@@ -11,7 +11,7 @@ description: "Explique comment reprendre GANJA DYNASTY, vérifier la version ré
 2. Exécuter `npm run context` pour vérifier la branche, le dernier commit et le delta courant.
 3. Vérifier `../../package.json`, `.nvmrc`, la configuration Vite/Netlify et le lockfile réellement présent.
 4. Ouvrir uniquement les fichiers touchés par Git et leurs contrats/tests directs; ne pas relire `docs/archive/` sans demande historique précise.
-5. Charger en général un ou deux skills spécialisés. Exception obligatoire pour les flux multi-domaines : `authoritative-gameplay-backend` + `physical-world-items-and-interactions` + `world-item-automation-and-simulation`, puis au plus un skill métier additionnel si nécessaire.
+5. Résoudre un profil avec `../../skills/TASK_ROUTING.json` et `../../tools/resolve-agent-skills.mjs`. Charger le socle commun et tous les domaines réellement touchés ; pour les flux multi-domaines, ne jamais limiter artificiellement le nombre de skills métier.
 6. Reproduire les validateurs ciblés et noter ce qui ne peut pas être exécuté faute de dépendances ou de navigateur.
 7. Consulter les ADR actifs avant toute migration de moteur, de navigation, de sauvegarde ou de cache.
 
@@ -36,6 +36,13 @@ description: "Explique comment reprendre GANJA DYNASTY, vérifier la version ré
 ## Règles
 
 Ne pas réécrire un système validé pour convenance. Ne pas supprimer tests, migrations, assets ou rapports. Ne pas lancer de simulation lourde sans raison. Ne pas déclarer un build, une capture, un rendu WebGL ou un profilage non exécuté. Ne pas incrémenter une version applicative pour une documentation seule.
+
+## Sélection obligatoire multi-domaines
+
+- Exécuter `npm run skills:resolve -- --task=<profil>` au début d'une tranche.
+- Lire chaque `SKILL.md`, `references.md` et exemple listé par le profil ; inscrire ces lectures dans `skills/ACTIVE_TASK.json`.
+- `npm run check:skills` valide la fusion du pack source et l'exhaustivité du profil actif.
+- Ne pas charger combat, caméra, dialogues, audio ou rendu sur une tranche industrielle s'ils ne sont pas touchés.
 
 ## Nouvel invariant global du projet
 

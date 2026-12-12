@@ -3,13 +3,22 @@ import { isPedestrianSegmentClear } from './localPedestrianNavigation';
 // Mirrors WORLD_SURFACE_Y from scaleContract without pulling Three.js into the pure validator.
 const WORLD_SURFACE_Y = -0.08;
 import { OPEN_WORLD_BOUNDS } from './worldRegions';
-import { BASSE_RIVE_LOGISTICS_DISPATCHER_ID, REPAIR_BENCH_AUTOMATION_ACTOR_ID, REPAIR_BENCH_INPUT_ID, SCRAP_WORLD_ITEM_ID } from './physicalWorldFactory';
-import { HEMP_PAPER_WATER_RESERVOIR_ID, PHYSICAL_HEMP_HAUL_DESTINATION_IDS } from './physicalHempIndustry';
+import { BASSE_RIVE_LOGISTICS_DISPATCHER_ID, BUD_BACKPACK_ID, REPAIR_BENCH_AUTOMATION_ACTOR_ID, REPAIR_BENCH_INPUT_ID, SCRAP_WORLD_ITEM_ID } from './physicalWorldFactory';
+import { HEMP_PAPER_WATER_RESERVOIR_ID, HEMP_STALK_RETTING_ID, HEMP_STALK_RETTING_INPUT_ID, PHYSICAL_HEMP_HAUL_DESTINATION_IDS } from './physicalHempIndustry';
+import { HEMP_FRESH_STALK_DEFINITION_ID, PHYSICAL_HEMP_FARM_OWNER } from './physicalAgriculture';
 import { HEMP_LIME_BINDER_PALLET_ID, HEMP_LIME_CONSTRUCTION_HAUL_DESTINATION_IDS, HEMP_LIME_SITE_STAGING_ID, HEMP_LIME_WALL_SITE_ID, HEMP_LIME_WATER_RESERVOIR_ID } from './physicalHempConstruction';
 import { PHYSICAL_COMPOST_EQUIPMENT_CONTAINER_ID } from './physicalOrganicCompost';
-import { PHYSICAL_LIME_HAUL_DESTINATION_IDS, PHYSICAL_LIME_QUARRY_OUTPUT_ID, PHYSICAL_LIME_QUARRY_OWNER, PHYSICAL_LIME_QUARRY_TOOLS_ID, PHYSICAL_LIME_CRUSHER_ID, PHYSICAL_LIME_CRUSHER_INPUT_ID, PHYSICAL_LIME_SLACKER_ID, PHYSICAL_LIME_SLACKER_INPUT_ID } from './physicalLimeIndustry';
+import { PHYSICAL_LIME_HAUL_DESTINATION_IDS, PHYSICAL_LIME_QUARRY_OUTPUT_ID, PHYSICAL_LIME_QUARRY_OWNER, PHYSICAL_LIME_QUARRY_TOOLS_ID, PHYSICAL_LIME_CRUSHER_ID, PHYSICAL_LIME_CRUSHER_INPUT_ID, PHYSICAL_LIME_SLACKER_ID, PHYSICAL_LIME_SLACKER_INPUT_ID, PHYSICAL_LIME_YARD_OWNER } from './physicalLimeIndustry';
 import type { PhysicalWorldDomainContext } from './physicalWorldCommands';
 import type { ItemEntity, PhysicalActor, PhysicalInstallSocket, PhysicalWorkstation, WorldVector3 } from './physicalWorldCore';
+
+const HEMP_LIME_LEGACY_COMMUNITY_OWNER = 'community:basse-rive-hemp-lime-yard';
+function isHempLimeCommunityOwner(ownerId: string | undefined): boolean {
+  // Earlier preview saves stored some lime-yard outputs under a separate owner key.
+  // Accept both keys at the specific physical transfer boundaries below so
+  // existing saves and newly produced local binder/water remain transferable.
+  return ownerId === HEMP_LIME_LEGACY_COMMUNITY_OWNER || ownerId === PHYSICAL_LIME_YARD_OWNER;
+}
 
 function lineOfSightClear(from: WorldVector3, to: WorldVector3, ignoredObstacleId?: string): boolean {
   const distance = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
@@ -72,19 +81,30 @@ export function createBasseRivePhysicalCommandContext(): PhysicalWorldDomainCont
       || actor.id === `automation:${workOrder.workstationId}`,
     canCommitWorkOrder: (_jobId, actor, workstation, _recipe, worldTick) =>
       (actor.id === 'bud' || actor.id === `automation:${workstation.id}` || actor.id === REPAIR_BENCH_AUTOMATION_ACTOR_ID) && worldTick >= 0,
-    canTransferOwnedItem: (actor, item, source) => !item.ownerId || item.ownerId === actor.id
-      || (actor.id === 'bud' && source?.id === HEMP_LIME_SITE_STAGING_ID && item.ownerId === 'community:basse-rive-hemp-lime-yard')
+    canTransferOwnedItem: (actor, item, source, destination) => !item.ownerId || item.ownerId === actor.id
+      || (actor.id === 'bud' && source?.id === HEMP_LIME_SITE_STAGING_ID && isHempLimeCommunityOwner(item.ownerId))
       || (actor.id.startsWith('resident:') && source?.id === PHYSICAL_COMPOST_EQUIPMENT_CONTAINER_ID && item.ownerId === 'community:compost-yard')
       || (actor.id.startsWith('resident:') && source?.id === HEMP_PAPER_WATER_RESERVOIR_ID && item.ownerId === 'community:basse-rive-paper-mill')
-      || (actor.id.startsWith('resident:') && source?.id === HEMP_LIME_WATER_RESERVOIR_ID && item.ownerId === 'community:basse-rive-hemp-lime-yard')
-      || (actor.id.startsWith('resident:') && source?.id === HEMP_LIME_BINDER_PALLET_ID && item.ownerId === 'community:basse-rive-hemp-lime-yard')
-      || (actor.id.startsWith('resident:') && source?.id === HEMP_LIME_SITE_STAGING_ID && item.ownerId === 'community:basse-rive-hemp-lime-yard')
-      || (actor.id.startsWith('resident:') && (source?.id === PHYSICAL_LIME_QUARRY_OUTPUT_ID || source?.id === PHYSICAL_LIME_QUARRY_TOOLS_ID
-        || (source?.id.startsWith('resident-goods-bag:') === true && source.access.policy === 'owner' && source.access.ownerId === actor.id))
+      || (actor.id.startsWith('resident:') && source?.id === HEMP_LIME_WATER_RESERVOIR_ID && isHempLimeCommunityOwner(item.ownerId))
+      || (actor.id.startsWith('resident:') && source?.id === HEMP_LIME_BINDER_PALLET_ID && isHempLimeCommunityOwner(item.ownerId))
+      || (actor.id.startsWith('resident:') && source?.id === HEMP_LIME_SITE_STAGING_ID && isHempLimeCommunityOwner(item.ownerId))
+      || (actor.id.startsWith('resident:') && (source?.id === PHYSICAL_LIME_QUARRY_OUTPUT_ID || source?.id === PHYSICAL_LIME_QUARRY_TOOLS_ID)
         && (item.ownerId === PHYSICAL_LIME_QUARRY_OWNER || item.ownerId === 'community:basse-rive-lime-yard'))
-      || (actor.id.startsWith('resident:') && source?.id.startsWith('resident-goods-bag:') === true && item.ownerId === 'community:basse-rive-hemp-lime-yard')
+      || (actor.id.startsWith('resident:') && source?.access.policy === 'owner' && source.access.ownerId === actor.id
+        && ['basket', 'backpack', 'cart'].includes(source.kind) && item.ownerId === PHYSICAL_LIME_QUARRY_OWNER)
+      // Fresh stalks are harvested as communal farm-owned world items. Delegate only this
+      // definition to a resident's own bag and from that bag to the retting input.
+      || (actor.id === 'bud' && item.ownerId === PHYSICAL_HEMP_FARM_OWNER && item.definitionId === HEMP_FRESH_STALK_DEFINITION_ID
+        && !source && destination?.id === BUD_BACKPACK_ID)
+      || (actor.id.startsWith('resident:') && item.ownerId === PHYSICAL_HEMP_FARM_OWNER && item.definitionId === HEMP_FRESH_STALK_DEFINITION_ID
+        && !source && destination?.access.policy === 'owner' && destination.access.ownerId === actor.id
+        && ['basket', 'backpack', 'cart'].includes(destination.kind))
+      || (actor.id.startsWith('resident:') && item.ownerId === PHYSICAL_HEMP_FARM_OWNER && item.definitionId === HEMP_FRESH_STALK_DEFINITION_ID
+        && source?.access.policy === 'owner' && source.access.ownerId === actor.id
+        && ['basket', 'backpack', 'cart'].includes(source.kind) && destination?.id === HEMP_STALK_RETTING_INPUT_ID)
+      || (actor.id.startsWith('resident:') && source?.id.startsWith('resident-goods-bag:') === true && isHempLimeCommunityOwner(item.ownerId))
       || (actor.id.startsWith('resident:') && source?.access.policy === 'owner' && source.access.ownerId === actor.id && item.ownerId === 'community:basse-rive-paper-mill')
-      || (actor.id.startsWith('resident:') && source?.access.policy === 'owner' && source.access.ownerId === actor.id && item.ownerId === 'community:basse-rive-hemp-lime-yard')
+      || (actor.id.startsWith('resident:') && source?.access.policy === 'owner' && source.access.ownerId === actor.id && isHempLimeCommunityOwner(item.ownerId))
       || (actor.id.startsWith('resident:') && source?.id.startsWith('resident-goods-bag:') === true && item.ownerId === 'community:compost-yard')
       || (actor.id.startsWith('resident:') && source?.kind === 'market' && item.ownerId.startsWith('market:'))
       || (actor.id.startsWith('resident:') && source?.access.policy === 'owner' && source.access.ownerId === actor.id && item.ownerId.startsWith('market:'))
@@ -93,9 +113,11 @@ export function createBasseRivePhysicalCommandContext(): PhysicalWorldDomainCont
       || (actor.id === `automation:${PHYSICAL_LIME_CRUSHER_ID}` && source?.id === PHYSICAL_LIME_CRUSHER_INPUT_ID
         && item.ownerId === PHYSICAL_LIME_QUARRY_OWNER)
       || (actor.id === `automation:${PHYSICAL_LIME_SLACKER_ID}` && source?.id === PHYSICAL_LIME_SLACKER_INPUT_ID
-        && item.ownerId === 'community:basse-rive-hemp-lime-yard')
+        && isHempLimeCommunityOwner(item.ownerId))
+      || (actor.id === `automation:${HEMP_STALK_RETTING_ID}` && source?.id === HEMP_STALK_RETTING_INPUT_ID
+        && item.ownerId === PHYSICAL_HEMP_FARM_OWNER)
       || (actor.id.startsWith('automation:') && source?.id === `${actor.id.slice('automation:'.length)}-input`
-        && (item.ownerId === 'bud' || item.ownerId.startsWith('market:') || item.ownerId === 'community:basse-rive-paper-mill' || item.ownerId === 'community:basse-rive-hemp-lime-yard')),
+        && (item.ownerId === 'bud' || item.ownerId.startsWith('market:') || item.ownerId === 'community:basse-rive-paper-mill' || isHempLimeCommunityOwner(item.ownerId))),
     canAssignHaulJob: (dispatcher, worker, item, workerContainer, destination, sourcePath, destinationPath, sourceContainer) => {
       if (dispatcher.id !== BASSE_RIVE_LOGISTICS_DISPATCHER_ID || !worker.id.startsWith('resident:')
           || workerContainer.access.policy !== 'owner' || workerContainer.access.ownerId !== worker.id

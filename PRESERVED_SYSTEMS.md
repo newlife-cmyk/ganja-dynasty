@@ -2,7 +2,7 @@
 
 | Domaine | Source dominante | Contrat à préserver |
 |---|---|---|
-| Version / runtime | `package.json`, `src/main.tsx`, `src/ui/App.tsx` | preview.15; PlayCanvas uniquement route opt-in; legacy renderer par défaut jusqu'à acceptation |
+| Version / runtime | `package.json`, `src/main.tsx`, `src/ui/App.tsx` | preview.37; PlayCanvas uniquement route opt-in; legacy renderer par défaut jusqu'à acceptation |
 | Sauvegarde | `src/systems/save/saveGame.ts` | `SAVE_VERSION=14`; migration explicite, compatibilité anciennes données |
 | Simulation | `src/simulation/simulationClock.ts` | horloge/tick indépendant du rendu; pas de simulation dans RAF |
 | Navigation | `localPedestrianNavigation.ts`, `roadRouting.ts`, `worldNavigation.ts` | chemins dans obstacles, entrées libres, cache invalidé sur topologie |
@@ -18,9 +18,9 @@
 
 Toute évolution qui modifie un contrat doit ajouter ou mettre à jour un test ciblé et une note de migration. Le renderer ne crée jamais de stock, emploi ou transaction.
 
-## Release courante — preview.36
+## Release courante — preview.37
 
-La branche garde la simulation autoritaire et les sauvegardes v14. Preview.36 ajoute profil de combustible biomasse, sélection et transport A* de poussière vers le four et worker résident d’approvisionnement d’eau du yard lime. `NEXT_TASK.md` distingue le test des poussières réelles de la récolte du test d’approvisionnement par fixtures; aucun parcours champ→four monolithique n’est revendiqué.
+La branche garde la simulation autoritaire et les sauvegardes v14. Preview.37 marque les tiges récoltées comme propriété communautaire de la ferme, autorise les transferts uniquement vers le sac propre du résident puis vers l'entrée de rouissage, et verrouille cette délégation au niveau de la destination. Un test d'intégration exécute trois cultures réelles, maturation, récolte, rouissage, séchage, décortication et livraison A* de quatre ItemEntity de poussières profilées au four sans fixture de combustible. La chaîne carrière/four distincte reste validée à 117 assertions. Le scénario unique complet associant aussi extraction de calcaire réelle, eau réelle, cuisson et livraison du liant reste à finaliser.
 
 ## Items physiques et interactions — migration progressive
 

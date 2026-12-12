@@ -37,7 +37,7 @@ function load(relative) { return require(path.join(root, relative)); }
 const pkg = JSON.parse(read('package.json'));
 check(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(pkg.version), 'the project build has an explicit semantic version');
 check(pkg.scripts['check:026-rebuild'] === 'node tools/verify-026-rebuild.mjs', 'the targeted reconstruction check is available as an npm script');
-check(pkg.version === '0.12.3-preview.36', 'preview.36 is the current biofuel and autonomous lime-water release');
+check(pkg.version === '0.12.3-preview.37', 'preview.37 is the current real-field-to-kiln fuel integration release');
 const wallCommandSource = read('src/simulation/physicalWorldCommands.ts');
 const wallStoreSource = read('src/core/store.ts');
 const wallHudSource = read('src/ui/HUD.tsx');
@@ -59,6 +59,17 @@ check(limeIndustry.includes('PHYSICAL_LIME_QUARRY_RESERVE_GRAMS') && limeIndustr
 check(limeIndustry.includes('PHYSICAL_LIME_KILN_RECIPE_ID') && limeIndustry.includes('HEMP_LIME_BINDER_ID'), 'local lime production outputs the existing hemp-lime binder item');
 check(limeAutomation.includes('advancePhysicalLimestoneQuarryWorkers') && limeAutomation.includes('buildPhysicalLimeBinderDeliveryPlan'), 'quarry workers and binder deliveries advance through authoritative automation ticks');
 check(limeHud.includes('LimestoneQuarryBoard') && limeRender.includes('PhysicalLimeIndustryProps'), 'the lime quarry and workshops are projected by the HUD and 3D world');
+const fieldFuelIntegration = read('tools/verify-physical-lime-field-fuel-integration.mjs');
+const agricultureSimulation = read('src/simulation/physicalAgriculture.ts');
+const spatialSimulation = read('src/simulation/physicalWorldSpatial.ts');
+const physicalCore = read('src/simulation/physicalWorldCore.ts');
+check(pkg.scripts['check:physical-lime-field-fuel-integration'] === 'node tools/verify-physical-lime-field-fuel-integration.mjs', 'field-to-kiln integration has a dedicated regression command');
+check(pkg.scripts['check:all'].includes('npm run check:physical-lime-field-fuel-integration'), 'the field-to-kiln integration is mandatory in the full check suite');
+check(agricultureSimulation.includes("PHYSICAL_HEMP_FARM_OWNER = 'community:basse-rive-hemp-farm'") && agricultureSimulation.includes('ownerId: PHYSICAL_HEMP_FARM_OWNER'), 'harvested hemp stalks are explicitly owned by the communal farm');
+check(physicalCore.includes('canTransferOwnedItem?: (actor: PhysicalActor, item: ItemEntity, source?: ContainerEntity, destination?: ContainerEntity)') && physicalCore.includes('context.canTransferOwnedItem?.(actor, item, sourceContainer, destination)'), 'transfer delegation is destination-aware and validated at the authoritative command boundary');
+check(spatialSimulation.includes('PHYSICAL_HEMP_FARM_OWNER') && spatialSimulation.includes('HEMP_STALK_RETTING_INPUT_ID'), 'fresh stalk delegation is scoped to resident carry bags and the retting input');
+check(spatialSimulation.includes("actor.id === 'bud' && item.ownerId === PHYSICAL_HEMP_FARM_OWNER") && spatialSimulation.includes('destination?.id === BUD_BACKPACK_ID'), 'BUD can collect communal stalk harvest only into the canonical backpack');
+check(fieldFuelIntegration.includes('harvest-physical-crop') && fieldFuelIntegration.includes('four real field-derived dust ItemEntities reach the kiln input without fuel fixtures'), 'a no-fuel-fixture regression covers actual harvest through A* kiln delivery');
 const progressionTests = read('src/tests/progression.test.ts');
 check(progressionTests.includes("RUN_LONG_ECONOMY_SIMULATIONS === '1'"), 'long-duration simulation tests require an explicit environment opt-in');
 check((progressionTests.match(/it\.skipIf\(!runLongEconomySimulations\)/g) ?? []).length === 4, '20, 56 and 120 day economy scenarios are excluded from normal test runs');

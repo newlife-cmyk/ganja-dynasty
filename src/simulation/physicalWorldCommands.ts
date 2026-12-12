@@ -164,7 +164,7 @@ export interface PhysicalWorldDomainContext extends TransferValidationContext {
   canManageWorkOrder?: (actor: PhysicalActor, workOrder: PhysicalWorkOrder) => boolean;
   /** Must verify the persisted job is running/ready and its recipe duration has elapsed. */
   canCommitWorkOrder?: (jobId: string, actor: PhysicalActor, workstation: PhysicalWorkstation, recipe: PhysicalRecipeDefinition, worldTick: number) => boolean;
-  canTransferOwnedItem?: (actor: PhysicalActor, item: ItemEntity, source?: ContainerEntity) => boolean;
+  canTransferOwnedItem?: (actor: PhysicalActor, item: ItemEntity, source?: ContainerEntity, destination?: ContainerEntity) => boolean;
   /** Authorizes authored dispatcher/worker/destination combinations and validates every path segment. */
   canAssignHaulJob?: (dispatcher: PhysicalActor, worker: PhysicalActor, item: ItemEntity, workerContainer: ContainerEntity, destination: ContainerEntity, sourcePath: readonly WorldVector3[], destinationPath: readonly WorldVector3[], sourceContainer?: ContainerEntity) => boolean;
 }

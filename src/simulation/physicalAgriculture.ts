@@ -23,6 +23,8 @@ const WORLD_SURFACE_Y = -0.08;
 // seed packet authored for BUD's first field quest, not a duplicate of stock.
 export const HEMP_SEED_DEFINITION_ID = 'semence_chanvre_fibre';
 export const HEMP_FRESH_STALK_DEFINITION_ID = 'tige_chanvre_fraiche';
+/** Harvested stalk lots belong to the communal hemp farm until delivered to retting. */
+export const PHYSICAL_HEMP_FARM_OWNER = 'community:basse-rive-hemp-farm';
 export const HEMP_RAW_SEED_DEFINITION_ID = 'graine_chanvre_brute';
 export const HEMP_CLEANED_SEED_DEFINITION_ID = 'graine_chanvre_nettoyee';
 export const HEMP_SEED_CHAFF_DEFINITION_ID = 'menue_paille_chanvre';
@@ -494,6 +496,7 @@ export function harvestPhysicalCrop(
     location: { kind: 'world' as const, zoneId: plot.zoneId, position },
     interactionPosition: { ...plot.interactionPosition },
     condition: 100,
+    ownerId: PHYSICAL_HEMP_FARM_OWNER,
     quality: crop.quality,
     moisturePercent: 64,
     lotId: `lot:${stableHash(`${crop.id}|${command.commandId}|hemp-stalks`)}`,

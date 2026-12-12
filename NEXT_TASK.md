@@ -2,59 +2,72 @@
 
 ## État courant
 
-- Version : `0.12.3-preview.36`
+- Version : `0.12.3-preview.37`
 - Branche : `feature/playcanvas-engine-migration-preview14`
-- Base : HEAD Git courant; ne pas repartir d'une archive preview.35 ou .34.
-- Sauvegardes : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` — migration additive uniquement.
-- Renderer de production : Three.js/R3F/Rapier. PlayCanvas demeure un laboratoire opt-in; ne pas annoncer de build navigateur sans dépendances et test navigateur.
+- Base : reprendre le HEAD Git courant; ne pas repartir d'une archive antérieure.
+- Sauvegardes : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` — migrations additives uniquement.
+- Renderer de production : Three.js/R3F/Rapier. PlayCanvas reste opt-in/laboratoire; ne pas annoncer de build navigateur sans dépendances et session navigateur réels.
+- Skills : sélectionner le profil adapté dans `skills/TASK_ROUTING.json`, lire tous les skills canoniques et modules source listés (SKILL + références + exemples), mettre à jour `skills/ACTIVE_TASK.json`; `npm run check:skills` fait partie des contrôles obligatoires.
 
-## Livré en preview.36
+## Livré en preview.37
 
-1. Les poussières de décortication physique portent un profil de combustible : type, matière sèche, humidité, contamination et PCI. L'invariant vérifie la masse par unité.
-2. Le four à chaux exige quatre lots de poussière conformes (matière sèche ≥24 g, humidité ≤15 %, contamination ≤5 000 ppm, PCI ≥12 MJ/kg). Le filtre commun `matchesPhysicalRecipeInput` est utilisé par le planning, l'auto-supply, les commandes et les dépôts.
-3. Le plan d'approvisionnement sélectionne les poussières depuis le buffer de sortie du décorticateur; le dispatcher et les coursiers A* transportent les mêmes ItemEntity dans le buffer du four.
-4. La récolte/chaîne tiges prouve séparément que la vraie poussière de récolte reçoit un profil valide et conserve sa provenance. Le test four utilise des lots conformes en fixture pour isoler transport et cuisson : pas encore un scénario monolithique champ→four sans fixture.
-5. Un worker résident prend un seau physique au râtelier, prélève l'eau du puits dans un ItemEntity, livre ce lot au réservoir chanvre-chaux puis rapporte le même seau. Tâche et trajet sont persistés.
-6. Les puisages compost respectent un plancher de 500 ml, le ravitaillement lime un plancher de 1 500 ml; le slaker réserve encore 500 ml du réservoir au mélangeur des blocs.
-7. Le HUD carrière expose les courses d'eau, la réserve du puits, l'eau au réservoir et le stock de poussière admissible.
+1. Pack fourni ajouté sans altération dans `references/skills-rpg-ganja-cbd/`: 60 modules de skills, leurs fichiers `references.md`, exemples minimaux, manifeste et métadonnées.
+2. Fusion thématique documentée dans `skills/SOURCE_SKILL_FUSION.json` et `skills/PACK_SKILL_FUSION_MAP.md`; 39 skills canoniques au total, dont cinq nouveaux bundles, sans écraser les sources originales.
+3. Routeur multi-domaines avec sept profils de tâche, `skills/ACTIVE_TASK.json`, registre de sélection et contrôle `npm run check:skills`. La règle d'accueil interdit de réduire arbitrairement une tâche multi-domaines à un seul skill.
+4. La récolte de chanvre produit des tiges physiques détenues par `community:basse-rive-hemp-farm`, pas par BUD personnellement. La délégation de transfert dépend de la destination : du champ vers le sac de transport appartenant au résident autorisé, puis de ce sac vers l'entrée de rouissage. Les raccourcis vers le séchoir ou d'autres conteneurs sont refusés.
+5. Le contexte spatial autorise la délégation explicite des tiges récoltées et le transfert de pierre de carrière qu'un résident a réellement portée depuis son propre panier/sac vers le concasseur. Un résident ne peut pas prendre le stock privé d'un autre transporteur.
+6. Nouveau test d'intégration `verify-physical-lime-field-fuel-integration.mjs`: trois cultures réelles passent par maturité/récolte, rouissage, séchage et décortication; quatre lots réels de poussières avec profil énergétique, masse et provenance sont transportés par A* à l'entrée du four. Aucun lot de poussière fixture n'est inséré (44 assertions).
+7. La chaîne carrière/four et la compatibilité des anciens propriétaires lime restent testées séparément (117 assertions). `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` restent inchangés.
 
-## Priorité preview.37 — terminer la chaîne sans fixtures et ajouter quarantaine
+## Limites explicites
 
-1. Écrire un scénario d'intégration plus fin (pas monolithique au point de dépasser la fenêtre des tests) qui produit la poussière depuis un vrai champ, attend la sortie du décorticateur, demande son auto-supply, transporte le lot au four et démarre/termine une cuisson sans insérer de poussière de fixture. Si le coût dépasse la limite, segmenter en contrats qui partagent les mêmes ItemEntity persistés/JSON snapshots, sans prétendre à un seul test end-to-end.
-2. Relier le planning de combustible à un tampon minimal avec priorité de stock, seuil bas/haut et arrêt automatique du four quand l'approvisionnement est insuffisant.
-3. Ajouter quarantaine physique explicite pour poussière humide, contaminée, sans profil ou PCI insuffisant. Aucun lot refusé ne doit être consommé ni ré-étiqueté silencieusement. Ajouter une action de séchage/tri ou une destination de rebut/compost contrôlée.
-4. Ajouter persistance/reprise des work orders de four et extincteur en cas de manque de combustible/eau, panne, outil manquant ou route coupée. Éviter le double débit et les batches fantômes.
-5. Tester la réserve hydrique partagée sous concurrence : compost, papeterie, lime slaker, mélangeur chanvre-chaux, avec réservations atomiques et planchers non contournables.
-6. Valider le produit à la sortie du four par profils gameplay (humidité, conversion, phase, fines) et éviter tout langage de certification EN/ASTM sans protocoles/mesures réelles.
+- Le test champ→four épuise volontairement le gisement minéral pour isoler la génération et le transport de combustible. Le test de carrière couvre extraction et recettes avec ses propres fixtures d'intrants. Il n'existe pas encore de scénario unique qui combine dans le même parcours la récolte du chanvre, extraction réelle du calcaire, eau réelle, cuisson et livraison du liant fini.
+- La quarantaine des poussières humides/contaminées/sans profil et leur séchage/rebut automatique ne sont pas encore implémentés comme boucle complète.
+- La réserve d'eau est protégée par les planchers déclarés, mais une simulation de concurrence complète entre compost, papeterie, extinction, mélangeur et plusieurs usagers reste à renforcer.
+- Le four n'a pas encore une simulation énergétique et météo complète; les températures, pertes, compositions et PCI restent des paramètres déterministes de gameplay, pas des spécifications industrielles ou certifications.
+- La carrière est actuellement authorée pour Basse-Rive. Multi-carrières, maintenance durable, pannes et pièces de rechange restent à développer.
+- Vitest complet, build Vite/Netlify et navigateur/WebGL non validés tant que les dépendances applicatives et le lockfile reproductible ne sont pas restaurés.
 
-## Ensuite — bâtiments modulaires et économie
+## Priorités preview.38
 
-- Étendre le chantier test 4×2 à fondations, soubassement, murs, ouvertures, poteaux, poutres, charpente, planchers et toiture. Les sockets et progressions restent dérivés des ItemEntity effectivement posés.
-- Construire/entretenir des fours et carrières : combustible, usure machine, maintenance, pièces, pannes et personnel qualifié.
-- Réparation/démolition avec récupération de blocs par transactions physiques, tri qualité et transport.
-- Étendre la carrière à d'autres villages/gisements via layout et stocks propres; pas de duplication des réserves mondiales.
+1. Créer une transaction de lot de cuisson qui alloue ensemble le calcaire calibré, les quatre lots de combustible réellement livrés, l'eau réelle et le buffer de sortie. Le démarrage doit verrouiller toutes les entrées atomiquement; un intrant manquant ou de qualité insuffisante ne doit rien débiter.
+2. Relier les courses d'eau et de pierre aux mêmes jobs de ravitaillement que le combustible, en respectant les réserves et les propriétaires, sans fixtures dans le scénario combiné.
+3. Ajouter un scénario d'intégration complet, éventuellement par snapshots JSON partageant les mêmes ItemEntity : culture → carburant → carrière → concassage → cuisson → extinction → broyage → palette de liant. Ne revendiquer le parcours complet que si chaque transition est exécutée sans stock injecté.
+4. Ajouter une quarantaine explicite des poussières non conformes (humidité, contamination, profil manquant, PCI faible), avec motif persisté, destination autorisée, et action de séchage/tri ou compost si possible. Aucun lot refusé ne doit être consommé ni ré-étiqueté silencieusement.
+5. Tester arrêt/reprise du four et de l'extincteur : pénurie de combustible/eau, output plein, route bloquée, sauvegarde pendant l'ordre, rejeu d'événement, pas de double débit ni batch fantôme.
+6. Étendre les chantiers modulaires : fondations, soubassement, murs, portes/fenêtres, poteaux, poutres, charpente, planchers et toiture. Socket, progression et coût doivent dériver des ItemEntity réellement posés.
+7. Réparation/démolition avec récupération physique des blocs, baisse de qualité, tri et transport; pas de recréation de matériaux.
 
-## Contrôles obligatoires
+## Profils skills obligatoires
+
+- Filière champ→combustible→liant : `lime-field-fuel-to-binder`.
+- Construction autonome : `autonomous-construction`.
+- Agriculture : `agriculture-and-cultivation`.
+- Rendu monde ouvert : `open-world-rendering`.
+- Combat/progression : `rpg-character-combat`.
+- Économie/commerce : `economy-and-trade`.
+- Release/outillage : `release-and-tooling`.
+
+Ne charger que les profils nécessaires à la tâche, mais charger tous les domaines d'un profil sélectionné. Documenter les exclusions. Les compétences non pertinentes ne sont pas à charger juste pour gonfler le nombre.
+
+## Contrôles obligatoires pour cette verticale
 
 ```bash
+npm run check:skills
+npm run check:physical-lime-field-fuel-integration
 npm run check:physical-lime-industry
 npm run check:physical-hemp-stalk-chain
+npm run check:physical-hemp-construction
 npm run check:physical-organic-compost-workers
 npm run check:physical-organic-compost-water
-npm run check:physical-hemp-construction
-npm run check:physical-world-core
-npm run check:physical-world-commands
-npm run check:physical-hauling-scheduler
-npm run check:physical-workstation-supply
 npm run check:physical-agriculture-store
 npm run check:physical-household-purchases
 npm run check:simulation-types
 npm run check:version
 npm run check:026-rebuild
 npm run check:playcanvas-preview
-npm run check:skills
 npm run check:docs
 npm run assets:validate
 ```
 
-Vitest complet, build Vite/Netlify et navigateur/WebGL restent non validés tant que les dépendances applicatives et un lockfile reproductible ne sont pas restaurés. Ne pas présenter les tests ciblés/TSX transpilation comme un build navigateur.
+Vitest complet, build Vite/Netlify et navigateur/WebGL restent non validés sans dépendances installées et exécution navigateur. Ne pas présenter TypeScript ciblé, transpilation TSX ou scripts headless comme un build de production.
