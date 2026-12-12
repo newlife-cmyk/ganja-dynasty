@@ -23,9 +23,10 @@ import { HEMP_SEED_HEARTS_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_CA
 import { ensurePhysicalHouseholdFoodInfrastructure } from '../simulation/physicalHouseholdFood';
 import { ensurePhysicalHouseholdGoodsInfrastructure, BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_ID } from '../simulation/physicalHouseholdGoods';
 import { getPhysicalHouseholdGoodsCategory } from '../simulation/physicalHouseholdGoodsPricing';
+import { HEMP_LIME_BINDER_ID, HEMP_LIME_BINDER_PALLET_ID, HEMP_LIME_CLEAN_HURD_ID, HEMP_LIME_CLEANING_FINES_ID, HEMP_LIME_CURED_BLOCK_ID, HEMP_LIME_WATER_RESERVOIR_ID, HEMP_LIME_WET_BLOCK_ID, HEMP_LIME_WET_MIX_ID } from '../simulation/physicalHempConstruction';
 type PlayerPosition = readonly [number, number, number];
 const physicalContext = createBasseRivePhysicalCommandContext();
-const PHYSICAL_WORLD_ITEM_DEFINITIONS = new Set(['ferraille', 'capsule_graines', 'kit_reparation', HEMP_SEED_DEFINITION_ID, HEMP_RAW_SEED_DEFINITION_ID, HEMP_CLEANED_SEED_DEFINITION_ID, HEMP_SEED_CHAFF_DEFINITION_ID, HEMP_FRESH_STALK_DEFINITION_ID, HEMP_SEED_HEARTS_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_CAKE_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_HULL_FLOUR_ID, HEMP_SEED_PROCESSING_FINES_ID, HEMP_SEED_GALETTE_ID, HEMP_RETTED_STALK_ID, HEMP_DRY_STALK_ID, HEMP_LONG_BAST_FIBRE_ID, HEMP_TOW_FIBRE_ID, HEMP_DECORTICATION_HURD_ID, HEMP_DECORTICATION_DUST_ID, HEMP_FINE_YARN_ID, HEMP_STANDARD_YARN_ID, HEMP_SPINNING_WASTE_ID, HEMP_FINE_CORDAGE_ID, HEMP_STANDARD_CORDAGE_ID, HEMP_CORDAGE_WASTE_ID, HEMP_CARDED_TOW_ID, HEMP_CARDING_FINES_ID, HEMP_WET_PAPER_PULP_ID, HEMP_PAPER_SHEET_ID, HEMP_PAPER_TRIMMINGS_ID, PHYSICAL_COMPOST_ITEM_ID, PHYSICAL_COMPOST_WATER_ITEM_ID]);
+const PHYSICAL_WORLD_ITEM_DEFINITIONS = new Set(['ferraille', 'capsule_graines', 'kit_reparation', HEMP_SEED_DEFINITION_ID, HEMP_RAW_SEED_DEFINITION_ID, HEMP_CLEANED_SEED_DEFINITION_ID, HEMP_SEED_CHAFF_DEFINITION_ID, HEMP_FRESH_STALK_DEFINITION_ID, HEMP_SEED_HEARTS_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_CAKE_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_HULL_FLOUR_ID, HEMP_SEED_PROCESSING_FINES_ID, HEMP_SEED_GALETTE_ID, HEMP_RETTED_STALK_ID, HEMP_DRY_STALK_ID, HEMP_LONG_BAST_FIBRE_ID, HEMP_TOW_FIBRE_ID, HEMP_DECORTICATION_HURD_ID, HEMP_DECORTICATION_DUST_ID, HEMP_FINE_YARN_ID, HEMP_STANDARD_YARN_ID, HEMP_SPINNING_WASTE_ID, HEMP_FINE_CORDAGE_ID, HEMP_STANDARD_CORDAGE_ID, HEMP_CORDAGE_WASTE_ID, HEMP_CARDED_TOW_ID, HEMP_CARDING_FINES_ID, HEMP_WET_PAPER_PULP_ID, HEMP_PAPER_SHEET_ID, HEMP_PAPER_TRIMMINGS_ID, PHYSICAL_COMPOST_ITEM_ID, PHYSICAL_COMPOST_WATER_ITEM_ID, HEMP_LIME_CLEAN_HURD_ID, HEMP_LIME_CLEANING_FINES_ID, HEMP_LIME_BINDER_ID, HEMP_LIME_WET_MIX_ID, HEMP_LIME_WET_BLOCK_ID, HEMP_LIME_CURED_BLOCK_ID]);
 
 function movePhysicalActor(world: PhysicalWorldState, position?: PlayerPosition): PhysicalWorldState {
   if (!position || position.length !== 3 || !position.every(Number.isFinite)) return world;
@@ -114,6 +115,7 @@ interface GameState {
   turnPhysicalCompost: (position?: PlayerPosition) => boolean;
   stockPhysicalCompostEquipment: (position?: PlayerPosition) => boolean;
   stockPhysicalPaperWaterReservoir: (position?: PlayerPosition) => boolean;
+  stockPhysicalHempLimeSupplies: (position?: PlayerPosition) => boolean;
   drawPhysicalCompostWater: (position?: PlayerPosition) => boolean;
   hydratePhysicalCompost: (position?: PlayerPosition) => boolean;
   depositHempIndustryInput: (workstationId: string, position?: PlayerPosition) => boolean;
@@ -588,6 +590,50 @@ export const useGameStore = create<GameState>((set, get) => ({
       if (movedMillilitres <= 0) return { physicalWorld: world, message: 'Dépôt d’eau refusé · vérifie le filtre, la capacité et les réservations du réservoir.' };
       stocked = true;
       return { physicalWorld: world, message: `Réserve de la papeterie remplie · ${movedMillilitres} ml d’eau réellement puisée. Le dispatcher pourra alimenter la cuve.` };
+    });
+    return stocked;
+  },
+  stockPhysicalHempLimeSupplies: position => {
+    let stocked = false;
+    set(s => {
+      let world = movePhysicalActor(s.physicalWorld, position);
+      const backpack = world.containers[BUD_BACKPACK_ID];
+      if (!backpack || !position) return { physicalWorld: world, message: 'Sacoche ou position du joueur introuvable.' };
+      const water = world.containers[HEMP_LIME_WATER_RESERVOIR_ID];
+      const binder = world.containers[HEMP_LIME_BINDER_PALLET_ID];
+      const targets = [
+        { container: water, definitionId: PHYSICAL_COMPOST_WATER_ITEM_ID, ownerId: 'community:basse-rive-hemp-lime-yard', label: 'eau' },
+        { container: binder, definitionId: HEMP_LIME_BINDER_ID, ownerId: 'community:basse-rive-hemp-lime-yard', label: 'chaux hydraulique' },
+      ];
+      let moved = 0;
+      for (const target of targets) {
+        const approach = target.container?.interactionPosition ?? target.container?.position;
+        if (!target.container || !approach || Math.hypot(position[0] - approach.x, position[2] - approach.z) > 1.8) continue;
+        const eligible = backpack.itemIds.map(id => world.items[id]).filter(item => item
+          && item.definitionId === target.definitionId && item.location.kind === 'container'
+          && item.location.containerId === backpack.id && getReservedItemQuantity(world, item.id) === 0);
+        for (const item of eligible) {
+          const transfer = executeTransferItem(world, {
+            type: 'transfer-item', commandId: nextPhysicalCommandId(world, `stock-hemp-lime:${item.id}`),
+            actorId: BUD_ACTOR_ID, itemId: item.id, quantity: item.quantity,
+            destinationContainerId: target.container.id, expectedWorldVersion: world.worldVersion,
+          }, physicalContext);
+          if (!transfer.ok) continue;
+          world = { ...transfer.state, worldVersion: transfer.state.worldVersion + 1,
+            items: { ...transfer.state.items, [item.id]: { ...transfer.state.items[item.id], ownerId: target.ownerId, version: transfer.state.items[item.id].version + 1 } } };
+          const commandId = nextPhysicalCommandId(world, `hemp-lime-stocked:${item.id}`);
+          const event: PhysicalWorldEvent = {
+            schemaVersion: 1, eventId: `event:${commandId}`, commandId, sequence: world.events.length + 1,
+            worldTick: world.worldTick, type: target.definitionId === PHYSICAL_COMPOST_WATER_ITEM_ID ? 'HempLimeWaterStocked' : 'HempLimeBinderStocked',
+            actorId: BUD_ACTOR_ID, itemId: item.id, quantity: item.quantity, entityIds: [item.id, backpack.id, target.container.id],
+          };
+          world = { ...world, worldVersion: world.worldVersion + 1, events: [...world.events, event] };
+          moved += item.quantity;
+        }
+      }
+      if (moved <= 0) return { physicalWorld: world, message: 'Aucun intrant compatible à portée · apporte de l’eau réellement puisée ou un lot de chaux hydraulique.' };
+      stocked = true;
+      return { physicalWorld: world, message: `Intrants chanvre-chaux déposés · ${moved} unité(s) physique(s) transférée(s).` };
     });
     return stocked;
   },

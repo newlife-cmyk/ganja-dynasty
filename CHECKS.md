@@ -371,3 +371,13 @@ Tout objet physique contenant de la nourriture doit déclarer les tags `food` et
 - `node tools/verify-physical-household-goods.mjs` : 55 assertions ; prix achat/vente et catégorie matériaux pour tow cardé, fines, pâte, feuilles et chutes ; vente d'une feuille A4 au rayon matériaux en conservant le même ItemEntity et son profil. `verify-physical-household-goods-store.mjs` reste séparé.
 - `npm run check:simulation-types` passe. Vitest global et build Vite doivent être rapportés séparément selon les dépendances installées ; pas de test navigateur/WebGL revendiqué.
 - `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` inchangés ; réservoir, stations et buffers partent vides. Les masses/grammages sont des paramètres gameplay, pas certifications ou rendements industriels. Le feutre, le papier recyclé, l'impression, le couchage, les additifs et la construction chanvre-chaux restent à développer.
+
+## Preview.32 — chanvre-chaux
+
+- `node tools/verify-physical-hemp-stalk-chain.mjs` — 251 assertions; real field crop → hurd cleaning → external binder + real water → mix → press → 28-tick cure → A* site delivery, save/load and mass balance.
+- `node tools/verify-physical-hemp-construction.mjs` — 27 assertions: empty stations/reservoir/pallet/site staging, raw and clean hurd filters, contamination and binder grade rejection, real water quantity, wet/pressed/cured profiles, dimensions, curing loss and mass balance, market quotes, hauling destinations, resident ownership permissions, invariants, JSON round-trip and idempotent migration.
+- `npm run check:simulation-types` — passed.
+- `npm run check:version` — 5/5 passed.
+- `node tools/verify-026-rebuild.mjs` — 2,160 assertions; 178 TS/TSX files transpiled without syntax errors.
+- Targeted regressions: workstation supply 27; hemp market 39; household goods 55 + store 21; purchases 39; meals 142 + store 37; agriculture 47 + store 41; compost 33 + management 26 + water 22 + workers 36; physical core 50 + commands 142; render integrity 43, graphics 22, adaptive 28, animation 13 and PlayCanvas 42/42.
+- `npm test` and `npm run build` not validated: missing local dependencies/lockfile; no browser/WebGL run.

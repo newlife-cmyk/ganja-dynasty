@@ -15,6 +15,7 @@ import {
   HEMP_SEED_GALETTE_ID,
 } from './physicalHempIndustry';
 import { getPhysicalHouseholdGoodsCategory, quotePhysicalHouseholdGoods } from './physicalHouseholdGoodsPricing';
+import { HEMP_LIME_BINDER_ID, HEMP_LIME_CURED_BLOCK_ID } from './physicalHempConstruction';
 
 export const BASSE_RIVE_HEMP_MARKET_ID = 'basse-rive-hemp-market';
 export const BASSE_RIVE_HEMP_MARKET_OWNER_ID = 'market:basse-rive-cooperative';
@@ -34,6 +35,8 @@ const buyPrices: Readonly<Record<string, number>> = {
   [HEMP_SEED_HULL_FLOUR_ID]: 85,
   [HEMP_SEED_PROCESSING_FINES_ID]: 8,
   [HEMP_SEED_GALETTE_ID]: 95,
+  [HEMP_LIME_BINDER_ID]: 620,
+  [HEMP_LIME_CURED_BLOCK_ID]: 410,
 };
 const sellPrices: Readonly<Record<string, number>> = {
   [HEMP_SEED_HEARTS_ID]: 250,
@@ -45,6 +48,8 @@ const sellPrices: Readonly<Record<string, number>> = {
   [HEMP_SEED_HULL_FLOUR_ID]: 118,
   [HEMP_SEED_PROCESSING_FINES_ID]: 15,
   [HEMP_SEED_GALETTE_ID]: 145,
+  [HEMP_LIME_BINDER_ID]: 760,
+  [HEMP_LIME_CURED_BLOCK_ID]: 560,
 };
 
 function validId(value: unknown): value is string {

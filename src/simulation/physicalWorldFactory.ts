@@ -12,6 +12,7 @@ import {
 import { ensurePhysicalHempIndustryInfrastructure } from './physicalHempIndustry';
 import { ensurePhysicalHempCommerceInfrastructure } from './physicalHempCommerce';
 import { ensurePhysicalOrganicCompostInfrastructure } from './physicalOrganicCompost';
+import { ensurePhysicalHempConstructionInfrastructure } from './physicalHempConstruction';
 // Keep this authored world position aligned with WORLD_SURFACE_Y in scaleContract.
 const WORLD_SURFACE_Y = -0.08;
 
@@ -153,7 +154,7 @@ export function ensureBasseRiveCourierInfrastructure(source: PhysicalWorldState,
       },
     } } } : {}),
   };
-  return ensurePhysicalHempCommerceInfrastructure(ensurePhysicalOrganicCompostInfrastructure(ensurePhysicalHempIndustryInfrastructure(migrated)), startingBudBalanceMinorUnits);
+  return ensurePhysicalHempCommerceInfrastructure(ensurePhysicalHempConstructionInfrastructure(ensurePhysicalOrganicCompostInfrastructure(ensurePhysicalHempIndustryInfrastructure(migrated))), startingBudBalanceMinorUnits);
 }
 
 /**
@@ -322,7 +323,7 @@ export function createBasseRivePhysicalWorld(options: PhysicalWorldMigrationOpti
     agriculture: createDefaultPhysicalAgricultureState(),
   };
   const withAgriculture = ensurePhysicalAgricultureInfrastructure(state);
-  return { state: ensurePhysicalHempCommerceInfrastructure(ensurePhysicalOrganicCompostInfrastructure(ensurePhysicalHempIndustryInfrastructure(withAgriculture)), options.startingBudBalanceMinorUnits ?? 800), remainingLegacyInventory };
+  return { state: ensurePhysicalHempCommerceInfrastructure(ensurePhysicalHempConstructionInfrastructure(ensurePhysicalOrganicCompostInfrastructure(ensurePhysicalHempIndustryInfrastructure(withAgriculture))), options.startingBudBalanceMinorUnits ?? 800), remainingLegacyInventory };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

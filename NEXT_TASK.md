@@ -1,44 +1,35 @@
-# Next development task — preview.32
+# Next development task — preview.33
 
 ## Current base
 
-- App version: `0.12.3-preview.31`.
-- Branch: `feature/playcanvas-engine-migration-preview14`; continue from the current Git HEAD after preview.31 commit.
-- Preview.31 adds a physical short-tow/papermaking branch after the preview.30 spinning/cordage and preview.29 fibre separation line.
-- Persistence contracts remain `SAVE_VERSION=14` and `physicalWorld.schemaVersion=1`.
+- App version: `0.12.3-preview.32`.
+- Branch: `feature/playcanvas-engine-migration-preview14`; continue from current Git HEAD after preview.32.
+- Preview.32 adds the physical hemp-hurd → clean hurd → lime mix → pressed block → cured block branch. It uses an explicit imported hydraulic-lime ItemEntity and physically sourced water; both supply containers start empty.
+- Persistence remains `SAVE_VERSION=14` and `physicalWorld.schemaVersion=1`.
 
-## Next priority — hemp hurd to physical building material
+## Next priority — close the physical construction loop
 
-1. Inspect the physical construction/building inventory and all existing material definitions before introducing lime/binder. Keep legacy `MaterialLedger` IDs distinct from physical ItemEntity IDs.
-2. Define the required physical inputs explicitly: clean hurd lot, binder/lime lot, water ItemEntity, and fuel/energy if the selected recipe actually consumes it. Do not create binder, water, fuel or building stock from migration or from the recipe itself.
-3. Add a physical mixer with finite input/output buffers, contamination/moisture constraints, traceable parent lots and explicit mass balance. Reject dirty/fines-heavy hurd until a cleaning/preparation consumer exists.
-4. Add a mould/board press and curing area as separate stations. The press creates physical blocks or boards; curing is tick-authoritative, persists its batch state and blocks construction use until mature/dry enough.
-5. Add construction-site acceptance and a material-market price for the new physical product. The same ItemEntity must be delivered to the site or market; do not mirror it into a legacy ledger count.
-6. Add a full physical test: source materials → A* transport → mixing → pressing → curing → construction/market delivery, including failed recipes, capacity, save/load and mass balance.
+1. Add a dedicated construction-site acceptance/placement command that consumes the exact cured-block ItemEntity only after validating site access, plan/material requirements, placement capacity and idempotent command ID.
+2. Keep this new physical construction path separate from legacy `MaterialLedger`; do not mirror a block into an aggregate count.
+3. Add a minimal buildable wall/partition module with required block count, placement slots, progress and save/load state. The Basse-Rive yard staging stockpile must remain a stockpile until a valid placement command commits.
+4. Extend the existing end-to-end test (already covers actual harvested hurd → cleaning → physical binder/water supply → mixing → pressing → 28-tick curing → A* delivery to Basse-Rive yard staging) with a dedicated wall-placement transaction. Cover blocked routes, wrong-grade binder, contaminated hurd, insufficient water, full buffers, replay and save/load.
+5. Decide whether hydraulic lime remains imported or gets a separate quarry/kiln chain. If manufactured, require limestone ItemEntities, fuel/energy and explicit kiln emissions/losses; do not generate binder from migration.
 
 ## Follow-up branches
 
-- Recycle paper trimmings and wet-pulp waste into a separate recycled-paper recipe; define the water and energy/process-loss model explicitly.
-- Give carding fines, scutching/hackling fines and spinning/cordage waste a real physical consumer (controlled compost or another material route) only when contamination and capacity rules exist.
-- Develop textile loom/weaving and garment manufacture from fine/standard yarn, with warp/weft requirements, loom tools, quality and cloth profiles.
-- Add paper finishing (sizing, pressing/flattening, cutting/reams, optional printing) and nonwoven/felt as separate recipes requiring explicit binders/energy.
-- Add field-weather retting/drying, machine wear/energy/maintenance and specialist hemp-worker skills after the core material branches exist.
-- Restore the full dependency graph and lockfile, then run full Vitest, Vite/Netlify and browser/WebGL scenarios. Benchmark draw calls, geometry/material reuse, collisions and pathfinding costs.
+- Recycle paper trimmings and wet-pulp waste into a separate recycled-paper recipe with explicit water/process-loss model.
+- Give carding/scutching/hackling/spinning/cordage fines and wastes real physical consumers only when contamination and capacity rules exist.
+- Develop textile weaving and garment manufacture from fine/standard yarn, with warp/weft, loom tools, quality and cloth profiles.
+- Add paper finishing (sizing, flattening, cutting/reams, optional printing) and nonwoven/felt as separate recipes requiring explicit binders/energy.
+- Add weather-driven retting/drying, machine wear/energy/maintenance and specialist hemp-worker skills.
+- Restore dependency graph and lockfile; run full Vitest, Vite/Netlify and browser/WebGL scenarios. Benchmark draw calls, geometry/material reuse, collisions and pathfinding costs.
 
-## Acceptance gates
+## Preview.32 verification
 
-- Every new product is an actual `ItemEntity` in an actual `ContainerEntity`; new workstations, market and water reservoir start empty.
-- Every operation reserves exact inputs, respects finite capacity, is idempotent and conserves dry matter or reports an explicit addition/loss.
-- Inputs use the shared recipe matcher for recipe allocation, automation, workstation supply and manual deposit.
-- Profiles (fibre, pulp, paper, building batch) validate physically and child lots retain source/crop lineage.
-- Water and binder must be sourced and transferred as real objects; a station never creates its own process input.
-- Work orders and hauling advance on logical simulation ticks, not `useFrame`.
-- Preserve `SAVE_VERSION=14` and `physicalWorld.schemaVersion=1` unless a migration review requires a bump.
-- Update architecture, skill, memory, checks, changelog, reports and release notes; run targeted chain/market/supply/logistics tests, strict simulation TypeScript, skills/docs/version/asset/renderer checks.
-
-## Preview.31 verification
-
-- `node tools/verify-physical-hemp-stalk-chain.mjs`: 232 assertions; two actual harvest batches, previous stalk/fibre/spinning/cordage route, four tow-carding runs, 600 ml physically drawn and stocked water, four wet-pulp runs, four forming/drying runs, 12 A4 sheets and 4 edge trimmings, 32 cumulative A* hauls, profiles/provenance/mass/invariants/save-load.
-- `node tools/verify-physical-hemp-paper-contract.mjs`: 19 contract assertions for empty stations/reservoir, grade-C tow gating, rejection of grade-A long bast and contaminated pulp, A4 profile and community water permissions.
-- `node tools/verify-physical-household-goods.mjs`: 55 assertions; paper/card tow/fines product prices/categories and sale of an A4 sheet preserving its ItemEntity and profile. `verify-physical-household-goods-store.mjs` remains a separate manual store-flow test.
-- `npm run check:simulation-types` passed. Full `npm test`, production Vite/Netlify and browser/WebGL are to be reported independently; do not claim them passed unless actually executed.
+- `node tools/verify-physical-hemp-stalk-chain.mjs`: 251 assertions; real crop-derived hurd is cleaned and turned into one cured block, then A* delivers the same ItemEntity to the Basse-Rive yard staging container. The construction sub-chain uses 500 ml water, one externally imported 600 g grade-A lime binder and records 396.8 g curing loss.
+- `node tools/verify-physical-hemp-construction.mjs`: 27 assertions; four empty persistent stations, empty water/binder/site containers, raw/clean hurd gates, dirty-hurd rejection, binder grade gate, 500 ml real water input, wet/pressed/cured profiles and dimensions, explicit 396.8 g cure loss, market prices, haul destinations, resident permissions, world invariants, JSON round-trip and idempotent migration.
+- `npm run check:simulation-types`: passed.
+- `npm run check:version`: 5/5 passed.
+- `node tools/verify-026-rebuild.mjs`: 2,160 assertions and 178 TS/TSX syntax transpiles passed.
+- Full `npm test`, production build and browser/WebGL were not validated because project dependencies are absent in this workspace.
+- Scope limits: binder is an external physical input with no quarry/kiln source yet; Basse-Rive yard staging receives real cured blocks but no wall-placement transaction exists yet; 28 ticks and block dimensions are gameplay parameters, not structural certification.

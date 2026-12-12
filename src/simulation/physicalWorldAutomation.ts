@@ -3,6 +3,7 @@ import { executePhysicalWorldDomainCommand, type PhysicalWorldDomainContext } fr
 import { advancePhysicalHaulingJobs } from './physicalWorldHauling';
 import { dispatchPhysicalHaulingRequests } from './physicalHaulingScheduler';
 import { buildPhysicalWorkstationSupplyPlan } from './physicalWorkstationSupply';
+import { buildPhysicalHempConstructionDeliveryPlan } from './physicalHempConstruction';
 import { advancePhysicalAgriculture } from './physicalAgriculture';
 import { advancePhysicalOrganicCompostBatches, registerPhysicalCompostBatchesFromEvents } from './physicalOrganicCompost';
 import { advancePhysicalOrganicCompostWorkers } from './physicalOrganicCompostWorkers';
@@ -153,7 +154,7 @@ export function advancePhysicalWorldWithAutomation(
   const assignedHaulJobIds: string[] = [];
   const deferredHaulRequestIds: string[] = [];
   const byDispatcher = new Map<string, typeof supplyPlan.requests[number][]>();
-  const allHaulRequests = [...supplyPlan.requests, ...householdFoodPlan.requests];
+  const allHaulRequests = [...supplyPlan.requests, ...householdFoodPlan.requests, ...buildPhysicalHempConstructionDeliveryPlan(state)];
   for (const request of allHaulRequests) {
     const dispatcherId = request.dispatcherActorId;
     if (!dispatcherId) continue;

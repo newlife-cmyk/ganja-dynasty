@@ -97,3 +97,11 @@
 - Le marché des biens ajoute prix producteur/étal pour les nouveaux IDs et accepte un lot de fibre longue peignée avec profil sans remplacer son ItemEntity. Le rendu montre les rouleaux, lames, peignes et projections physiques fibre/tow/fines avec grades.
 - L'ID de la station décorticator preview.28 est conservé pour les rouleaux. L'ancienne recette `hemp-stalk-mechanical-decortication` reste enregistrée pour les work orders en vol ; les nouveaux lots utilisent la recette cassage. Pas de changement de `SAVE_VERSION=14` ni de `physicalWorld.schemaVersion=1`.
 - Les proportions de masse et les grades restent des paramètres gameplay explicites, pas des valeurs industrielles certifiées. La filature, corde, toile, papier, hemp-lime, compost des fines et séchage/rouissage météo-dépendants sont à venir.
+
+## 0.12.3-preview.32 — Hemp-lime construction materials
+
+- Added physical hurd cleaning, hydraulic-lime mixing, block pressing and logical-tick curing stations with finite empty buffers.
+- Added empty water reservoir, binder pallet and construction-site staging; physical water/binder stocking, resident hauling permissions and market quotes.
+- Added hurd/binder/product profiles and shared recipe matching, contamination/grade gates and explicit dry-matter/water mass accounting.
+- Kept imported lime as an external physical input; no migration stock or recipe-created binder/water. No legacy MaterialLedger mirror or wall-placement transaction yet.
+- Preserved save v14 / physical schema v1.

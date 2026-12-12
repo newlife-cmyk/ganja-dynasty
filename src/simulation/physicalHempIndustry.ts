@@ -3,7 +3,7 @@
  * Every output is an ItemEntity in a workstation output container, inherits its
  * parent lot/provenance and is eligible for the same physical hauling system.
  */
-import { classifyPhysicalHempFiberGrade, type ContainerEntity, type ItemDefinition, type PhysicalHempCordageProfile, type PhysicalHempFiberProfile, type PhysicalHempYarnProfile, type PhysicalHempPulpProfile, type PhysicalHempPaperProfile, type PhysicalRecipeDefinition, type PhysicalWorldState, type PhysicalWorkstation, type WorldVector3 } from './physicalWorldCore';
+import { classifyPhysicalHempFiberGrade, type ContainerEntity, type ItemDefinition, type PhysicalHempCordageProfile, type PhysicalHempFiberProfile, type PhysicalHempYarnProfile, type PhysicalHempPulpProfile, type PhysicalHempPaperProfile, type PhysicalHempHurdProfile, type PhysicalRecipeDefinition, type PhysicalWorldState, type PhysicalWorkstation, type WorldVector3 } from './physicalWorldCore';
 import { HEMP_PAPER_WATER_RESERVOIR_LAYOUT, HEMP_SEED_PROCESSING_LAYOUT, getHempSeedStationLayout } from './physicalHempIndustryLayout';
 import {
   HEMP_CLEANED_SEED_DEFINITION_ID,
@@ -233,6 +233,11 @@ function fiberProfile(
   return { ...profile, grade };
 }
 
+const rawHurdProfile: PhysicalHempHurdProfile = {
+  stage: 'raw', dryMatterGrams: 198, moisturePercent: 12,
+  finesPercent: 9, contaminationPpm: 16_000, meanParticleLengthMm: 24,
+};
+
 const legacyStalkRecipes: readonly PhysicalRecipeDefinition[] = [
   {
     // Keep the original recipe available to finish saved preview.28 work orders
@@ -242,7 +247,7 @@ const legacyStalkRecipes: readonly PhysicalRecipeDefinition[] = [
     outputs: [
       { definitionId: HEMP_LONG_BAST_FIBRE_ID, quantity: 1 },
       { definitionId: HEMP_TOW_FIBRE_ID, quantity: 1 },
-      { definitionId: HEMP_DECORTICATION_HURD_ID, quantity: 1 },
+      { definitionId: HEMP_DECORTICATION_HURD_ID, quantity: 1, hempHurdProfile: rawHurdProfile },
       { definitionId: HEMP_DECORTICATION_DUST_ID, quantity: 1 },
     ],
     durationTicks: 8, massBalance: { mode: 'conserved' }, outputQualityMode: 'weighted-average', outputMoisturePercent: 12,
@@ -270,7 +275,7 @@ const stalkRecipes: readonly PhysicalRecipeDefinition[] = [
     inputs: [{ definitionId: HEMP_DRY_STALK_ID, quantity: 2 }],
     outputs: [
       { definitionId: HEMP_BROKEN_BAST_ID, quantity: 1 },
-      { definitionId: HEMP_DECORTICATION_HURD_ID, quantity: 1 },
+      { definitionId: HEMP_DECORTICATION_HURD_ID, quantity: 1, hempHurdProfile: rawHurdProfile },
       { definitionId: HEMP_DECORTICATION_DUST_ID, quantity: 1 },
     ],
     durationTicks: 7, massBalance: { mode: 'conserved' }, outputQualityMode: 'weighted-average', outputMoisturePercent: 12,
@@ -447,6 +452,7 @@ interface StationSpec {
   recipeId: string;
   recipeIds?: readonly string[];
   priority: number;
+  sourceContainerIdsByDefinitionId?: Readonly<Record<string, readonly string[]>>;
   sourceReserve?: Readonly<Record<string, number>>;
   inputCapacity?: StationBufferCapacity;
   outputCapacity?: StationBufferCapacity;
@@ -485,6 +491,7 @@ const specs: readonly StationSpec[] = [
     inputCapacity: { massKg: 0.6, volumeLitres: 4, slots: 4 }, outputCapacity: { massKg: 1.2, volumeLitres: 6, slots: 16 } },
   { id: HEMP_PAPER_PULP_VAT_ID, inputId: HEMP_PAPER_PULP_VAT_INPUT_ID, outputId: HEMP_PAPER_PULP_VAT_OUTPUT_ID,
     tags: ['hemp-paper-pulping'], recipeId: HEMP_PAPER_PULPING_RECIPE_ID, priority: 58,
+    sourceContainerIdsByDefinitionId: { eau_compost_physique: [HEMP_PAPER_WATER_RESERVOIR_ID] },
     inputCapacity: { massKg: 0.6, volumeLitres: 0.8, slots: 4 }, outputCapacity: { massKg: 0.8, volumeLitres: 1.0, slots: 4 } },
   { id: HEMP_PAPER_FORMER_ID, inputId: HEMP_PAPER_FORMER_INPUT_ID, outputId: HEMP_PAPER_FORMER_OUTPUT_ID,
     tags: ['hemp-paper-forming'], recipeId: HEMP_PAPER_FORMING_RECIPE_ID, priority: 55,
@@ -509,6 +516,7 @@ export function ensurePhysicalHempIndustryInfrastructure(source: PhysicalWorldSt
     return !!station && spec.tags.every(tag => station.tags.includes(tag))
       && (!spec.replaceRecipe || station.autoSupply?.recipeId === spec.recipeId)
       && (!spec.recipeIds || spec.recipeIds.every(recipeId => station.autoSupply?.recipeIds?.includes(recipeId)))
+      && (!spec.sourceContainerIdsByDefinitionId || JSON.stringify(station.autoSupply?.sourceContainerIdsByDefinitionId) === JSON.stringify(spec.sourceContainerIdsByDefinitionId))
       && !!source.containers[spec.inputId] && !!source.containers[spec.outputId];
   })
     && productDefinitions.every(definition => !!source.definitions[definition.id])
@@ -551,9 +559,10 @@ export function ensurePhysicalHempIndustryInfrastructure(source: PhysicalWorldSt
     const current = workstations[spec.id];
     const existingPolicy = current?.autoSupply;
     const nextPolicy = existingPolicy
-      ? { ...existingPolicy, ...(spec.replaceRecipe ? { recipeId: spec.recipeId } : {}), ...(spec.recipeIds ? { recipeIds: [...spec.recipeIds] } : {}) }
+      ? { ...existingPolicy, ...(spec.replaceRecipe ? { recipeId: spec.recipeId } : {}), ...(spec.recipeIds ? { recipeIds: [...spec.recipeIds] } : {}), ...(spec.sourceContainerIdsByDefinitionId ? { sourceContainerIdsByDefinitionId: spec.sourceContainerIdsByDefinitionId } : {}) }
       : {
         enabled: true, recipeId: spec.recipeId, ...(spec.recipeIds ? { recipeIds: [...spec.recipeIds] } : {}), targetBatches: 1, priority: spec.priority,
+        ...(spec.sourceContainerIdsByDefinitionId ? { sourceContainerIdsByDefinitionId: spec.sourceContainerIdsByDefinitionId } : {}),
         dispatcherActorId: HEMP_LOGISTICS_DISPATCHER_ID,
         sourceContainerKinds: spec.id === HEMP_SEED_KITCHEN_ID
           ? ['chest', 'shelf', 'generic', 'cargo', 'market'] as const

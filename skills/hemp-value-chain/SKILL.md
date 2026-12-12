@@ -92,3 +92,11 @@ La cuisine chanvrière transforme huile de graines + farine protéinée + farine
 - Chaque opération déclare bilan sec/eau/perte. Le lot de pâte 10 g +150 ml devient 3 feuilles A4 + une chute (10 g sec au total) ; l'égouttage/séchage retire 149,583333 g par lot en masse de process explicitement perdue. Ces masses sont des paramètres de jeu, pas des rendements industriels garantis.
 - Migrations additives v14 : ajouter les postes, buffers, recettes et réservoir vide. Les marchés ajoutent les prix seulement ; le stock initial reste vide. Pas d'alias vers le ledger papier historique.
 - Exécuter `node tools/verify-physical-hemp-stalk-chain.mjs`, `node tools/verify-physical-hemp-paper-contract.mjs`, `node tools/verify-physical-household-goods.mjs` et `npm run check:simulation-types`. Lire [`physical-hemp-paper-processing.md`](../../docs/architecture/physical-hemp-paper-processing.md).
+
+
+### Chanvre-chaux physique — preview.32
+
+- La chènevotte teillage physique ne doit pas être aliasée au stock legacy `chenevotte`. Le nettoyeur transforme un lot brut profilé en chènevotte propre + fines et rejette humidité/fines/contamination hors seuil.
+- Le mélangeur exige quatre lots propres, un vrai ItemEntity de chaux hydraulique grade A et 500 ml d'eau réelle ; les conteneurs eau/liant sont vides à la migration. La chaux reste un intrant importé : aucune carrière/cuisson de chaux n'est livrée.
+- Presse et cure sont des postes distincts. Le bloc n'est construction-ready qu'après 28 ticks logiques ; la cure déclare explicitement la perte d'eau. Les profils conservent masse sèche, humidité, dimensions et contamination.
+- Le stockpile chantier reçoit des ItemEntity réels, mais la pose dans un mur et l'intégration ledger ne sont pas encore livrées. Ne jamais dupliquer le bloc dans `MaterialLedger`. Lire [`physical-hemp-lime-construction.md`](../../docs/architecture/physical-hemp-lime-construction.md).

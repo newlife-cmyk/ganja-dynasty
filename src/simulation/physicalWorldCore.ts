@@ -200,6 +200,182 @@ export function isValidPhysicalHempPaperProfile(value: unknown): value is Physic
   return Math.abs(expectedBasisWeight - profile.basisWeightGsm!) <= Math.max(0.5, expectedBasisWeight * 0.02);
 }
 
+/** Physical hurd aggregate prepared for lime-bound construction. Ratios are gameplay lot data. */
+export interface PhysicalHempHurdProfile {
+  stage: 'raw' | 'clean';
+  dryMatterGrams: number;
+  moisturePercent: number;
+  finesPercent: number;
+  contaminationPpm: number;
+  meanParticleLengthMm: number;
+}
+
+export function isValidPhysicalHempHurdProfile(value: unknown): value is PhysicalHempHurdProfile {
+  if (!value || typeof value !== 'object') return false;
+  const p = value as Partial<PhysicalHempHurdProfile>;
+  if ((p.stage !== 'raw' && p.stage !== 'clean')
+      || !Number.isFinite(p.dryMatterGrams) || (p.dryMatterGrams ?? 0) <= 0
+      || !Number.isFinite(p.moisturePercent) || (p.moisturePercent ?? -1) < 0 || (p.moisturePercent ?? 100) >= 100
+      || !Number.isFinite(p.finesPercent) || (p.finesPercent ?? -1) < 0 || (p.finesPercent ?? 101) > 100
+      || !Number.isFinite(p.contaminationPpm) || (p.contaminationPpm ?? -1) < 0 || (p.contaminationPpm ?? 1_000_001) > 1_000_000
+      || !Number.isFinite(p.meanParticleLengthMm) || (p.meanParticleLengthMm ?? 0) <= 0) return false;
+  return true;
+}
+
+export interface PhysicalHempHurdRequirement {
+  stage: PhysicalHempHurdProfile['stage'];
+  /** Compatibility is intentionally restricted to the cleaning step for preview.30-era unprofiled hurd. */
+  allowUnprofiled?: boolean;
+  maximumMoisturePercent?: number;
+  maximumFinesPercent?: number;
+  maximumContaminationPpm?: number;
+  minimumMeanParticleLengthMm?: number;
+}
+
+export function isValidPhysicalHempHurdRequirement(value: unknown): value is PhysicalHempHurdRequirement {
+  if (!value || typeof value !== 'object') return false;
+  const r = value as PhysicalHempHurdRequirement;
+  if (r.stage !== 'raw' && r.stage !== 'clean') return false;
+  if (r.allowUnprofiled !== undefined && typeof r.allowUnprofiled !== 'boolean') return false;
+  for (const n of [r.maximumMoisturePercent, r.maximumFinesPercent, r.maximumContaminationPpm, r.minimumMeanParticleLengthMm]) {
+    if (n !== undefined && (!Number.isFinite(n) || n < 0)) return false;
+  }
+  return (r.maximumMoisturePercent === undefined || r.maximumMoisturePercent < 100)
+    && (r.maximumFinesPercent === undefined || r.maximumFinesPercent <= 100)
+    && (r.maximumContaminationPpm === undefined || r.maximumContaminationPpm <= 1_000_000);
+}
+
+export function matchesPhysicalHempHurdRequirement(
+  item: Pick<ItemEntity, 'hempHurdProfile'>,
+  requirement: PhysicalHempHurdRequirement | undefined,
+): boolean {
+  if (!requirement) return true;
+  const p = item.hempHurdProfile;
+  if (!p) return requirement.allowUnprofiled === true && requirement.stage === 'raw';
+  if (!isValidPhysicalHempHurdProfile(p) || p.stage !== requirement.stage) return false;
+  return (requirement.maximumMoisturePercent === undefined || p.moisturePercent <= requirement.maximumMoisturePercent)
+    && (requirement.maximumFinesPercent === undefined || p.finesPercent <= requirement.maximumFinesPercent)
+    && (requirement.maximumContaminationPpm === undefined || p.contaminationPpm <= requirement.maximumContaminationPpm)
+    && (requirement.minimumMeanParticleLengthMm === undefined || p.meanParticleLengthMm >= requirement.minimumMeanParticleLengthMm);
+}
+
+export interface PhysicalHempLimeBinderProfile {
+  binderType: 'hydraulic-lime';
+  grade: 'A' | 'B';
+  dryBinderGrams: number;
+  moisturePercent: number;
+}
+
+export function isValidPhysicalHempLimeBinderProfile(value: unknown): value is PhysicalHempLimeBinderProfile {
+  if (!value || typeof value !== 'object') return false;
+  const p = value as Partial<PhysicalHempLimeBinderProfile>;
+  return p.binderType === 'hydraulic-lime' && (p.grade === 'A' || p.grade === 'B')
+    && Number.isFinite(p.dryBinderGrams) && (p.dryBinderGrams ?? 0) > 0
+    && Number.isFinite(p.moisturePercent) && (p.moisturePercent ?? -1) >= 0 && (p.moisturePercent ?? 100) < 100;
+}
+
+export interface PhysicalHempLimeBinderRequirement {
+  binderType: PhysicalHempLimeBinderProfile['binderType'];
+  allowedGrades?: readonly PhysicalHempLimeBinderProfile['grade'][];
+  maximumMoisturePercent?: number;
+}
+
+export function isValidPhysicalHempLimeBinderRequirement(value: unknown): value is PhysicalHempLimeBinderRequirement {
+  if (!value || typeof value !== 'object') return false;
+  const r = value as PhysicalHempLimeBinderRequirement;
+  return r.binderType === 'hydraulic-lime'
+    && (r.allowedGrades === undefined || (Array.isArray(r.allowedGrades) && r.allowedGrades.length > 0
+      && new Set(r.allowedGrades).size === r.allowedGrades.length && r.allowedGrades.every(g => g === 'A' || g === 'B')))
+    && (r.maximumMoisturePercent === undefined || (Number.isFinite(r.maximumMoisturePercent) && r.maximumMoisturePercent >= 0 && r.maximumMoisturePercent < 100));
+}
+
+export function matchesPhysicalHempLimeBinderRequirement(
+  item: Pick<ItemEntity, 'hempLimeBinderProfile'>,
+  requirement: PhysicalHempLimeBinderRequirement | undefined,
+): boolean {
+  if (!requirement) return true;
+  const p = item.hempLimeBinderProfile;
+  if (!p || !isValidPhysicalHempLimeBinderProfile(p) || p.binderType !== requirement.binderType) return false;
+  return (!requirement.allowedGrades || requirement.allowedGrades.includes(p.grade))
+    && (requirement.maximumMoisturePercent === undefined || p.moisturePercent <= requirement.maximumMoisturePercent);
+}
+
+/** Mix, pressed block and cured block carry the exact dry solids and water balance. */
+export interface PhysicalHempLimeProductProfile {
+  productKind: 'mix' | 'block';
+  stage: 'mixed' | 'pressed-wet' | 'cured';
+  dryHurdMatterGrams: number;
+  hurdMoistureMillilitres: number;
+  dryBinderGrams: number;
+  addedWaterMillilitres: number;
+  retainedWaterMillilitres: number;
+  contaminationPpm: number;
+  moisturePercent: number;
+  volumeLitres: number;
+  widthMm?: number;
+  heightMm?: number;
+  depthMm?: number;
+  curingTicksRequired: number;
+  curingTicksCompleted: number;
+}
+
+export function physicalHempLimeProfileMassKg(profile: PhysicalHempLimeProductProfile): number {
+  const waterMl = profile.stage === 'cured' ? profile.retainedWaterMillilitres
+    : profile.hurdMoistureMillilitres + profile.addedWaterMillilitres;
+  return (profile.dryHurdMatterGrams + profile.dryBinderGrams + waterMl) / 1000;
+}
+
+export function isValidPhysicalHempLimeProductProfile(value: unknown): value is PhysicalHempLimeProductProfile {
+  if (!value || typeof value !== 'object') return false;
+  const p = value as Partial<PhysicalHempLimeProductProfile>;
+  if ((p.productKind !== 'mix' && p.productKind !== 'block')
+      || (p.stage !== 'mixed' && p.stage !== 'pressed-wet' && p.stage !== 'cured')
+      || ![p.dryHurdMatterGrams, p.hurdMoistureMillilitres, p.dryBinderGrams, p.addedWaterMillilitres,
+        p.retainedWaterMillilitres, p.contaminationPpm, p.moisturePercent, p.volumeLitres,
+        p.curingTicksRequired, p.curingTicksCompleted].every(n => Number.isFinite(n) && (n ?? -1) >= 0)
+      || (p.dryHurdMatterGrams ?? 0) <= 0 || (p.dryBinderGrams ?? 0) <= 0
+      || (p.volumeLitres ?? 0) <= 0 || (p.moisturePercent ?? 101) >= 100
+      || (p.contaminationPpm ?? 1_000_001) > 1_000_000
+      || !Number.isSafeInteger(p.curingTicksRequired) || !Number.isSafeInteger(p.curingTicksCompleted)
+      || (p.productKind === 'block' && (![p.widthMm, p.heightMm, p.depthMm].every(n => Number.isFinite(n) && (n ?? 0) > 0)))
+      || (p.productKind === 'mix' && (p.widthMm !== undefined || p.heightMm !== undefined || p.depthMm !== undefined))) return false;
+  const solids = p.dryHurdMatterGrams! + p.dryBinderGrams!;
+  const water = p.stage === 'cured' ? p.retainedWaterMillilitres! : p.hurdMoistureMillilitres! + p.addedWaterMillilitres!;
+  if (water < 0 || Math.abs((water / (solids + water)) * 100 - p.moisturePercent!) > 0.02) return false;
+  if (p.stage === 'cured' && p.curingTicksCompleted! < p.curingTicksRequired!) return false;
+  if (p.stage !== 'cured' && p.curingTicksCompleted! > 0) return false;
+  return true;
+}
+
+export interface PhysicalHempLimeProductRequirement {
+  stage: PhysicalHempLimeProductProfile['stage'];
+  maximumContaminationPpm?: number;
+  minimumMoisturePercent?: number;
+  maximumMoisturePercent?: number;
+}
+
+export function isValidPhysicalHempLimeProductRequirement(value: unknown): value is PhysicalHempLimeProductRequirement {
+  if (!value || typeof value !== 'object') return false;
+  const r = value as PhysicalHempLimeProductRequirement;
+  return (r.stage === 'mixed' || r.stage === 'pressed-wet' || r.stage === 'cured')
+    && [r.maximumContaminationPpm, r.minimumMoisturePercent, r.maximumMoisturePercent].every(n => n === undefined || (Number.isFinite(n) && n >= 0))
+    && (r.minimumMoisturePercent === undefined || r.minimumMoisturePercent <= 100)
+    && (r.maximumMoisturePercent === undefined || r.maximumMoisturePercent <= 100)
+    && (r.minimumMoisturePercent === undefined || r.maximumMoisturePercent === undefined || r.minimumMoisturePercent <= r.maximumMoisturePercent);
+}
+
+export function matchesPhysicalHempLimeProductRequirement(
+  item: Pick<ItemEntity, 'hempLimeProductProfile'>,
+  requirement: PhysicalHempLimeProductRequirement | undefined,
+): boolean {
+  if (!requirement) return true;
+  const p = item.hempLimeProductProfile;
+  if (!p || !isValidPhysicalHempLimeProductProfile(p) || p.stage !== requirement.stage) return false;
+  return (requirement.maximumContaminationPpm === undefined || p.contaminationPpm <= requirement.maximumContaminationPpm)
+    && (requirement.minimumMoisturePercent === undefined || p.moisturePercent >= requirement.minimumMoisturePercent)
+    && (requirement.maximumMoisturePercent === undefined || p.moisturePercent <= requirement.maximumMoisturePercent);
+}
+
 export interface ItemDefinition {
   id: string;
   maxStack: number;
@@ -251,6 +427,9 @@ export interface ItemEntity {
   hempPulpProfile?: PhysicalHempPulpProfile;
   /** Per-sheet physical dimensions, dry basis weight and retained moisture. */
   hempPaperProfile?: PhysicalHempPaperProfile;
+  hempHurdProfile?: PhysicalHempHurdProfile;
+  hempLimeBinderProfile?: PhysicalHempLimeBinderProfile;
+  hempLimeProductProfile?: PhysicalHempLimeProductProfile;
   parentStackId?: string;
   foodFreshness?: ItemFoodFreshness;
   provenance: readonly string[];
@@ -395,7 +574,8 @@ export interface PhysicalWorldEvent {
     | 'FoodConsumed' | 'FoodSpoiled' | 'ResidentMealStarted' | 'ResidentMealArrived' | 'ResidentMealMissed' | 'CompostApplied'
     | 'CompostBatchRegistered' | 'CompostBatchTurned' | 'CompostBatchMatured' | 'CompostBatchQuarantined'
     | 'CompostWaterDrawn' | 'CompostBatchHydrated' | 'CompostWaterSourceRecharged'
-    | 'CompostEquipmentStocked' | 'CompostWorkerJobAssigned' | 'CompostWorkerJobBlocked' | 'CompostWorkerJobCompleted' | 'PaperMillWaterStocked';
+    | 'CompostEquipmentStocked' | 'CompostWorkerJobAssigned' | 'CompostWorkerJobBlocked' | 'CompostWorkerJobCompleted' | 'PaperMillWaterStocked'
+    | 'HempLimeWaterStocked' | 'HempLimeBinderStocked' | 'HempLimeBinderExported';
   actorId: string;
   itemId?: string;
   quantity?: number;
@@ -489,6 +669,8 @@ export interface PhysicalWorkstationSupplyPolicy {
   inputDefinitionIds?: readonly string[];
   /** Storage kinds eligible for automatic pickup; world drops are always eligible. */
   sourceContainerKinds?: readonly ContainerEntity['kind'][];
+  /** Per-input source-store whitelist; useful when one physical water stock feeds distinct industries. */
+  sourceContainerIdsByDefinitionId?: Readonly<Record<string, readonly string[]>>;
   /** Ordered alternatives sharing one physical input/output buffer; only ready recipes may start. */
   recipeIds?: readonly string[];
   /** Minimum total unreserved stock of each definition to leave across eligible source stores. */
@@ -521,28 +703,37 @@ export interface PhysicalRecipeRequirement {
   hempFiberRequirement?: PhysicalHempFiberRequirement;
   /** Input-only contract for wet pulp; prevents contaminated/incorrectly hydrated pulp reaching the paper former. */
   hempPulpRequirement?: PhysicalHempPulpRequirement;
+  hempHurdRequirement?: PhysicalHempHurdRequirement;
+  hempLimeBinderRequirement?: PhysicalHempLimeBinderRequirement;
+  hempLimeProductRequirement?: PhysicalHempLimeProductRequirement;
   /** Output-only measurements, copied to each created ItemEntity stack. */
   hempFiberProfile?: PhysicalHempFiberProfile;
   hempYarnProfile?: PhysicalHempYarnProfile;
   hempCordageProfile?: PhysicalHempCordageProfile;
   hempPulpProfile?: PhysicalHempPulpProfile;
   hempPaperProfile?: PhysicalHempPaperProfile;
+  hempHurdProfile?: PhysicalHempHurdProfile;
+  hempLimeBinderProfile?: PhysicalHempLimeBinderProfile;
+  hempLimeProductProfile?: PhysicalHempLimeProductProfile;
 }
 
 export function matchesPhysicalRecipeInput(
-  item: Pick<ItemEntity, 'hempFiberProfile' | 'hempPulpProfile'>,
-  requirement: Pick<PhysicalRecipeRequirement, 'hempFiberRequirement' | 'hempPulpRequirement'>,
+  item: Pick<ItemEntity, 'hempFiberProfile' | 'hempPulpProfile' | 'hempHurdProfile' | 'hempLimeBinderProfile' | 'hempLimeProductProfile'>,
+  requirement: Pick<PhysicalRecipeRequirement, 'hempFiberRequirement' | 'hempPulpRequirement' | 'hempHurdRequirement' | 'hempLimeBinderRequirement' | 'hempLimeProductRequirement'>,
 ): boolean {
   if (!matchesPhysicalHempFiberRequirement(item, requirement.hempFiberRequirement)) return false;
-  if (!requirement.hempPulpRequirement) return true;
-  const profile = item.hempPulpProfile;
-  if (!profile || !isValidPhysicalHempPulpProfile(profile)) return false;
-  const contract = requirement.hempPulpRequirement;
-  if (contract.minimumDryMatterGrams !== undefined && profile.dryPlantMatterGrams < contract.minimumDryMatterGrams) return false;
-  if (contract.maximumContaminationPpm !== undefined && profile.contaminationPpm > contract.maximumContaminationPpm) return false;
-  if (contract.minimumMoisturePercent !== undefined && profile.moisturePercent < contract.minimumMoisturePercent) return false;
-  if (contract.maximumMoisturePercent !== undefined && profile.moisturePercent > contract.maximumMoisturePercent) return false;
-  return true;
+  if (requirement.hempPulpRequirement) {
+    const profile = item.hempPulpProfile;
+    if (!profile || !isValidPhysicalHempPulpProfile(profile)) return false;
+    const contract = requirement.hempPulpRequirement;
+    if (contract.minimumDryMatterGrams !== undefined && profile.dryPlantMatterGrams < contract.minimumDryMatterGrams) return false;
+    if (contract.maximumContaminationPpm !== undefined && profile.contaminationPpm > contract.maximumContaminationPpm) return false;
+    if (contract.minimumMoisturePercent !== undefined && profile.moisturePercent < contract.minimumMoisturePercent) return false;
+    if (contract.maximumMoisturePercent !== undefined && profile.moisturePercent > contract.maximumMoisturePercent) return false;
+  }
+  return matchesPhysicalHempHurdRequirement(item, requirement.hempHurdRequirement)
+    && matchesPhysicalHempLimeBinderRequirement(item, requirement.hempLimeBinderRequirement)
+    && matchesPhysicalHempLimeProductRequirement(item, requirement.hempLimeProductRequirement);
 }
 
 export interface PhysicalRecipeDefinition {
@@ -1078,6 +1269,26 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
         if (Math.abs((item.massKgPerUnit ?? definition.unitMassKg) - expectedUnitMassKg) > 1e-6) errors.push(`hemp paper mass does not match dry matter and retained moisture: ${itemId}`);
       }
     }
+    if (item.hempHurdProfile !== undefined) {
+      if (!isValidPhysicalHempHurdProfile(item.hempHurdProfile)) errors.push(`invalid hemp hurd profile: ${itemId}`);
+      else if (definition) {
+        const expectedUnitMassKg = item.hempHurdProfile.dryMatterGrams / (1 - item.hempHurdProfile.moisturePercent / 100) / 1000;
+        if (Math.abs((item.massKgPerUnit ?? definition.unitMassKg) - expectedUnitMassKg) > 1e-6) errors.push(`hemp hurd mass does not match dry matter and moisture: ${itemId}`);
+      }
+    }
+    if (item.hempLimeBinderProfile !== undefined) {
+      if (!isValidPhysicalHempLimeBinderProfile(item.hempLimeBinderProfile)) errors.push(`invalid hemp-lime binder profile: ${itemId}`);
+      else if (definition) {
+        const expectedUnitMassKg = item.hempLimeBinderProfile.dryBinderGrams / (1 - item.hempLimeBinderProfile.moisturePercent / 100) / 1000;
+        if (Math.abs((item.massKgPerUnit ?? definition.unitMassKg) - expectedUnitMassKg) > 1e-6) errors.push(`hemp-lime binder mass does not match dry binder and moisture: ${itemId}`);
+      }
+    }
+    if (item.hempLimeProductProfile !== undefined) {
+      if (!isValidPhysicalHempLimeProductProfile(item.hempLimeProductProfile)) errors.push(`invalid hemp-lime product profile: ${itemId}`);
+      else if (definition && Math.abs((item.massKgPerUnit ?? definition.unitMassKg) - physicalHempLimeProfileMassKg(item.hempLimeProductProfile)) > 1e-6) {
+        errors.push(`hemp-lime product mass does not match its dry solids and retained water: ${itemId}`);
+      }
+    }
     if (!Array.isArray(item.provenance) || item.provenance.some(entry => typeof entry !== 'string' || !entry.trim())) errors.push(`invalid item provenance: ${itemId}`);
     if (item.ownerId !== undefined && !validId(item.ownerId)) errors.push(`invalid item owner: ${itemId}`);
     if (item.lotId !== undefined && !validId(item.lotId)) errors.push(`invalid item lot: ${itemId}`);
@@ -1215,7 +1426,9 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
           || !Number.isSafeInteger(policy.targetBatches) || policy.targetBatches < 1 || policy.targetBatches > 999
           || !Number.isFinite(policy.priority) || (policy.inputDefinitionIds ?? []).some(id => !state.definitions[id])
           || Object.entries(policy.sourceReserveByDefinitionId ?? {}).some(([id, quantity]) => !state.definitions[id] || !Number.isSafeInteger(quantity) || quantity < 0)
-          || (policy.sourceContainerKinds ?? []).some(kind => !['backpack', 'chest', 'shelf', 'basket', 'cart', 'workbench-input', 'workbench-output', 'market', 'cargo', 'generic'].includes(kind))) {
+          || (policy.sourceContainerKinds ?? []).some(kind => !['backpack', 'chest', 'shelf', 'basket', 'cart', 'workbench-input', 'workbench-output', 'market', 'cargo', 'generic'].includes(kind))
+          || Object.entries(policy.sourceContainerIdsByDefinitionId ?? {}).some(([definitionId, ids]) => !state.definitions[definitionId]
+            || !Array.isArray(ids) || ids.length < 1 || new Set(ids).size !== ids.length || ids.some(id => typeof id !== 'string' || !state.containers[id]))) {
         errors.push(`invalid workstation auto-supply policy: ${workstationId}`);
       }
     }
@@ -1232,16 +1445,24 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     for (const requirement of recipe.inputs ?? []) {
       if (requirement.hempFiberRequirement !== undefined && !isValidPhysicalHempFiberRequirement(requirement.hempFiberRequirement)) errors.push(`invalid hemp fibre input contract: ${recipeId}/${requirement.definitionId}`);
       if (requirement.hempPulpRequirement !== undefined && !isValidPhysicalHempPulpRequirement(requirement.hempPulpRequirement)) errors.push(`invalid hemp pulp input contract: ${recipeId}/${requirement.definitionId}`);
+      if (requirement.hempHurdRequirement !== undefined && !isValidPhysicalHempHurdRequirement(requirement.hempHurdRequirement)) errors.push(`invalid hemp hurd input contract: ${recipeId}/${requirement.definitionId}`);
+      if (requirement.hempLimeBinderRequirement !== undefined && !isValidPhysicalHempLimeBinderRequirement(requirement.hempLimeBinderRequirement)) errors.push(`invalid hemp-lime binder input contract: ${recipeId}/${requirement.definitionId}`);
+      if (requirement.hempLimeProductRequirement !== undefined && !isValidPhysicalHempLimeProductRequirement(requirement.hempLimeProductRequirement)) errors.push(`invalid hemp-lime product input contract: ${recipeId}/${requirement.definitionId}`);
       if (requirement.hempFiberProfile !== undefined || requirement.hempYarnProfile !== undefined || requirement.hempCordageProfile !== undefined
-          || requirement.hempPulpProfile !== undefined || requirement.hempPaperProfile !== undefined) errors.push(`output-only item profile declared on recipe input: ${recipeId}/${requirement.definitionId}`);
+          || requirement.hempPulpProfile !== undefined || requirement.hempPaperProfile !== undefined || requirement.hempHurdProfile !== undefined
+          || requirement.hempLimeBinderProfile !== undefined || requirement.hempLimeProductProfile !== undefined) errors.push(`output-only item profile declared on recipe input: ${recipeId}/${requirement.definitionId}`);
     }
     for (const requirement of recipe.outputs ?? []) {
-      if (requirement.hempFiberRequirement !== undefined || requirement.hempPulpRequirement !== undefined) errors.push(`input-only material contract declared on recipe output: ${recipeId}/${requirement.definitionId}`);
+      if (requirement.hempFiberRequirement !== undefined || requirement.hempPulpRequirement !== undefined || requirement.hempHurdRequirement !== undefined
+          || requirement.hempLimeBinderRequirement !== undefined || requirement.hempLimeProductRequirement !== undefined) errors.push(`input-only material contract declared on recipe output: ${recipeId}/${requirement.definitionId}`);
       if (requirement.hempFiberProfile !== undefined && !isValidPhysicalHempFiberProfile(requirement.hempFiberProfile)) errors.push(`invalid hemp fibre output profile: ${recipeId}/${requirement.definitionId}`);
       if (requirement.hempYarnProfile !== undefined && !isValidPhysicalHempYarnProfile(requirement.hempYarnProfile)) errors.push(`invalid hemp yarn output profile: ${recipeId}/${requirement.definitionId}`);
       if (requirement.hempCordageProfile !== undefined && !isValidPhysicalHempCordageProfile(requirement.hempCordageProfile)) errors.push(`invalid hemp cordage output profile: ${recipeId}/${requirement.definitionId}`);
       if (requirement.hempPulpProfile !== undefined && !isValidPhysicalHempPulpProfile(requirement.hempPulpProfile)) errors.push(`invalid hemp pulp output profile: ${recipeId}/${requirement.definitionId}`);
       if (requirement.hempPaperProfile !== undefined && !isValidPhysicalHempPaperProfile(requirement.hempPaperProfile)) errors.push(`invalid hemp paper output profile: ${recipeId}/${requirement.definitionId}`);
+      if (requirement.hempHurdProfile !== undefined && !isValidPhysicalHempHurdProfile(requirement.hempHurdProfile)) errors.push(`invalid hemp hurd output profile: ${recipeId}/${requirement.definitionId}`);
+      if (requirement.hempLimeBinderProfile !== undefined && !isValidPhysicalHempLimeBinderProfile(requirement.hempLimeBinderProfile)) errors.push(`invalid hemp-lime binder output profile: ${recipeId}/${requirement.definitionId}`);
+      if (requirement.hempLimeProductProfile !== undefined && !isValidPhysicalHempLimeProductProfile(requirement.hempLimeProductProfile)) errors.push(`invalid hemp-lime product output profile: ${recipeId}/${requirement.definitionId}`);
     }
     if (recipe.toolWearPerBatch !== undefined && !finiteNonNegative(recipe.toolWearPerBatch)) errors.push(`invalid recipe tool wear: ${recipeId}`);
     if (recipe.massBalance && !['conserved', 'documented-loss', 'documented-gain'].includes(recipe.massBalance.mode)) errors.push(`invalid recipe mass balance mode: ${recipeId}`);

@@ -8,6 +8,9 @@ import {
   isValidPhysicalHempCordageProfile,
   isValidPhysicalHempPulpProfile,
   isValidPhysicalHempPaperProfile,
+  isValidPhysicalHempHurdProfile,
+  isValidPhysicalHempLimeBinderProfile,
+  isValidPhysicalHempLimeProductProfile,
   matchesPhysicalRecipeInput,
   validatePhysicalWorldInvariants,
   type CommandReceipt,
@@ -1009,6 +1012,9 @@ export function executeCompleteRecipe(
     hempCordageProfile?: PhysicalRecipeDefinition['outputs'][number]['hempCordageProfile'];
     hempPulpProfile?: PhysicalRecipeDefinition['outputs'][number]['hempPulpProfile'];
     hempPaperProfile?: PhysicalRecipeDefinition['outputs'][number]['hempPaperProfile'];
+    hempHurdProfile?: PhysicalRecipeDefinition['outputs'][number]['hempHurdProfile'];
+    hempLimeBinderProfile?: PhysicalRecipeDefinition['outputs'][number]['hempLimeBinderProfile'];
+    hempLimeProductProfile?: PhysicalRecipeDefinition['outputs'][number]['hempLimeProductProfile'];
   }[] = [];
   let outputIndex = 0;
   for (const requirement of recipe.outputs) {
@@ -1029,6 +1035,15 @@ export function executeCompleteRecipe(
     if (requirement.hempPaperProfile !== undefined && !isValidPhysicalHempPaperProfile(requirement.hempPaperProfile)) {
       return fail(state, command.commandId, 'INVALID_COMMAND', `Profil de feuille chanvre invalide pour ${requirement.definitionId}.`);
     }
+    if (requirement.hempHurdProfile !== undefined && !isValidPhysicalHempHurdProfile(requirement.hempHurdProfile)) {
+      return fail(state, command.commandId, 'INVALID_COMMAND', `Profil de chènevotte invalide pour ${requirement.definitionId}.`);
+    }
+    if (requirement.hempLimeBinderProfile !== undefined && !isValidPhysicalHempLimeBinderProfile(requirement.hempLimeBinderProfile)) {
+      return fail(state, command.commandId, 'INVALID_COMMAND', `Profil de liant chanvre-chaux invalide pour ${requirement.definitionId}.`);
+    }
+    if (requirement.hempLimeProductProfile !== undefined && !isValidPhysicalHempLimeProductProfile(requirement.hempLimeProductProfile)) {
+      return fail(state, command.commandId, 'INVALID_COMMAND', `Profil de composite chanvre-chaux invalide pour ${requirement.definitionId}.`);
+    }
     if (!Number.isSafeInteger(definition.maxStack) || definition.maxStack < 1
         || !Number.isFinite(definition.unitMassKg) || definition.unitMassKg < 0
         || !Number.isFinite(definition.unitVolumeLitres) || definition.unitVolumeLitres < 0) {
@@ -1048,7 +1063,10 @@ export function executeCompleteRecipe(
         ...(requirement.hempYarnProfile ? { hempYarnProfile: requirement.hempYarnProfile } : {}),
         ...(requirement.hempCordageProfile ? { hempCordageProfile: requirement.hempCordageProfile } : {}),
         ...(requirement.hempPulpProfile ? { hempPulpProfile: requirement.hempPulpProfile } : {}),
-        ...(requirement.hempPaperProfile ? { hempPaperProfile: requirement.hempPaperProfile } : {}) });
+        ...(requirement.hempPaperProfile ? { hempPaperProfile: requirement.hempPaperProfile } : {}),
+        ...(requirement.hempHurdProfile ? { hempHurdProfile: requirement.hempHurdProfile } : {}),
+        ...(requirement.hempLimeBinderProfile ? { hempLimeBinderProfile: requirement.hempLimeBinderProfile } : {}),
+        ...(requirement.hempLimeProductProfile ? { hempLimeProductProfile: requirement.hempLimeProductProfile } : {}) });
       stackIndex += 1;
       remaining -= stackQuantity;
     }
@@ -1155,6 +1173,9 @@ export function executeCompleteRecipe(
       ...(plan.hempCordageProfile ? { hempCordageProfile: { ...plan.hempCordageProfile } } : {}),
       ...(plan.hempPulpProfile ? { hempPulpProfile: { ...plan.hempPulpProfile } } : {}),
       ...(plan.hempPaperProfile ? { hempPaperProfile: { ...plan.hempPaperProfile } } : {}),
+      ...(plan.hempHurdProfile ? { hempHurdProfile: { ...plan.hempHurdProfile } } : {}),
+      ...(plan.hempLimeBinderProfile ? { hempLimeBinderProfile: { ...plan.hempLimeBinderProfile } } : {}),
+      ...(plan.hempLimeProductProfile ? { hempLimeProductProfile: { ...plan.hempLimeProductProfile } } : {}),
       ...(definition.shelfLifeTicks !== undefined && definition.tags.includes('perishable') ? {
         foodFreshness: { producedTick: state.worldTick, expiresAtTick: state.worldTick + definition.shelfLifeTicks },
       } : {}),

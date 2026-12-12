@@ -11,7 +11,7 @@ const buildDir = await mkdtemp(join(tmpdir(), 'ganja-hemp-stalk-chain-'));
 const files = [
   'physicalWorldCore.ts', 'physicalWorldCommands.ts', 'physicalWorldFactory.ts', 'physicalWorldSpatial.ts',
   'physicalAgriculture.ts', 'physicalHempIndustry.ts', 'physicalHouseholdGoodsPricing.ts', 'physicalHouseholdGoods.ts', 'physicalOrganicCompost.ts',
-  'localPedestrianNavigation.ts', 'physicalHaulingScheduler.ts', 'physicalWorkstationSupply.ts', 'physicalWorldHauling.ts', 'physicalWorldAutomation.ts',
+  'localPedestrianNavigation.ts', 'physicalHaulingScheduler.ts', 'physicalWorkstationSupply.ts', 'physicalWorldHauling.ts', 'physicalWorldAutomation.ts', 'physicalHempConstruction.ts', 'physicalHempConstructionLayout.ts',
 ].map(name => join(root, name));
 const compile = spawnSync('tsc', ['--strict', '--target', 'ES2022', '--module', 'CommonJS', '--moduleResolution', 'Node', '--skipLibCheck', '--outDir', buildDir, ...files], { encoding: 'utf8' });
 if (compile.status !== 0) throw new Error(`physical hemp stalk chain compile failed:\n${compile.stdout}\n${compile.stderr}`);
@@ -25,6 +25,7 @@ const spatial = require(join(buildDir, 'simulation/physicalWorldSpatial.js'));
 const automation = require(join(buildDir, 'simulation/physicalWorldAutomation.js'));
 const goodsPricing = require(join(buildDir, 'simulation/physicalHouseholdGoodsPricing.js'));
 const compost = require(join(buildDir, 'simulation/physicalOrganicCompost.js'));
+const construction = require(join(buildDir, 'simulation/physicalHempConstruction.js'));
 const context = spatial.createBasseRivePhysicalCommandContext();
 let assertions = 0;
 let world = factory.createBasseRivePhysicalWorld().state;
@@ -410,6 +411,91 @@ assertEqual(core.validatePhysicalWorldInvariants(paperWorld).length, 0, 'paper l
 const paperSaveRoundTrip = JSON.parse(JSON.stringify(paperWorld));
 assertEqual(factory.isValidPhysicalWorldState(paperSaveRoundTrip), true, 'paper water reservoir, pulp profiles and individual sheets survive save/load');
 assertEqual(core.validatePhysicalWorldInvariants(paperSaveRoundTrip).length, 0, 'paper chain save/load retains valid identity, location and mass invariants');
+// Continue the same real harvest into the physical hemp-lime line. Hydraulic lime is an externally sourced ItemEntity fixture, never recipe- or migration-generated.
+let constructionWorld = JSON.parse(JSON.stringify(paperWorld));
+const cleanHurdForConstruction = Object.values(constructionWorld.items).filter(item => item.definitionId === construction.HEMP_LIME_CLEAN_HURD_ID
+  && item.location.kind === 'container');
+assertCount(cleanHurdForConstruction.length >= 2 && countCompleted(constructionWorld, construction.HEMP_LIME_HURD_CLEANING_RECIPE_ID) >= 2,
+  'the actual two-batch field harvest has been cleaned into two real hurd lots for one precast block');
+const limeBackpack = constructionWorld.containers[backpack];
+const binderItemId = 'hemp-lime-chain:imported-hydraulic-lime';
+const binderItem = {
+  id: binderItemId, definitionId: construction.HEMP_LIME_BINDER_ID, quantity: 1,
+  location: { kind: 'container', containerId: backpack }, ownerId: bud, condition: 100, quality: 92,
+  massKgPerUnit: .6, lotId: 'lot:external-import:hydraulic-lime:test-01',
+  hempLimeBinderProfile: { binderType: 'hydraulic-lime', grade: 'A', dryBinderGrams: 600, moisturePercent: 0 },
+  provenance: ['external-import:hydraulic-lime', 'test:physical-hemp-lime-chain'], version: 0,
+};
+constructionWorld = { ...constructionWorld, worldVersion: constructionWorld.worldVersion + 1,
+  items: { ...constructionWorld.items, [binderItemId]: binderItem },
+  containers: { ...constructionWorld.containers, [backpack]: { ...limeBackpack, itemIds: [...limeBackpack.itemIds, binderItemId], version: limeBackpack.version + 1 } } };
+const limeWell = constructionWorld.organicCompost.waterSource;
+constructionWorld = { ...constructionWorld, worldVersion: constructionWorld.worldVersion + 1,
+  actors: { ...constructionWorld.actors, [bud]: { ...constructionWorld.actors[bud], position: { ...limeWell.interactionPosition } } } };
+const limeWaterDraw = compost.drawPhysicalCompostWater(constructionWorld, {
+  type: 'draw-physical-compost-water', commandId: 'hemp-lime-chain:draw-water', actorId: bud,
+  destinationContainerId: backpack, quantityMillilitres: 500, expectedWorldVersion: constructionWorld.worldVersion,
+}, context);
+assertEqual(limeWaterDraw.ok, true, limeWaterDraw.ok ? '500 ml process water is physically drawn from the finite spring' : limeWaterDraw.error.message);
+constructionWorld = limeWaterDraw.state;
+const limeWaterItemId = limeWaterDraw.receipt.affectedEntityIds.find(id => constructionWorld.items[id]?.definitionId === compost.PHYSICAL_COMPOST_WATER_ITEM_ID
+  && constructionWorld.items[id]?.provenance?.includes('water-draw:hemp-lime-chain:draw-water'));
+assertCount(!!limeWaterItemId, 'the exact 500 ml water ItemEntity is present in BUD backpack');
+const stockCommunityInput = (state, itemId, destinationId, ownerId, commandId, eventType) => {
+  const destination = state.containers[destinationId];
+  const approach = destination.interactionPosition ?? destination.position;
+  let next = { ...state, worldVersion: state.worldVersion + 1,
+    actors: { ...state.actors, [bud]: { ...state.actors[bud], position: { ...approach } } } };
+  const moved = core.executeTransferItem(next, { type: 'transfer-item', commandId: `${commandId}:transfer`, actorId: bud,
+    itemId, quantity: next.items[itemId].quantity, destinationContainerId: destinationId, expectedWorldVersion: next.worldVersion }, context);
+  assertEqual(moved.ok, true, moved.ok ? `${itemId} is physically transferred into its dedicated community stock` : moved.error.message);
+  next = { ...moved.state, worldVersion: moved.state.worldVersion + 1,
+    items: { ...moved.state.items, [itemId]: { ...moved.state.items[itemId], ownerId, version: moved.state.items[itemId].version + 1 } } };
+  const event = { schemaVersion: 1, eventId: `event:${commandId}`, commandId, sequence: next.events.length + 1,
+    worldTick: next.worldTick, type: eventType, actorId: bud, itemId, quantity: next.items[itemId].quantity,
+    entityIds: [itemId, backpack, destinationId] };
+  return { ...next, worldVersion: next.worldVersion + 1, events: [...next.events, event] };
+};
+constructionWorld = stockCommunityInput(constructionWorld, limeWaterItemId, construction.HEMP_LIME_WATER_RESERVOIR_ID,
+  'community:basse-rive-hemp-lime-yard', 'hemp-lime-chain:water-stocked', 'HempLimeWaterStocked');
+constructionWorld = stockCommunityInput(constructionWorld, binderItemId, construction.HEMP_LIME_BINDER_PALLET_ID,
+  'community:basse-rive-hemp-lime-yard', 'hemp-lime-chain:binder-stocked', 'HempLimeBinderStocked');
+assertCount(constructionWorld.containers[construction.HEMP_LIME_WATER_RESERVOIR_ID].itemIds.includes(limeWaterItemId)
+  && constructionWorld.containers[construction.HEMP_LIME_BINDER_PALLET_ID].itemIds.includes(binderItemId),
+  'the same water and binder IDs are held by their dedicated physical source containers');
+const limeRecipeRuns = new Map([[construction.HEMP_LIME_HURD_CLEANING_RECIPE_ID, 2], [construction.HEMP_LIME_MIXING_RECIPE_ID, 1],
+  [construction.HEMP_LIME_BLOCK_PRESS_RECIPE_ID, 1], [construction.HEMP_LIME_BLOCK_CURING_RECIPE_ID, 1]]);
+const limeFailures = [];
+let limeHauls = 0;
+for (let tick = 0; tick < 1000; tick++) {
+  const result = automation.advancePhysicalWorldWithAutomation(constructionWorld, context);
+  constructionWorld = result.state;
+  limeHauls += result.assignedHaulJobIds.length;
+  limeFailures.push(...result.failures);
+  if ([...limeRecipeRuns].every(([recipeId, count]) => countCompleted(constructionWorld, recipeId) >= count)
+      && constructionWorld.containers[construction.HEMP_LIME_SITE_STAGING_ID].itemIds.some(id => constructionWorld.items[id]?.definitionId === construction.HEMP_LIME_CURED_BLOCK_ID)) break;
+}
+for (const [recipeId, expectedRuns] of limeRecipeRuns) assertCount(countCompleted(constructionWorld, recipeId) >= expectedRuns,
+  `${recipeId} completes ${expectedRuns} run(s) through A* supply and logical work orders; failures=${JSON.stringify(limeFailures.slice(0, 5))}`);
+const deliveredCuredBlocks = constructionWorld.containers[construction.HEMP_LIME_SITE_STAGING_ID].itemIds
+  .map(id => constructionWorld.items[id]).filter(item => item?.definitionId === construction.HEMP_LIME_CURED_BLOCK_ID);
+assertEqual(deliveredCuredBlocks.length, 1, 'one cured block is physically delivered to the construction-site staging stockpile');
+const curedBlock = deliveredCuredBlocks[0];
+assertCount(curedBlock.hempLimeProductProfile?.stage === 'cured' && curedBlock.hempLimeProductProfile.curingTicksCompleted === 28
+  && curedBlock.provenance.includes(`crop:${cropId}`), 'delivered block is cured and retains the real field crop lineage');
+assertCount(constructionWorld.items[binderItemId].location.kind === 'consumed'
+  && constructionWorld.items[limeWaterItemId].location.kind === 'consumed', 'the exact imported binder and drawn water are consumed once by the mixer');
+assertEqual(core.physicalHempLimeProfileMassKg(curedBlock.hempLimeProductProfile), 1.0932, 'cured block mass reflects 343.2 g hurd dry matter + 600 g binder + 150 ml retained water');
+const limeLossEvents = constructionWorld.events.filter(event => event.recipeId === construction.HEMP_LIME_BLOCK_CURING_RECIPE_ID && event.massBalance?.mode === 'documented-loss');
+assertEqual(limeLossEvents.length, 1, 'curing records one explicit water-loss event');
+assertCount(Math.abs(limeLossEvents[0].massBalance.deltaKg - .3968) < 1e-8, 'curing declares 396.8 g of water loss');
+assertEqual(core.validatePhysicalWorldInvariants(constructionWorld).length, 0, 'construction chain preserves physical item, capacity, ownership and mass invariants');
+const constructionRoundTrip = JSON.parse(JSON.stringify(constructionWorld));
+assertEqual(factory.isValidPhysicalWorldState(constructionRoundTrip), true, 'cured construction block, source lots and station jobs survive JSON save/load');
+assertEqual(core.validatePhysicalWorldInvariants(constructionRoundTrip).length, 0, 'construction save/load retains all physical invariants');
+const constructionChainSummary = { recipes: [...limeRecipeRuns].map(([id, count]) => ({ id, count })), hauls: limeHauls,
+  deliveredBlockId: curedBlock.id, waterMl: 500, binderItemId, failures: limeFailures.slice(0, 6) };
+
 const paperChainSummary = { runs: paperRuns, waterMillilitres: paperWaterQuantity, hauls: paperHauls,
   sheets: paperSheets.length, trimmings: paperTrimmings.length,
   completedRecipes: [...paperActiveRecipes].map(id => ({ id, count: countCompleted(paperWorld, id) })),
@@ -440,5 +526,5 @@ console.log(JSON.stringify({ assertions, worldTick: world.worldTick, assignedHau
   fibreProfiles: fiberProfiles.map(item => ({ definitionId: item.definitionId, grade: item.hempFiberProfile.grade,
     p10: item.hempFiberProfile.lengthP10Mm, mean: item.hempFiberProfile.meanLengthMm, p90: item.hempFiberProfile.lengthP90Mm })),
   finalProducts: finalMaterials.map(item => ({ id: item.id, definitionId: item.definitionId, quantity: item.quantity, lotId: item.lotId })),
-  finalMass, paperChain: paperChainSummary, failures: failures.slice(0, 8) }, null, 2));
+  finalMass, paperChain: paperChainSummary, constructionChain: constructionChainSummary, failures: failures.slice(0, 8) }, null, 2));
 await rm(buildDir, { recursive: true, force: true });

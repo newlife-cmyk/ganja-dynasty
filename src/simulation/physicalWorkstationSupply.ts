@@ -52,6 +52,8 @@ export function buildPhysicalWorkstationSupplyPlan(
     const allowedDefinitions = policy.inputDefinitionIds ? new Set(policy.inputDefinitionIds) : null;
 
     for (const recipe of recipes) for (const requirement of [...recipe.inputs].sort((a, b) => a.definitionId.localeCompare(b.definitionId))) {
+      const sourceContainerIds = policy.sourceContainerIdsByDefinitionId?.[requirement.definitionId]
+        ? new Set(policy.sourceContainerIdsByDefinitionId[requirement.definitionId]) : null;
       if (allowedDefinitions && !allowedDefinitions.has(requirement.definitionId)) continue;
       const definition = state.definitions[requirement.definitionId];
       if (!definition) continue;
@@ -75,11 +77,13 @@ export function buildPhysicalWorkstationSupplyPlan(
         if (item.definitionId !== requirement.definitionId || !matchesPhysicalRecipeInput(item, requirement)
             || getReservedItemQuantity(state, item.id) > 0 || activeHaulItemIds.has(item.id) || plannedSourceItemIds.has(item.id)) return [];
         if (item.location.kind === 'world') {
+          if (sourceContainerIds) return [];
           return [{ item, sourceContainerId: undefined as string | undefined, position: item.interactionPosition ?? item.location.position }];
         }
         if (item.location.kind !== 'container') return [];
         const source = state.containers[item.location.containerId];
         if (!source || source.id === input.id || !source.position || !sourceKinds.has(source.kind)
+            || (sourceContainerIds !== null && !sourceContainerIds.has(source.id))
             || !source.itemIds.includes(item.id)) return [];
         return [{ item, sourceContainerId: source.id, position: source.interactionPosition ?? source.position }];
       }).sort((a, b) => {

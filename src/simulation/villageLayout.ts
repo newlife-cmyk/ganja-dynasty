@@ -6,6 +6,7 @@ import { getRoadVisualShoulder } from './roadRouting';
 import { roadPointToWorld } from './worldRegions';
 import { COTTAGE_GEOMETRY } from '../world/architecture/houseGeometry';
 import { HEMP_PAPER_WATER_RESERVOIR_LAYOUT, HEMP_SEED_PROCESSING_LAYOUT } from './physicalHempIndustryLayout';
+import { HEMP_LIME_CONSTRUCTION_SOLID_OBSTACLES } from './physicalHempConstructionLayout';
 import { PHYSICAL_HOUSEHOLD_DINING_BENCHES, PHYSICAL_HOUSEHOLD_DINING_TABLE_BOUNDS, PHYSICAL_HOUSEHOLD_DINING_TABLE_POSITION } from './physicalHouseholdDiningLayout';
 
 export interface VillageBuildingPlacement { id: string; village: VillageRoadId; position: RoadPoint; scale: number; kind: 'home' | 'teilleuse' | 'drying' | 'paper' | 'hemp-lime'; yaw: number; frontage: BuildingRoadAccess | null; }
@@ -33,7 +34,7 @@ const LOCAL_VILLAGE_BUILDINGS: readonly LocalVillageBuildingPlacement[] = [
   { id: 'vm-teilleuse', village: 'val_morne', position: [-23, 34], scale: 1, kind: 'teilleuse' },
   { id: 'vm-drying-yard', village: 'val_morne', position: [-47, 8], scale: 1, kind: 'drying' },
   { id: 'br-paper-mill', village: 'basse_rive', position: [-23, -17], scale: .94, kind: 'paper' },
-  { id: 'ht-hemp-lime-yard', village: 'hautes_tiges', position: [24, -36.5], scale: 1, kind: 'hemp-lime' },
+  { id: 'br-hemp-lime-yard', village: 'basse_rive', position: [25, -21], scale: 1, kind: 'hemp-lime' },
 ] as const;
 
 export const VILLAGE_BUILDINGS: readonly VillageBuildingPlacement[] = LOCAL_VILLAGE_BUILDINGS.map(building => {
@@ -156,10 +157,13 @@ const LOCAL_BASSE_RIVE_SOLID_OBSTACLES: readonly VillageSolidObstacle[] = [
   { id: 'br-compost-water-well', position: [5.7, -27.45], halfWidth: .48, halfDepth: .48, halfHeight: .42, centerYOffset: .42 },
 ];
 
-export const BASSE_RIVE_SOLID_OBSTACLES: readonly VillageSolidObstacle[] = LOCAL_BASSE_RIVE_SOLID_OBSTACLES.map(obstacle => ({
-  ...obstacle,
-  position: roadPointToWorld('basse_rive', obstacle.position),
-}));
+export const BASSE_RIVE_SOLID_OBSTACLES: readonly VillageSolidObstacle[] = [
+  ...LOCAL_BASSE_RIVE_SOLID_OBSTACLES.map(obstacle => ({
+    ...obstacle,
+    position: roadPointToWorld('basse_rive', obstacle.position),
+  })),
+  ...HEMP_LIME_CONSTRUCTION_SOLID_OBSTACLES.map(obstacle => ({ ...obstacle, position: obstacle.position as RoadPoint })),
+];
 
 /** One non-overlapping work/idle station per resident, ordered to match the village roster. */
 export const RESIDENT_STATIONS: Readonly<Record<VillageRoadId, readonly ResidentStation[]>> = {
