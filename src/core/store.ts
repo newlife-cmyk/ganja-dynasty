@@ -9,7 +9,7 @@ import { addInventoryItem, removeInventoryItem } from '../systems/inventory/inve
 import { executeVillageTrade, MAX_CURRENCY } from '../systems/economy/trade';
 import { executeWorkshopCraft, type WorkshopId } from '../systems/inventory/workshopCrafting';
 import { depositSettlementMaterial, withdrawSettlementMaterial, reserveMaterial, releaseMaterialReservation, completeWorkshopBatch, type CompleteWorkshopBatchCommand } from '../simulation/materialLedger';
-import { executeTransferItem, getReservedItemQuantity, type PhysicalWorldEvent, type PhysicalWorldState } from '../simulation/physicalWorldCore';
+import { executeTransferItem, getReservedItemQuantity, matchesPhysicalHempFiberRequirement, type PhysicalWorldEvent, type PhysicalWorldState } from '../simulation/physicalWorldCore';
 import { advancePhysicalWorldWithAutomation } from '../simulation/physicalWorldAutomation';
 import { assignBasseRiveScrapCourier } from '../simulation/physicalWorldHauling';
 import { executeConsumeItem, executePhysicalWorldDomainCommand } from '../simulation/physicalWorldCommands';
@@ -19,13 +19,13 @@ import { PHYSICAL_COMPOST_ITEM_ID } from '../simulation/physicalCompostTypes';
 import { PHYSICAL_COMPOST_EQUIPMENT_CONTAINER_ID, PHYSICAL_COMPOST_GARDEN_TOOL_ID, PHYSICAL_COMPOST_STATION_ID, PHYSICAL_COMPOST_WATER_DRAW_MILLILITRES, PHYSICAL_COMPOST_WATER_ITEM_ID, PHYSICAL_COMPOST_WATER_VESSEL_ID, drawPhysicalCompostWater, hydratePhysicalCompostBatch, turnPhysicalCompostBatch } from '../simulation/physicalOrganicCompost';
 import { createBasseRivePhysicalCommandContext } from '../simulation/physicalWorldSpatial';
 import { BASSE_RIVE_HEMP_MARKET_ID, buyPhysicalHempListing, getPhysicalHempMarketBalance, sellPhysicalHempItem } from '../simulation/physicalHempCommerce';
-import { HEMP_SEED_HEARTS_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_CAKE_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_HULL_FLOUR_ID, HEMP_SEED_PROCESSING_FINES_ID, HEMP_SEED_GALETTE_ID, HEMP_RETTED_STALK_ID, HEMP_DRY_STALK_ID, HEMP_LONG_BAST_FIBRE_ID, HEMP_TOW_FIBRE_ID, HEMP_DECORTICATION_HURD_ID, HEMP_DECORTICATION_DUST_ID } from '../simulation/physicalHempIndustry';
+import { HEMP_SEED_HEARTS_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_CAKE_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_HULL_FLOUR_ID, HEMP_SEED_PROCESSING_FINES_ID, HEMP_SEED_GALETTE_ID, HEMP_RETTED_STALK_ID, HEMP_DRY_STALK_ID, HEMP_LONG_BAST_FIBRE_ID, HEMP_TOW_FIBRE_ID, HEMP_DECORTICATION_HURD_ID, HEMP_DECORTICATION_DUST_ID, HEMP_FINE_YARN_ID, HEMP_STANDARD_YARN_ID, HEMP_SPINNING_WASTE_ID, HEMP_FINE_CORDAGE_ID, HEMP_STANDARD_CORDAGE_ID, HEMP_CORDAGE_WASTE_ID } from '../simulation/physicalHempIndustry';
 import { ensurePhysicalHouseholdFoodInfrastructure } from '../simulation/physicalHouseholdFood';
 import { ensurePhysicalHouseholdGoodsInfrastructure, BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_ID } from '../simulation/physicalHouseholdGoods';
 import { getPhysicalHouseholdGoodsCategory } from '../simulation/physicalHouseholdGoodsPricing';
 type PlayerPosition = readonly [number, number, number];
 const physicalContext = createBasseRivePhysicalCommandContext();
-const PHYSICAL_WORLD_ITEM_DEFINITIONS = new Set(['ferraille', 'capsule_graines', 'kit_reparation', HEMP_SEED_DEFINITION_ID, HEMP_RAW_SEED_DEFINITION_ID, HEMP_CLEANED_SEED_DEFINITION_ID, HEMP_SEED_CHAFF_DEFINITION_ID, HEMP_FRESH_STALK_DEFINITION_ID, HEMP_SEED_HEARTS_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_CAKE_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_HULL_FLOUR_ID, HEMP_SEED_PROCESSING_FINES_ID, HEMP_SEED_GALETTE_ID, HEMP_RETTED_STALK_ID, HEMP_DRY_STALK_ID, HEMP_LONG_BAST_FIBRE_ID, HEMP_TOW_FIBRE_ID, HEMP_DECORTICATION_HURD_ID, HEMP_DECORTICATION_DUST_ID, PHYSICAL_COMPOST_ITEM_ID, PHYSICAL_COMPOST_WATER_ITEM_ID]);
+const PHYSICAL_WORLD_ITEM_DEFINITIONS = new Set(['ferraille', 'capsule_graines', 'kit_reparation', HEMP_SEED_DEFINITION_ID, HEMP_RAW_SEED_DEFINITION_ID, HEMP_CLEANED_SEED_DEFINITION_ID, HEMP_SEED_CHAFF_DEFINITION_ID, HEMP_FRESH_STALK_DEFINITION_ID, HEMP_SEED_HEARTS_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_CAKE_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_HULL_FLOUR_ID, HEMP_SEED_PROCESSING_FINES_ID, HEMP_SEED_GALETTE_ID, HEMP_RETTED_STALK_ID, HEMP_DRY_STALK_ID, HEMP_LONG_BAST_FIBRE_ID, HEMP_TOW_FIBRE_ID, HEMP_DECORTICATION_HURD_ID, HEMP_DECORTICATION_DUST_ID, HEMP_FINE_YARN_ID, HEMP_STANDARD_YARN_ID, HEMP_SPINNING_WASTE_ID, HEMP_FINE_CORDAGE_ID, HEMP_STANDARD_CORDAGE_ID, HEMP_CORDAGE_WASTE_ID, PHYSICAL_COMPOST_ITEM_ID, PHYSICAL_COMPOST_WATER_ITEM_ID]);
 
 function movePhysicalActor(world: PhysicalWorldState, position?: PlayerPosition): PhysicalWorldState {
   if (!position || position.length !== 3 || !position.every(Number.isFinite)) return world;
@@ -231,16 +231,20 @@ export const useGameStore = create<GameState>((set, get) => ({
       for (const recipe of recipes) for (const requirement of recipe.inputs) {
         const buffered = input.itemIds.reduce((sum, id) => {
           const item = world.items[id];
-          return sum + (item?.definitionId === requirement.definitionId && item.location.kind === 'container' && item.location.containerId === input.id ? item.quantity : 0);
+          return sum + (item?.definitionId === requirement.definitionId && matchesPhysicalHempFiberRequirement(item, requirement.hempFiberRequirement)
+            && item.location.kind === 'container' && item.location.containerId === input.id ? item.quantity : 0);
         }, 0);
         const inbound = Object.values(world.haulingJobs ?? {}).reduce((sum, job) => {
           if (job.destinationContainerId !== input.id || !['to-source', 'to-destination', 'blocked'].includes(job.phase)) return sum;
           const reservedItem = world.items[job.itemId];
-          return sum + (reservedItem?.definitionId === requirement.definitionId ? job.quantity : 0);
+          return sum + (reservedItem?.definitionId === requirement.definitionId && matchesPhysicalHempFiberRequirement(reservedItem, requirement.hempFiberRequirement) ? job.quantity : 0);
         }, 0);
         const missing = Math.max(0, requirement.quantity - buffered - inbound);
         if (missing <= 0) continue;
-        const itemId = world.containers[BUD_BACKPACK_ID]?.itemIds.find(id => world.items[id]?.definitionId === requirement.definitionId);
+        const itemId = world.containers[BUD_BACKPACK_ID]?.itemIds.find(id => {
+          const item = world.items[id];
+          return item?.definitionId === requirement.definitionId && matchesPhysicalHempFiberRequirement(item, requirement.hempFiberRequirement);
+        });
         if (!itemId) continue;
         const item = world.items[itemId];
         const quantity = Math.min(item.quantity, missing);
@@ -254,7 +258,10 @@ export const useGameStore = create<GameState>((set, get) => ({
         return { physicalWorld: world, message: `Intrant livré à l'atelier · ${item.definitionId} × ${quantity}. Le contrôleur démarrera la recette si tous les ingrédients et les capacités sont disponibles.` };
       }
       const requested = recipes.flatMap(recipe => recipe.inputs.map(requirement => {
-        const total = input.itemIds.reduce((sum, id) => sum + (world.items[id]?.definitionId === requirement.definitionId ? world.items[id].quantity : 0), 0);
+        const total = input.itemIds.reduce((sum, id) => {
+          const item = world.items[id];
+          return sum + (item?.definitionId === requirement.definitionId && matchesPhysicalHempFiberRequirement(item, requirement.hempFiberRequirement) ? item.quantity : 0);
+        }, 0);
         return `${requirement.definitionId}: ${Math.max(0, requirement.quantity - total)} manquant(s)`;
       })).join(' · ');
       return { physicalWorld: world, message: `Aucun intrant compatible dans ta sacoche ou les besoins sont déjà couverts. ${requested}` };

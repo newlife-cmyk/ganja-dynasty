@@ -61,6 +61,8 @@ const GOODS_BUY_PRICES: Readonly<Record<string, number>> = {
   'fibre_bast_brisée_chanvre_physique': 54, fibre_bast_teillée_chanvre_physique: 75, etoupe_teillage_chanvre_physique: 32,
   fines_scutching_chanvre_physique: 5, fibre_bast_peignee_longue_chanvre_physique: 128, etoupe_peignage_chanvre_physique: 28,
   fines_peignage_chanvre_physique: 4,
+  fil_fin_chanvre_physique: 190, fil_standard_chanvre_physique: 145, dechets_filature_chanvre_physique: 5,
+  cordage_fin_chanvre_physique: 245, cordage_standard_chanvre_physique: 205, dechets_torsion_chanvre_physique: 6,
 };
 const GOODS_SELL_PRICES: Readonly<Record<string, number>> = {
   marteau_charpentier: 650, hache_bois: 720, outil_jardin: 460, seau_arrosage_compost: 260, cle_mecanique: 510, vetement: 850, vetement_occasion: 430,
@@ -70,6 +72,8 @@ const GOODS_SELL_PRICES: Readonly<Record<string, number>> = {
   'fibre_bast_brisée_chanvre_physique': 84, fibre_bast_teillée_chanvre_physique: 118, etoupe_teillage_chanvre_physique: 52,
   fines_scutching_chanvre_physique: 9, fibre_bast_peignee_longue_chanvre_physique: 205, etoupe_peignage_chanvre_physique: 46,
   fines_peignage_chanvre_physique: 7,
+  fil_fin_chanvre_physique: 295, fil_standard_chanvre_physique: 225, dechets_filature_chanvre_physique: 9,
+  cordage_fin_chanvre_physique: 380, cordage_standard_chanvre_physique: 315, dechets_torsion_chanvre_physique: 11,
 };
 
 /** Idempotent migration: creates an empty stall, catalog definitions and household containers only. */

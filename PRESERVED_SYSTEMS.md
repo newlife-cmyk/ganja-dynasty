@@ -60,10 +60,12 @@ Toute évolution qui modifie un contrat doit ajouter ou mettre à jour un test c
 - Vérification : `check:physical-organic-compost-workers` plus les suites eau/compost/agriculture/courier/foyers. SAVE v14 et schema 1 inchangés.
 
 
-## Filière chanvre physique — preview.29
+## Filière chanvre physique — preview.30
 
-- La chaîne tiges demeure autoritaire dans `PhysicalWorldState`: les cinq postes sont des `PhysicalWorkstation`, les buffers des `ContainerEntity`, les lots des `ItemEntity`, et les transferts utilisent le dispatcher A*.
-- Le vieux poste decorticator garde son ID et tag legacy; la recette historique reste enregistrée pour les ordres v28. Les nouveaux jobs prennent la recette de cassage. Ne pas renommer/supprimer avant migration.
-- `hempFiberProfile` est une métadonnée métier de l'ItemEntity, validée et sauvegardée ; ne pas la recalculer dans le rendu. Le grade A/B/C est le rubric de jeu, pas une certification.
-- Les IDs physical hurd/dust ne sont toujours pas les IDs `MaterialLedger` historiques. Les nouveaux produits fibres sont prix/marché via item réellement vendu, mais il n'y a pas encore de conversion yarn/cordage/tissu/papier/construction.
-- `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`, Three/R3F renderer par défaut, PlayCanvas preview isolé.
+- La chaîne autoritaire `PhysicalWorldState` couvre sept postes : rouissage, séchage, cassage, scutching, hackling, filature grade A/B et retordage deux brins. Les buffers restent des `ContainerEntity` et les lots des `ItemEntity` ; le dispatcher A* est l'unique transport des marchandises.
+- Le vieux poste décorticator garde son ID/tag legacy et la recette historique reste résoluble pour les ordres sauvegardés. Les nouveaux traitements utilisent les nouvelles recettes et les profils de matière associés.
+- `hempFiberProfile`, `hempYarnProfile` et `hempCordageProfile` sont des métadonnées métier validées et sauvegardées, jamais recalculées dans le rendu. Les grades A/B/C sont des catégories de gameplay, pas des certifications.
+- Fil fin : bast long grade A avec seuils renforcés ; fil standard : bast long grade B. Les recettes, l'auto-supply et le dépôt manuel utilisent le même filtre. Grade C et tow sont refusés par la filature. Le retordage exige deux lots de fil préalablement produits.
+- Les masses par recette sont conservées : 0,060 kg fibre → 0,054 kg fil + 0,006 kg déchets ; 0,108 kg de deux fils → 0,100 kg cordage + 0,008 kg déchets. Ces valeurs sont authored gameplay recipe parameters.
+- Le marché des biens reconnaît et price les IDs physiques fil, cordage et déchets, mais crée zéro stock. Ils restent distincts des anciens IDs ledger `fil` et `corde`. Les chènevottes/poussières physiques restent aussi séparées du ledger.
+- `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`, renderer Three/R3F par défaut et PlayCanvas preview isolé sont conservés. Pas de changement de format de sauvegarde.

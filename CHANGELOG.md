@@ -68,6 +68,17 @@
 - `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` inchangés.
 
 
+## 0.12.3-preview.30 — filature grade-aware et cordage physique
+
+- Ajout d'un rouet mécanique et d'un banc de retordage comme ateliers physiques séparés, avec acteurs, buffers bornés, capacités finies, politiques autoSupply/autoStart et projection 3D.
+- La filature fine consomme seulement la fibre longue peignée grade A admissible (P10, longueur moyenne, humidité, hurd résiduel et fines vérifiés) ; la filature standard consomme grade B avec des seuils distincts. Grade C, étoupe et autres fractions ne sont pas substitués.
+- Les commandes de recette, le choix du scheduler, l'approvisionnement automatique et le dépôt manuel partagent `matchesPhysicalHempFiberRequirement`, afin de garder les contraintes de grade cohérentes dans tous les chemins d'entrée.
+- Le fil produit un profil persistant (classe, grade source, longueur moyenne, Tex, torsion) et les déchets de filature sont un ItemEntity distinct. 0,060 kg fibre → 0,054 kg fil + 0,006 kg déchets.
+- Le retordage consomme deux lots de fil déjà filés et produit un cordage deux brins avec profil grade source, plus déchets de torsion. 0,108 kg de fils → 0,100 kg cordage + 0,008 kg déchets. Aucun fil brut/fibre brute n'est accepté par le twister.
+- Le marché des biens a des prix producteur/étal pour fil fin/standard, cordage fin/standard et déchets ; aucun item n'est précréé. Les IDs restent distincts des anciens agrégats `fil` et `corde`.
+- Le test bout en bout cultive et récolte deux lots de tiges, vérifie 31 transports A*, deux filatures grade A et un cordage fin ; des fixtures grade B valident fil/cordage standard et un grade C est refusé. Bilan matière contrôlé à 0,720 kg pour deux lots secs de 0,360 kg.
+- `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` restent inchangés. Le tissage, la confection, le cardage/papier des étoupes, le hemp-lime, le compost des déchets et la météo de rouissage/séchage restent à développer.
+
 ## 0.12.3-preview.29 — cassage, scutching et peignage physiques du chanvre
 
 - Étend la chaîne réelle des tiges à cinq postes : rouissage, séchage, rouleaux de cassage, teilleuse à lames (scutching) et peigne mécanique (hackling). Les deux nouveaux ateliers ont leurs propres buffers bornés, acteurs d'automatisation, politiques autoSupply et obstacles/aires d'approche communs à A*/Rapier.

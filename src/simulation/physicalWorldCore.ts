@@ -51,6 +51,90 @@ export function isValidPhysicalHempFiberProfile(value: unknown): value is Physic
   return classifyPhysicalHempFiberGrade(measurementsOnly) === profile.grade;
 }
 
+export interface PhysicalHempFiberRequirement {
+  fiberClass?: PhysicalHempFiberProfile['fiberClass'];
+  allowedGrades?: readonly PhysicalHempFiberProfile['grade'][];
+  minimumP10Mm?: number;
+  minimumMeanLengthMm?: number;
+  maximumMoisturePercent?: number;
+  maximumResidualHurdPercent?: number;
+  maximumFinesPercent?: number;
+}
+
+export function isValidPhysicalHempFiberRequirement(value: unknown): value is PhysicalHempFiberRequirement {
+  if (!value || typeof value !== 'object') return false;
+  const requirement = value as PhysicalHempFiberRequirement;
+  if (requirement.fiberClass !== undefined && requirement.fiberClass !== 'long-bast' && requirement.fiberClass !== 'tow') return false;
+  if (requirement.allowedGrades !== undefined
+      && (!Array.isArray(requirement.allowedGrades) || requirement.allowedGrades.length === 0
+        || new Set(requirement.allowedGrades).size !== requirement.allowedGrades.length
+        || requirement.allowedGrades.some(grade => grade !== 'A' && grade !== 'B' && grade !== 'C'))) return false;
+  for (const value of [requirement.minimumP10Mm, requirement.minimumMeanLengthMm, requirement.maximumMoisturePercent,
+    requirement.maximumResidualHurdPercent, requirement.maximumFinesPercent]) {
+    if (value !== undefined && (!Number.isFinite(value) || value < 0)) return false;
+  }
+  return requirement.maximumMoisturePercent === undefined || requirement.maximumMoisturePercent <= 100
+    ? requirement.maximumResidualHurdPercent === undefined || requirement.maximumResidualHurdPercent <= 100
+      ? requirement.maximumFinesPercent === undefined || requirement.maximumFinesPercent <= 100
+      : false
+    : false;
+}
+
+export function matchesPhysicalHempFiberRequirement(
+  item: Pick<ItemEntity, 'hempFiberProfile'>,
+  requirement: PhysicalHempFiberRequirement | undefined,
+): boolean {
+  if (!requirement) return true;
+  const profile = item.hempFiberProfile;
+  if (!profile || !isValidPhysicalHempFiberProfile(profile)) return false;
+  if (requirement.fiberClass && profile.fiberClass !== requirement.fiberClass) return false;
+  if (requirement.allowedGrades && !requirement.allowedGrades.includes(profile.grade)) return false;
+  if (requirement.minimumP10Mm !== undefined && profile.lengthP10Mm < requirement.minimumP10Mm) return false;
+  if (requirement.minimumMeanLengthMm !== undefined && profile.meanLengthMm < requirement.minimumMeanLengthMm) return false;
+  if (requirement.maximumMoisturePercent !== undefined && profile.moisturePercent > requirement.maximumMoisturePercent) return false;
+  if (requirement.maximumResidualHurdPercent !== undefined && profile.residualHurdPercent > requirement.maximumResidualHurdPercent) return false;
+  if (requirement.maximumFinesPercent !== undefined && profile.finesPercent > requirement.maximumFinesPercent) return false;
+  return true;
+}
+
+export interface PhysicalHempYarnProfile {
+  yarnClass: 'fine' | 'standard';
+  sourceFiberGrade: 'A' | 'B';
+  sourceMeanLengthMm: number;
+  yarnCountTex: number;
+  twistTurnsPerMetre: number;
+}
+
+export function isValidPhysicalHempYarnProfile(value: unknown): value is PhysicalHempYarnProfile {
+  if (!value || typeof value !== 'object') return false;
+  const profile = value as Partial<PhysicalHempYarnProfile>;
+  return (profile.yarnClass === 'fine' || profile.yarnClass === 'standard')
+    && (profile.sourceFiberGrade === 'A' || profile.sourceFiberGrade === 'B')
+    && ((profile.yarnClass === 'fine' && profile.sourceFiberGrade === 'A')
+      || (profile.yarnClass === 'standard' && profile.sourceFiberGrade === 'B'))
+    && Number.isFinite(profile.sourceMeanLengthMm) && (profile.sourceMeanLengthMm ?? 0) > 0
+    && Number.isFinite(profile.yarnCountTex) && (profile.yarnCountTex ?? 0) > 0
+    && Number.isFinite(profile.twistTurnsPerMetre) && (profile.twistTurnsPerMetre ?? 0) > 0;
+}
+
+export interface PhysicalHempCordageProfile {
+  yarnClass: 'fine' | 'standard';
+  sourceFiberGrade: 'A' | 'B';
+  plyCount: number;
+  layTwistTurnsPerMetre: number;
+}
+
+export function isValidPhysicalHempCordageProfile(value: unknown): value is PhysicalHempCordageProfile {
+  if (!value || typeof value !== 'object') return false;
+  const profile = value as Partial<PhysicalHempCordageProfile>;
+  return (profile.yarnClass === 'fine' || profile.yarnClass === 'standard')
+    && (profile.sourceFiberGrade === 'A' || profile.sourceFiberGrade === 'B')
+    && ((profile.yarnClass === 'fine' && profile.sourceFiberGrade === 'A')
+      || (profile.yarnClass === 'standard' && profile.sourceFiberGrade === 'B'))
+    && Number.isSafeInteger(profile.plyCount) && (profile.plyCount ?? 0) >= 2 && (profile.plyCount ?? 0) <= 6
+    && Number.isFinite(profile.layTwistTurnsPerMetre) && (profile.layTwistTurnsPerMetre ?? 0) > 0;
+}
+
 export interface ItemDefinition {
   id: string;
   maxStack: number;
@@ -94,6 +178,10 @@ export interface ItemEntity {
   moisturePercent?: number;
   /** Optional measured bast-fibre length/cleanliness profile; transferred and saved with the same lot ID. */
   hempFiberProfile?: PhysicalHempFiberProfile;
+  /** Output lot measurements for physically spun hemp yarn. */
+  hempYarnProfile?: PhysicalHempYarnProfile;
+  /** Output construction for physically twisted hemp cordage. */
+  hempCordageProfile?: PhysicalHempCordageProfile;
   parentStackId?: string;
   foodFreshness?: ItemFoodFreshness;
   provenance: readonly string[];
@@ -360,8 +448,12 @@ export interface PhysicalWorkstation {
 export interface PhysicalRecipeRequirement {
   definitionId: string;
   quantity: number;
-  /** Output-only material measurements, copied to each created ItemEntity stack. */
+  /** Input-only acceptance contract; recipes cannot silently downgrade or mix unsuitable fibre. */
+  hempFiberRequirement?: PhysicalHempFiberRequirement;
+  /** Output-only measurements, copied to each created ItemEntity stack. */
   hempFiberProfile?: PhysicalHempFiberProfile;
+  hempYarnProfile?: PhysicalHempYarnProfile;
+  hempCordageProfile?: PhysicalHempCordageProfile;
 }
 
 export interface PhysicalRecipeDefinition {
@@ -881,6 +973,8 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     if (item.quality !== undefined && (!Number.isFinite(item.quality) || item.quality < 0 || item.quality > 100)) errors.push(`invalid item quality: ${itemId}`);
     if (item.moisturePercent !== undefined && (!Number.isFinite(item.moisturePercent) || item.moisturePercent < 0 || item.moisturePercent > 100)) errors.push(`invalid item moisture: ${itemId}`);
     if (item.hempFiberProfile !== undefined && !isValidPhysicalHempFiberProfile(item.hempFiberProfile)) errors.push(`invalid hemp fibre profile: ${itemId}`);
+    if (item.hempYarnProfile !== undefined && !isValidPhysicalHempYarnProfile(item.hempYarnProfile)) errors.push(`invalid hemp yarn profile: ${itemId}`);
+    if (item.hempCordageProfile !== undefined && !isValidPhysicalHempCordageProfile(item.hempCordageProfile)) errors.push(`invalid hemp cordage profile: ${itemId}`);
     if (!Array.isArray(item.provenance) || item.provenance.some(entry => typeof entry !== 'string' || !entry.trim())) errors.push(`invalid item provenance: ${itemId}`);
     if (item.ownerId !== undefined && !validId(item.ownerId)) errors.push(`invalid item owner: ${itemId}`);
     if (item.lotId !== undefined && !validId(item.lotId)) errors.push(`invalid item lot: ${itemId}`);
@@ -1031,6 +1125,16 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     if (!Array.isArray(recipe.inputs) || !Array.isArray(recipe.outputs) || recipe.outputs.length === 0) errors.push(`invalid recipe IO: ${recipeId}`);
     for (const requirement of [...(recipe.inputs ?? []), ...(recipe.outputs ?? [])]) {
       if (!state.definitions[requirement.definitionId] || !Number.isSafeInteger(requirement.quantity) || requirement.quantity < 1) errors.push(`invalid recipe requirement: ${recipeId}/${requirement.definitionId}`);
+    }
+    for (const requirement of recipe.inputs ?? []) {
+      if (requirement.hempFiberRequirement !== undefined && !isValidPhysicalHempFiberRequirement(requirement.hempFiberRequirement)) errors.push(`invalid hemp fibre input contract: ${recipeId}/${requirement.definitionId}`);
+      if (requirement.hempFiberProfile !== undefined || requirement.hempYarnProfile !== undefined || requirement.hempCordageProfile !== undefined) errors.push(`output-only item profile declared on recipe input: ${recipeId}/${requirement.definitionId}`);
+    }
+    for (const requirement of recipe.outputs ?? []) {
+      if (requirement.hempFiberRequirement !== undefined) errors.push(`input-only fibre contract declared on recipe output: ${recipeId}/${requirement.definitionId}`);
+      if (requirement.hempFiberProfile !== undefined && !isValidPhysicalHempFiberProfile(requirement.hempFiberProfile)) errors.push(`invalid hemp fibre output profile: ${recipeId}/${requirement.definitionId}`);
+      if (requirement.hempYarnProfile !== undefined && !isValidPhysicalHempYarnProfile(requirement.hempYarnProfile)) errors.push(`invalid hemp yarn output profile: ${recipeId}/${requirement.definitionId}`);
+      if (requirement.hempCordageProfile !== undefined && !isValidPhysicalHempCordageProfile(requirement.hempCordageProfile)) errors.push(`invalid hemp cordage output profile: ${recipeId}/${requirement.definitionId}`);
     }
     if (recipe.toolWearPerBatch !== undefined && !finiteNonNegative(recipe.toolWearPerBatch)) errors.push(`invalid recipe tool wear: ${recipeId}`);
     if (recipe.massBalance && !['conserved', 'documented-loss', 'documented-gain'].includes(recipe.massBalance.mode)) errors.push(`invalid recipe mass balance mode: ${recipeId}`);

@@ -1,4 +1,4 @@
-import { advancePhysicalWorldTick, getReservedItemQuantity, type PhysicalWorldState } from './physicalWorldCore';
+import { advancePhysicalWorldTick, getReservedItemQuantity, matchesPhysicalHempFiberRequirement, type PhysicalWorldState } from './physicalWorldCore';
 import { executePhysicalWorldDomainCommand, type PhysicalWorldDomainContext } from './physicalWorldCommands';
 import { advancePhysicalHaulingJobs } from './physicalWorldHauling';
 import { dispatchPhysicalHaulingRequests } from './physicalHaulingScheduler';
@@ -56,7 +56,7 @@ function hasAvailableRecipeInputs(state: PhysicalWorldState, workstationId: stri
   for (const requirement of recipe.inputs) {
     const available = input.itemIds.reduce((sum, itemId) => {
       const item = state.items[itemId];
-      if (item?.definitionId !== requirement.definitionId) return sum;
+      if (item?.definitionId !== requirement.definitionId || !matchesPhysicalHempFiberRequirement(item, requirement.hempFiberRequirement)) return sum;
       return sum + Math.max(0, item.quantity - getReservedItemQuantity(state, item.id));
     }, 0);
     if (available < requirement.quantity) return false;

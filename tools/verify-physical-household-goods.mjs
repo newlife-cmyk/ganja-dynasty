@@ -56,10 +56,16 @@ try {
   check(Number.isSafeInteger(goodsMarket.buyPricesMinorUnits.huile_chanvre_physique) && pricing.getPhysicalHouseholdGoodsCategory({ id: 'huile_chanvre_physique', maxStack: 20, unitMassKg: .035, unitVolumeLitres: .04, tags: ['food', 'hemp', 'oil', 'cosmetic-input'] }) === 'hemp-derived', 'the store can buy back the genuine physical hemp-seed oil co-product');
   const physicalStalkGoods = [hempIndustry.HEMP_LONG_BAST_FIBRE_ID, hempIndustry.HEMP_TOW_FIBRE_ID, hempIndustry.HEMP_DECORTICATION_HURD_ID, hempIndustry.HEMP_DECORTICATION_DUST_ID,
     hempIndustry.HEMP_BROKEN_BAST_ID, hempIndustry.HEMP_SCUTCHED_BAST_ID, hempIndustry.HEMP_SCUTCH_TOW_ID, hempIndustry.HEMP_SCUTCHING_DUST_ID,
-    hempIndustry.HEMP_HACKLED_LONG_BAST_FIBRE_ID, hempIndustry.HEMP_HACKLED_TOW_FIBRE_ID, hempIndustry.HEMP_HACKLING_FINES_ID];
-  check(physicalStalkGoods.every(id => Number.isSafeInteger(goodsMarket.buyPricesMinorUnits[id]) && Number.isSafeInteger(goodsMarket.sellPricesMinorUnits[id])), 'all four new physical stalk co-products have producer purchase and shelf sale prices');
+    hempIndustry.HEMP_HACKLED_LONG_BAST_FIBRE_ID, hempIndustry.HEMP_HACKLED_TOW_FIBRE_ID, hempIndustry.HEMP_HACKLING_FINES_ID,
+    hempIndustry.HEMP_FINE_YARN_ID, hempIndustry.HEMP_STANDARD_YARN_ID, hempIndustry.HEMP_FINE_CORDAGE_ID, hempIndustry.HEMP_STANDARD_CORDAGE_ID,
+    hempIndustry.HEMP_SPINNING_WASTE_ID, hempIndustry.HEMP_CORDAGE_WASTE_ID];
+  check(physicalStalkGoods.every(id => Number.isSafeInteger(goodsMarket.buyPricesMinorUnits[id]) && Number.isSafeInteger(goodsMarket.sellPricesMinorUnits[id])), 'all physical stalk, yarn, cordage and processing by-product IDs have producer purchase and shelf sale prices');
   check(pricing.getPhysicalHouseholdGoodsCategory(world.definitions[hempIndustry.HEMP_LONG_BAST_FIBRE_ID]) === 'materials', 'long bast fibre is routed to household materials rather than cosmetic hemp-derived goods');
   check(pricing.getPhysicalHouseholdGoodsCategory(world.definitions[hempIndustry.HEMP_HACKLED_LONG_BAST_FIBRE_ID]) === 'materials', 'the graded hackled long-fibre lot is routed to household materials');
+  check([hempIndustry.HEMP_FINE_YARN_ID, hempIndustry.HEMP_STANDARD_YARN_ID, hempIndustry.HEMP_FINE_CORDAGE_ID, hempIndustry.HEMP_STANDARD_CORDAGE_ID]
+    .every(id => pricing.getPhysicalHouseholdGoodsCategory(world.definitions[id]) === 'materials'), 'spun yarn and finished cordage enter the physical materials market');
+  check([hempIndustry.HEMP_SPINNING_WASTE_ID, hempIndustry.HEMP_CORDAGE_WASTE_ID]
+    .every(id => pricing.getPhysicalHouseholdGoodsCategory(world.definitions[id]) === 'materials'), 'spinning and twisting waste is explicitly priced as a physical by-product, not silently discarded');
   check(!!goodsMarket && goodsMarket.marketKind === 'household-goods' && goodsMarket.pricingPolicy === 'quality-seasonal', 'a dedicated household goods market uses quality-seasonal listings');
   check(goodsStock.kind === 'market' && goodsStock.itemIds.length === 0, 'the goods store starts as an empty physical market and never fabricates merchandise');
   check(goodsMarket.treasuryMinorUnits === 50_000 && world.commerce.markets[commerce.BASSE_RIVE_HEMP_MARKET_ID].treasuryMinorUnits === openingCoopTreasury - 50_000,

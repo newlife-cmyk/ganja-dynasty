@@ -1,37 +1,40 @@
-# Next development task — preview.30
+# Next development task — preview.31
 
 ## Current base
 
-- App version: `0.12.3-preview.29`.
-- Branch: `feature/playcanvas-engine-migration-preview14`; continue from the current Git HEAD.
-- Preview.29 adds physical breaking, scutching and hackling to the physical hemp stalk chain. Do not revert to preview.28.
+- App version: `0.12.3-preview.30`.
+- Branch: `feature/playcanvas-engine-migration-preview14`; continue from the current Git HEAD after preview.30 commit.
+- Preview.30 adds grade-aware physical spinning and separate two-ply cordage twisting after the preview.29 physical stalk/fibre line.
 - Persistence contracts remain `SAVE_VERSION=14` and `physicalWorld.schemaVersion=1`.
 
-## Next priority — downstream hemp fibre manufacturing
+## Next priority — short tow and paper/nonwoven route
 
-1. Add a physical spinning station that consumes only the real grade-bearing long bast fibre ItemEntities and produces yarn lots with source-lot lineage and a documented mass/processing-loss balance. Make quality/grade and fibre length constrain which recipes can run.
-2. Add rope/cordage twisting as a distinct downstream process; do not let a rope recipe consume unspun stalk fibre unless the recipe explicitly represents a coarse twisted-fibre product.
-3. Give hackled tow and scutch tow a separate carding/felting/paper route. Keep long bast textile fibre and short tow as different inputs and qualities.
-4. Connect physical hurd and the dust/fines fractions to explicit paper, hemp-lime/building and compost recipes only after each consumer has real buffers, contamination policy and capacity. Never route dust into legacy ledger counters.
-5. Ensure the goods market prices all new physical fibre IDs, but does not create items; use same ItemEntity IDs for producer sale and buyer delivery.
+1. Add a physical carding/preparation station that consumes only real scutching/hackling tow `ItemEntity` lots; do not route long bast grades A/B into the tow recipes.
+2. Add a paper-pulp preparation stage with water as a real ItemEntity and documented wet mass/dry-matter balance. Reject contaminated tow/fines and enforce finite buffers.
+3. Add a paper-forming/drying consumer that creates individual physical paper bundles or sheets with lot provenance and declared moisture loss; no market stock counters.
+4. If a nonwoven/felt product is included, keep its recipe separate from papermaking and document the binder/energy/material requirements rather than sharing an unexplained output.
+5. Price all new physical tow/pulp/paper products in the household-goods market; only real producer ItemEntity can be sold or bought.
 
-## Follow-up after the downstream line
+## Follow-up industrial branches
 
-- Replace fixed 32-tick retting and 10-tick drying recipes with environmental field windrows: dew/rain, temperature, humidity, turning, maturity, over-retting/spoilage and moisture-test blockers.
-- Add machine condition/wear, energy, maintenance and specialist hemp-worker skills. Keep jobs tick-driven and route all transport through the existing A* dispatcher.
-- Install/reconstruct the full dependency graph and lockfile, then run full Vitest, Vite/Netlify and browser/WebGL scenarios. Profile draw calls, geometry/material reuse, collision and pathfinding costs.
+- Route clean physical hurd to a dedicated hemp-lime mixer or board press with real binder/lime/water inputs, finite output capacity and contamination controls.
+- Route clean fines/organic dust to a controlled compost recipe only when a consumer buffer and quarantine policy exist; do not map physical dust to legacy `MaterialLedger` stocks by name.
+- After downstream lines exist, add weather-dependent field retting/drying, machine condition/wear, energy, maintenance and specialist hemp-worker skills. Keep all work orders tick-driven and transport on the existing A* dispatcher.
+- Restore the full dependency graph and lockfile, then run full Vitest, Vite/Netlify and browser/WebGL scenarios. Profile draw calls, geometry/material reuse, collision and pathfinding costs.
 
 ## Acceptance gates
 
-- Every product must be an actual ItemEntity in an actual ContainerEntity; no new stock counters or prefilled machines.
-- Every process must conserve mass or report explicit losses, inherit lot/crop lineage, reserve exact inputs, respect buffer capacity and be idempotent.
-- Every worker/haul action remains authoritative on logical ticks, never in `useFrame`.
-- New physical co-products must keep IDs separate from legacy `MaterialLedger` stocks until all consumers are migrated together.
-- Preserve `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` unless an explicit migration review proves a bump is required.
-- Update architecture, skills, `MEMORY.md`, `CHECKS.md`, `CHANGELOG.md`, report and release notes. Run `npm run check:physical-hemp-stalk-chain`, `npm run check:physical-household-goods`, `npm run check:simulation-types`, `npm run check:skills`, `npm run check:docs`, `npm run check:version`, and targeted hemp/market/logistics regressions.
+- Every product is an actual ItemEntity inside an actual ContainerEntity; no machine or market is prefilled with new stock.
+- Every operation reserves exact inputs, respects finite capacity, is idempotent and conserves dry matter or reports explicit process loss/water addition.
+- Fibre class, grade, length, moisture and contamination constraints apply equally to recipe selection, auto-supply and manual deposit.
+- All child lots retain source lot/crop lineage; wet pulp distinguishes added water from dry plant mass.
+- Simulation is tick-authoritative; no production/transport logic in `useFrame`.
+- Preserve `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` unless migration review requires a bump.
+- Update architecture, skills, `MEMORY.md`, `CHECKS.md`, `CHANGELOG.md`, reports and release notes; run targeted chain/market/supply/logistics tests, TypeScript strict simulation, skills/docs/version/asset/renderer validation.
 
-## Preview.29 verification
+## Preview.30 verification
 
-- `node tools/verify-physical-hemp-stalk-chain.mjs`: 114 assertions; actual crop sow/growth/harvest; five physical workstation recipes; 25 dispatcher hauls; two harvest batches; breaking/scutching/hackling intermediates and by-products; per-stage mass balance; four fibre profiles; A/B/C game grades; category routing; legacy recipe retention; invariants and JSON round-trip.
-- `node tools/verify-physical-household-goods.mjs`: extended to cover all new fibre, intermediate and fines IDs and a sale of a grade-A hackled long-fibre ItemEntity.
-- TypeScript strict simulation check passed after simulation changes. Full app build/test status must be recorded in the preview.29 build report; do not claim browser validation unless actually run.
+- Hemp stalk/spinning/cordage chain: 166 assertions; two real crop harvest batches; 31 A* hauls; 2 grade-A spinning completions and 1 fine cordage completion; grade-B fixture validates standard yarn/cordage and grade-C fixture is rejected; overall dry mass remains 0.720 kg for two 0.360 kg batches.
+- Household goods market: 52 assertions including explicit prices/categories for yarn, cordage and wastes; store flow 21.
+- Additional targeted suites: workstation supply 27; hauling scheduler 11; physical core 50; world commands 142; household purchases 39; agriculture 47/store 41; hemp seed chain 33.
+- Build/test/browser must be reported separately. Never claim Vitest, production Vite, Netlify or browser/WebGL passed unless actually executed successfully.

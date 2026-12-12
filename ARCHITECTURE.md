@@ -37,7 +37,7 @@
 - Emplois, profils métiers, bâtiments, recrutements, horaires et affectations autonomes.
 - Commandes d'atelier persistantes, recettes, stocks, marchés, commerce, caravanes et incidents.
 - Ledger physique autoritaire pour un sous-ensemble des matières et recettes; lots, réservations, pertes et coproducts doivent être généralisés.
-- Filières chanvre fibre/textile/papier/matériaux/graines et huiles partielles; chaîne CBD/laboratoire/conformité territoriale à construire.
+- Filières chanvre graines/huile/beurre/farines et tiges→fibre→fil→cordage physiques partielles; textile/papier/matériaux en cours; chaîne CBD/laboratoire/conformité territoriale à construire.
 
 
 ## Marchés physiques et achats des foyers — preview.24
@@ -63,11 +63,11 @@ Le batch est verrouillé pendant le job et l'épandage/les interactions manuelle
 
 Cette verticale est une automatisation de maintenance d'un seul lot à la fois, pas un système général de rôles, compétences, horaires ou équipes multiples. La dépollution des lots contaminants, leur distribution régionale et l'hydrologie météo restent à développer. `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` restent inchangés. Voir `skills/physical-organic-compost-and-soil/SKILL.md` et `tools/verify-physical-organic-compost-workers.mjs`.
 
-## Industrie physique des tiges et classement des fibres — preview.29
+## Industrie physique des tiges, filature et cordage — preview.30
 
-`physicalHempIndustry.ts` enregistre cinq étapes autonomes : rouissage, séchage, cassage aux rouleaux, scutching/teillage à lames et hackling/peignage. Le flux part des `ItemEntity` fraîchement récoltés et passe par des buffers physiques bornés et le dispatcher A*. Les recettes créent les intermédiaires bast cassé/teillé, la fibre bast longue peignée, l’étoupe et les fines avec bilans de masse conservés. Les fibres finales et intermédiaires portent un profil de classe, longueur P10/moyenne/P90, humidité, chènevotte résiduelle, fines et grade de gameplay A/B/C.
+`physicalHempIndustry.ts` enregistre désormais sept étapes de la tige au cordage : rouissage, séchage, cassage, scutching, hackling, filature grade A/B et retordage deux brins. Le flux part des `ItemEntity` fraîchement récoltés, passe par des buffers bornés et le dispatcher A*. Les fibres portent classe, grade, P10/moyenne/P90, humidité, hurd et fines ; les recettes aval filtrent ces propriétés jusque dans l'approvisionnement automatique et le dépôt manuel. La filature conserve 0,060 kg (fil 0,054 + déchets 0,006), le retordage conserve 0,108 kg (cordage 0,100 + déchets 0,008) par opération.
 
-Le même identifiant historique de poste `basse-rive-hemp-stalk-decorticator` est conservé pour le rouleau de cassage ; l’ancienne recette `hemp-stalk-mechanical-decortication` demeure résoluble pour les ordres sauvegardés preview.28. Les nouveaux coproduits physiques ne remplacent toujours pas les ID du ledger historique. Le marché des biens reconnaît les fibres peignées et les autres produits des trois nouvelles étapes, mais aucune filature, corde, toile, papier ni recette hemp-lime ne les consomme encore. Le rouissage (32 ticks) et le séchage (10 ticks) restent des abstractions sans météo. Voir `docs/architecture/physical-hemp-stalk-processing.md` et `npm run check:physical-hemp-stalk-chain`.
+Le poste historique `basse-rive-hemp-stalk-decorticator` et la recette `hemp-stalk-mechanical-decortication` sont conservés pour compatibilité. Les fils, cordages et déchets ont des prix de marché, sans stock préfabriqué. Le tissage, la confection, le papier de tow, le hemp-lime et les recettes de compost aval restent à construire. Le rouissage (32 ticks) et le séchage (10 ticks) restent des abstractions sans météo. Voir `docs/architecture/physical-hemp-stalk-processing.md` et `npm run check:physical-hemp-stalk-chain`.
 
 ## Assets et art direction cible
 - PBR : albedo en sRGB; normal/roughness en data; matériaux pierre, torchis chanvre, bois ancien, bois sombre, chaume, fer, verre, toile/argile, terre, gravier, service track et pavés.

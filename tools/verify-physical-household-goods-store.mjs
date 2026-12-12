@@ -85,6 +85,48 @@ exports.create = function (initializer) {
     'the exact item sold through the store UI is physically present in the new market stock container');
   check(core.validatePhysicalWorldInvariants(world).length === 0, `selling through the live store action preserves physical invariants: ${core.validatePhysicalWorldInvariants(world).join('; ')}`);
 
+  const hempSpinner = require(join(buildDir, 'simulation/physicalHempIndustry.js'));
+  const spinner = world.workstations[hempSpinner.HEMP_YARN_SPINNER_ID];
+  const spinnerInput = world.containers[spinner.inputContainerId];
+  const playerBag = world.containers[factory.BUD_BACKPACK_ID];
+  const gradeCId = 'goods-store-grade-c-fibre';
+  world = { ...world, worldVersion: world.worldVersion + 1,
+    items: { ...world.items, [gradeCId]: { id: gradeCId, definitionId: hempSpinner.HEMP_HACKLED_LONG_BAST_FIBRE_ID,
+      quantity: 1, location: { kind: 'container', containerId: playerBag.id }, ownerId: factory.BUD_ACTOR_ID,
+      condition: 100, quality: 65, moisturePercent: 12,
+      hempFiberProfile: { fiberClass: 'long-bast', grade: 'C', lengthP10Mm: 30, meanLengthMm: 85, lengthP90Mm: 180,
+        residualHurdPercent: 2, finesPercent: 3.2, moisturePercent: 12 },
+      lotId: 'lot:goods-store-grade-c', provenance: ['test-fixture:grade-c-fibre'], version: 0 } },
+    containers: { ...world.containers, [playerBag.id]: { ...playerBag, itemIds: [...playerBag.itemIds, gradeCId], version: playerBag.version + 1 } },
+  };
+  useGameStore.setState({ physicalWorld: world });
+  equal(useGameStore.getState().depositHempIndustryInput(hempSpinner.HEMP_YARN_SPINNER_ID,
+    [spinnerInput.interactionPosition.x, spinnerInput.interactionPosition.y, spinnerInput.interactionPosition.z]), false,
+    'manual spinner deposit rejects grade-C fibre rather than bypassing the recipe requirement');
+  world = useGameStore.getState().physicalWorld;
+  check(world.items[gradeCId].location.kind === 'container' && world.items[gradeCId].location.containerId === factory.BUD_BACKPACK_ID,
+    'rejected grade-C fibre remains in the player backpack');
+
+  const gradeBId = 'goods-store-grade-b-fibre';
+  const gradeBProfile = { fiberClass: 'long-bast', grade: 'B', lengthP10Mm: 180, meanLengthMm: 380, lengthP90Mm: 600,
+    residualHurdPercent: 2.2, finesPercent: 1.5, moisturePercent: 12 };
+  const currentBag = world.containers[factory.BUD_BACKPACK_ID];
+  world = { ...world, worldVersion: world.worldVersion + 1,
+    items: { ...world.items, [gradeBId]: { id: gradeBId, definitionId: hempSpinner.HEMP_HACKLED_LONG_BAST_FIBRE_ID,
+      quantity: 1, location: { kind: 'container', containerId: currentBag.id }, ownerId: factory.BUD_ACTOR_ID,
+      condition: 100, quality: 82, moisturePercent: 12, hempFiberProfile: gradeBProfile,
+      lotId: 'lot:goods-store-grade-b', provenance: ['test-fixture:grade-b-fibre'], version: 0 } },
+    containers: { ...world.containers, [currentBag.id]: { ...currentBag, itemIds: [...currentBag.itemIds, gradeBId], version: currentBag.version + 1 } },
+  };
+  useGameStore.setState({ physicalWorld: world });
+  equal(useGameStore.getState().depositHempIndustryInput(hempSpinner.HEMP_YARN_SPINNER_ID,
+    [spinnerInput.interactionPosition.x, spinnerInput.interactionPosition.y, spinnerInput.interactionPosition.z]), true,
+    'manual spinner deposit accepts grade-B fibre through the standard-yarn alternative');
+  world = useGameStore.getState().physicalWorld;
+  check(world.items[gradeBId].location.kind === 'container' && world.items[gradeBId].location.containerId === spinner.inputContainerId,
+    'manual accepted deposit moves the same grade-B ItemEntity into the spinner input buffer');
+  check(core.validatePhysicalWorldInvariants(world).length === 0, `grade-aware manual deposits preserve physical invariants: ${core.validatePhysicalWorldInvariants(world).join('; ')}`);
+
   const greenDistrict = await readFile(fileURLToPath(new URL('../src/world/GreenDistrict.tsx', import.meta.url)), 'utf8');
   const hud = await readFile(fileURLToPath(new URL('../src/ui/HUD.tsx', import.meta.url)), 'utf8');
   check(greenDistrict.includes('<PhysicalHouseholdGoodsMarketStall world={physicalWorld} />') && greenDistrict.includes('<PhysicalHouseholdGoodsChests world={physicalWorld} />'), 'the world renderer includes a visible goods stall and household storage chests');

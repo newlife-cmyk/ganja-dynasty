@@ -3,7 +3,7 @@
  * Every output is an ItemEntity in a workstation output container, inherits its
  * parent lot/provenance and is eligible for the same physical hauling system.
  */
-import { classifyPhysicalHempFiberGrade, type ContainerEntity, type ItemDefinition, type PhysicalHempFiberProfile, type PhysicalRecipeDefinition, type PhysicalWorldState, type PhysicalWorkstation, type WorldVector3 } from './physicalWorldCore';
+import { classifyPhysicalHempFiberGrade, type ContainerEntity, type ItemDefinition, type PhysicalHempCordageProfile, type PhysicalHempFiberProfile, type PhysicalHempYarnProfile, type PhysicalRecipeDefinition, type PhysicalWorldState, type PhysicalWorkstation, type WorldVector3 } from './physicalWorldCore';
 import { HEMP_SEED_PROCESSING_LAYOUT, getHempSeedStationLayout } from './physicalHempIndustryLayout';
 import {
   HEMP_CLEANED_SEED_DEFINITION_ID,
@@ -28,6 +28,8 @@ export const HEMP_STALK_DECORTICATOR_ID = 'basse-rive-hemp-stalk-decorticator';
 export const HEMP_STALK_BREAKER_ID = HEMP_STALK_DECORTICATOR_ID;
 export const HEMP_STALK_SCUTCHER_ID = 'basse-rive-hemp-stalk-scutcher';
 export const HEMP_STALK_HACKLER_ID = 'basse-rive-hemp-stalk-hackler';
+export const HEMP_YARN_SPINNER_ID = 'basse-rive-hemp-yarn-spinner';
+export const HEMP_CORDAGE_TWISTER_ID = 'basse-rive-hemp-cordage-twister';
 
 export const HEMP_SEED_CLEANER_INPUT_ID = `${HEMP_SEED_CLEANER_ID}-input`;
 export const HEMP_SEED_CLEANER_OUTPUT_ID = `${HEMP_SEED_CLEANER_ID}-output`;
@@ -53,6 +55,10 @@ export const HEMP_STALK_SCUTCHER_INPUT_ID = `${HEMP_STALK_SCUTCHER_ID}-input`;
 export const HEMP_STALK_SCUTCHER_OUTPUT_ID = `${HEMP_STALK_SCUTCHER_ID}-output`;
 export const HEMP_STALK_HACKLER_INPUT_ID = `${HEMP_STALK_HACKLER_ID}-input`;
 export const HEMP_STALK_HACKLER_OUTPUT_ID = `${HEMP_STALK_HACKLER_ID}-output`;
+export const HEMP_YARN_SPINNER_INPUT_ID = `${HEMP_YARN_SPINNER_ID}-input`;
+export const HEMP_YARN_SPINNER_OUTPUT_ID = `${HEMP_YARN_SPINNER_ID}-output`;
+export const HEMP_CORDAGE_TWISTER_INPUT_ID = `${HEMP_CORDAGE_TWISTER_ID}-input`;
+export const HEMP_CORDAGE_TWISTER_OUTPUT_ID = `${HEMP_CORDAGE_TWISTER_ID}-output`;
 
 export const HEMP_SEED_CLEANING_RECIPE_ID = 'hemp-seed-cleaning-drying';
 export const HEMP_SEED_DEHULLING_RECIPE_ID = 'hemp-seed-dehulling';
@@ -67,6 +73,10 @@ export const HEMP_STALK_DECORTICATION_RECIPE_ID = 'hemp-stalk-mechanical-decorti
 export const HEMP_STALK_BREAKING_RECIPE_ID = 'hemp-stalk-fluted-roller-breaking';
 export const HEMP_STALK_SCUTCHING_RECIPE_ID = 'hemp-stalk-blade-scutching';
 export const HEMP_STALK_HACKLING_RECIPE_ID = 'hemp-stalk-comb-hackling';
+export const HEMP_FINE_SPINNING_RECIPE_ID = 'hemp-long-fibre-fine-spinning';
+export const HEMP_STANDARD_SPINNING_RECIPE_ID = 'hemp-long-fibre-standard-spinning';
+export const HEMP_FINE_CORDAGE_RECIPE_ID = 'hemp-fine-yarn-two-ply-cordage';
+export const HEMP_STANDARD_CORDAGE_RECIPE_ID = 'hemp-standard-yarn-two-ply-cordage';
 
 export const HEMP_SEED_HEARTS_ID = 'coeur_graines_chanvre';
 export const HEMP_SEED_HULLS_ID = 'coques_graines_chanvre';
@@ -92,6 +102,12 @@ export const HEMP_SCUTCHING_DUST_ID = 'fines_scutching_chanvre_physique';
 export const HEMP_HACKLED_LONG_BAST_FIBRE_ID = 'fibre_bast_peignee_longue_chanvre_physique';
 export const HEMP_HACKLED_TOW_FIBRE_ID = 'etoupe_peignage_chanvre_physique';
 export const HEMP_HACKLING_FINES_ID = 'fines_peignage_chanvre_physique';
+export const HEMP_FINE_YARN_ID = 'fil_fin_chanvre_physique';
+export const HEMP_STANDARD_YARN_ID = 'fil_standard_chanvre_physique';
+export const HEMP_SPINNING_WASTE_ID = 'dechets_filature_chanvre_physique';
+export const HEMP_FINE_CORDAGE_ID = 'cordage_fin_chanvre_physique';
+export const HEMP_STANDARD_CORDAGE_ID = 'cordage_standard_chanvre_physique';
+export const HEMP_CORDAGE_WASTE_ID = 'dechets_torsion_chanvre_physique';
 
 export const HEMP_SEED_PROCESSING_POSITIONS: Readonly<Record<string, WorldVector3>> = Object.fromEntries(
   HEMP_SEED_PROCESSING_LAYOUT.map(entry => [entry.id, { x: entry.position[0], y: -0.08, z: entry.position[1] }]),
@@ -124,6 +140,12 @@ const stalkProductDefinitions: readonly ItemDefinition[] = [
   { id: HEMP_HACKLED_LONG_BAST_FIBRE_ID, maxStack: 20, unitMassKg: 0.06, unitVolumeLitres: 0.58, tags: ['material', 'fiber', 'hemp', 'byproduct', 'textile-input', 'cordage-input', 'hackled-long-fibre'] },
   { id: HEMP_HACKLED_TOW_FIBRE_ID, maxStack: 20, unitMassKg: 0.012, unitVolumeLitres: 0.16, tags: ['material', 'fiber', 'hemp', 'byproduct', 'textile-input', 'paper-input'] },
   { id: HEMP_HACKLING_FINES_ID, maxStack: 30, unitMassKg: 0.005, unitVolumeLitres: 0.05, tags: ['material', 'hemp', 'byproduct', 'compost-input'] },
+  { id: HEMP_FINE_YARN_ID, maxStack: 20, unitMassKg: 0.054, unitVolumeLitres: 0.42, tags: ['material', 'fiber', 'hemp', 'hemp-yarn', 'textile-input', 'cordage-input'] },
+  { id: HEMP_STANDARD_YARN_ID, maxStack: 20, unitMassKg: 0.054, unitVolumeLitres: 0.44, tags: ['material', 'fiber', 'hemp', 'hemp-yarn', 'textile-input', 'cordage-input'] },
+  { id: HEMP_SPINNING_WASTE_ID, maxStack: 30, unitMassKg: 0.006, unitVolumeLitres: 0.07, tags: ['material', 'hemp', 'byproduct', 'compost-input'] },
+  { id: HEMP_FINE_CORDAGE_ID, maxStack: 20, unitMassKg: 0.1, unitVolumeLitres: 0.52, tags: ['material', 'fiber', 'hemp', 'hemp-cordage', 'cordage', 'household-good'] },
+  { id: HEMP_STANDARD_CORDAGE_ID, maxStack: 20, unitMassKg: 0.1, unitVolumeLitres: 0.56, tags: ['material', 'fiber', 'hemp', 'hemp-cordage', 'cordage', 'household-good'] },
+  { id: HEMP_CORDAGE_WASTE_ID, maxStack: 30, unitMassKg: 0.008, unitVolumeLitres: 0.08, tags: ['material', 'hemp', 'byproduct', 'compost-input'] },
 ];
 const productDefinitions: readonly ItemDefinition[] = [...seedProductDefinitions, ...stalkProductDefinitions];
 
@@ -262,7 +284,65 @@ const stalkRecipes: readonly PhysicalRecipeDefinition[] = [
     durationTicks: 7, massBalance: { mode: 'conserved' }, outputQualityMode: 'weighted-average', outputMoisturePercent: 12,
   },
 ];
-const recipes: readonly PhysicalRecipeDefinition[] = [...seedRecipes, ...legacyStalkRecipes, ...stalkRecipes];
+const gradeA_YARN_PROFILE: PhysicalHempYarnProfile = {
+  yarnClass: 'fine', sourceFiberGrade: 'A', sourceMeanLengthMm: 580, yarnCountTex: 30, twistTurnsPerMetre: 320,
+};
+const gradeB_YARN_PROFILE: PhysicalHempYarnProfile = {
+  yarnClass: 'standard', sourceFiberGrade: 'B', sourceMeanLengthMm: 380, yarnCountTex: 50, twistTurnsPerMetre: 220,
+};
+const gradeA_CORDAGE_PROFILE: PhysicalHempCordageProfile = {
+  yarnClass: 'fine', sourceFiberGrade: 'A', plyCount: 2, layTwistTurnsPerMetre: 90,
+};
+const gradeB_CORDAGE_PROFILE: PhysicalHempCordageProfile = {
+  yarnClass: 'standard', sourceFiberGrade: 'B', plyCount: 2, layTwistTurnsPerMetre: 70,
+};
+
+const downstreamHempRecipes: readonly PhysicalRecipeDefinition[] = [
+  {
+    id: HEMP_FINE_SPINNING_RECIPE_ID, stationTags: ['hemp-yarn-spinning'],
+    inputs: [{ definitionId: HEMP_HACKLED_LONG_BAST_FIBRE_ID, quantity: 1, hempFiberRequirement: {
+      fiberClass: 'long-bast', allowedGrades: ['A'], minimumP10Mm: 300, minimumMeanLengthMm: 400,
+      maximumMoisturePercent: 15, maximumResidualHurdPercent: 1.5, maximumFinesPercent: 1.5,
+    } }],
+    outputs: [
+      { definitionId: HEMP_FINE_YARN_ID, quantity: 1, hempYarnProfile: gradeA_YARN_PROFILE },
+      { definitionId: HEMP_SPINNING_WASTE_ID, quantity: 1 },
+    ],
+    durationTicks: 8, massBalance: { mode: 'conserved' }, outputQualityMode: 'weighted-average', outputMoisturePercent: 10,
+  },
+  {
+    id: HEMP_STANDARD_SPINNING_RECIPE_ID, stationTags: ['hemp-yarn-spinning'],
+    inputs: [{ definitionId: HEMP_HACKLED_LONG_BAST_FIBRE_ID, quantity: 1, hempFiberRequirement: {
+      fiberClass: 'long-bast', allowedGrades: ['B'], minimumP10Mm: 150, minimumMeanLengthMm: 300,
+      maximumMoisturePercent: 15, maximumResidualHurdPercent: 3, maximumFinesPercent: 2,
+    } }],
+    outputs: [
+      { definitionId: HEMP_STANDARD_YARN_ID, quantity: 1, hempYarnProfile: gradeB_YARN_PROFILE },
+      { definitionId: HEMP_SPINNING_WASTE_ID, quantity: 1 },
+    ],
+    durationTicks: 8, massBalance: { mode: 'conserved' }, outputQualityMode: 'weighted-average', outputMoisturePercent: 10,
+  },
+  {
+    id: HEMP_FINE_CORDAGE_RECIPE_ID, stationTags: ['hemp-cordage-twisting'],
+    inputs: [{ definitionId: HEMP_FINE_YARN_ID, quantity: 2 }],
+    outputs: [
+      { definitionId: HEMP_FINE_CORDAGE_ID, quantity: 1, hempCordageProfile: gradeA_CORDAGE_PROFILE },
+      { definitionId: HEMP_CORDAGE_WASTE_ID, quantity: 1 },
+    ],
+    durationTicks: 7, massBalance: { mode: 'conserved' }, outputQualityMode: 'weighted-average', outputMoisturePercent: 10,
+  },
+  {
+    id: HEMP_STANDARD_CORDAGE_RECIPE_ID, stationTags: ['hemp-cordage-twisting'],
+    inputs: [{ definitionId: HEMP_STANDARD_YARN_ID, quantity: 2 }],
+    outputs: [
+      { definitionId: HEMP_STANDARD_CORDAGE_ID, quantity: 1, hempCordageProfile: gradeB_CORDAGE_PROFILE },
+      { definitionId: HEMP_CORDAGE_WASTE_ID, quantity: 1 },
+    ],
+    durationTicks: 7, massBalance: { mode: 'conserved' }, outputQualityMode: 'weighted-average', outputMoisturePercent: 10,
+  },
+];
+
+const recipes: readonly PhysicalRecipeDefinition[] = [...seedRecipes, ...legacyStalkRecipes, ...stalkRecipes, ...downstreamHempRecipes];
 
 interface StationBufferCapacity { massKg: number; volumeLitres: number; slots: number; }
 interface StationSpec {
@@ -271,6 +351,7 @@ interface StationSpec {
   outputId: string;
   tags: readonly string[];
   recipeId: string;
+  recipeIds?: readonly string[];
   priority: number;
   sourceReserve?: Readonly<Record<string, number>>;
   inputCapacity?: StationBufferCapacity;
@@ -296,6 +377,14 @@ const specs: readonly StationSpec[] = [
   { id: HEMP_STALK_HACKLER_ID, inputId: HEMP_STALK_HACKLER_INPUT_ID, outputId: HEMP_STALK_HACKLER_OUTPUT_ID,
     tags: ['hemp-stalk-hackling'], recipeId: HEMP_STALK_HACKLING_RECIPE_ID, priority: 69,
     inputCapacity: { massKg: 0.8, volumeLitres: 7, slots: 4 }, outputCapacity: { massKg: 0.6, volumeLitres: 7, slots: 6 } },
+  { id: HEMP_YARN_SPINNER_ID, inputId: HEMP_YARN_SPINNER_INPUT_ID, outputId: HEMP_YARN_SPINNER_OUTPUT_ID,
+    tags: ['hemp-yarn-spinning'], recipeId: HEMP_FINE_SPINNING_RECIPE_ID,
+    recipeIds: [HEMP_FINE_SPINNING_RECIPE_ID, HEMP_STANDARD_SPINNING_RECIPE_ID], priority: 66,
+    inputCapacity: { massKg: 1.2, volumeLitres: 8, slots: 6 }, outputCapacity: { massKg: 1.2, volumeLitres: 8, slots: 8 } },
+  { id: HEMP_CORDAGE_TWISTER_ID, inputId: HEMP_CORDAGE_TWISTER_INPUT_ID, outputId: HEMP_CORDAGE_TWISTER_OUTPUT_ID,
+    tags: ['hemp-cordage-twisting'], recipeId: HEMP_FINE_CORDAGE_RECIPE_ID,
+    recipeIds: [HEMP_FINE_CORDAGE_RECIPE_ID, HEMP_STANDARD_CORDAGE_RECIPE_ID], priority: 63,
+    inputCapacity: { massKg: 1.2, volumeLitres: 8, slots: 6 }, outputCapacity: { massKg: 1.2, volumeLitres: 8, slots: 8 } },
 ];
 
 function makeBuffer(
@@ -315,6 +404,7 @@ export function ensurePhysicalHempIndustryInfrastructure(source: PhysicalWorldSt
     const station = source.workstations?.[spec.id];
     return !!station && spec.tags.every(tag => station.tags.includes(tag))
       && (!spec.replaceRecipe || station.autoSupply?.recipeId === spec.recipeId)
+      && (!spec.recipeIds || spec.recipeIds.every(recipeId => station.autoSupply?.recipeIds?.includes(recipeId)))
       && !!source.containers[spec.inputId] && !!source.containers[spec.outputId];
   })
     && productDefinitions.every(definition => !!source.definitions[definition.id])
@@ -343,9 +433,9 @@ export function ensurePhysicalHempIndustryInfrastructure(source: PhysicalWorldSt
     const current = workstations[spec.id];
     const existingPolicy = current?.autoSupply;
     const nextPolicy = existingPolicy
-      ? { ...existingPolicy, ...(spec.replaceRecipe ? { recipeId: spec.recipeId } : {}) }
+      ? { ...existingPolicy, ...(spec.replaceRecipe ? { recipeId: spec.recipeId } : {}), ...(spec.recipeIds ? { recipeIds: [...spec.recipeIds] } : {}) }
       : {
-        enabled: true, recipeId: spec.recipeId, targetBatches: 1, priority: spec.priority,
+        enabled: true, recipeId: spec.recipeId, ...(spec.recipeIds ? { recipeIds: [...spec.recipeIds] } : {}), targetBatches: 1, priority: spec.priority,
         dispatcherActorId: HEMP_LOGISTICS_DISPATCHER_ID,
         sourceContainerKinds: spec.id === HEMP_SEED_KITCHEN_ID
           ? ['chest', 'shelf', 'generic', 'cargo', 'market'] as const
@@ -378,5 +468,7 @@ export function ensurePhysicalHempIndustryInfrastructure(source: PhysicalWorldSt
 export const PHYSICAL_HEMP_HAUL_DESTINATION_IDS = new Set([...specs.map(spec => spec.inputId), 'basse-rive-organic-composter-input']);
 export const PHYSICAL_HEMP_SEED_RECIPE_IDS = seedRecipes.map(recipe => recipe.id);
 export const PHYSICAL_HEMP_STALK_RECIPE_IDS = stalkRecipes.map(recipe => recipe.id);
+export const PHYSICAL_HEMP_SPINNING_RECIPE_IDS = downstreamHempRecipes.filter(recipe => recipe.stationTags.includes('hemp-yarn-spinning')).map(recipe => recipe.id);
+export const PHYSICAL_HEMP_CORDAGE_RECIPE_IDS = downstreamHempRecipes.filter(recipe => recipe.stationTags.includes('hemp-cordage-twisting')).map(recipe => recipe.id);
 /** Retained for saves that already contain an in-flight preview.28 decortication work order. */
 export const PHYSICAL_HEMP_LEGACY_STALK_RECIPE_IDS = legacyStalkRecipes.map(recipe => recipe.id);

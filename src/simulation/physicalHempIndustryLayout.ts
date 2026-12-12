@@ -40,6 +40,9 @@ export const HEMP_SEED_PROCESSING_LAYOUT: readonly HempIndustryStationLayout[] =
   // Secondary fibre line. This row stays west of the compost equipment rack and well.
   station('basse-rive-hemp-stalk-scutcher', -2.4, -28.5),
   station('basse-rive-hemp-stalk-hackler', 0, -28.5),
+  // Downstream long-fibre line remains west of the compost yard, with clear loading aprons.
+  station('basse-rive-hemp-yarn-spinner', 2.4, -28.5),
+  station('basse-rive-hemp-cordage-twister', 2.4, -31.2),
   // The compost yard sits south-east of the processing apron, outside the market and worker stations.
   station('basse-rive-organic-composter', 8.6, -26.4),
 ];

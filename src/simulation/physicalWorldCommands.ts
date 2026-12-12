@@ -4,6 +4,9 @@ import {
   getReservedHaulCapacity,
   getReservedOutputCapacity,
   isValidPhysicalHempFiberProfile,
+  isValidPhysicalHempYarnProfile,
+  isValidPhysicalHempCordageProfile,
+  matchesPhysicalHempFiberRequirement,
   validatePhysicalWorldInvariants,
   type CommandReceipt,
   type ContainerEntity,
@@ -677,7 +680,8 @@ function allocateRecipeInputs(
     let remaining = totalNeeded;
     const candidates = [...inputContainer.itemIds]
       .map(id => state.items[id])
-      .filter((item): item is ItemEntity => !!item && item.definitionId === requirement.definitionId)
+      .filter((item): item is ItemEntity => !!item && item.definitionId === requirement.definitionId
+        && matchesPhysicalHempFiberRequirement(item, requirement.hempFiberRequirement))
       .sort((a, b) => a.id.localeCompare(b.id));
     for (const item of candidates) {
       const alreadyAllocated = consumedByItem.get(item.id) ?? 0;
@@ -996,13 +1000,24 @@ export function executeCompleteRecipe(
   let outputMassKg = 0;
   let outputVolumeLitres = 0;
   let outputSlots = 0;
-  const outputPlans: { definitionId: string; quantity: number; stackIndex: number; hempFiberProfile?: PhysicalRecipeDefinition['outputs'][number]['hempFiberProfile'] }[] = [];
+  const outputPlans: {
+    definitionId: string; quantity: number; stackIndex: number;
+    hempFiberProfile?: PhysicalRecipeDefinition['outputs'][number]['hempFiberProfile'];
+    hempYarnProfile?: PhysicalRecipeDefinition['outputs'][number]['hempYarnProfile'];
+    hempCordageProfile?: PhysicalRecipeDefinition['outputs'][number]['hempCordageProfile'];
+  }[] = [];
   let outputIndex = 0;
   for (const requirement of recipe.outputs) {
     const definition = state.definitions[requirement.definitionId];
     if (!definition) return fail(state, command.commandId, 'DEFINITION_NOT_FOUND', `Définition de sortie absente: ${requirement.definitionId}`);
     if (requirement.hempFiberProfile !== undefined && !isValidPhysicalHempFiberProfile(requirement.hempFiberProfile)) {
       return fail(state, command.commandId, 'INVALID_COMMAND', `Profil de fibre chanvre invalide pour ${requirement.definitionId}.`);
+    }
+    if (requirement.hempYarnProfile !== undefined && !isValidPhysicalHempYarnProfile(requirement.hempYarnProfile)) {
+      return fail(state, command.commandId, 'INVALID_COMMAND', `Profil de fil chanvre invalide pour ${requirement.definitionId}.`);
+    }
+    if (requirement.hempCordageProfile !== undefined && !isValidPhysicalHempCordageProfile(requirement.hempCordageProfile)) {
+      return fail(state, command.commandId, 'INVALID_COMMAND', `Profil de cordage chanvre invalide pour ${requirement.definitionId}.`);
     }
     if (!Number.isSafeInteger(definition.maxStack) || definition.maxStack < 1
         || !Number.isFinite(definition.unitMassKg) || definition.unitMassKg < 0
@@ -1019,7 +1034,9 @@ export function executeCompleteRecipe(
     while (remaining > 0) {
       const stackQuantity = Math.min(remaining, definition.maxStack);
       outputPlans.push({ definitionId: definition.id, quantity: stackQuantity, stackIndex: outputIndex++,
-        ...(requirement.hempFiberProfile ? { hempFiberProfile: requirement.hempFiberProfile } : {}) });
+        ...(requirement.hempFiberProfile ? { hempFiberProfile: requirement.hempFiberProfile } : {}),
+        ...(requirement.hempYarnProfile ? { hempYarnProfile: requirement.hempYarnProfile } : {}),
+        ...(requirement.hempCordageProfile ? { hempCordageProfile: requirement.hempCordageProfile } : {}) });
       stackIndex += 1;
       remaining -= stackQuantity;
     }
@@ -1122,6 +1139,8 @@ export function executeCompleteRecipe(
       ...(inheritedQuality !== undefined ? { quality: inheritedQuality } : {}),
       ...(recipe.outputMoisturePercent !== undefined ? { moisturePercent: recipe.outputMoisturePercent } : {}),
       ...(plan.hempFiberProfile ? { hempFiberProfile: { ...plan.hempFiberProfile } } : {}),
+      ...(plan.hempYarnProfile ? { hempYarnProfile: { ...plan.hempYarnProfile } } : {}),
+      ...(plan.hempCordageProfile ? { hempCordageProfile: { ...plan.hempCordageProfile } } : {}),
       ...(definition.shelfLifeTicks !== undefined && definition.tags.includes('perishable') ? {
         foodFreshness: { producedTick: state.worldTick, expiresAtTick: state.worldTick + definition.shelfLifeTicks },
       } : {}),
