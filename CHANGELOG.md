@@ -1,3 +1,13 @@
+## 0.12.3-preview.33 — pose physique des blocs chanvre-chaux
+
+- Ajout d’un module de cloison de démonstration 4×2, composé de huit sockets persistants. Son emprise complète est réservée à la navigation ; le point d’accès de manutention reste accessible par A*.
+- Ajout de la commande autoritaire `place-construction-block` : un seul bloc chanvre-chaux individuel, en bon état et complètement curé, peut être posé depuis le dépôt dédié du chantier. Le système vérifie l’ID du site, le socket libre, la définition/profil de produit, les permissions, la portée, la ligne de vue, l’emplacement et les réservations.
+- La pose est atomique : le même `ItemEntity.id` quitte le dépôt, devient installé sur le socket, l’événement `ConstructionBlockPlaced` est journalisé et la progression du site est recalculée. Les commandes rejouées sont idempotentes ; un payload réutilisant un ID est rejeté. Les blocs humides, les sources non autorisées, les accès bloqués et les neuvièmes blocs sont refusés sans mutation.
+- Ajout d’une action BUD et d’un panneau HUD de progression 0/8 ; GreenDistrict affiche chaque bloc installé à partir du même ID métier. Aucun bloc n’est créé par le rendu et aucun `MaterialLedger` agrégé n’est crédité.
+- Migration additive et idempotente des sauvegardes v14 sans chantier ; `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` inchangés.
+- Vérification du module mural : 30 assertions, dont migration, trajet A*, emprise bloquée, huit poses, préservation des IDs, anti-rejeu, accès bloqué, refus des blocs humides, rejet de la mauvaise source, achèvement, refus d’un neuvième bloc et JSON save/load. Les vérifications construction preview.32 (27), filière tiges→bloc (251), scheduler A* (11), ravitaillement atelier (27), TypeScript strict simulation, PlayCanvas (42/42), skills (34), docs (250 liens) et transpilation TS/TSX (178 fichiers) passent.
+- Limites : la pose est encore opérée par BUD, pas par un ouvrier autonome ; seule une cloison de démonstration est définie. La carrière et le four à chaux, la fabrication du liant, le transport du bloc dans les mains d’un bâtisseur PNJ, les interruptions/reprises et les bâtiments complets restent à développer. Vitest global, build Vite et navigateur/WebGL non validés faute de dépendances installées.
+
 ## 0.12.3-preview.31 — papeterie physique à partir des étoupes de chanvre
 
 - Ajout d'une cardeuse tow à deux recettes : étoupe de teillage ou étoupe de peignage grade C → tow court cardé + fines distinctes. Bast long grade A/B refusé par les recettes papier.

@@ -32,7 +32,11 @@
 - [ ] Compost, fumier, paillage et amendements en boucle matière : maturation/retournement/quarantaine et eau physique/hydratation v25–26 ; restent les travailleurs PNJ, le rebut sécurisé et la distribution multi-région.
 - [ ] Travailleur agricole autonome, outils, stockage champ, charrette et transport.
 - [x] Déployer la ligne tiges → fibres → fil → cordage et la branche tow → papier A4 physique — preview.31.
-- [ ] Achever les chaînes fibre → textile, chènevotte → chanvre-chaux/panneaux/isolation, fines → consommateur compost contrôlé, et énergie/maintenance des ateliers.
+- [x] Ajouter la chaîne physique chènevotte → blocs chanvre-chaux et la pose transactionnelle d’une cloison 4×2 avec huit ItemEntity curés — preview.32–33 ; pas de miroir ledger.
+- [ ] Construire une chaîne minérale réelle : extraction de calcaire physique, transport, combustible/énergie, four, rendement, pertes/émissions documentées et production de liant hydraulique.
+- [ ] Développer les bâtisseurs PNJ autonomes : plan de travail, réservation de blocs/outils, portage physique, A*, pose, progression, pauses, blocages, reprise et réaffectation.
+- [ ] Étendre le chantier à des bâtiments multi-modules : fondations, murs, poteaux, charpente, planchers, ouvertures, toiture, réparations/démolition et contrôle des accès.
+- [ ] Achever les chaînes fibre → textile, panneaux/isolation, fines → consommateur compost contrôlé, et énergie/maintenance des ateliers.
 - [ ] Lots physiques : origine, quantité, grade, humidité fictive, profil qualité, dates, propriétaire et statut.
 - [ ] CBD fictif : analyses, étiquetage, traçabilité, licences et conformité variable par territoire. Ne pas présenter les données de jeu comme conseil légal/médical réel.
 

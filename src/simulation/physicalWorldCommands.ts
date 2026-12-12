@@ -66,6 +66,17 @@ export interface InstallItemCommand {
   expectedWorldVersion: number;
 }
 
+export interface PlaceConstructionBlockCommand {
+  type: 'place-construction-block';
+  commandId: string;
+  actorId: string;
+  itemId: string;
+  sourceContainerId: string;
+  constructionSiteId: string;
+  placementSlotId: string;
+  expectedWorldVersion: number;
+}
+
 export interface ReserveItemCommand {
   type: 'reserve-item';
   commandId: string;
@@ -130,6 +141,7 @@ export type PhysicalWorldDomainCommand =
   | DropItemCommand
   | ConsumeItemCommand
   | InstallItemCommand
+  | PlaceConstructionBlockCommand
   | ReserveItemCommand
   | ReleaseItemReservationCommand
   | AssignHaulJobCommand
@@ -489,6 +501,90 @@ export function executeInstallItem(
     from: { kind: 'container', containerId: container.id },
     to: { kind: 'installed', targetEntityId: socket.targetEntityId, slotId: socket.slotId },
   }, { items, containers, installSockets }, { movedItemId: item.id, movedQuantity: 1, affectedEntityIds: [item.id, socket.targetEntityId, socket.id] });
+}
+
+/**
+ * Atomically places one cured physical hemp-lime block into a planned wall slot.
+ * The block keeps its ItemEntity ID and becomes an installed entity of the site.
+ */
+export function executePlaceConstructionBlock(
+  state: PhysicalWorldState,
+  command: PlaceConstructionBlockCommand,
+  context: PhysicalWorldDomainContext,
+): PhysicalWorldDomainResult {
+  const baseFailure = validateBase(state, command);
+  if (baseFailure) return baseFailure;
+  if (!validId(command.itemId) || !validId(command.sourceContainerId)
+      || !validId(command.constructionSiteId) || !validId(command.placementSlotId)) {
+    return fail(state, command.commandId, 'INVALID_COMMAND', 'Commande de pose de bloc invalide.');
+  }
+  const site = state.constructionSites?.[command.constructionSiteId];
+  if (!site) return fail(state, command.commandId, 'CONSTRUCTION_SITE_NOT_FOUND', 'Chantier de construction introuvable.');
+  if (site.status === 'complete' || site.installedBlockCount >= site.requiredBlockCount) {
+    return fail(state, command.commandId, 'CONSTRUCTION_SITE_COMPLETE', 'Ce module de mur est déjà terminé.');
+  }
+  if (command.sourceContainerId !== site.stagingContainerId) {
+    return fail(state, command.commandId, 'CONSTRUCTION_STAGING_REQUIRED', 'Le bloc doit être pris dans le dépôt physique affecté à ce chantier.');
+  }
+  const socket = state.installSockets?.[command.placementSlotId];
+  if (!socket || !site.placementSocketIds.includes(socket.id) || socket.targetEntityId !== site.id) {
+    return fail(state, command.commandId, 'CONSTRUCTION_SLOT_NOT_FOUND', 'Le logement de pose ne fait pas partie du plan de construction.');
+  }
+  if (socket.installedItemId) return fail(state, command.commandId, 'SOCKET_OCCUPIED', 'Cet emplacement du mur contient déjà un bloc.');
+
+  const sourceResult = validateSourceContainer(state, command, context);
+  if ('ok' in sourceResult) return sourceResult;
+  const { actor, container, item } = sourceResult;
+  const definition = state.definitions[item.definitionId];
+  if (!definition) return fail(state, command.commandId, 'DEFINITION_NOT_FOUND', 'Définition de bloc absente du catalogue.');
+  if (item.definitionId !== site.requiredDefinitionId || item.quantity !== 1 || definition.maxStack !== 1
+      || item.condition <= 0 || item.hempLimeProductProfile?.stage !== 'cured'
+      || !isValidPhysicalHempLimeProductProfile(item.hempLimeProductProfile)
+      || !definition.tags.includes('hemp-lime-construction-ready')) {
+    return fail(state, command.commandId, 'CONSTRUCTION_ITEM_NOT_ACCEPTED', 'Le chantier accepte uniquement un bloc chanvre-chaux physique, individuel et complètement curé.');
+  }
+  if (!canAccess(actor.id, { id: site.id, kind: 'generic', itemIds: [], capacityMassKg: 0, capacityVolumeLitres: 0, maxSlots: 0, access: site.access, version: site.version })) {
+    return fail(state, command.commandId, 'NO_ACCESS', 'Tu n’as pas les droits pour travailler sur ce chantier.');
+  }
+  if (distance(actor.position, site.accessPosition) > actor.interactionRangeMetres + EPSILON
+      || distance(actor.position, socket.position) > actor.interactionRangeMetres + EPSILON
+      || !context.hasLineOfSightToPosition(actor, site.accessPosition)) {
+    return fail(state, command.commandId, 'CONSTRUCTION_ACCESS_BLOCKED', 'L’accès au chantier ou au logement de pose est bloqué ou hors de portée.');
+  }
+  if (!canAccess(actor.id, { id: socket.targetEntityId, kind: 'generic', itemIds: [], capacityMassKg: 0, capacityVolumeLitres: 0, maxSlots: 0, access: socket.access, version: socket.version })) {
+    return fail(state, command.commandId, 'NO_ACCESS', 'Tu n’as pas accès à cet emplacement de pose.');
+  }
+  if (!socket.requiredTags.every(tag => definition.tags.includes(tag))
+      || !context.canPlaceItem(site.zoneId, socket.position, item.definitionId)) {
+    return fail(state, command.commandId, 'CONSTRUCTION_ITEM_NOT_ACCEPTED', 'Le matériau ou la capacité spatiale ne correspond pas à ce logement du plan.');
+  }
+  if (!context.hasLineOfSightToSocket(actor, socket)) {
+    return fail(state, command.commandId, 'NO_LINE_OF_SIGHT', 'La pose du bloc est masquée ou inaccessible.');
+  }
+  if (getReservedItemQuantity(state, item.id) > 0) return fail(state, command.commandId, 'ITEM_RESERVED', 'Ce bloc est réservé à une autre tâche.');
+
+  const items = { ...state.items, [item.id]: {
+    ...item, location: { kind: 'installed' as const, targetEntityId: site.id, slotId: socket.slotId }, version: item.version + 1,
+  } };
+  const containers = { ...state.containers, [container.id]: {
+    ...container, itemIds: container.itemIds.filter(id => id !== item.id), version: container.version + 1,
+  } };
+  const installSockets = { ...(state.installSockets ?? {}), [socket.id]: { ...socket, installedItemId: item.id, version: socket.version + 1 } };
+  const installedBlockCount = site.installedBlockCount + 1;
+  const constructionSites = { ...(state.constructionSites ?? {}), [site.id]: {
+    ...site, installedBlockCount,
+    status: installedBlockCount >= site.requiredBlockCount ? 'complete' as const : 'in-progress' as const,
+    version: site.version + 1,
+  } };
+  return commit(state, command, {
+    type: 'ConstructionBlockPlaced', itemId: item.id, quantity: 1,
+    from: { kind: 'container', containerId: container.id },
+    to: { kind: 'installed', targetEntityId: site.id, slotId: socket.slotId },
+    constructionSiteId: site.id, placementSlotId: socket.id,
+    entityIds: [item.id, container.id, site.id, socket.id],
+  }, { items, containers, installSockets, constructionSites }, {
+    movedItemId: item.id, movedQuantity: 1, affectedEntityIds: [item.id, container.id, site.id, socket.id],
+  });
 }
 
 export function executeAssignHaulJob(
@@ -1216,7 +1312,7 @@ export function executePhysicalWorldDomainCommand(
   command: PhysicalWorldDomainCommand,
   context: PhysicalWorldDomainContext,
 ): PhysicalWorldDomainResult {
-  if (!command || !['drop-item', 'consume-item', 'install-item', 'reserve-item', 'release-item-reservation', 'assign-haul-job', 'start-work-order', 'cancel-work-order', 'complete-recipe'].includes((command as { type?: string }).type ?? '')) {
+  if (!command || !['drop-item', 'consume-item', 'install-item', 'place-construction-block', 'reserve-item', 'release-item-reservation', 'assign-haul-job', 'start-work-order', 'cancel-work-order', 'complete-recipe'].includes((command as { type?: string }).type ?? '')) {
     const candidate = command as { commandId?: string } | undefined;
     return fail(state, candidate?.commandId ?? 'invalid-command', 'INVALID_COMMAND', 'Type de commande de monde inconnu.');
   }
@@ -1224,6 +1320,7 @@ export function executePhysicalWorldDomainCommand(
     case 'drop-item': return executeDropItem(state, command, context);
     case 'consume-item': return executeConsumeItem(state, command, context);
     case 'install-item': return executeInstallItem(state, command, context);
+    case 'place-construction-block': return executePlaceConstructionBlock(state, command, context);
     case 'reserve-item': return executeReserveItem(state, command, context);
     case 'release-item-reservation': return executeReleaseItemReservation(state, command, context);
     case 'assign-haul-job': return executeAssignHaulJob(state, command, context);

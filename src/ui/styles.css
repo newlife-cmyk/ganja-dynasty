@@ -246,3 +246,42 @@
 .physical-pantry-economy button{border:1px solid rgba(190,160,103,.45);border-radius:4px;padding:7px 9px;background:rgba(115,133,76,.24);color:#e3d8bc;font-size:.68rem;font-weight:700;letter-spacing:.04em;cursor:pointer}
 .physical-pantry-economy button:hover{background:rgba(140,159,88,.36)}
 @media(max-width:700px){.physical-pantry-economy{grid-template-columns:1fr}}
+
+.construction-board {
+  display: grid;
+  gap: 9px;
+}
+.construction-progress {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.construction-progress b {
+  color: #e8d4ac;
+  font-size: 12px;
+  letter-spacing: .08em;
+}
+.construction-progress span {
+  color: #b5c2ae;
+  font-size: 9px;
+  letter-spacing: .1em;
+}
+.construction-meter {
+  margin: 0;
+}
+.construction-place-action {
+  border: 1px solid rgba(203, 174, 119, .42);
+  border-radius: 4px;
+  padding: 9px 11px;
+  color: #f3e8d1;
+  background: rgba(111, 84, 49, .62);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  cursor: pointer;
+}
+.construction-place-action:disabled {
+  opacity: .46;
+  cursor: not-allowed;
+}

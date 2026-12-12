@@ -12,7 +12,7 @@ import { depositSettlementMaterial, withdrawSettlementMaterial, reserveMaterial,
 import { executeTransferItem, getReservedItemQuantity, matchesPhysicalRecipeInput, type PhysicalWorldEvent, type PhysicalWorldState } from '../simulation/physicalWorldCore';
 import { advancePhysicalWorldWithAutomation } from '../simulation/physicalWorldAutomation';
 import { assignBasseRiveScrapCourier } from '../simulation/physicalWorldHauling';
-import { executeConsumeItem, executePhysicalWorldDomainCommand } from '../simulation/physicalWorldCommands';
+import { executeConsumeItem, executePhysicalWorldDomainCommand, executePlaceConstructionBlock } from '../simulation/physicalWorldCommands';
 import { createBasseRivePhysicalWorld, BUD_ACTOR_ID, BUD_BACKPACK_ID, GREENHOUSE_CAPSULE_WORLD_ITEM_ID, REPAIR_BENCH_ID, REPAIR_BENCH_INPUT_ID, REPAIR_BENCH_OUTPUT_ID, REPAIR_RECIPE_ID, REPAIR_RELAY_SOCKET_ID, REPAIR_WORK_ORDER_ID, SCRAP_WORLD_ITEM_ID } from '../simulation/physicalWorldFactory';
 import { applyPhysicalCompostToPlot, harvestPhysicalCrop, HEMP_CULTIVAR_ID, HEMP_FRESH_STALK_DEFINITION_ID, HEMP_PLOT_ID, HEMP_RAW_SEED_DEFINITION_ID, HEMP_CLEANED_SEED_DEFINITION_ID, HEMP_SEED_CHAFF_DEFINITION_ID, HEMP_SEED_DEFINITION_ID, HEMP_SEED_WORLD_ITEM_ID, plantPhysicalCrop } from '../simulation/physicalAgriculture';
 import { PHYSICAL_COMPOST_ITEM_ID } from '../simulation/physicalCompostTypes';
@@ -23,7 +23,7 @@ import { HEMP_SEED_HEARTS_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_CA
 import { ensurePhysicalHouseholdFoodInfrastructure } from '../simulation/physicalHouseholdFood';
 import { ensurePhysicalHouseholdGoodsInfrastructure, BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_ID } from '../simulation/physicalHouseholdGoods';
 import { getPhysicalHouseholdGoodsCategory } from '../simulation/physicalHouseholdGoodsPricing';
-import { HEMP_LIME_BINDER_ID, HEMP_LIME_BINDER_PALLET_ID, HEMP_LIME_CLEAN_HURD_ID, HEMP_LIME_CLEANING_FINES_ID, HEMP_LIME_CURED_BLOCK_ID, HEMP_LIME_WATER_RESERVOIR_ID, HEMP_LIME_WET_BLOCK_ID, HEMP_LIME_WET_MIX_ID } from '../simulation/physicalHempConstruction';
+import { HEMP_LIME_BINDER_ID, HEMP_LIME_BINDER_PALLET_ID, HEMP_LIME_CLEAN_HURD_ID, HEMP_LIME_CLEANING_FINES_ID, HEMP_LIME_CURED_BLOCK_ID, HEMP_LIME_SITE_STAGING_ID, HEMP_LIME_WALL_SITE_ID, HEMP_LIME_WATER_RESERVOIR_ID, HEMP_LIME_WET_BLOCK_ID, HEMP_LIME_WET_MIX_ID } from '../simulation/physicalHempConstruction';
 type PlayerPosition = readonly [number, number, number];
 const physicalContext = createBasseRivePhysicalCommandContext();
 const PHYSICAL_WORLD_ITEM_DEFINITIONS = new Set(['ferraille', 'capsule_graines', 'kit_reparation', HEMP_SEED_DEFINITION_ID, HEMP_RAW_SEED_DEFINITION_ID, HEMP_CLEANED_SEED_DEFINITION_ID, HEMP_SEED_CHAFF_DEFINITION_ID, HEMP_FRESH_STALK_DEFINITION_ID, HEMP_SEED_HEARTS_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_CAKE_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_HULL_FLOUR_ID, HEMP_SEED_PROCESSING_FINES_ID, HEMP_SEED_GALETTE_ID, HEMP_RETTED_STALK_ID, HEMP_DRY_STALK_ID, HEMP_LONG_BAST_FIBRE_ID, HEMP_TOW_FIBRE_ID, HEMP_DECORTICATION_HURD_ID, HEMP_DECORTICATION_DUST_ID, HEMP_FINE_YARN_ID, HEMP_STANDARD_YARN_ID, HEMP_SPINNING_WASTE_ID, HEMP_FINE_CORDAGE_ID, HEMP_STANDARD_CORDAGE_ID, HEMP_CORDAGE_WASTE_ID, HEMP_CARDED_TOW_ID, HEMP_CARDING_FINES_ID, HEMP_WET_PAPER_PULP_ID, HEMP_PAPER_SHEET_ID, HEMP_PAPER_TRIMMINGS_ID, PHYSICAL_COMPOST_ITEM_ID, PHYSICAL_COMPOST_WATER_ITEM_ID, HEMP_LIME_CLEAN_HURD_ID, HEMP_LIME_CLEANING_FINES_ID, HEMP_LIME_BINDER_ID, HEMP_LIME_WET_MIX_ID, HEMP_LIME_WET_BLOCK_ID, HEMP_LIME_CURED_BLOCK_ID]);
@@ -116,6 +116,7 @@ interface GameState {
   stockPhysicalCompostEquipment: (position?: PlayerPosition) => boolean;
   stockPhysicalPaperWaterReservoir: (position?: PlayerPosition) => boolean;
   stockPhysicalHempLimeSupplies: (position?: PlayerPosition) => boolean;
+  placePhysicalHempLimeWallBlock: (position?: PlayerPosition) => boolean;
   drawPhysicalCompostWater: (position?: PlayerPosition) => boolean;
   hydratePhysicalCompost: (position?: PlayerPosition) => boolean;
   depositHempIndustryInput: (workstationId: string, position?: PlayerPosition) => boolean;
@@ -636,6 +637,40 @@ export const useGameStore = create<GameState>((set, get) => ({
       return { physicalWorld: world, message: `Intrants chanvre-chaux déposés · ${moved} unité(s) physique(s) transférée(s).` };
     });
     return stocked;
+  },
+  placePhysicalHempLimeWallBlock: position => {
+    let placed = false;
+    set(s => {
+      let world = movePhysicalActor(s.physicalWorld, position);
+      const site = world.constructionSites?.[HEMP_LIME_WALL_SITE_ID];
+      const staging = world.containers[HEMP_LIME_SITE_STAGING_ID];
+      if (!site || !staging || !position) return { physicalWorld: world, message: 'Chantier chanvre-chaux ou position du joueur introuvable.' };
+      const socketId = site.placementSocketIds.find(id => !world.installSockets?.[id]?.installedItemId);
+      if (!socketId) return { physicalWorld: world, message: 'Le module de mur est terminé : tous ses emplacements sont occupés.' };
+      const itemId = staging.itemIds.find(id => {
+        const item = world.items[id];
+        return !!item && item.definitionId === HEMP_LIME_CURED_BLOCK_ID
+          && item.location.kind === 'container' && item.location.containerId === staging.id;
+      });
+      if (!itemId) return { physicalWorld: world, message: 'Aucun bloc chanvre-chaux curé dans le dépôt de chantier. La pose ne crée jamais de matériau.' };
+      const result = executePlaceConstructionBlock(world, {
+        type: 'place-construction-block',
+        commandId: nextPhysicalCommandId(world, `place-hemp-lime-wall:${itemId}:${socketId}`),
+        actorId: BUD_ACTOR_ID, itemId, sourceContainerId: staging.id,
+        constructionSiteId: site.id, placementSlotId: socketId,
+        expectedWorldVersion: world.worldVersion,
+      }, physicalContext);
+      if (!result.ok) return { physicalWorld: world, message: `Pose refusée : ${result.error.message}` };
+      placed = true;
+      const nextSite = result.state.constructionSites?.[site.id];
+      return {
+        physicalWorld: result.state,
+        message: nextSite?.status === 'complete'
+          ? `Mur chanvre-chaux terminé · ${nextSite.installedBlockCount}/${nextSite.requiredBlockCount} blocs physiques installés.`
+          : `Bloc posé · ${nextSite?.installedBlockCount ?? 0}/${nextSite?.requiredBlockCount ?? site.requiredBlockCount}. Le même objet physique est maintenant installé dans le mur.`,
+      };
+    });
+    return placed;
   },
   stockPhysicalCompostEquipment: position => {
     let stocked = false;

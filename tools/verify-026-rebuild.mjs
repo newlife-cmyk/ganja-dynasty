@@ -37,6 +37,16 @@ function load(relative) { return require(path.join(root, relative)); }
 const pkg = JSON.parse(read('package.json'));
 check(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(pkg.version), 'the project build has an explicit semantic version');
 check(pkg.scripts['check:026-rebuild'] === 'node tools/verify-026-rebuild.mjs', 'the targeted reconstruction check is available as an npm script');
+check(pkg.version === '0.12.3-preview.33', 'preview.33 is the current physical construction release');
+const wallCommandSource = read('src/simulation/physicalWorldCommands.ts');
+const wallStoreSource = read('src/core/store.ts');
+const wallHudSource = read('src/ui/HUD.tsx');
+const wallRenderSource = read('src/world/GreenDistrict.tsx');
+check(wallCommandSource.includes('executePlaceConstructionBlock') && wallCommandSource.includes("type: 'place-construction-block'") && wallCommandSource.includes("type: 'ConstructionBlockPlaced'"), 'construction placement is an authoritative command and domain event');
+check(wallStoreSource.includes('placePhysicalHempLimeWallBlock') && wallStoreSource.includes('executePlaceConstructionBlock'), 'BUD placement action delegates to the physical transaction');
+check(wallHudSource.includes('BLOCS POSÉS') && wallHudSource.includes('placePhysicalHempLimeWallBlock'), 'HUD displays persisted site progress and submits the placement action');
+check(wallRenderSource.includes('constructionSiteId: wallSite.id') && wallRenderSource.includes('userData={{ entityId: item.id'), 'installed wall blocks render with their original physical ItemEntity IDs');
+check(pkg.scripts['check:physical-hemp-construction'].includes('verify-physical-hemp-wall-construction.mjs'), 'the wall placement contract is part of the hemp construction regression command');
 const progressionTests = read('src/tests/progression.test.ts');
 check(progressionTests.includes("RUN_LONG_ECONOMY_SIMULATIONS === '1'"), 'long-duration simulation tests require an explicit environment opt-in');
 check((progressionTests.match(/it\.skipIf\(!runLongEconomySimulations\)/g) ?? []).length === 4, '20, 56 and 120 day economy scenarios are excluded from normal test runs');

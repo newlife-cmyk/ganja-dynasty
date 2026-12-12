@@ -78,3 +78,13 @@ Toute évolution qui modifie un contrat doit ajouter ou mettre à jour un test c
 - `hempPulpProfile` et `hempPaperProfile` sont des profils métier persistants validés par `physicalWorldCore`; `matchesPhysicalRecipeInput` est le point commun des filtres de qualité. L'égouttage/séchage est une perte déclarée, pas un delete non justifié.
 - Les prix papier/tow ne créent pas de stock. Les IDs de la filière physique ne sont pas aliasés au ledger papier legacy.
 - `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` restent inchangés ; la migration ajoute seulement les définitions, recettes, postes, buffers et réservoir vide.
+
+
+## Construction physique chanvre-chaux — preview.33
+
+- Le dépôt `basse-rive-hemp-lime-site-staging` demeure un stock physique, pas un mur ni un compteur. Seule la commande `place-construction-block` peut transférer un bloc curé depuis ce dépôt vers l’un des huit sockets du module `basse-rive-hemp-lime-sample-wall-site`.
+- Le même `ItemEntity.id` est conservé ; la pose met à jour l’emplacement installé, le socket, le compteur site, le statut et l’événement `ConstructionBlockPlaced` dans une transaction atomique idempotente. Aucun crédit au ledger historique.
+- L’obstruction de l’emprise est présente dès le plan pour empêcher les raccourcis à travers le mur ; les personnages passent par l’access point et les contrôles de ligne de vue de la commande.
+- BUD peut poser manuellement depuis le HUD lorsque les vrais blocs sont dans le dépôt. Ne pas décrire ceci comme un bâtisseur PNJ autonome : scheduler, portage main/sac, reprise et affectation de travail restent à développer.
+- Le liant hydraulique reste importé ; ne pas ajouter une production implicite. La carrière et le four doivent consommer des ItemEntity de calcaire et de combustible et déclarer pertes/énergie/émissions.
+- `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` préservés. `npm run check:physical-hemp-construction` lance maintenant le contrat matériau et le test mural (30 assertions).

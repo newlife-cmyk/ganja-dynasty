@@ -575,7 +575,7 @@ export interface PhysicalWorldEvent {
     | 'CompostBatchRegistered' | 'CompostBatchTurned' | 'CompostBatchMatured' | 'CompostBatchQuarantined'
     | 'CompostWaterDrawn' | 'CompostBatchHydrated' | 'CompostWaterSourceRecharged'
     | 'CompostEquipmentStocked' | 'CompostWorkerJobAssigned' | 'CompostWorkerJobBlocked' | 'CompostWorkerJobCompleted' | 'PaperMillWaterStocked'
-    | 'HempLimeWaterStocked' | 'HempLimeBinderStocked' | 'HempLimeBinderExported';
+    | 'HempLimeWaterStocked' | 'HempLimeBinderStocked' | 'HempLimeBinderExported' | 'ConstructionBlockPlaced';
   actorId: string;
   itemId?: string;
   quantity?: number;
@@ -589,6 +589,8 @@ export interface PhysicalWorldEvent {
   to?: ItemLocation;
   massBalance?: { mode: 'conserved' | 'documented-loss' | 'documented-gain'; inputMassKg: number; outputMassKg: number; deltaKg: number; reason?: string };
   amountMinorUnits?: number;
+  constructionSiteId?: string;
+  placementSlotId?: string;
 }
 
 export type PhysicalCropStage = 'seedling' | 'vegetative' | 'flowering' | 'mature' | 'withered' | 'harvested';
@@ -655,6 +657,25 @@ export interface PhysicalInstallSocket {
   requiredTags: readonly string[];
   access: ContainerAccess;
   installedItemId?: string;
+  version: number;
+}
+
+export type PhysicalConstructionSiteStatus = 'planned' | 'in-progress' | 'complete';
+
+/** A persisted construction module whose progress is backed by installed ItemEntity IDs. */
+export interface PhysicalConstructionSite {
+  id: string;
+  moduleId: string;
+  zoneId: string;
+  position: WorldVector3;
+  accessPosition: WorldVector3;
+  access: ContainerAccess;
+  stagingContainerId: string;
+  requiredDefinitionId: string;
+  requiredBlockCount: number;
+  placementSocketIds: readonly string[];
+  installedBlockCount: number;
+  status: PhysicalConstructionSiteStatus;
   version: number;
 }
 
@@ -972,6 +993,8 @@ export interface PhysicalWorldState {
   events: readonly PhysicalWorldEvent[];
   reservations?: Readonly<Record<string, ItemReservation>>;
   installSockets?: Readonly<Record<string, PhysicalInstallSocket>>;
+  /** Physical construction modules; progress is derived from their occupied placement sockets. */
+  constructionSites?: Readonly<Record<string, PhysicalConstructionSite>>;
   workstations?: Readonly<Record<string, PhysicalWorkstation>>;
   recipes?: Readonly<Record<string, PhysicalRecipeDefinition>>;
   workOrders?: Readonly<Record<string, PhysicalWorkOrder>>;
@@ -1082,7 +1105,13 @@ export type PhysicalWorldErrorCode =
   | 'INSUFFICIENT_FUNDS'
   | 'MARKET_OUT_OF_STOCK'
   | 'MARKET_TREASURY_INSUFFICIENT'
-  | 'WALLET_LIMIT_REACHED';
+  | 'WALLET_LIMIT_REACHED'
+  | 'CONSTRUCTION_SITE_NOT_FOUND'
+  | 'CONSTRUCTION_SITE_COMPLETE'
+  | 'CONSTRUCTION_SLOT_NOT_FOUND'
+  | 'CONSTRUCTION_ITEM_NOT_ACCEPTED'
+  | 'CONSTRUCTION_STAGING_REQUIRED'
+  | 'CONSTRUCTION_ACCESS_BLOCKED';
 
 export interface PhysicalWorldFailure {
   commandId: string;
@@ -1367,6 +1396,42 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     if (!Number.isSafeInteger(socket.version) || socket.version < 0) errors.push(`invalid socket version: ${socketId}`);
   }
 
+  const constructionSocketOwners = new Map<string, string>();
+  for (const [siteId, site] of Object.entries(state.constructionSites ?? {})) {
+    if (site.id !== siteId || !validId(siteId) || !validId(site.moduleId) || !validId(site.zoneId)) errors.push(`invalid construction site identity: ${siteId}`);
+    if (!validVector3(site.position) || !validVector3(site.accessPosition) || !validAccess(site.access)) errors.push(`invalid construction site spatial/access data: ${siteId}`);
+    if (!state.containers[site.stagingContainerId]) errors.push(`construction site staging container missing: ${siteId}`);
+    if (!state.definitions[site.requiredDefinitionId]) errors.push(`construction site material definition missing: ${siteId}`);
+    if (!Number.isSafeInteger(site.requiredBlockCount) || site.requiredBlockCount < 1
+        || !Array.isArray(site.placementSocketIds) || site.placementSocketIds.length !== site.requiredBlockCount
+        || new Set(site.placementSocketIds).size !== site.placementSocketIds.length) errors.push(`invalid construction site plan capacity: ${siteId}`);
+    if (!Number.isSafeInteger(site.installedBlockCount) || site.installedBlockCount < 0 || site.installedBlockCount > site.requiredBlockCount) errors.push(`invalid construction site progress: ${siteId}`);
+    if (!['planned', 'in-progress', 'complete'].includes(site.status)) errors.push(`invalid construction site status: ${siteId}`);
+    if (!Number.isSafeInteger(site.version) || site.version < 0) errors.push(`invalid construction site version: ${siteId}`);
+    let installedCount = 0;
+    for (const socketId of site.placementSocketIds ?? []) {
+      const previousOwner = constructionSocketOwners.get(socketId);
+      if (previousOwner && previousOwner !== siteId) errors.push(`construction socket is assigned to multiple sites: ${socketId}`);
+      constructionSocketOwners.set(socketId, siteId);
+      const socket = state.installSockets?.[socketId];
+      if (!socket || socket.targetEntityId !== siteId) {
+        errors.push(`construction site placement socket missing or misrouted: ${siteId}/${socketId}`);
+        continue;
+      }
+      if (socket.installedItemId) {
+        installedCount += 1;
+        const item = state.items[socket.installedItemId];
+        if (!item || item.definitionId !== site.requiredDefinitionId || item.quantity !== 1
+            || item.hempLimeProductProfile?.stage !== 'cured' || !state.definitions[item.definitionId]?.tags.includes('hemp-lime-construction-ready')) {
+          errors.push(`construction site contains an invalid building block: ${siteId}/${socketId}`);
+        }
+      }
+    }
+    if (installedCount !== site.installedBlockCount) errors.push(`construction site progress does not match installed sockets: ${siteId}`);
+    const expectedStatus = installedCount === 0 ? 'planned' : installedCount === site.requiredBlockCount ? 'complete' : 'in-progress';
+    if (site.status !== expectedStatus) errors.push(`construction site status does not match physical progress: ${siteId}`);
+  }
+
   const eventIds = new Set<string>();
   let previousSequence = 0;
   for (const event of state.events) {
@@ -1385,7 +1450,7 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
           && state.organicCompost?.waterSource?.id !== entityId && !state.workstations?.[entityId] && !state.installSockets?.[entityId] && !state.workOrders?.[entityId]
           && !state.haulingJobs?.[entityId] && !state.agriculture?.plots[entityId] && !state.agriculture?.crops[entityId]
           && !state.commerce?.markets[entityId] && !state.commerce?.listings[entityId]
-          && !state.householdFood?.households[entityId]) {
+          && !state.householdFood?.households[entityId] && !state.constructionSites?.[entityId]) {
         errors.push(`event entity missing: ${event.eventId}/${entityId}`);
       }
     }

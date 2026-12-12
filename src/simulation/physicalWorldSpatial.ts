@@ -5,7 +5,7 @@ const WORLD_SURFACE_Y = -0.08;
 import { OPEN_WORLD_BOUNDS } from './worldRegions';
 import { BASSE_RIVE_LOGISTICS_DISPATCHER_ID, REPAIR_BENCH_AUTOMATION_ACTOR_ID, REPAIR_BENCH_INPUT_ID, SCRAP_WORLD_ITEM_ID } from './physicalWorldFactory';
 import { HEMP_PAPER_WATER_RESERVOIR_ID, PHYSICAL_HEMP_HAUL_DESTINATION_IDS } from './physicalHempIndustry';
-import { HEMP_LIME_BINDER_PALLET_ID, HEMP_LIME_CONSTRUCTION_HAUL_DESTINATION_IDS, HEMP_LIME_WATER_RESERVOIR_ID } from './physicalHempConstruction';
+import { HEMP_LIME_BINDER_PALLET_ID, HEMP_LIME_CONSTRUCTION_HAUL_DESTINATION_IDS, HEMP_LIME_SITE_STAGING_ID, HEMP_LIME_WALL_SITE_ID, HEMP_LIME_WATER_RESERVOIR_ID } from './physicalHempConstruction';
 import { PHYSICAL_COMPOST_EQUIPMENT_CONTAINER_ID } from './physicalOrganicCompost';
 import type { PhysicalWorldDomainContext } from './physicalWorldCommands';
 import type { ItemEntity, PhysicalActor, PhysicalInstallSocket, PhysicalWorkstation, WorldVector3 } from './physicalWorldCore';
@@ -61,7 +61,8 @@ export function createBasseRivePhysicalCommandContext(): PhysicalWorldDomainCont
       && position.z >= OPEN_WORLD_BOUNDS.minZ && position.z <= OPEN_WORLD_BOUNDS.maxZ,
     hasLineOfSightToPosition: (actor, position) => lineOfSightClear(actor.position, position),
     hasLineOfSightToSocket: (actor, socket: PhysicalInstallSocket) =>
-      lineOfSightClear(actor.position, socket.position, 'br-relay-post'),
+      lineOfSightClear(actor.position, socket.position, socket.targetEntityId === HEMP_LIME_WALL_SITE_ID
+        ? 'basse-rive-hemp-lime-wall-site-solid' : 'br-relay-post'),
     hasLineOfSightToWorkstation: (actor, workstation: PhysicalWorkstation) =>
       lineOfSightClear(actor.position, workstation.position, workstation.id === 'basse-rive-repair-bench'
         ? 'br-repair-workbench' : `${workstation.id}-machine-solid`),
@@ -71,6 +72,7 @@ export function createBasseRivePhysicalCommandContext(): PhysicalWorldDomainCont
     canCommitWorkOrder: (_jobId, actor, workstation, _recipe, worldTick) =>
       (actor.id === 'bud' || actor.id === `automation:${workstation.id}` || actor.id === REPAIR_BENCH_AUTOMATION_ACTOR_ID) && worldTick >= 0,
     canTransferOwnedItem: (actor, item, source) => !item.ownerId || item.ownerId === actor.id
+      || (actor.id === 'bud' && source?.id === HEMP_LIME_SITE_STAGING_ID && item.ownerId === 'community:basse-rive-hemp-lime-yard')
       || (actor.id.startsWith('resident:') && source?.id === PHYSICAL_COMPOST_EQUIPMENT_CONTAINER_ID && item.ownerId === 'community:compost-yard')
       || (actor.id.startsWith('resident:') && source?.id === HEMP_PAPER_WATER_RESERVOIR_ID && item.ownerId === 'community:basse-rive-paper-mill')
       || (actor.id.startsWith('resident:') && source?.id === HEMP_LIME_WATER_RESERVOIR_ID && item.ownerId === 'community:basse-rive-hemp-lime-yard')

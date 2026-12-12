@@ -1,7 +1,7 @@
 {
   "name": "ganja-dynasty",
   "private": true,
-  "version": "0.12.3-preview.32",
+  "version": "0.12.3-preview.33",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
@@ -91,7 +91,8 @@
     "check:physical-organic-compost-workers": "node tools/verify-physical-organic-compost-workers.mjs",
     "check:physical-hemp-stalk-chain": "node tools/verify-physical-hemp-stalk-chain.mjs",
     "check:physical-hemp-paper": "node tools/verify-physical-hemp-paper-contract.mjs",
-    "check:physical-hemp-construction": "node tools/verify-physical-hemp-construction.mjs"
+    "check:physical-hemp-construction": "node tools/verify-physical-hemp-construction.mjs && node tools/verify-physical-hemp-wall-construction.mjs",
+    "check:physical-hemp-wall-construction": "node tools/verify-physical-hemp-wall-construction.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.6",

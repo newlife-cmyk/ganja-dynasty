@@ -32,7 +32,7 @@ import {
   HEMP_RETTED_STALK_ID, HEMP_DRY_STALK_ID, HEMP_TOW_FIBRE_ID,
   HEMP_DECORTICATION_HURD_ID,
 } from '../simulation/physicalHempIndustry';
-import { HEMP_LIME_BINDER_PALLET_ID, HEMP_LIME_HURD_CLEANER_ID, HEMP_LIME_MIXER_ID, HEMP_LIME_PRESS_ID, HEMP_LIME_CURING_ID, HEMP_LIME_WATER_RESERVOIR_ID, HEMP_LIME_SITE_STAGING_ID, HEMP_LIME_WET_BLOCK_ID, HEMP_LIME_CURED_BLOCK_ID } from '../simulation/physicalHempConstruction';
+import { HEMP_LIME_BINDER_PALLET_ID, HEMP_LIME_HURD_CLEANER_ID, HEMP_LIME_MIXER_ID, HEMP_LIME_PRESS_ID, HEMP_LIME_CURING_ID, HEMP_LIME_WATER_RESERVOIR_ID, HEMP_LIME_SITE_STAGING_ID, HEMP_LIME_WALL_SITE_ID, HEMP_LIME_WET_BLOCK_ID, HEMP_LIME_CURED_BLOCK_ID } from '../simulation/physicalHempConstruction';
 import { HEMP_LIME_CONSTRUCTION_LAYOUT } from '../simulation/physicalHempConstructionLayout';
 import { BASSE_RIVE_HEMP_MARKET_CONTAINER_ID, BASSE_RIVE_HEMP_MARKET_POSITION } from '../simulation/physicalHempCommerce';
 import { BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_CONTAINER_ID, BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_POSITION } from '../simulation/physicalHouseholdGoods';
@@ -1131,6 +1131,7 @@ function PhysicalHempConstructionProps({ world }: { world: ReturnType<typeof use
   const water = world.containers[HEMP_LIME_WATER_RESERVOIR_ID];
   const binder = world.containers[HEMP_LIME_BINDER_PALLET_ID];
   const staging = world.containers[HEMP_LIME_SITE_STAGING_ID];
+  const wallSite = world.constructionSites?.[HEMP_LIME_WALL_SITE_ID];
   const waterMl = (water?.itemIds ?? []).reduce((sum, id) => sum + (world.items[id]?.definitionId === PHYSICAL_COMPOST_WATER_ITEM_ID ? world.items[id].quantity : 0), 0);
   return <group>
     {specs.map(spec => {
@@ -1190,5 +1191,15 @@ function PhysicalHempConstructionProps({ world }: { world: ReturnType<typeof use
     ) : null}
     {water?.position && <group position={[water.position.x,WORLD_SURFACE_Y,water.position.z]} userData={{containerId:water.id,affordances:['inspect','deposit'],label:`Réserve chanvre-chaux · ${waterMl} ml`}}><mesh castShadow receiveShadow position={[0,.42,0]}><cylinderGeometry args={[.34,.38,.82,12]}/><meshStandardMaterial color="#71543a" roughness={.92}/></mesh><mesh position={[0,.14,0]}><cylinderGeometry args={[.29,.29,.28,12]}/><meshStandardMaterial color="#6f9a9b" transparent opacity={.75}/></mesh></group>}
     {binder?.position && <group position={[binder.position.x,WORLD_SURFACE_Y,binder.position.z]} userData={{containerId:binder.id,affordances:['inspect','deposit'],label:`Palette de chaux · ${binder.itemIds.length} lot(s)`}}><mesh castShadow receiveShadow position={[0,.12,0]}><boxGeometry args={[.92,.2,.72]}/><meshStandardMaterial color="#806044" roughness={.96}/></mesh>{binder.itemIds.map((id,index)=><mesh key={id} castShadow position={[(index%3-.9)*.24,.34+Math.floor(index/3)*.16,0]}><boxGeometry args={[.22,.14,.28]}/><meshStandardMaterial color="#d4d0c5" roughness={.92}/></mesh>)}</group>}
+    {wallSite?.placementSocketIds.flatMap(socketId => {
+      const socket = world.installSockets?.[socketId];
+      const item = socket?.installedItemId ? world.items[socket.installedItemId] : undefined;
+      if (!socket || !item || item.location.kind !== 'installed') return [];
+      return [<mesh key={item.id} castShadow receiveShadow position={[socket.position.x, socket.position.y, socket.position.z]}
+        userData={{ entityId: item.id, constructionSiteId: wallSite.id, placementSlotId: socket.id, affordances: ['inspect'] }}>
+        <boxGeometry args={[.20, .15, .10]} />
+        <meshStandardMaterial color="#c9b995" roughness={.96} />
+      </mesh>];
+    })}
   </group>;
 }

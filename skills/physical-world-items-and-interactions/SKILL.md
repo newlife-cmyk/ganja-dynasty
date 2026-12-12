@@ -132,3 +132,13 @@ Charger aussi [`autonomous-physical-logistics`](../autonomous-physical-logistics
 ## Stations de transformation du chanvre
 
 Les buffers d'entrée et de sortie des machines sont des conteneurs physiques. Les meshes d'items utilisent l'`entityId` métier correspondant. BUD peut déposer un ingrédient compatible depuis son sac dans l'input buffer via interaction station, et ramasser un output ItemEntity via interaction. Les commandes vérifient portée, capacité, identité, localisation, recette et provenance ; ne pas faire un simple decrement de compteur.
+
+
+## Chantiers et pose de matériaux physiques — preview.33
+
+- Un chantier modulaire est un `PhysicalConstructionSite` persistant ; chaque logement est un `PhysicalInstallSocket`. Le compteur `installedBlockCount` et le statut sont dérivés/contrôlés à partir des sockets occupés, jamais d’une jauge HUD indépendante.
+- Le dépôt de chantier reste un `ContainerEntity`. La seule voie de pose est une commande typée (`place-construction-block`) qui vérifie l’ID de site, le socket planifié et libre, le matériau exact, son profil de stade `cured`, sa quantité/condition, le tag, la propriété/délégation, la source autorisée, la réservation, la portée, la ligne de vue et la capacité spatiale.
+- Commit atomique : le même `ItemEntity.id` est retiré du dépôt et devient `location.kind='installed'` sur le site/socket ; compteur/statut, événement de domaine et reçu idempotent sont mis à jour ensemble. Une pose rejetée ne change ni conteneur, ni item, ni socket, ni progression. Ne pas créditer `MaterialLedger`.
+- Le plan réserve son empreinte dans les obstacles piétons dès l’état planned. Le point d’accès du chantier est distinct du centre du mur ; A* doit contourner le module et viser ce point d’accès.
+- Les meshes de blocs lisent les sockets occupés et exposent le même `entityId`; ils ne créent pas de matériau. La pose BUD preview.33 est manuelle et ne doit pas être appelée constructeur PNJ autonome.
+- Vérifier migration d’un save v14 pré-module, save/load, replay identique/conflit d’ID, bloc humide, source non autorisée, accès bloqué, socket occupé, module complet et conservation des IDs. Commande de vérification : `npm run check:physical-hemp-construction`.

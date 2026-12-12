@@ -51,6 +51,18 @@ export const HEMP_LIME_CONSTRUCTION_LAYOUT = {
   siteStaging: {
     position: world([26.0, -38.5]), interactionPosition: world([26.0, -37.5]), halfWidth: .58, halfDepth: .42,
   },
+  /** A reserved, walk-around footprint for one 4×2 prefabricated hemp-lime partition. */
+  sampleWall: {
+    position: world([28.0, -38.5]),
+    accessPosition: world([28.0, -37.35]),
+    blockWidth: .20,
+    blockHeight: .15,
+    blockDepth: .10,
+    columns: 4,
+    courses: 2,
+    accessHalfWidth: .58,
+    accessHalfDepth: .34,
+  },
 } as const;
 
 export const HEMP_LIME_CONSTRUCTION_SOLID_OBSTACLES = [
@@ -62,4 +74,7 @@ export const HEMP_LIME_CONSTRUCTION_SOLID_OBSTACLES = [
   { id: 'basse-rive-hemp-lime-water-reservoir-solid', position: HEMP_LIME_CONSTRUCTION_LAYOUT.waterReservoir.position, halfWidth: HEMP_LIME_CONSTRUCTION_LAYOUT.waterReservoir.halfWidth, halfDepth: HEMP_LIME_CONSTRUCTION_LAYOUT.waterReservoir.halfDepth, halfHeight: .42, centerYOffset: .42 },
   { id: 'basse-rive-hemp-lime-binder-pallet-solid', position: HEMP_LIME_CONSTRUCTION_LAYOUT.binderPallet.position, halfWidth: HEMP_LIME_CONSTRUCTION_LAYOUT.binderPallet.halfWidth, halfDepth: HEMP_LIME_CONSTRUCTION_LAYOUT.binderPallet.halfDepth, halfHeight: .34, centerYOffset: .34 },
   { id: 'basse-rive-hemp-lime-site-staging-solid', position: HEMP_LIME_CONSTRUCTION_LAYOUT.siteStaging.position, halfWidth: HEMP_LIME_CONSTRUCTION_LAYOUT.siteStaging.halfWidth, halfDepth: HEMP_LIME_CONSTRUCTION_LAYOUT.siteStaging.halfDepth, halfHeight: .36, centerYOffset: .36 },
+  // The full wall footprint is reserved for navigation from the planned state;
+  // residents route around it even while the sockets are still empty.
+  { id: 'basse-rive-hemp-lime-wall-site-solid', position: HEMP_LIME_CONSTRUCTION_LAYOUT.sampleWall.position, halfWidth: .42, halfDepth: .065, halfHeight: .30, centerYOffset: .30 },
 ] as const;

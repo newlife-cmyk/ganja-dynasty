@@ -182,3 +182,8 @@ Pour les déclencheurs, états, entrées/sorties, objets, événements, blocages
 Les reçus de transaction et événements métier importants sont historisés pour l’idempotence, l’audit et les projections. Cela n’impose pas de stocker chaque frame, chaque transform interpolée ou chaque pas physique dans un journal d’event sourcing intégral. Le modèle initial conserve des snapshots versionnés de l’état autoritaire, avec journal des commandes/transactions nécessaires à la reprise et au diagnostic. Les événements peuvent reconstruire les projections et supporter les replays headless ; les mouvements visuels/physiques continus sont échantillonnés selon le besoin de sauvegarde.
 
 Pour les contrats des définitions d’items, recettes, bâtiments, jobs, interactions et quêtes, appliquer [`content-catalog-and-recipe-contracts.md`](./content-catalog-and-recipe-contracts.md).
+
+
+## Placement physique de modules de construction (preview.33)
+
+Les modules de chantier vivent dans `PhysicalWorldState.constructionSites`; les logements sont des `installSockets`. La progression est indexée sur des `ItemEntity` installés et est validée par `validatePhysicalWorldInvariants`. Une pose est une commande métier atomique, pas un effet du bouton ou du renderer : `executePlaceConstructionBlock` vérifie la source, le profil curé, l’accès et le socket, puis déplace le même ID du stock staging vers `location.kind='installed'`, écrit `ConstructionBlockPlaced` et le reçu de commande. Le renderer n’affiche que les sockets occupés. Les données sont sauvegardées via le snapshot physique v14 sans bump de `SAVE_VERSION`.

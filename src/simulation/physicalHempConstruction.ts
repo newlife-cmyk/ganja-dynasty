@@ -2,7 +2,7 @@
 import type {
   ContainerEntity, ItemDefinition, PhysicalHempHurdProfile, PhysicalHempLimeBinderProfile,
   PhysicalHempLimeProductProfile, PhysicalRecipeDefinition, PhysicalWorldState,
-  PhysicalWorkstation, WorldVector3,
+  PhysicalConstructionSite, PhysicalInstallSocket, PhysicalWorkstation, WorldVector3,
 } from './physicalWorldCore';
 import { HEMP_DECORTICATION_HURD_ID, HEMP_LOGISTICS_DISPATCHER_ID } from './physicalHempIndustry';
 import { PHYSICAL_COMPOST_WATER_ITEM_ID } from './physicalOrganicCompost';
@@ -23,6 +23,9 @@ export const HEMP_LIME_CURING_ID = 'basse-rive-hemp-lime-curing';
 export const HEMP_LIME_WATER_RESERVOIR_ID = 'basse-rive-hemp-lime-water-reservoir';
 export const HEMP_LIME_BINDER_PALLET_ID = 'basse-rive-hemp-lime-binder-pallet';
 export const HEMP_LIME_SITE_STAGING_ID = 'basse-rive-hemp-lime-site-staging';
+export const HEMP_LIME_WALL_SITE_ID = 'basse-rive-hemp-lime-sample-wall-site';
+export const HEMP_LIME_WALL_MODULE_ID = 'hemp-lime-sample-partition-4x2';
+export const HEMP_LIME_WALL_BLOCK_COUNT = 8;
 
 export const HEMP_LIME_HURD_CLEANER_INPUT_ID = `${HEMP_LIME_HURD_CLEANER_ID}-input`;
 export const HEMP_LIME_HURD_CLEANER_OUTPUT_ID = `${HEMP_LIME_HURD_CLEANER_ID}-output`;
@@ -176,7 +179,9 @@ export function ensurePhysicalHempConstructionInfrastructure(source: PhysicalWor
   });
   const containersReady = [HEMP_LIME_WATER_RESERVOIR_ID, HEMP_LIME_BINDER_PALLET_ID, HEMP_LIME_SITE_STAGING_ID]
     .every(id => !!source.containers[id]);
-  if (dispatcherReady && stationsReady && containersReady
+  const wallSiteReady = source.constructionSites?.[HEMP_LIME_WALL_SITE_ID]?.placementSocketIds.length === HEMP_LIME_WALL_BLOCK_COUNT
+    && source.constructionSites[HEMP_LIME_WALL_SITE_ID].placementSocketIds.every(id => !!source.installSockets?.[id]);
+  if (dispatcherReady && stationsReady && containersReady && wallSiteReady
       && definitions.every(def => !!source.definitions[def.id])
       && recipes.every(recipe => !!source.recipes?.[recipe.id])) return source;
 
@@ -258,10 +263,41 @@ export function ensurePhysicalHempConstructionInfrastructure(source: PhysicalWor
     id: 'automation:basse-rive-hemp-lime-yard', position: position(HEMP_LIME_CONSTRUCTION_LAYOUT.stations[0].position), interactionRangeMetres: 4,
   };
 
+  const installSockets: Record<string, PhysicalInstallSocket> = { ...(source.installSockets ?? {}) };
+  const wallLayout = HEMP_LIME_CONSTRUCTION_LAYOUT.sampleWall;
+  const placementSocketIds = Array.from({ length: HEMP_LIME_WALL_BLOCK_COUNT }, (_, index) => `${HEMP_LIME_WALL_SITE_ID}:block-${String(index + 1).padStart(2, '0')}`);
+  for (let course = 0; course < wallLayout.courses; course += 1) {
+    for (let column = 0; column < wallLayout.columns; column += 1) {
+      const index = course * wallLayout.columns + column;
+      const socketId = placementSocketIds[index];
+      if (installSockets[socketId]) continue;
+      const xOffset = (column - (wallLayout.columns - 1) / 2) * wallLayout.blockWidth;
+      installSockets[socketId] = {
+        id: socketId, targetEntityId: HEMP_LIME_WALL_SITE_ID,
+        slotId: `block-${String(index + 1).padStart(2, '0')}`,
+        position: { x: wallLayout.position[0] + xOffset, y: -.08 + wallLayout.blockHeight / 2 + course * wallLayout.blockHeight, z: wallLayout.position[1] },
+        requiredTags: ['hemp-lime-construction-ready'], access: { policy: 'open' }, version: 0,
+      };
+      changed = true;
+    }
+  }
+  const existingSite = source.constructionSites?.[HEMP_LIME_WALL_SITE_ID];
+  const installedBlockCount = placementSocketIds.reduce((count, socketId) => count + (installSockets[socketId]?.installedItemId ? 1 : 0), 0);
+  const nextSite: PhysicalConstructionSite = {
+    id: HEMP_LIME_WALL_SITE_ID, moduleId: HEMP_LIME_WALL_MODULE_ID, zoneId: 'zone_verte',
+    position: position(wallLayout.position), accessPosition: position(wallLayout.accessPosition), access: { policy: 'open' },
+    stagingContainerId: HEMP_LIME_SITE_STAGING_ID, requiredDefinitionId: HEMP_LIME_CURED_BLOCK_ID,
+    requiredBlockCount: HEMP_LIME_WALL_BLOCK_COUNT, placementSocketIds, installedBlockCount,
+    status: installedBlockCount === 0 ? 'planned' : installedBlockCount === HEMP_LIME_WALL_BLOCK_COUNT ? 'complete' : 'in-progress',
+    version: existingSite?.version ?? 0,
+  };
+  const constructionSites = { ...(source.constructionSites ?? {}), [HEMP_LIME_WALL_SITE_ID]: nextSite };
+  if (!existingSite || JSON.stringify(existingSite) !== JSON.stringify(nextSite)) changed = true;
+
   if (!changed && source.definitions === nextDefinitions) return source;
   return {
     ...source, worldVersion: source.worldVersion + 1,
-    definitions: nextDefinitions, containers, workstations, recipes: recipeMap, actors,
+    definitions: nextDefinitions, containers, workstations, recipes: recipeMap, actors, installSockets, constructionSites,
     reservations: source.reservations ?? {}, workOrders: source.workOrders ?? {}, haulingJobs: source.haulingJobs ?? {},
   };
 }
