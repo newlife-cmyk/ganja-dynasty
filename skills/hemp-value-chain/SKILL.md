@@ -100,3 +100,14 @@ La cuisine chanvrière transforme huile de graines + farine protéinée + farine
 - Le mélangeur exige quatre lots propres, un vrai ItemEntity de chaux hydraulique grade A et 500 ml d'eau réelle ; les conteneurs eau/liant sont vides à la migration. La chaux reste un intrant importé : aucune carrière/cuisson de chaux n'est livrée.
 - Presse et cure sont des postes distincts. Le bloc n'est construction-ready qu'après 28 ticks logiques ; la cure déclare explicitement la perte d'eau. Les profils conservent masse sèche, humidité, dimensions et contamination.
 - Le stockpile chantier reçoit des ItemEntity réels, mais la pose dans un mur et l'intégration ledger ne sont pas encore livrées. Ne jamais dupliquer le bloc dans `MaterialLedger`. Lire [`physical-hemp-lime-construction.md`](../../docs/architecture/physical-hemp-lime-construction.md).
+
+
+### Construction chanvre-chaux et ouvriers bâtisseurs — preview.34
+
+- Le liant hydraulique reste un vrai intrant externe. Aucun stock n'est créé au chargement d'une sauvegarde ; la carrière et le four à chaux sont encore à développer.
+- Un bloc curé doit rester un `ItemEntity` distinct : dépôt de chantier → sacoche physique du résident → socket de construction. La même identité suit toutes les étapes.
+- `PhysicalConstructionWorkerJob` réserve ensemble un seul bloc et un socket libre ; ne pas calculer le progrès depuis un compteur abstrait. Le progrès est dérivé des `PhysicalInstallSocket` réellement occupés.
+- L'affectation doit respecter l'exclusion avec courses, repas, compost et hauling. Déplacement autoritaire sur ticks logiques via A* ; la projection 3D ne fait qu'interpoler l'acteur et présenter l'item porté.
+- Une obstruction ne doit ni téléporter le résident ni supprimer le bloc/réservation. Persister le chemin, l'index et la cause de blocage, puis replanifier depuis la position réelle.
+- La pose utilise `executePlaceConstructionBlock` et libère la réservation dans la transaction. Conserver le fingerprint historique des transferts ordinaires afin que les reçus des anciennes saves restent rejouables.
+- Exécuter `npm run check:physical-hemp-construction`, `npm run check:physical-world-commands` et `npm run check:simulation-types`. Les tests ciblés ne remplacent pas Vitest, le build Vite ni une validation navigateur.

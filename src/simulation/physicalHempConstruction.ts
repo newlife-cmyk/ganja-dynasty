@@ -181,7 +181,7 @@ export function ensurePhysicalHempConstructionInfrastructure(source: PhysicalWor
     .every(id => !!source.containers[id]);
   const wallSiteReady = source.constructionSites?.[HEMP_LIME_WALL_SITE_ID]?.placementSocketIds.length === HEMP_LIME_WALL_BLOCK_COUNT
     && source.constructionSites[HEMP_LIME_WALL_SITE_ID].placementSocketIds.every(id => !!source.installSockets?.[id]);
-  if (dispatcherReady && stationsReady && containersReady && wallSiteReady
+  if (dispatcherReady && stationsReady && containersReady && wallSiteReady && source.constructionWorkerJobs !== undefined
       && definitions.every(def => !!source.definitions[def.id])
       && recipes.every(recipe => !!source.recipes?.[recipe.id])) return source;
 
@@ -299,6 +299,7 @@ export function ensurePhysicalHempConstructionInfrastructure(source: PhysicalWor
     ...source, worldVersion: source.worldVersion + 1,
     definitions: nextDefinitions, containers, workstations, recipes: recipeMap, actors, installSockets, constructionSites,
     reservations: source.reservations ?? {}, workOrders: source.workOrders ?? {}, haulingJobs: source.haulingJobs ?? {},
+    constructionWorkerJobs: source.constructionWorkerJobs ?? {},
   };
 }
 

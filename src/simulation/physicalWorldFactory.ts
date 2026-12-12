@@ -338,7 +338,7 @@ export function isValidPhysicalWorldState(value: unknown): value is PhysicalWorl
       || !isRecord(value.containers) || !isRecord(value.receipts) || !Array.isArray(value.events)) return false;
   if (!Number.isSafeInteger(value.worldVersion) || Number(value.worldVersion) < 0
       || !Number.isSafeInteger(value.worldTick) || Number(value.worldTick) < 0) return false;
-  for (const optionalMap of ['reservations', 'installSockets', 'constructionSites', 'workstations', 'recipes', 'workOrders', 'haulingJobs'] as const) {
+  for (const optionalMap of ['reservations', 'installSockets', 'constructionSites', 'constructionWorkerJobs', 'workstations', 'recipes', 'workOrders', 'haulingJobs'] as const) {
     if (value[optionalMap] !== undefined && !isRecord(value[optionalMap])) return false;
   }
   if (value.agriculture !== undefined) {

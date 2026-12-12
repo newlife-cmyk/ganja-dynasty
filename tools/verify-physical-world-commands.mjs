@@ -96,6 +96,30 @@ function fixture(patch = {}) {
   }
   return { ...merged, workOrders };
 }
+// Preview.34 extends transfer fingerprints only for builder-specific commands.
+// Old saves must still replay receipts written by the pre-builder fingerprint shape.
+{
+  const state = fixture();
+  const command = {
+    type: 'transfer-item', commandId: 'legacy-transfer-replay', actorId: 'bud',
+    itemId: 'drop_scrap', quantity: 1, destinationContainerId: 'bench_input',
+    expectedWorldVersion: state.worldVersion,
+  };
+  const legacyFingerprint = JSON.stringify([
+    command.type, command.actorId, command.itemId, command.quantity, command.destinationContainerId,
+    command.expectedWorldVersion, null, null,
+  ]);
+  const priorReceipt = {
+    commandId: command.commandId, success: true, eventIds: ['event:legacy-transfer-replay'],
+    resultingWorldVersion: state.worldVersion + 1, commandFingerprint: legacyFingerprint,
+    movedItemId: command.itemId, movedQuantity: command.quantity,
+  };
+  const savedWithPriorReceipt = { ...state, receipts: { [command.commandId]: priorReceipt } };
+  const replay = core.executeTransferItem(savedWithPriorReceipt, command, spatial);
+  check(replay.ok && replay.receipt.replayed === true,
+    'ordinary transfer command replay remains compatible with receipt fingerprints saved before preview.34');
+}
+
 function run(state, command, overrides = {}) {
   return commands.executePhysicalWorldDomainCommand(state, command, { canCommitWorkOrder: () => true, ...spatial, ...overrides });
 }

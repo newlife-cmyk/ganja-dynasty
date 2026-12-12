@@ -242,13 +242,14 @@ export const VillagerAvatar = memo(function VillagerAvatar({ profession, activit
       <mesh position={[0, -0.29, 0.018]} material={LEATHER} geometry={AVATAR_GEOMETRY.belt} />
       <mesh position={[0, -0.29, 0.185]} material={METAL} geometry={AVATAR_GEOMETRY.buckle} />
       <mesh position={[0, 0.28, 0.02]} material={LEATHER} geometry={AVATAR_GEOMETRY.collar} />
-      {carriedItem && <group position={[0, -0.035, 0.48]}>
+      {carriedItem && <group position={[0, -0.035, 0.48]} userData={{ itemId: carriedItem.itemId, visualRole: 'resident-carried-physical-item' }}>
         <mesh castShadow geometry={AVATAR_GEOMETRY.carriedBundle} material={LEATHER} />
         <mesh position={[0, 0.13, 0]} geometry={AVATAR_GEOMETRY.carriedStrap} material={METAL} />
         {carriedItem.definitionId === 'ferraille' && <>
           <mesh position={[-0.12, 0.17, 0]} rotation={[0.12, 0.1, -0.14]} geometry={AVATAR_GEOMETRY.carriedScrapBar} material={METAL} />
           <mesh position={[0.08, 0.19, 0.035]} rotation={[-0.08, -0.2, 0.18]} geometry={AVATAR_GEOMETRY.carriedScrapBar} material={METAL} />
         </>}
+        {carriedItem.definitionId === 'bloc_chanvrelime_cure_physique' && <mesh castShadow receiveShadow position={[0, 0.16, 0.035]}><boxGeometry args={[.31, .19, .23]} /><meshStandardMaterial color="#c9b995" roughness={.96} /></mesh>}
         {carriedItem.definitionId === 'galette_chanvre' && <>
           <mesh position={[0, 0.12, 0.055]} rotation={[Math.PI / 2, 0, 0]}>
             <cylinderGeometry args={[0.105, 0.11, 0.035, 14]} />

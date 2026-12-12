@@ -575,7 +575,8 @@ export interface PhysicalWorldEvent {
     | 'CompostBatchRegistered' | 'CompostBatchTurned' | 'CompostBatchMatured' | 'CompostBatchQuarantined'
     | 'CompostWaterDrawn' | 'CompostBatchHydrated' | 'CompostWaterSourceRecharged'
     | 'CompostEquipmentStocked' | 'CompostWorkerJobAssigned' | 'CompostWorkerJobBlocked' | 'CompostWorkerJobCompleted' | 'PaperMillWaterStocked'
-    | 'HempLimeWaterStocked' | 'HempLimeBinderStocked' | 'HempLimeBinderExported' | 'ConstructionBlockPlaced';
+    | 'HempLimeWaterStocked' | 'HempLimeBinderStocked' | 'HempLimeBinderExported' | 'ConstructionBlockPlaced'
+    | 'ConstructionWorkerJobAssigned' | 'ConstructionWorkerJobCompleted' | 'ConstructionWorkerJobCancelled';
   actorId: string;
   itemId?: string;
   quantity?: number;
@@ -677,6 +678,29 @@ export interface PhysicalConstructionSite {
   installedBlockCount: number;
   status: PhysicalConstructionSiteStatus;
   version: number;
+}
+
+export type PhysicalConstructionWorkerPhase = 'to-staging' | 'to-site' | 'completed' | 'cancelled';
+
+/** One resident carries one reserved cured block from staging to one reserved wall socket. */
+export interface PhysicalConstructionWorkerJob {
+  id: string;
+  siteId: string;
+  residentId: string;
+  actorId: string;
+  workerContainerId: string;
+  itemId: string;
+  reservationId: string;
+  placementSlotId: string;
+  phase: PhysicalConstructionWorkerPhase;
+  /** Persisted obstacle-aware pedestrian path for the active leg. */
+  path: readonly WorldVector3[];
+  pathIndex: number;
+  speedMetresPerTick: number;
+  createdTick: number;
+  updatedTick: number;
+  version: number;
+  blockedReason?: string;
 }
 
 export interface PhysicalWorkstationSupplyPolicy {
@@ -995,6 +1019,8 @@ export interface PhysicalWorldState {
   installSockets?: Readonly<Record<string, PhysicalInstallSocket>>;
   /** Physical construction modules; progress is derived from their occupied placement sockets. */
   constructionSites?: Readonly<Record<string, PhysicalConstructionSite>>;
+  /** Persisted resident jobs which carry real cured blocks to construction sites. */
+  constructionWorkerJobs?: Readonly<Record<string, PhysicalConstructionWorkerJob>>;
   workstations?: Readonly<Record<string, PhysicalWorkstation>>;
   recipes?: Readonly<Record<string, PhysicalRecipeDefinition>>;
   workOrders?: Readonly<Record<string, PhysicalWorkOrder>>;
@@ -1022,6 +1048,10 @@ export interface TransferItemCommand {
   reservationId?: string;
   /** Set only by the authoritative courier simulation for a persisted hauling job. */
   haulingJobId?: string;
+  /** Authoritative resident-builder pickup; promotes the persisted job and keeps its block reservation. */
+  constructionWorkerJobId?: string;
+  /** A* path from the worker's staging pickup position to the wall access point. */
+  constructionPathToSite?: readonly WorldVector3[];
 }
 
 export interface ItemReservation {
@@ -1111,6 +1141,7 @@ export type PhysicalWorldErrorCode =
   | 'CONSTRUCTION_SLOT_NOT_FOUND'
   | 'CONSTRUCTION_ITEM_NOT_ACCEPTED'
   | 'CONSTRUCTION_STAGING_REQUIRED'
+  | 'CONSTRUCTION_WORKER_JOB_INVALID'
   | 'CONSTRUCTION_ACCESS_BLOCKED';
 
 export interface PhysicalWorldFailure {
@@ -1432,6 +1463,59 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     if (site.status !== expectedStatus) errors.push(`construction site status does not match physical progress: ${siteId}`);
   }
 
+  const builderResidents = new Set<string>();
+  const builderItems = new Set<string>();
+  const builderSockets = new Set<string>();
+  for (const [jobId, job] of Object.entries(state.constructionWorkerJobs ?? {})) {
+    const site = state.constructionSites?.[job.siteId];
+    const actor = state.actors[job.actorId];
+    const bag = state.containers[job.workerContainerId];
+    const item = state.items[job.itemId];
+    const socket = state.installSockets?.[job.placementSlotId];
+    const reservation = state.reservations?.[job.reservationId];
+    if (!job || job.id !== jobId || !validId(jobId) || !validId(job.siteId) || !validId(job.residentId)
+        || job.actorId !== `resident:${job.residentId}` || !actor || !bag || bag.kind !== 'basket'
+        || bag.access.policy !== 'owner' || bag.access.ownerId !== actor.id || !item || !site || !socket
+        || !site.placementSocketIds.includes(socket.id) || socket.targetEntityId !== site.id
+        || !['to-staging', 'to-site', 'completed', 'cancelled'].includes(job.phase)
+        || !Array.isArray(job.path) || job.path.some(point => !validVector3(point))
+        || !Number.isSafeInteger(job.pathIndex) || job.pathIndex < 0 || job.pathIndex > job.path.length
+        || !Number.isFinite(job.speedMetresPerTick) || job.speedMetresPerTick <= 0 || job.speedMetresPerTick > 12
+        || !Number.isSafeInteger(job.createdTick) || job.createdTick < 0 || job.createdTick > state.worldTick
+        || !Number.isSafeInteger(job.updatedTick) || job.updatedTick < job.createdTick || job.updatedTick > state.worldTick
+        || !Number.isSafeInteger(job.version) || job.version < 0
+        || (job.blockedReason !== undefined && (typeof job.blockedReason !== 'string' || !job.blockedReason.trim()))) {
+      errors.push(`invalid physical construction worker job: ${jobId}`);
+      continue;
+    }
+    const terminal = job.phase === 'completed' || job.phase === 'cancelled';
+    if (!terminal) {
+      if (builderResidents.has(job.residentId)) errors.push(`resident is assigned to multiple construction jobs: ${job.residentId}`);
+      if (builderItems.has(job.itemId)) errors.push(`construction item is reserved by multiple builder jobs: ${job.itemId}`);
+      if (builderSockets.has(job.placementSlotId)) errors.push(`construction socket is reserved by multiple builder jobs: ${job.placementSlotId}`);
+      builderResidents.add(job.residentId); builderItems.add(job.itemId); builderSockets.add(job.placementSlotId);
+      if (!reservation || reservation.itemId !== item.id || reservation.quantity !== 1
+          || reservation.actorId !== actor.id || reservation.jobId !== job.id
+          || reservation.purpose !== `construction-block:${job.siteId}:${job.placementSlotId}`) {
+        errors.push(`construction builder reservation mismatch: ${jobId}`);
+      }
+      if (socket.installedItemId) errors.push(`active construction job has an occupied socket: ${jobId}`);
+      if (job.phase === 'to-staging' && (item.location.kind !== 'container' || item.location.containerId !== site.stagingContainerId)) {
+        errors.push(`builder has not picked up its reserved staging block: ${jobId}`);
+      }
+      if (job.phase === 'to-site' && (item.location.kind !== 'container' || item.location.containerId !== job.workerContainerId
+          || !bag.itemIds.includes(item.id))) errors.push(`builder is not carrying its assigned block: ${jobId}`);
+      if (item.definitionId !== site.requiredDefinitionId || item.quantity !== 1
+          || item.hempLimeProductProfile?.stage !== 'cured') errors.push(`builder job item is not a cured construction block: ${jobId}`);
+    } else {
+      if (reservation) errors.push(`terminal construction job retains item reservation: ${jobId}`);
+      if (job.phase === 'completed' && (item.location.kind !== 'installed' || item.location.targetEntityId !== site.id
+          || item.location.slotId !== socket.slotId || socket.installedItemId !== item.id)) {
+        errors.push(`completed construction job item is not installed in its reserved socket: ${jobId}`);
+      }
+    }
+  }
+
   const eventIds = new Set<string>();
   let previousSequence = 0;
   for (const event of state.events) {
@@ -1450,7 +1534,8 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
           && state.organicCompost?.waterSource?.id !== entityId && !state.workstations?.[entityId] && !state.installSockets?.[entityId] && !state.workOrders?.[entityId]
           && !state.haulingJobs?.[entityId] && !state.agriculture?.plots[entityId] && !state.agriculture?.crops[entityId]
           && !state.commerce?.markets[entityId] && !state.commerce?.listings[entityId]
-          && !state.householdFood?.households[entityId] && !state.constructionSites?.[entityId]) {
+          && !state.householdFood?.households[entityId] && !state.constructionSites?.[entityId]
+          && !state.constructionWorkerJobs?.[entityId]) {
         errors.push(`event entity missing: ${event.eventId}/${entityId}`);
       }
     }
@@ -2002,7 +2087,12 @@ export function executeTransferItem(
     return failure(state, command?.commandId ?? 'invalid-command', 'INVALID_COMMAND', 'Commande de transfert invalide.');
   }
 
-  const commandFingerprint = JSON.stringify([command.type, command.actorId, command.itemId, command.quantity, command.destinationContainerId, command.expectedWorldVersion, command.reservationId ?? null, command.haulingJobId ?? null]);
+  const legacyFingerprintFields = [command.type, command.actorId, command.itemId, command.quantity, command.destinationContainerId, command.expectedWorldVersion, command.reservationId ?? null, command.haulingJobId ?? null];
+  // Keep the exact pre-preview.34 fingerprint for ordinary transfers so a receipt
+  // saved by older builds can still be replayed after additive migration.
+  const commandFingerprint = JSON.stringify(command.constructionWorkerJobId || command.constructionPathToSite
+    ? [...legacyFingerprintFields, command.constructionWorkerJobId ?? null, command.constructionPathToSite ?? null]
+    : legacyFingerprintFields);
   const previousReceipt = state.receipts[command.commandId];
   if (previousReceipt) {
     if (previousReceipt.commandFingerprint !== commandFingerprint) {
@@ -2020,6 +2110,35 @@ export function executeTransferItem(
 
   const item = state.items[command.itemId];
   if (!item) return failure(state, command.commandId, 'ITEM_NOT_FOUND', 'Objet introuvable.');
+
+  const constructionWorkerJob = command.constructionWorkerJobId
+    ? state.constructionWorkerJobs?.[command.constructionWorkerJobId] : undefined;
+  if (command.constructionWorkerJobId) {
+    const site = constructionWorkerJob ? state.constructionSites?.[constructionWorkerJob.siteId] : undefined;
+    const socket = constructionWorkerJob ? state.installSockets?.[constructionWorkerJob.placementSlotId] : undefined;
+    const reservation = command.reservationId ? state.reservations?.[command.reservationId] : undefined;
+    const sourceContainerId = item.location.kind === 'container' ? item.location.containerId : undefined;
+    const destinationBag = state.containers[command.destinationContainerId];
+    const path = command.constructionPathToSite;
+    const pathIsValid = Array.isArray(path) && path.length >= 1 && path.every(validVector3)
+      && distance(path[0], actor.position) <= actor.interactionRangeMetres + 0.75
+      && !!site && distance(path[path.length - 1], site.accessPosition) <= 1.75;
+    if (!constructionWorkerJob || constructionWorkerJob.phase !== 'to-staging'
+        || constructionWorkerJob.actorId !== actor.id || constructionWorkerJob.itemId !== item.id
+        || constructionWorkerJob.workerContainerId !== command.destinationContainerId
+        || !site || !socket || socket.installedItemId || sourceContainerId !== site.stagingContainerId
+        || !reservation || reservation.id !== constructionWorkerJob.reservationId
+        || reservation.itemId !== item.id || reservation.quantity !== 1 || reservation.actorId !== actor.id
+        || reservation.jobId !== constructionWorkerJob.id || command.reservationId !== constructionWorkerJob.reservationId
+        || command.quantity !== 1 || item.quantity !== 1 || item.definitionId !== site.requiredDefinitionId
+        || item.hempLimeProductProfile?.stage !== 'cured'
+        || !destinationBag || destinationBag.kind !== 'basket' || destinationBag.access.policy !== 'owner'
+        || destinationBag.access.ownerId !== actor.id || !pathIsValid) {
+      return failure(state, command.commandId, 'CONSTRUCTION_WORKER_JOB_INVALID', 'Le ramassage ne correspond pas au bloc, au sac, à la réservation ou au trajet du constructeur.');
+    }
+  } else if (command.constructionPathToSite) {
+    return failure(state, command.commandId, 'INVALID_COMMAND', 'Un trajet de construction nécessite un ordre de constructeur explicite.');
+  }
 
   const haulingJob = command.haulingJobId ? state.haulingJobs?.[command.haulingJobId] : undefined;
   if (command.haulingJobId && (!haulingJob || haulingJob.workerActorId !== command.actorId || haulingJob.itemId !== item.id)) {
@@ -2191,6 +2310,8 @@ export function executeTransferItem(
     itemId: movedItemId,
     quantity: command.quantity,
     ...(command.haulingJobId ? { haulingJobId: command.haulingJobId } : {}),
+    ...(constructionWorkerJob ? { jobId: constructionWorkerJob.id,
+      entityIds: [item.id, command.destinationContainerId, constructionWorkerJob.siteId, constructionWorkerJob.placementSlotId, constructionWorkerJob.id] } : {}),
     from: previousLocation,
     to: { kind: 'container', containerId: destination.id },
   };
@@ -2204,7 +2325,7 @@ export function executeTransferItem(
     movedQuantity: command.quantity,
   };
   const nextReservations: Record<string, ItemReservation> = { ...(state.reservations ?? {}) };
-  if (command.reservationId) {
+  if (command.reservationId && !constructionWorkerJob) {
     const reservation = nextReservations[command.reservationId];
     if (reservation) {
       const remaining = reservation.quantity - command.quantity;
@@ -2212,6 +2333,14 @@ export function executeTransferItem(
       else delete nextReservations[command.reservationId];
     }
   }
+  const nextConstructionWorkerJobs = constructionWorkerJob && command.constructionPathToSite ? {
+    ...(state.constructionWorkerJobs ?? {}),
+    [constructionWorkerJob.id]: {
+      ...constructionWorkerJob, phase: 'to-site' as const,
+      path: [...command.constructionPathToSite], pathIndex: command.constructionPathToSite.length > 1 ? 1 : command.constructionPathToSite.length,
+      updatedTick: state.worldTick, version: constructionWorkerJob.version + 1, blockedReason: undefined,
+    },
+  } : state.constructionWorkerJobs;
   const nextHaulingJobs = command.haulingJobId && haulingJob
     ? { ...(state.haulingJobs ?? {}), [haulingJob.id]: {
       ...haulingJob,
@@ -2247,6 +2376,7 @@ export function executeTransferItem(
     containers: nextContainers,
     reservations: nextReservations,
     ...(nextHaulingJobs ? { haulingJobs: nextHaulingJobs } : {}),
+    ...(nextConstructionWorkerJobs ? { constructionWorkerJobs: nextConstructionWorkerJobs } : {}),
     ...(nextCommerce ? { commerce: nextCommerce } : {}),
     receipts: { ...state.receipts, [command.commandId]: receipt },
     events: [...state.events, event],

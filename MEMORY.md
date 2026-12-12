@@ -4,9 +4,9 @@
 
 ## État de reprise
 
-- Version source courante : `0.12.3-preview.33` — chaîne physique de tiges jusqu’au fil/cordage, papeterie tow→A4, chanvre-chaux (chènevotte propre + liant hydraulique importé + eau) et pose transactionnelle d’une cloison 4×2 de huit blocs curés depuis le dépôt physique. Les marchés/foyers preview.24, compost preview.25–27, eau preview.26 et repas assis preview.23 restent préservés.
-- Branche : `feature/playcanvas-engine-migration-preview14`. Base preview.33 : poursuivre depuis le HEAD Git actuel sur `feature/playcanvas-engine-migration-preview14`; preview.32 est `dfef7ea9f813f4d997a4ff974f533f610d6192cc`. Le chantier preview.33 pose des blocs via une commande BUD idempotente ; les ouvriers bâtisseurs autonomes et la carrière/four à chaux restent à développer. Toujours reprendre le Git courant, pas une archive antérieure.
-- Base de sauvegarde : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`; aucun bump `SAVE_VERSION` n'est requis ; `ensurePhysicalHouseholdFoodInfrastructure` migre idempotemment les anciennes positions porte vers la position du meuble en conservant les stocks.
+- Version source courante : `0.12.3-preview.34` — ajoute les ouvriers bâtisseurs autonomes à la filière chanvre-chaux. Chaque résident libre réserve un bloc curé et un socket, marche par A*, prend le même ItemEntity dans sa vraie sacoche, le transporte puis le pose via la transaction physique de mur. Les marchés/foyers preview.24, compost preview.25–27, eau preview.26, repas assis preview.23 et le mur preview.33 restent préservés.
+- Branche : `feature/playcanvas-engine-migration-preview14`. Base preview.34 : poursuivre depuis le HEAD Git actuel sur `feature/playcanvas-engine-migration-preview14`. Les ouvriers bâtisseurs sont maintenant dans `src/simulation/physicalHempConstructionWorkers.ts`, pilotés par `advancePhysicalWorldWithAutomation`; la carrière et le four à chaux restent à développer. Toujours reprendre le Git courant, pas une archive antérieure.
+- Base de sauvegarde : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`; `constructionWorkerJobs` est une migration additive; les empreintes des transferts ordinaires conservent le format historique pour rejouer les reçus existants ; aucun bump `SAVE_VERSION` n'est requis ; `ensurePhysicalHouseholdFoodInfrastructure` migre idempotemment les anciennes positions porte vers la position du meuble en conservant les stocks.
 - Renderer production : Three.js/R3F/Rapier. PlayCanvas reste laboratoire opt-in ; le runtime actuel ne bascule pas de moteur.
 - Règle de vérité : `PhysicalWorldState` possède les items/conteneurs, transactions, jobs, besoins et sauvegardes. Rendu/HUD ne font que projeter les IDs et envoyer des actions store validées.
 - Foyers Basse-Rive : cinq garde-manger et cinq coffres biens physiques, besoins persistés, trajets A* vers garde-manger/table/marchés, plateaux et paniers physiques, consommation/livraison après arrivée, portefeuille partagé financé une fois. Preview.23 ajoute la pose assise et le plateau sur table ; preview.24 ajoute le marché biens séparé, les quotes qualité/saison, l'historique, les achats autonomes et le même ItemEntity livré au coffre. Le stock du magasin reste vide sans vente d'un vrai lot (l'huile pressée est une première sortie existante reconnue).
@@ -15,6 +15,13 @@
 - Suite réelle après preview.28 : teillage secondaire (brisage, teillage/scutching, peignage), consommateurs physiques des fibres/coproducts, rouissage/séchage dépendants de la météo, gestion sûre des lots contaminés et distribution multi-région.
 - Tests ajoutés : `check:physical-household-food-store` passe avec 37 assertions (accès, portée, ouverture, aucun stock créé/retiré, fermeture et vérifications de projection). `check:physical-household-goods` passe avec 49 assertions depuis preview.28 et `check:physical-household-goods-store` avec 16 ; agriculture-store 41 vérifie la vente de l’huile physique au second marché. Tests complets Vite/React/Three/Netlify et navigateur restent à exécuter lorsque les dépendances seront installées ; ne pas revendiquer runtime validé.
 
+
+## Construction physique preview.34
+
+- `PhysicalConstructionWorkerJob` persiste résident, panier, bloc, réservation, socket, phase, route et curseur A*. L'affectation exclut les résidents engagés dans hauling/coursier, repas, shopping, compost et autres chantiers.
+- Pickup atomique vers le vrai panier du résident ; placement via `executePlaceConstructionBlock` en conservant le même ItemEntity. Un chemin bloqué garde le bloc dans son conteneur et la réservation, avec replanification ultérieure.
+- Les animations/HUD ne sont que des projections du job/actor/item autoritaires. Le chantier validé reste la cloison d'échantillon 4×2 ; annulation/réaffectation après décès, outils, autres modules et chantier multi-bâtiments restent à faire.
+- Liant hydraulique toujours importé. Preview.35 doit développer carrière finie → extraction physique → transport → four consommant combustible → liant produit avec pertes/rejets tracés, tout en gardant l'import comme alternative.
 
 ## Objectif artistique
 

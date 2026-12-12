@@ -229,6 +229,17 @@ function AnimatedVillager({ resident, index, workPoint, playerPosition }: { resi
       itemId: carried.id, definitionId: carried.definitionId, quantity: carried.quantity,
     } : null } : null;
   });
+  const constructionWorker = useGameStore(state => {
+    const job = Object.values(state.physicalWorld.constructionWorkerJobs ?? {}).find(candidate =>
+      candidate.residentId === resident.id && ['to-staging', 'to-site'].includes(candidate.phase));
+    if (!job) return null;
+    const actor = state.physicalWorld.actors[job.actorId];
+    const bag = state.physicalWorld.containers[job.workerContainerId];
+    const carried = bag?.itemIds.map(id => state.physicalWorld.items[id]).find(item => item?.id === job.itemId);
+    return actor ? { job, actor, carriedItem: carried ? {
+      itemId: carried.id, definitionId: carried.definitionId, quantity: carried.quantity,
+    } : null } : null;
+  });
   const mealTrayItem = useGameStore(state => {
     const journey = state.physicalWorld.householdFood?.residents[resident.id]?.mealJourney;
     if (!journey) return null;
@@ -280,6 +291,25 @@ function AnimatedVillager({ resident, index, workPoint, playerPosition }: { resi
       return;
     }
     eatingPose.current = false;
+    if (constructionWorker) {
+      releaseResidentCrowdActor(resident.id);
+      const dx = constructionWorker.actor.position.x - actor.position.x;
+      const dz = constructionWorker.actor.position.z - actor.position.z;
+      const distance = Math.hypot(dx, dz);
+      const moving = distance > 0.035;
+      const smoothing = 1 - Math.exp(-delta * 7);
+      actor.position.x += dx * smoothing;
+      actor.position.z += dz * smoothing;
+      actor.position.y = WORLD_SURFACE_Y + (moving ? .008 : 0);
+      locomotion.current = moving ? Math.min(1.25, Math.max(.45, distance / Math.max(.001, delta) * .22)) : 0;
+      carrying.current = !!constructionWorker.carriedItem;
+      workActive.current = false;
+      eatingPose.current = false;
+      const yaw = moving ? Math.atan2(dx, dz) : (constructionWorker.actor.heading ?? actor.rotation.y);
+      const angleDelta = Math.atan2(Math.sin(yaw - actor.rotation.y), Math.cos(yaw - actor.rotation.y));
+      actor.rotation.y += angleDelta * (1 - Math.exp(-delta * 7));
+      return;
+    }
     if (compostWorker) {
       releaseResidentCrowdActor(resident.id);
       const dx = compostWorker.actor.position.x - actor.position.x;
@@ -349,10 +379,10 @@ function AnimatedVillager({ resident, index, workPoint, playerPosition }: { resi
     actor.rotation.y += angleDelta * (1 - Math.exp(-delta * 7));
   });
   return <group ref={ref} position={[x, WORLD_SURFACE_Y, z]} onClick={event => { if (!ref.current?.visible || !isObjectHierarchyVisible(event.object)) return; event.stopPropagation(); meetResident(resident.id); }}>
-    <VillagerAvatar profession={resident.profession} activity={compostWorker ? 'entretient le compost' : mealJourney?.status === 'eating' ? 'mange à la table commune' : mealJourney ? 'rejoint la table commune avec son repas' : resident.activity}
+    <VillagerAvatar profession={resident.profession} activity={constructionWorker ? (constructionWorker.job.phase === 'to-site' ? 'transporte un bloc chanvre-chaux' : 'va chercher un bloc au dépôt') : compostWorker ? 'entretient le compost' : mealJourney?.status === 'eating' ? 'mange à la table commune' : mealJourney ? 'rejoint la table commune avec son repas' : resident.activity}
       seed={resident.id} movementSpeed={locomotion} workActive={workActive} carrying={carrying}
       eating={eatingPose} seated={eatingPose} sittingForwardOffset={mealSeat?.sittingForwardOffset ?? 0}
-      carriedItem={compostWorker?.carriedItem ?? (mealJourney?.status === 'eating' ? undefined : mealTrayItem ?? carriedItem ?? undefined)}
+      carriedItem={constructionWorker?.carriedItem ?? compostWorker?.carriedItem ?? (mealJourney?.status === 'eating' ? undefined : mealTrayItem ?? carriedItem ?? undefined)}
       playerPosition={playerPosition} />
   </group>;
 }

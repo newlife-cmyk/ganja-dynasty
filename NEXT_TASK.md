@@ -1,41 +1,34 @@
-# Next development task — preview.34
+# Next development task — preview.35
 
 ## Current base
 
-- App version: `0.12.3-preview.33`.
-- Branch: `feature/playcanvas-engine-migration-preview14`; continue from the current Git HEAD after preview.33.
-- Preview.33 adds one persistent Basse-Rive 4×2 hemp-lime partition (eight sockets) and the authoritative `place-construction-block` transaction. BUD can place only real cured block ItemEntities from the dedicated staging stockpile. The same IDs become installed on the wall; progress and completion persist.
-- `SAVE_VERSION=14` and `physicalWorld.schemaVersion=1` remain unchanged.
-- Current placement is player-operated. Hydraulic lime remains a real imported ItemEntity input; quarry/kiln manufacture is not present.
+- App version: `0.12.3-preview.34`.
+- Branch: `feature/playcanvas-engine-migration-preview14`; continue from the current Git HEAD after preview.34.
+- Preview.34 adds autonomous resident construction jobs for the Basse-Rive sample 4×2 hemp-lime wall. Each worker reserves exactly one cured block and one socket, walks A* to the staging stockpile, carries the same ItemEntity in the real resident basket, then commits the existing atomic wall-placement command.
+- Worker phase, path cursor, item, reservation, socket and blocked state persist in `PhysicalWorldState`; blocked paths preserve the item and reservation for replanning. The automation tick excludes builders from other resident jobs for the rest of that tick.
+- `SAVE_VERSION=14` and `physicalWorld.schemaVersion=1` remain unchanged. Legacy ordinary-transfer command fingerprints retain their pre-preview.34 form.
+- Hydraulic lime is still an imported physical ItemEntity. No limestone quarry or kiln has been delivered.
 
-## Next priority — autonomous resident builders
+## Next priority — physical limestone quarry and hydraulic-lime supply
 
-1. Reuse the existing resident availability, A* navigation and physical logistics rather than adding a second resident simulation.
-2. Add a persisted construction work order that reserves exactly one cured block and one free placement socket for one available resident. A resident already on a meal, market, courier, compost or other job must not be double-booked.
-3. Make the block travel physically from staging to the worker's real basket/hand container, then to the wall access point. The worker must not teleport or decrement an abstract stock counter.
-4. Add a validated pickup/placement path for the assigned worker. Keep command idempotency, same ItemEntity identity, socket checks, ACL, LOS, interaction range and rollback on blocked route.
-5. Persist the worker phase, path progress, carried item, reservation, job ID and target socket; save/load and resume must not duplicate or lose the block.
-6. Add cancellation, pause, route blockage, replan, worker absence/death, tool requirements if appropriate, reassignment and return-to-work states.
-7. Add world projections for carrying and laying the block, using authoritative worker/job/item state. Animations must not create or install the block.
-8. Test two builders contending for one block/socket, worker exclusion against meals/shopping/courier/compost, blocked A*, interrupted save/load, command replay, same-item return and completed wall invariants.
+1. Author an actual limestone deposit with finite extractable mass, grade/composition profile, extraction faces, safe interaction positions and depletion state. Do not replenish the deposit on save migration.
+2. Add an extraction command/work order that requires an eligible resident, appropriate mining tool, wear, reachable face and a free output buffer. Produce individual limestone ItemEntities with provenance and mass derived from the depleted deposit.
+3. Add autonomous quarry workers with the same workforce exclusion/A* principles as compost maintenance and hemp-lime builders. They must carry stone to a real stockpile; no teleport or abstract stock counter.
+4. Add kiln feed reservations and batches consuming limestone plus a real declared fuel ItemEntity. Preserve distinct limestone, fired intermediate, slaked/ground binder and rejects/dust streams.
+5. Make heat exposure, batch duration, feed chemistry, fuel energy, yield, mass loss, carbon-dioxide release and quality parameters explicit and persist the batch state. Do not turn raw limestone directly into finished hydraulic lime without intermediate stages.
+6. Keep imported hydraulic binder as a valid alternate physical supply route. Local kiln output must become a real `liant_chaux_hydraulique_chanvre_physique` ItemEntity that can be transported to the existing binder pallet and then consumed by the unchanged hemp-lime mixer.
+7. Validate finite reserve/depletion, tool wear, fuel consumption, recipe mass/gas balance, grade rejection, no free stock on migration, save/load, transaction replay, worker contention, blocked paths, A* delivery and unchanged hemp-lime block production.
 
-## Follow-up — hydraulic lime supply
+## Builder/construction follow-ups
 
-- Add a true limestone quarry only when it yields physical limestone ItemEntities from authored deposits with finite extraction rates and accessible work faces.
-- Add hauling to a lime kiln, fuel/energy consumption, batch work orders, temperature/quality constraints and explicit mass/yield/loss/emissions. Hydraulic lime must never appear through migration or a free recipe.
-- Keep imported binder as a valid alternative supply route, with separate provenance and market pricing.
+- Add cancellation, pause, reassign/recover after resident absence or death, tools and tool wear; test a worker being removed mid-route without losing the reserved block.
+- Add more building modules beyond the sample wall: foundations, posts, lintels, timber frames, floors, openings, roof and interiors. Materials must be consumed into explicit physical slots, not mirrored to an aggregate ledger.
+- Add repair/demolition/salvage and weather/cure/structural gameplay properties only with transparent authored rules; never present gameplay grades as real certification.
 
-## Broader construction follow-ups
+## Required checks
 
-- Expand the site model to foundations, posts, lintels, timber frame, floors, openings, roof and interior modules, not a single generic wall counter.
-- Add weather/curing and structural/insulation gameplay grades only with measured inputs and transparent authored rules; do not present game grades as real certifications.
-- Add repair/demolition/reuse with material condition and salvage outputs.
-
-## Existing verification baseline
-
-- `npm run check:physical-hemp-construction` runs material tests and the 30-assertion wall placement suite.
-- `npm run check:physical-hemp-stalk-chain`: 251 assertions.
-- `npm run check:physical-hauling-scheduler`: 11 assertions.
-- `npm run check:physical-workstation-supply`: 27 assertions.
-- `npm run check:simulation-types`, `check:playcanvas-preview`, `check:version`, `check:skills`, `check:docs` and `verify-026-rebuild` have passed for preview.33 (see build report for exact scope).
-- Full Vitest, Vite/Netlify production build and browser/WebGL remain unvalidated until dependencies and a reproducible lockfile are restored.
+- `npm run check:physical-hemp-construction` (materials, wall placement and autonomous builders).
+- `npm run check:physical-world-commands` (includes pre-preview.34 transfer receipt replay compatibility).
+- `npm run check:physical-hemp-stalk-chain`, `npm run check:physical-hauling-scheduler`, `npm run check:physical-workstation-supply`.
+- `npm run check:simulation-types`, `npm run check:version`, `npm run check:playcanvas-preview`, `npm run check:skills`, `npm run check:docs`, `npm run check:026-rebuild`.
+- Full Vitest, Vite/Netlify production build and browser/WebGL remain unvalidated until application dependencies and a reproducible lockfile are restored.

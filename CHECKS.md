@@ -381,3 +381,10 @@ Tout objet physique contenant de la nourriture doit déclarer les tags `food` et
 - `node tools/verify-026-rebuild.mjs` — 2,160 assertions; 178 TS/TSX files transpiled without syntax errors.
 - Targeted regressions: workstation supply 27; hemp market 39; household goods 55 + store 21; purchases 39; meals 142 + store 37; agriculture 47 + store 41; compost 33 + management 26 + water 22 + workers 36; physical core 50 + commands 142; render integrity 43, graphics 22, adaptive 28, animation 13 and PlayCanvas 42/42.
 - `npm test` and `npm run build` not validated: missing local dependencies/lockfile; no browser/WebGL run.
+
+
+## Preview.34 — ouvriers bâtisseurs autonomes
+
+- `npm run check:physical-hemp-construction-workers` — 24 assertions : affectation de deux résidents disponibles, exclusion d'un résident indisponible, réservations d'un bloc/socket, A* depuis les positions résidentes, sauvegarde au milieu du trajet, transfert du même ItemEntity vers le panier, pose sur le socket réservé, rejeu idempotent, contention à un bloc, route bloquée sans perte de réservation, intégration avec l'orchestrateur.
+- `npm run check:physical-hemp-construction` inclut désormais les tests matériaux (27), mur (30) et ouvriers bâtisseurs (24).
+- `npm run check:physical-world-commands` — 143 assertions, dont rejeu d'un transfert avec l'empreinte historique pré-preview.34.

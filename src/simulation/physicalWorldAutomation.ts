@@ -4,6 +4,7 @@ import { advancePhysicalHaulingJobs } from './physicalWorldHauling';
 import { dispatchPhysicalHaulingRequests } from './physicalHaulingScheduler';
 import { buildPhysicalWorkstationSupplyPlan } from './physicalWorkstationSupply';
 import { buildPhysicalHempConstructionDeliveryPlan } from './physicalHempConstruction';
+import { advancePhysicalHempConstructionWorkers } from './physicalHempConstructionWorkers';
 import { advancePhysicalAgriculture } from './physicalAgriculture';
 import { advancePhysicalOrganicCompostBatches, registerPhysicalCompostBatchesFromEvents } from './physicalOrganicCompost';
 import { advancePhysicalOrganicCompostWorkers } from './physicalOrganicCompostWorkers';
@@ -38,6 +39,9 @@ export interface PhysicalAutomationTickResult {
   assignedCompostWorkerJobIds: readonly string[];
   completedCompostWorkerJobIds: readonly string[];
   blockedCompostWorkerJobIds: readonly string[];
+  assignedConstructionWorkerJobIds: readonly string[];
+  completedConstructionWorkerJobIds: readonly string[];
+  blockedConstructionWorkerJobIds: readonly string[];
 }
 
 export interface PhysicalAutomationOptions {
@@ -133,7 +137,7 @@ export function advancePhysicalWorldWithAutomation(
 ): PhysicalAutomationTickResult {
   let state = advancePhysicalWorldTick(source, 1);
   if (state === source) {
-    return { state: source, advanced: false, completedJobIds: [], completedHaulJobIds: [], movedHaulJobIds: [], pickedUpItemIds: [], failures: [], assignedHaulJobIds: [], deferredHaulRequestIds: [], startedWorkOrderIds: [], supplyShortages: [], householdFoodShortages: [], householdGoodsShortages: [], deliveredHouseholdGoodsItemIds: [], consumedFoodItemIds: [], spoiledFoodItemIds: [], missedMealResidentIds: [], assignedCompostWorkerJobIds: [], completedCompostWorkerJobIds: [], blockedCompostWorkerJobIds: [] };
+    return { state: source, advanced: false, completedJobIds: [], completedHaulJobIds: [], movedHaulJobIds: [], pickedUpItemIds: [], failures: [], assignedHaulJobIds: [], deferredHaulRequestIds: [], startedWorkOrderIds: [], supplyShortages: [], householdFoodShortages: [], householdGoodsShortages: [], deliveredHouseholdGoodsItemIds: [], consumedFoodItemIds: [], spoiledFoodItemIds: [], missedMealResidentIds: [], assignedCompostWorkerJobIds: [], completedCompostWorkerJobIds: [], blockedCompostWorkerJobIds: [], assignedConstructionWorkerJobIds: [], completedConstructionWorkerJobIds: [], blockedConstructionWorkerJobIds: [] };
   }
 
   state = advancePhysicalAgriculture(state);
@@ -142,7 +146,12 @@ export function advancePhysicalWorldWithAutomation(
   const activeCompostWorkers = Object.values(state.organicCompost?.workerJobs ?? {})
     .filter(job => ['to-equipment', 'to-well', 'to-compost', 'return-equipment'].includes(job.phase))
     .map(job => job.residentId);
-  const unavailableResidentIds = [...new Set([...(options.unavailableResidentIds ?? []), ...activeCompostWorkers])];
+  const initiallyUnavailableResidentIds = [...new Set([...(options.unavailableResidentIds ?? []), ...activeCompostWorkers])];
+  const constructionWorkers = advancePhysicalHempConstructionWorkers(state, context, initiallyUnavailableResidentIds);
+  state = constructionWorkers.state;
+  // Keep a resident reserved for this whole logical tick even if their placement
+  // completed during the tick; other schedulers may use them on the next tick.
+  const unavailableResidentIds = [...new Set([...initiallyUnavailableResidentIds, ...constructionWorkers.activeResidentIds])];
   const completedJobIds: string[] = [];
   const failures: PhysicalAutomationFailure[] = [];
   const hauling = advancePhysicalHaulingJobs(state, context);
@@ -238,5 +247,8 @@ export function advancePhysicalWorldWithAutomation(
     assignedCompostWorkerJobIds: compostWorkers.assignedJobIds,
     completedCompostWorkerJobIds: compostWorkers.completedJobIds,
     blockedCompostWorkerJobIds: compostWorkers.blockedJobIds,
+    assignedConstructionWorkerJobIds: constructionWorkers.assignedJobIds,
+    completedConstructionWorkerJobIds: constructionWorkers.completedJobIds,
+    blockedConstructionWorkerJobIds: constructionWorkers.blockedJobIds,
   };
 }

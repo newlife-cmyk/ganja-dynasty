@@ -1,3 +1,13 @@
+## 0.12.3-preview.34 — ouvriers bâtisseurs autonomes
+
+- Ajout de jobs persistants de construction : un résident libre réserve exactement un bloc chanvre-chaux curé et un socket du mur. Les réservations de bloc et de slot sont mutuellement exclusives.
+- Le résident rejoint le dépôt par A*, transfère le même `ItemEntity` vers sa sacoche réelle, puis rejoint l’accès du mur et appelle la transaction de pose existante. Aucun compteur de matériaux abstrait n'est décrémenté.
+- Le pickup et la pose sont transactionnels/idempotents ; la réservation est libérée au moment de l'installation. Save/load restaure phase, chemin, curseur, bloc, sacoche, slot et réservation. Un chemin bloqué garde l'objet à son emplacement physique et préserve le job pour une reprise.
+- L'orchestrateur réserve le bâtisseur pendant le tick complet et l'exclut des coursiers/hauling, repas, courses et maintenance compost. HUD et avatars ne font que projeter l'état de simulation, y compris le bloc réellement porté.
+- Compatibilité : les transferts ordinaires gardent l'empreinte historique pour rejouer les reçus de sauvegardes antérieures. `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` sont inchangés.
+- Tests : bâtisseurs 24, matériaux chanvre-chaux 27, mur 30, commandes monde physique 143, chaîne tiges→bloc curé 251, reconstruction 2 169 assertions / 179 fichiers TS/TSX transpilés, TypeScript strict et contrat de version 5/5.
+- Limites : carrière/four à chaux pas encore implémentés ; liant hydraulique encore importé. Vitest global, build Vite et navigateur/WebGL non validés faute de dépendances installées.
+
 ## 0.12.3-preview.33 — pose physique des blocs chanvre-chaux
 
 - Ajout d’un module de cloison de démonstration 4×2, composé de huit sockets persistants. Son emprise complète est réservée à la navigation ; le point d’accès de manutention reste accessible par A*.

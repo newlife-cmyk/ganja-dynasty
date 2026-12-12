@@ -74,6 +74,9 @@ export interface PlaceConstructionBlockCommand {
   sourceContainerId: string;
   constructionSiteId: string;
   placementSlotId: string;
+  /** Present only when a persisted resident builder carries this reserved block. */
+  workerJobId?: string;
+  reservationId?: string;
   expectedWorldVersion: number;
 }
 
@@ -523,7 +526,25 @@ export function executePlaceConstructionBlock(
   if (site.status === 'complete' || site.installedBlockCount >= site.requiredBlockCount) {
     return fail(state, command.commandId, 'CONSTRUCTION_SITE_COMPLETE', 'Ce module de mur est déjà terminé.');
   }
-  if (command.sourceContainerId !== site.stagingContainerId) {
+  const workerJob = command.workerJobId ? state.constructionWorkerJobs?.[command.workerJobId] : undefined;
+  const workerReservation = command.reservationId ? state.reservations?.[command.reservationId] : undefined;
+  const workerPlacement = !!workerJob && !!workerReservation
+    && workerJob.phase === 'to-site'
+    && workerJob.siteId === site.id
+    && workerJob.actorId === command.actorId
+    && workerJob.itemId === command.itemId
+    && workerJob.workerContainerId === command.sourceContainerId
+    && workerJob.placementSlotId === command.placementSlotId
+    && workerJob.reservationId === command.reservationId
+    && workerReservation.actorId === command.actorId
+    && workerReservation.itemId === command.itemId
+    && workerReservation.quantity === 1
+    && workerReservation.jobId === workerJob.id;
+  if (command.workerJobId && !workerPlacement) {
+    return fail(state, command.commandId, 'CONSTRUCTION_WORKER_JOB_INVALID', 'La commande ne correspond pas au travailleur, au bloc ou à l’emplacement réservé.');
+  }
+  if ((!workerPlacement && command.sourceContainerId !== site.stagingContainerId)
+      || (workerPlacement && command.sourceContainerId !== workerJob!.workerContainerId)) {
     return fail(state, command.commandId, 'CONSTRUCTION_STAGING_REQUIRED', 'Le bloc doit être pris dans le dépôt physique affecté à ce chantier.');
   }
   const socket = state.installSockets?.[command.placementSlotId];
@@ -561,7 +582,11 @@ export function executePlaceConstructionBlock(
   if (!context.hasLineOfSightToSocket(actor, socket)) {
     return fail(state, command.commandId, 'NO_LINE_OF_SIGHT', 'La pose du bloc est masquée ou inaccessible.');
   }
-  if (getReservedItemQuantity(state, item.id) > 0) return fail(state, command.commandId, 'ITEM_RESERVED', 'Ce bloc est réservé à une autre tâche.');
+  if (workerPlacement) {
+    if (getReservedItemQuantity(state, item.id) !== 1) return fail(state, command.commandId, 'ITEM_RESERVED', 'La réservation du constructeur ne correspond plus à ce bloc.');
+  } else if (getReservedItemQuantity(state, item.id) > 0) {
+    return fail(state, command.commandId, 'ITEM_RESERVED', 'Ce bloc est réservé à une autre tâche.');
+  }
 
   const items = { ...state.items, [item.id]: {
     ...item, location: { kind: 'installed' as const, targetEntityId: site.id, slotId: socket.slotId }, version: item.version + 1,
@@ -576,13 +601,22 @@ export function executePlaceConstructionBlock(
     status: installedBlockCount >= site.requiredBlockCount ? 'complete' as const : 'in-progress' as const,
     version: site.version + 1,
   } };
+  const reservations = { ...(state.reservations ?? {}) };
+  if (workerPlacement && command.reservationId) delete reservations[command.reservationId];
+  const constructionWorkerJobs = workerPlacement && workerJob ? {
+    ...(state.constructionWorkerJobs ?? {}),
+    [workerJob.id]: { ...workerJob, phase: 'completed' as const, path: [], pathIndex: 0,
+      updatedTick: state.worldTick, version: workerJob.version + 1, blockedReason: undefined },
+  } : state.constructionWorkerJobs;
   return commit(state, command, {
     type: 'ConstructionBlockPlaced', itemId: item.id, quantity: 1,
     from: { kind: 'container', containerId: container.id },
     to: { kind: 'installed', targetEntityId: site.id, slotId: socket.slotId },
     constructionSiteId: site.id, placementSlotId: socket.id,
+    ...(workerJob ? { jobId: workerJob.id, reservationId: workerJob.reservationId } : {}),
     entityIds: [item.id, container.id, site.id, socket.id],
-  }, { items, containers, installSockets, constructionSites }, {
+  }, { items, containers, installSockets, constructionSites,
+    ...(workerPlacement ? { reservations, constructionWorkerJobs } : {}) }, {
     movedItemId: item.id, movedQuantity: 1, affectedEntityIds: [item.id, container.id, site.id, socket.id],
   });
 }

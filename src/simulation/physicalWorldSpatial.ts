@@ -77,6 +77,8 @@ export function createBasseRivePhysicalCommandContext(): PhysicalWorldDomainCont
       || (actor.id.startsWith('resident:') && source?.id === HEMP_PAPER_WATER_RESERVOIR_ID && item.ownerId === 'community:basse-rive-paper-mill')
       || (actor.id.startsWith('resident:') && source?.id === HEMP_LIME_WATER_RESERVOIR_ID && item.ownerId === 'community:basse-rive-hemp-lime-yard')
       || (actor.id.startsWith('resident:') && source?.id === HEMP_LIME_BINDER_PALLET_ID && item.ownerId === 'community:basse-rive-hemp-lime-yard')
+      || (actor.id.startsWith('resident:') && source?.id === HEMP_LIME_SITE_STAGING_ID && item.ownerId === 'community:basse-rive-hemp-lime-yard')
+      || (actor.id.startsWith('resident:') && source?.id.startsWith('resident-goods-bag:') === true && item.ownerId === 'community:basse-rive-hemp-lime-yard')
       || (actor.id.startsWith('resident:') && source?.access.policy === 'owner' && source.access.ownerId === actor.id && item.ownerId === 'community:basse-rive-paper-mill')
       || (actor.id.startsWith('resident:') && source?.access.policy === 'owner' && source.access.ownerId === actor.id && item.ownerId === 'community:basse-rive-hemp-lime-yard')
       || (actor.id.startsWith('resident:') && source?.id.startsWith('resident-goods-bag:') === true && item.ownerId === 'community:compost-yard')
