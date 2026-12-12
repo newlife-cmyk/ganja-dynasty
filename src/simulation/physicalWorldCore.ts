@@ -259,6 +259,99 @@ export function matchesPhysicalHempHurdRequirement(
     && (requirement.minimumMeanParticleLengthMm === undefined || p.meanParticleLengthMm >= requirement.minimumMeanParticleLengthMm);
 }
 
+/** Mineral feed and intermediate chemistry tracked through the physical lime kiln line.
+ * Grades are simulation gates, not EN/ASTM product certification.
+ */
+export interface PhysicalLimeMineralProfile {
+  stage: 'quarry' | 'kiln-feed' | 'quicklime' | 'slaked';
+  grade: 'A' | 'B' | 'reject';
+  carbonatePercent: number;
+  silicaAluminaPercent: number;
+  magnesiumPercent: number;
+  contaminationPpm: number;
+  moisturePercent: number;
+  particleSizeMm: number;
+  kilnTemperatureC: number;
+  kilnResidenceTicks: number;
+  calcinationConversionPercent: number;
+  co2ReleasedGrams: number;
+  hydraulicPhaseIndex: number;
+  freeLimePercent: number;
+  slakedFractionPercent: number;
+}
+
+export function isValidPhysicalLimeMineralProfile(value: unknown): value is PhysicalLimeMineralProfile {
+  if (!value || typeof value !== 'object') return false;
+  const p = value as Partial<PhysicalLimeMineralProfile>;
+  if (!['quarry', 'kiln-feed', 'quicklime', 'slaked'].includes(p.stage ?? '')
+      || !['A', 'B', 'reject'].includes(p.grade ?? '')) return false;
+  const numbers = [p.carbonatePercent, p.silicaAluminaPercent, p.magnesiumPercent, p.contaminationPpm,
+    p.moisturePercent, p.particleSizeMm, p.kilnTemperatureC, p.kilnResidenceTicks,
+    p.calcinationConversionPercent, p.co2ReleasedGrams, p.hydraulicPhaseIndex, p.freeLimePercent, p.slakedFractionPercent];
+  if (!numbers.every(n => typeof n === 'number' && Number.isFinite(n) && n >= 0)) return false;
+  if (p.carbonatePercent! > 100 || p.silicaAluminaPercent! > 100 || p.magnesiumPercent! > 100
+      || p.moisturePercent! > 100 || p.particleSizeMm! <= 0 || p.contaminationPpm! > 1_000_000
+      || p.calcinationConversionPercent! > 100 || p.freeLimePercent! > 100 || p.slakedFractionPercent! > 100
+      || p.kilnResidenceTicks! > 10_000 || Math.abs(p.carbonatePercent! + p.silicaAluminaPercent! + p.magnesiumPercent! - 100) > 0.05) return false;
+  if (p.stage === 'quarry' || p.stage === 'kiln-feed') {
+    return p.kilnTemperatureC === 0 && p.kilnResidenceTicks === 0 && p.calcinationConversionPercent === 0
+      && p.co2ReleasedGrams === 0 && p.hydraulicPhaseIndex === 0 && p.freeLimePercent === 0 && p.slakedFractionPercent === 0;
+  }
+  return p.kilnTemperatureC! >= 800 && p.kilnTemperatureC! <= 1_250
+    && p.kilnResidenceTicks! >= 1 && p.calcinationConversionPercent! > 0
+    && p.co2ReleasedGrams! > 0 && p.hydraulicPhaseIndex! > 0
+    && (p.stage === 'quicklime' ? p.slakedFractionPercent === 0 : p.slakedFractionPercent! > 0);
+}
+
+export interface PhysicalLimeMineralRequirement {
+  stage: PhysicalLimeMineralProfile['stage'];
+  allowedGrades?: readonly PhysicalLimeMineralProfile['grade'][];
+  minimumSilicaAluminaPercent?: number;
+  maximumContaminationPpm?: number;
+  maximumMoisturePercent?: number;
+  minimumParticleSizeMm?: number;
+  maximumParticleSizeMm?: number;
+  minimumKilnTemperatureC?: number;
+  maximumKilnTemperatureC?: number;
+  minimumHydraulicPhaseIndex?: number;
+  minimumCalcinationConversionPercent?: number;
+}
+
+export function isValidPhysicalLimeMineralRequirement(value: unknown): value is PhysicalLimeMineralRequirement {
+  if (!value || typeof value !== 'object') return false;
+  const r = value as PhysicalLimeMineralRequirement;
+  if (!['quarry', 'kiln-feed', 'quicklime', 'slaked'].includes(r.stage)) return false;
+  if (r.allowedGrades !== undefined && (!Array.isArray(r.allowedGrades) || r.allowedGrades.length === 0
+      || new Set(r.allowedGrades).size !== r.allowedGrades.length
+      || r.allowedGrades.some(grade => !['A', 'B', 'reject'].includes(grade)))) return false;
+  const limits = [r.minimumSilicaAluminaPercent, r.maximumContaminationPpm, r.maximumMoisturePercent,
+    r.minimumParticleSizeMm, r.maximumParticleSizeMm, r.minimumKilnTemperatureC, r.maximumKilnTemperatureC,
+    r.minimumHydraulicPhaseIndex, r.minimumCalcinationConversionPercent];
+  return limits.every(n => n === undefined || (Number.isFinite(n) && n >= 0))
+    && (r.minimumSilicaAluminaPercent === undefined || r.minimumSilicaAluminaPercent <= 100)
+    && (r.maximumMoisturePercent === undefined || r.maximumMoisturePercent <= 100)
+    && (r.maximumParticleSizeMm === undefined || r.minimumParticleSizeMm === undefined || r.maximumParticleSizeMm >= r.minimumParticleSizeMm)
+    && (r.maximumKilnTemperatureC === undefined || r.minimumKilnTemperatureC === undefined || r.maximumKilnTemperatureC >= r.minimumKilnTemperatureC);
+}
+
+export function matchesPhysicalLimeMineralRequirement(
+  item: Pick<ItemEntity, 'limeMineralProfile'>, requirement: PhysicalLimeMineralRequirement | undefined,
+): boolean {
+  if (!requirement) return true;
+  const p = item.limeMineralProfile;
+  if (!p || !isValidPhysicalLimeMineralProfile(p) || p.stage !== requirement.stage) return false;
+  return (!requirement.allowedGrades || requirement.allowedGrades.includes(p.grade))
+    && (requirement.minimumSilicaAluminaPercent === undefined || p.silicaAluminaPercent >= requirement.minimumSilicaAluminaPercent)
+    && (requirement.maximumContaminationPpm === undefined || p.contaminationPpm <= requirement.maximumContaminationPpm)
+    && (requirement.maximumMoisturePercent === undefined || p.moisturePercent <= requirement.maximumMoisturePercent)
+    && (requirement.minimumParticleSizeMm === undefined || p.particleSizeMm >= requirement.minimumParticleSizeMm)
+    && (requirement.maximumParticleSizeMm === undefined || p.particleSizeMm <= requirement.maximumParticleSizeMm)
+    && (requirement.minimumKilnTemperatureC === undefined || p.kilnTemperatureC >= requirement.minimumKilnTemperatureC)
+    && (requirement.maximumKilnTemperatureC === undefined || p.kilnTemperatureC <= requirement.maximumKilnTemperatureC)
+    && (requirement.minimumHydraulicPhaseIndex === undefined || p.hydraulicPhaseIndex >= requirement.minimumHydraulicPhaseIndex)
+    && (requirement.minimumCalcinationConversionPercent === undefined || p.calcinationConversionPercent >= requirement.minimumCalcinationConversionPercent);
+}
+
 export interface PhysicalHempLimeBinderProfile {
   binderType: 'hydraulic-lime';
   grade: 'A' | 'B';
@@ -430,6 +523,7 @@ export interface ItemEntity {
   hempHurdProfile?: PhysicalHempHurdProfile;
   hempLimeBinderProfile?: PhysicalHempLimeBinderProfile;
   hempLimeProductProfile?: PhysicalHempLimeProductProfile;
+  limeMineralProfile?: PhysicalLimeMineralProfile;
   parentStackId?: string;
   foodFreshness?: ItemFoodFreshness;
   provenance: readonly string[];
@@ -576,7 +670,8 @@ export interface PhysicalWorldEvent {
     | 'CompostWaterDrawn' | 'CompostBatchHydrated' | 'CompostWaterSourceRecharged'
     | 'CompostEquipmentStocked' | 'CompostWorkerJobAssigned' | 'CompostWorkerJobBlocked' | 'CompostWorkerJobCompleted' | 'PaperMillWaterStocked'
     | 'HempLimeWaterStocked' | 'HempLimeBinderStocked' | 'HempLimeBinderExported' | 'ConstructionBlockPlaced'
-    | 'ConstructionWorkerJobAssigned' | 'ConstructionWorkerJobCompleted' | 'ConstructionWorkerJobCancelled';
+    | 'ConstructionWorkerJobAssigned' | 'ConstructionWorkerJobCompleted' | 'ConstructionWorkerJobCancelled'
+    | 'LimestoneQuarryWorkerJobAssigned' | 'LimestoneQuarryWorkerJobBlocked' | 'LimestoneQuarryWorkerJobCompleted' | 'LimestoneExtracted';
   actorId: string;
   itemId?: string;
   quantity?: number;
@@ -588,7 +683,7 @@ export interface PhysicalWorldEvent {
   batchCount?: number;
   from?: ItemLocation;
   to?: ItemLocation;
-  massBalance?: { mode: 'conserved' | 'documented-loss' | 'documented-gain'; inputMassKg: number; outputMassKg: number; deltaKg: number; reason?: string };
+  massBalance?: { mode: 'conserved' | 'documented-loss' | 'documented-gain'; inputMassKg: number; outputMassKg: number; deltaKg: number; reason?: string; processEmissions?: { calcinationCo2Grams: number; fuelDerivedLossGrams: number; note: string } };
   amountMinorUnits?: number;
   constructionSiteId?: string;
   placementSlotId?: string;
@@ -760,11 +855,13 @@ export interface PhysicalRecipeRequirement {
   hempHurdProfile?: PhysicalHempHurdProfile;
   hempLimeBinderProfile?: PhysicalHempLimeBinderProfile;
   hempLimeProductProfile?: PhysicalHempLimeProductProfile;
+  limeMineralRequirement?: PhysicalLimeMineralRequirement;
+  limeMineralProfile?: PhysicalLimeMineralProfile;
 }
 
 export function matchesPhysicalRecipeInput(
-  item: Pick<ItemEntity, 'hempFiberProfile' | 'hempPulpProfile' | 'hempHurdProfile' | 'hempLimeBinderProfile' | 'hempLimeProductProfile'>,
-  requirement: Pick<PhysicalRecipeRequirement, 'hempFiberRequirement' | 'hempPulpRequirement' | 'hempHurdRequirement' | 'hempLimeBinderRequirement' | 'hempLimeProductRequirement'>,
+  item: Pick<ItemEntity, 'hempFiberProfile' | 'hempPulpProfile' | 'hempHurdProfile' | 'hempLimeBinderProfile' | 'hempLimeProductProfile' | 'limeMineralProfile'>,
+  requirement: Pick<PhysicalRecipeRequirement, 'hempFiberRequirement' | 'hempPulpRequirement' | 'hempHurdRequirement' | 'hempLimeBinderRequirement' | 'hempLimeProductRequirement' | 'limeMineralRequirement'>,
 ): boolean {
   if (!matchesPhysicalHempFiberRequirement(item, requirement.hempFiberRequirement)) return false;
   if (requirement.hempPulpRequirement) {
@@ -778,7 +875,8 @@ export function matchesPhysicalRecipeInput(
   }
   return matchesPhysicalHempHurdRequirement(item, requirement.hempHurdRequirement)
     && matchesPhysicalHempLimeBinderRequirement(item, requirement.hempLimeBinderRequirement)
-    && matchesPhysicalHempLimeProductRequirement(item, requirement.hempLimeProductRequirement);
+    && matchesPhysicalHempLimeProductRequirement(item, requirement.hempLimeProductRequirement)
+    && matchesPhysicalLimeMineralRequirement(item, requirement.limeMineralRequirement);
 }
 
 export interface PhysicalRecipeDefinition {
@@ -794,6 +892,8 @@ export interface PhysicalRecipeDefinition {
     mode: 'conserved' | 'documented-loss' | 'documented-gain';
     declaredMassKg?: number;
     reason?: string;
+    /** Explicit process-gas ledger (separate from the solid ItemEntity mass balance). */
+    processEmissions?: { calcinationCo2Grams: number; fuelDerivedLossGrams: number; note: string };
   };
   /** New lots inherit quality from their consumed parent items unless explicitly disabled. */
   outputQualityMode?: 'weighted-average' | 'minimum-input' | 'maximum-input' | 'none';
@@ -1004,6 +1104,50 @@ export interface PhysicalOrganicCompostState {
   workerNotices?: Readonly<Record<string, PhysicalCompostWorkerNotice>>;
 }
 
+export type PhysicalLimeQuarryWorkerPhase = 'to-tools' | 'to-face' | 'mining' | 'return-tools' | 'blocked' | 'completed';
+
+export interface PhysicalLimeQuarryWorkerJob {
+  id: string;
+  residentId: string;
+  actorId: string;
+  workerContainerId: string;
+  toolItemId: string;
+  phase: PhysicalLimeQuarryWorkerPhase;
+  path: readonly WorldVector3[];
+  pathIndex: number;
+  miningTicksRemaining: number;
+  createdTick: number;
+  updatedTick: number;
+  version: number;
+  blockedReason?: string;
+}
+
+export interface PhysicalLimestoneQuarryState {
+  id: string;
+  initialReserveGrams: number;
+  remainingReserveGrams: number;
+  extractedMassGrams: number;
+  carbonatePercent: number;
+  silicaAluminaPercent: number;
+  magnesiumPercent: number;
+  contaminationPpm: number;
+  facePosition: WorldVector3;
+  interactionPosition: WorldVector3;
+  toolContainerId: string;
+  outputContainerId: string;
+  extractionBatchGrams: number;
+  toolWearPerBatch: number;
+  miningTicksPerBatch: number;
+  version: number;
+}
+
+export interface PhysicalLimeIndustryState {
+  quarry: PhysicalLimestoneQuarryState;
+  workerJobs: Readonly<Record<string, PhysicalLimeQuarryWorkerJob>>;
+  /** Prevents migration from respawning the one starter pick if it is consumed or lost. */
+  starterToolSeeded: boolean;
+}
+
 export interface PhysicalWorldState {
   /** Additive persisted sub-schema; save-file version remains independently managed. */
   schemaVersion?: number;
@@ -1035,6 +1179,8 @@ export interface PhysicalWorldState {
   householdGoods?: PhysicalHouseholdGoodsState;
   /** Additive compost maturation metadata keyed to real ItemEntity identities. */
   organicCompost?: PhysicalOrganicCompostState;
+  /** Additive physical limestone quarry and lime production state. */
+  limeIndustry?: PhysicalLimeIndustryState;
 }
 
 export interface TransferItemCommand {
@@ -1349,6 +1495,7 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
         errors.push(`hemp-lime product mass does not match its dry solids and retained water: ${itemId}`);
       }
     }
+    if (item.limeMineralProfile !== undefined && !isValidPhysicalLimeMineralProfile(item.limeMineralProfile)) errors.push(`invalid lime mineral profile: ${itemId}`);
     if (!Array.isArray(item.provenance) || item.provenance.some(entry => typeof entry !== 'string' || !entry.trim())) errors.push(`invalid item provenance: ${itemId}`);
     if (item.ownerId !== undefined && !validId(item.ownerId)) errors.push(`invalid item owner: ${itemId}`);
     if (item.lotId !== undefined && !validId(item.lotId)) errors.push(`invalid item lot: ${itemId}`);
@@ -1535,7 +1682,8 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
           && !state.haulingJobs?.[entityId] && !state.agriculture?.plots[entityId] && !state.agriculture?.crops[entityId]
           && !state.commerce?.markets[entityId] && !state.commerce?.listings[entityId]
           && !state.householdFood?.households[entityId] && !state.constructionSites?.[entityId]
-          && !state.constructionWorkerJobs?.[entityId]) {
+          && !state.constructionWorkerJobs?.[entityId] && state.limeIndustry?.quarry.id !== entityId
+          && !state.limeIndustry?.workerJobs?.[entityId]) {
         errors.push(`event entity missing: ${event.eventId}/${entityId}`);
       }
     }
@@ -1598,13 +1746,16 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
       if (requirement.hempHurdRequirement !== undefined && !isValidPhysicalHempHurdRequirement(requirement.hempHurdRequirement)) errors.push(`invalid hemp hurd input contract: ${recipeId}/${requirement.definitionId}`);
       if (requirement.hempLimeBinderRequirement !== undefined && !isValidPhysicalHempLimeBinderRequirement(requirement.hempLimeBinderRequirement)) errors.push(`invalid hemp-lime binder input contract: ${recipeId}/${requirement.definitionId}`);
       if (requirement.hempLimeProductRequirement !== undefined && !isValidPhysicalHempLimeProductRequirement(requirement.hempLimeProductRequirement)) errors.push(`invalid hemp-lime product input contract: ${recipeId}/${requirement.definitionId}`);
+      if (requirement.limeMineralRequirement !== undefined && !isValidPhysicalLimeMineralRequirement(requirement.limeMineralRequirement)) errors.push(`invalid lime mineral input contract: ${recipeId}/${requirement.definitionId}`);
       if (requirement.hempFiberProfile !== undefined || requirement.hempYarnProfile !== undefined || requirement.hempCordageProfile !== undefined
           || requirement.hempPulpProfile !== undefined || requirement.hempPaperProfile !== undefined || requirement.hempHurdProfile !== undefined
-          || requirement.hempLimeBinderProfile !== undefined || requirement.hempLimeProductProfile !== undefined) errors.push(`output-only item profile declared on recipe input: ${recipeId}/${requirement.definitionId}`);
+          || requirement.hempLimeBinderProfile !== undefined || requirement.hempLimeProductProfile !== undefined
+          || requirement.limeMineralProfile !== undefined) errors.push(`output-only item profile declared on recipe input: ${recipeId}/${requirement.definitionId}`);
     }
     for (const requirement of recipe.outputs ?? []) {
       if (requirement.hempFiberRequirement !== undefined || requirement.hempPulpRequirement !== undefined || requirement.hempHurdRequirement !== undefined
-          || requirement.hempLimeBinderRequirement !== undefined || requirement.hempLimeProductRequirement !== undefined) errors.push(`input-only material contract declared on recipe output: ${recipeId}/${requirement.definitionId}`);
+          || requirement.hempLimeBinderRequirement !== undefined || requirement.hempLimeProductRequirement !== undefined
+          || requirement.limeMineralRequirement !== undefined) errors.push(`input-only material contract declared on recipe output: ${recipeId}/${requirement.definitionId}`);
       if (requirement.hempFiberProfile !== undefined && !isValidPhysicalHempFiberProfile(requirement.hempFiberProfile)) errors.push(`invalid hemp fibre output profile: ${recipeId}/${requirement.definitionId}`);
       if (requirement.hempYarnProfile !== undefined && !isValidPhysicalHempYarnProfile(requirement.hempYarnProfile)) errors.push(`invalid hemp yarn output profile: ${recipeId}/${requirement.definitionId}`);
       if (requirement.hempCordageProfile !== undefined && !isValidPhysicalHempCordageProfile(requirement.hempCordageProfile)) errors.push(`invalid hemp cordage output profile: ${recipeId}/${requirement.definitionId}`);
@@ -1613,11 +1764,22 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
       if (requirement.hempHurdProfile !== undefined && !isValidPhysicalHempHurdProfile(requirement.hempHurdProfile)) errors.push(`invalid hemp hurd output profile: ${recipeId}/${requirement.definitionId}`);
       if (requirement.hempLimeBinderProfile !== undefined && !isValidPhysicalHempLimeBinderProfile(requirement.hempLimeBinderProfile)) errors.push(`invalid hemp-lime binder output profile: ${recipeId}/${requirement.definitionId}`);
       if (requirement.hempLimeProductProfile !== undefined && !isValidPhysicalHempLimeProductProfile(requirement.hempLimeProductProfile)) errors.push(`invalid hemp-lime product output profile: ${recipeId}/${requirement.definitionId}`);
+      if (requirement.limeMineralProfile !== undefined && !isValidPhysicalLimeMineralProfile(requirement.limeMineralProfile)) errors.push(`invalid lime mineral output profile: ${recipeId}/${requirement.definitionId}`);
+      if (requirement.limeMineralRequirement !== undefined && !isValidPhysicalLimeMineralRequirement(requirement.limeMineralRequirement)) errors.push(`invalid lime mineral input requirement: ${recipeId}/${requirement.definitionId}`);
     }
     if (recipe.toolWearPerBatch !== undefined && !finiteNonNegative(recipe.toolWearPerBatch)) errors.push(`invalid recipe tool wear: ${recipeId}`);
     if (recipe.massBalance && !['conserved', 'documented-loss', 'documented-gain'].includes(recipe.massBalance.mode)) errors.push(`invalid recipe mass balance mode: ${recipeId}`);
     if (recipe.massBalance && recipe.massBalance.mode !== 'conserved' && !finiteNonNegative(recipe.massBalance.declaredMassKg ?? Number.NaN)) errors.push(`invalid recipe mass balance amount: ${recipeId}`);
     if (recipe.massBalance && recipe.massBalance.mode !== 'conserved' && !(recipe.massBalance.reason ?? '').trim()) errors.push(`documented recipe mass delta needs a reason: ${recipeId}`);
+    if (recipe.massBalance?.processEmissions) {
+      const emissions = recipe.massBalance.processEmissions;
+      if (!finiteNonNegative(emissions.calcinationCo2Grams) || !finiteNonNegative(emissions.fuelDerivedLossGrams)
+          || typeof emissions.note !== 'string' || !emissions.note.trim()) errors.push(`invalid recipe process-emissions ledger: ${recipeId}`);
+      if (recipe.massBalance.mode === 'documented-loss'
+          && Math.abs((emissions.calcinationCo2Grams + emissions.fuelDerivedLossGrams) / 1000 - (recipe.massBalance.declaredMassKg ?? 0)) > 0.001) {
+        errors.push(`process emissions do not reconcile to documented recipe loss: ${recipeId}`);
+      }
+    }
   }
 
   for (const [reservationId, reservation] of Object.entries(state.reservations ?? {})) {
@@ -1650,7 +1812,8 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
       if (!Array.isArray(path) || path.length < 2 || path.some(point => !validVector3(point))) errors.push(`invalid hauling ${label} path: ${jobId}`);
     }
     const activePhase = job.phase === 'blocked' ? job.resumePhase : job.phase;
-    if (job.phase === 'blocked' && (!job.resumePhase || !['to-source', 'to-destination'].includes(job.resumePhase) || !validId(job.blockedReason ?? ''))) {
+    if (job.phase === 'blocked' && (!job.resumePhase || !['to-source', 'to-destination'].includes(job.resumePhase)
+        || typeof job.blockedReason !== 'string' || job.blockedReason.trim().length === 0 || job.blockedReason.length > 512)) {
       errors.push(`invalid blocked hauling job: ${jobId}`);
     }
     if (activePhase === 'to-source') {
@@ -2052,6 +2215,31 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     }
   }
 
+  if (state.limeIndustry !== undefined) {
+    const quarry = state.limeIndustry.quarry;
+    if (!quarry || !validId(quarry.id) || !Number.isFinite(quarry.initialReserveGrams) || quarry.initialReserveGrams <= 0
+        || !Number.isFinite(quarry.remainingReserveGrams) || quarry.remainingReserveGrams < 0
+        || !Number.isFinite(quarry.extractedMassGrams) || quarry.extractedMassGrams < 0
+        || Math.abs(quarry.remainingReserveGrams + quarry.extractedMassGrams - quarry.initialReserveGrams) > 0.01
+        || !Number.isFinite(quarry.carbonatePercent) || quarry.carbonatePercent < 0 || quarry.carbonatePercent > 100
+        || !Number.isFinite(quarry.silicaAluminaPercent) || quarry.silicaAluminaPercent < 0 || quarry.silicaAluminaPercent > 100
+        || !Number.isFinite(quarry.magnesiumPercent) || quarry.magnesiumPercent < 0 || quarry.magnesiumPercent > 100
+        || Math.abs(quarry.carbonatePercent + quarry.silicaAluminaPercent + quarry.magnesiumPercent - 100) > 0.05
+        || ![quarry.facePosition.x, quarry.facePosition.y, quarry.facePosition.z, quarry.interactionPosition.x, quarry.interactionPosition.y, quarry.interactionPosition.z].every(Number.isFinite)
+        || !Number.isSafeInteger(quarry.extractionBatchGrams) || quarry.extractionBatchGrams < 1
+        || !Number.isSafeInteger(quarry.toolWearPerBatch) || quarry.toolWearPerBatch < 0
+        || !Number.isSafeInteger(quarry.miningTicksPerBatch) || quarry.miningTicksPerBatch < 1
+        || !state.containers[quarry.toolContainerId] || !state.containers[quarry.outputContainerId]
+        || typeof state.limeIndustry.starterToolSeeded !== 'boolean') errors.push('invalid physical limestone quarry state');
+    for (const [jobId, job] of Object.entries(state.limeIndustry.workerJobs ?? {})) {
+      if (job.id !== jobId || !state.actors[job.actorId] || !state.items[job.toolItemId] || !state.containers[quarry?.toolContainerId ?? '']
+          || !Number.isSafeInteger(job.pathIndex) || job.pathIndex < 0 || job.pathIndex > job.path.length
+          || !state.containers[job.workerContainerId] || !Number.isSafeInteger(job.miningTicksRemaining) || job.miningTicksRemaining < 0
+          || !Number.isSafeInteger(job.createdTick) || !Number.isSafeInteger(job.updatedTick) || !Number.isSafeInteger(job.version) || job.version < 0
+          || !['to-tools', 'to-face', 'mining', 'return-tools', 'blocked', 'completed'].includes(job.phase)
+          || !job.path.every(point => [point.x, point.y, point.z].every(Number.isFinite))) errors.push(`invalid limestone quarry worker job: ${jobId}`);
+    }
+  }
   return errors;
 }
 

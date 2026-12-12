@@ -43,6 +43,16 @@ const ACTIVE_PHASES = new Set(['to-source', 'to-destination', 'blocked']);
 const WORKER_CONTAINER_KINDS = new Set(['basket', 'backpack', 'cart']);
 const DEFAULT_SPEED = 3.4;
 
+/** Short deterministic token prevents event/command IDs from inheriting unbounded request labels. */
+function haulRequestToken(value: string): string {
+  let hash = 0xcbf29ce484222325n;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= BigInt(value.charCodeAt(index));
+    hash = (hash * 0x100000001b3n) & 0xffffffffffffffffn;
+  }
+  return hash.toString(36);
+}
+
 function activeWorkers(state: PhysicalWorldState, unavailableResidentIds: readonly string[] = []): Set<string> {
   const haulingWorkers = Object.values(state.haulingJobs ?? {})
     .filter(job => ACTIVE_PHASES.has(job.phase))
@@ -163,7 +173,7 @@ export function dispatchPhysicalHaulingRequests(
       const jobId = request.jobId ?? `haul:${request.id}`;
       const result = executePhysicalWorldDomainCommand(state, {
         type: 'assign-haul-job',
-        commandId: `haul-dispatch:${request.id}:${state.worldVersion}`,
+        commandId: `haul-dispatch:${haulRequestToken(request.id)}:${state.worldVersion}`,
         actorId: dispatcherActorId,
         jobId,
         workerActorId: candidate.actor.id,

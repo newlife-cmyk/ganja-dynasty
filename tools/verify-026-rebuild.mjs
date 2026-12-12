@@ -37,7 +37,7 @@ function load(relative) { return require(path.join(root, relative)); }
 const pkg = JSON.parse(read('package.json'));
 check(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(pkg.version), 'the project build has an explicit semantic version');
 check(pkg.scripts['check:026-rebuild'] === 'node tools/verify-026-rebuild.mjs', 'the targeted reconstruction check is available as an npm script');
-check(pkg.version === '0.12.3-preview.34', 'preview.34 is the current physical construction release');
+check(pkg.version === '0.12.3-preview.35', 'preview.35 is the current local hydraulic-lime release');
 const wallCommandSource = read('src/simulation/physicalWorldCommands.ts');
 const wallStoreSource = read('src/core/store.ts');
 const wallHudSource = read('src/ui/HUD.tsx');
@@ -51,6 +51,14 @@ check(pkg.scripts['check:physical-hemp-construction'].includes('verify-physical-
 const builderSimulation = read('src/simulation/physicalHempConstructionWorkers.ts');
 check(builderSimulation.includes('advancePhysicalHempConstructionWorkers') && builderSimulation.includes('executePlaceConstructionBlock'), 'autonomous construction jobs use the authoritative physical command path');
 check(builderSimulation.includes('findPedestrianPath') && builderSimulation.includes('reservationId'), 'builder jobs persist pedestrian routes and reserve a real block');
+const limeIndustry = read('src/simulation/physicalLimeIndustry.ts');
+const limeAutomation = read('src/simulation/physicalWorldAutomation.ts');
+const limeHud = read('src/ui/HUD.tsx');
+const limeRender = read('src/world/GreenDistrict.tsx');
+check(limeIndustry.includes('PHYSICAL_LIME_QUARRY_RESERVE_GRAMS') && limeIndustry.includes('PHYSICAL_LIME_QUARRY_PICKAXE_ID'), 'the limestone quarry uses a finite deposit and a physical pick');
+check(limeIndustry.includes('PHYSICAL_LIME_KILN_RECIPE_ID') && limeIndustry.includes('HEMP_LIME_BINDER_ID'), 'local lime production outputs the existing hemp-lime binder item');
+check(limeAutomation.includes('advancePhysicalLimestoneQuarryWorkers') && limeAutomation.includes('buildPhysicalLimeBinderDeliveryPlan'), 'quarry workers and binder deliveries advance through authoritative automation ticks');
+check(limeHud.includes('LimestoneQuarryBoard') && limeRender.includes('PhysicalLimeIndustryProps'), 'the lime quarry and workshops are projected by the HUD and 3D world');
 const progressionTests = read('src/tests/progression.test.ts');
 check(progressionTests.includes("RUN_LONG_ECONOMY_SIMULATIONS === '1'"), 'long-duration simulation tests require an explicit environment opt-in');
 check((progressionTests.match(/it\.skipIf\(!runLongEconomySimulations\)/g) ?? []).length === 4, '20, 56 and 120 day economy scenarios are excluded from normal test runs');

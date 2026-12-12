@@ -7,6 +7,7 @@ import { BASSE_RIVE_LOGISTICS_DISPATCHER_ID, REPAIR_BENCH_AUTOMATION_ACTOR_ID, R
 import { HEMP_PAPER_WATER_RESERVOIR_ID, PHYSICAL_HEMP_HAUL_DESTINATION_IDS } from './physicalHempIndustry';
 import { HEMP_LIME_BINDER_PALLET_ID, HEMP_LIME_CONSTRUCTION_HAUL_DESTINATION_IDS, HEMP_LIME_SITE_STAGING_ID, HEMP_LIME_WALL_SITE_ID, HEMP_LIME_WATER_RESERVOIR_ID } from './physicalHempConstruction';
 import { PHYSICAL_COMPOST_EQUIPMENT_CONTAINER_ID } from './physicalOrganicCompost';
+import { PHYSICAL_LIME_HAUL_DESTINATION_IDS, PHYSICAL_LIME_QUARRY_OUTPUT_ID, PHYSICAL_LIME_QUARRY_OWNER, PHYSICAL_LIME_QUARRY_TOOLS_ID, PHYSICAL_LIME_CRUSHER_ID, PHYSICAL_LIME_CRUSHER_INPUT_ID, PHYSICAL_LIME_SLACKER_ID, PHYSICAL_LIME_SLACKER_INPUT_ID } from './physicalLimeIndustry';
 import type { PhysicalWorldDomainContext } from './physicalWorldCommands';
 import type { ItemEntity, PhysicalActor, PhysicalInstallSocket, PhysicalWorkstation, WorldVector3 } from './physicalWorldCore';
 
@@ -78,6 +79,9 @@ export function createBasseRivePhysicalCommandContext(): PhysicalWorldDomainCont
       || (actor.id.startsWith('resident:') && source?.id === HEMP_LIME_WATER_RESERVOIR_ID && item.ownerId === 'community:basse-rive-hemp-lime-yard')
       || (actor.id.startsWith('resident:') && source?.id === HEMP_LIME_BINDER_PALLET_ID && item.ownerId === 'community:basse-rive-hemp-lime-yard')
       || (actor.id.startsWith('resident:') && source?.id === HEMP_LIME_SITE_STAGING_ID && item.ownerId === 'community:basse-rive-hemp-lime-yard')
+      || (actor.id.startsWith('resident:') && (source?.id === PHYSICAL_LIME_QUARRY_OUTPUT_ID || source?.id === PHYSICAL_LIME_QUARRY_TOOLS_ID
+        || (source?.id.startsWith('resident-goods-bag:') === true && source.access.policy === 'owner' && source.access.ownerId === actor.id))
+        && item.ownerId === PHYSICAL_LIME_QUARRY_OWNER)
       || (actor.id.startsWith('resident:') && source?.id.startsWith('resident-goods-bag:') === true && item.ownerId === 'community:basse-rive-hemp-lime-yard')
       || (actor.id.startsWith('resident:') && source?.access.policy === 'owner' && source.access.ownerId === actor.id && item.ownerId === 'community:basse-rive-paper-mill')
       || (actor.id.startsWith('resident:') && source?.access.policy === 'owner' && source.access.ownerId === actor.id && item.ownerId === 'community:basse-rive-hemp-lime-yard')
@@ -86,6 +90,10 @@ export function createBasseRivePhysicalCommandContext(): PhysicalWorldDomainCont
       || (actor.id.startsWith('resident:') && source?.access.policy === 'owner' && source.access.ownerId === actor.id && item.ownerId.startsWith('market:'))
       || (actor.id.startsWith('resident:') && source?.id.startsWith('household-food-pantry:') === true && item.ownerId.startsWith('household-food:'))
       || (actor.id === REPAIR_BENCH_AUTOMATION_ACTOR_ID && source?.id === REPAIR_BENCH_INPUT_ID && item.ownerId === 'bud')
+      || (actor.id === `automation:${PHYSICAL_LIME_CRUSHER_ID}` && source?.id === PHYSICAL_LIME_CRUSHER_INPUT_ID
+        && item.ownerId === PHYSICAL_LIME_QUARRY_OWNER)
+      || (actor.id === `automation:${PHYSICAL_LIME_SLACKER_ID}` && source?.id === PHYSICAL_LIME_SLACKER_INPUT_ID
+        && item.ownerId === 'community:basse-rive-hemp-lime-yard')
       || (actor.id.startsWith('automation:') && source?.id === `${actor.id.slice('automation:'.length)}-input`
         && (item.ownerId === 'bud' || item.ownerId.startsWith('market:') || item.ownerId === 'community:basse-rive-paper-mill' || item.ownerId === 'community:basse-rive-hemp-lime-yard')),
     canAssignHaulJob: (dispatcher, worker, item, workerContainer, destination, sourcePath, destinationPath, sourceContainer) => {
@@ -94,6 +102,7 @@ export function createBasseRivePhysicalCommandContext(): PhysicalWorldDomainCont
           || !['basket', 'backpack', 'cart'].includes(workerContainer.kind)
           || (destination.id !== REPAIR_BENCH_INPUT_ID && !PHYSICAL_HEMP_HAUL_DESTINATION_IDS.has(destination.id)
             && !HEMP_LIME_CONSTRUCTION_HAUL_DESTINATION_IDS.has(destination.id)
+            && !PHYSICAL_LIME_HAUL_DESTINATION_IDS.has(destination.id)
             && !destination.id.startsWith('household-food-pantry:'))
           || (item.location.kind !== 'world' && item.location.kind !== 'container')) return false;
       const pathIsClear = (path: readonly WorldVector3[]) => path.length >= 2

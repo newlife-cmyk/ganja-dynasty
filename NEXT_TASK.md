@@ -1,34 +1,44 @@
-# Next development task — preview.35
+# Next development task — preview.36
 
 ## Current base
 
-- App version: `0.12.3-preview.34`.
-- Branch: `feature/playcanvas-engine-migration-preview14`; continue from the current Git HEAD after preview.34.
-- Preview.34 adds autonomous resident construction jobs for the Basse-Rive sample 4×2 hemp-lime wall. Each worker reserves exactly one cured block and one socket, walks A* to the staging stockpile, carries the same ItemEntity in the real resident basket, then commits the existing atomic wall-placement command.
-- Worker phase, path cursor, item, reservation, socket and blocked state persist in `PhysicalWorldState`; blocked paths preserve the item and reservation for replanning. The automation tick excludes builders from other resident jobs for the rest of that tick.
-- `SAVE_VERSION=14` and `physicalWorld.schemaVersion=1` remain unchanged. Legacy ordinary-transfer command fingerprints retain their pre-preview.34 form.
-- Hydraulic lime is still an imported physical ItemEntity. No limestone quarry or kiln has been delivered.
+- App version : `0.12.3-preview.35`.
+- Branche : `feature/playcanvas-engine-migration-preview14` ; continuer depuis le HEAD Git courant de la preview.35.
+- Preview.35 ajoute le gisement de calcaire fini, les mineurs physiques, quatre postes minéraux, l'extinction à l'eau réelle, le broyage du liant hydraulique grade A et la livraison A* vers la palette du mélangeur chanvre-chaux existant.
+- Le gisement initial contient 24 kg. Les lots sont des `ItemEntity` de 500 g. Le mineur utilise une vraie pioche usée, puis la rapporte au râtelier.
+- `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` inchangés. Migration additive/idempotente ; aucun stock de calcaire, poussière, eau ou liant créé gratuitement.
+- Le mélangeur chanvre-chaux conserve le même ID de liant. Le slaker respecte une réserve de 500 ml pour les recettes de blocs.
+- Correctif transverse du dispatcher : identifiants de commandes pickup/delivery et dispatch dérivés d'un hash FNV-1a 64 bits stable ; IDs persistants de job/item non modifiés. `blockedReason` est un message borné, pas un ID.
 
-## Next priority — physical limestone quarry and hydraulic-lime supply
+## Priorité preview.36 — boucle d'approvisionnement entièrement autonome
 
-1. Author an actual limestone deposit with finite extractable mass, grade/composition profile, extraction faces, safe interaction positions and depletion state. Do not replenish the deposit on save migration.
-2. Add an extraction command/work order that requires an eligible resident, appropriate mining tool, wear, reachable face and a free output buffer. Produce individual limestone ItemEntities with provenance and mass derived from the depleted deposit.
-3. Add autonomous quarry workers with the same workforce exclusion/A* principles as compost maintenance and hemp-lime builders. They must carry stone to a real stockpile; no teleport or abstract stock counter.
-4. Add kiln feed reservations and batches consuming limestone plus a real declared fuel ItemEntity. Preserve distinct limestone, fired intermediate, slaked/ground binder and rejects/dust streams.
-5. Make heat exposure, batch duration, feed chemistry, fuel energy, yield, mass loss, carbon-dioxide release and quality parameters explicit and persist the batch state. Do not turn raw limestone directly into finished hydraulic lime without intermediate stages.
-6. Keep imported hydraulic binder as a valid alternate physical supply route. Local kiln output must become a real `liant_chaux_hydraulique_chanvre_physique` ItemEntity that can be transported to the existing binder pallet and then consumed by the unchanged hemp-lime mixer.
-7. Validate finite reserve/depletion, tool wear, fuel consumption, recipe mass/gas balance, grade rejection, no free stock on migration, save/load, transaction replay, worker contention, blocked paths, A* delivery and unchanged hemp-lime block production.
+1. Construire un test d'intégration monolithique champ → récolte → vraie poussière de décortication → four, sans injecter de combustible de fixture dans le buffer du four.
+2. Prouver l'alimentation automatique de chaque buffer par les travailleurs A* : pierre brute, feed calibré, combustible, eau, chaux vive et chaux éteinte. Les transactions de recettes doivent s'enchaîner sur ticks logiques ; vérifier les files d'attente et les capacités.
+3. Ajouter une gestion explicite du combustible : stock tampon minimal, attribution des lots, refus si poussière humide/contaminée, priorité et seuil d'arrêt du four.
+4. Ajouter les réservations d'eau comme ressource partagée entre compost, papeterie, extinction et mélange chanvre-chaux ; éviter toute consommation en dessous des planchers réservés.
+5. Ajouter la persistance/reprise des batches pendant la cuisson et l'extinction, avec interruption/reprise, outil manquant, four endommagé, absence du mineur et route coupée.
+6. Développer un contrôle qualité produit (grade, phase hydraulique, humidité, finesse) et le rejet/quarantaine des lots hors recette ; ne pas présenter ces grades comme une certification.
+7. Vérifier que la vente ou livraison du liant local ne double pas les stocks/importations et que le mélangeur accepte indifféremment un vrai lot importé ou produit localement.
 
-## Builder/construction follow-ups
+## Suite bâtiment — après sécurisation de la chaîne minérale
 
-- Add cancellation, pause, reassign/recover after resident absence or death, tools and tool wear; test a worker being removed mid-route without losing the reserved block.
-- Add more building modules beyond the sample wall: foundations, posts, lintels, timber frames, floors, openings, roof and interiors. Materials must be consumed into explicit physical slots, not mirrored to an aggregate ledger.
-- Add repair/demolition/salvage and weather/cure/structural gameplay properties only with transparent authored rules; never present gameplay grades as real certification.
+- Étendre le chantier au-delà de la cloison 4×2 : fondation, soubassement, murs, ouvertures, poteaux, poutres, charpente, planchers et toiture.
+- Ajouter dimensions/recettes de matériaux par module, sockets persistants et progression dérivée des pièces posées.
+- Permettre les interruptions, pauses, réaffectation après absence/décès et récupération des matériaux lors d'une démolition.
+- Développer outils de maçon, consommables, usure et animations d'ouvriers ; les animations restent des projections des jobs autoritaires.
 
-## Required checks
+## Contrôles obligatoires
 
-- `npm run check:physical-hemp-construction` (materials, wall placement and autonomous builders).
-- `npm run check:physical-world-commands` (includes pre-preview.34 transfer receipt replay compatibility).
-- `npm run check:physical-hemp-stalk-chain`, `npm run check:physical-hauling-scheduler`, `npm run check:physical-workstation-supply`.
-- `npm run check:simulation-types`, `npm run check:version`, `npm run check:playcanvas-preview`, `npm run check:skills`, `npm run check:docs`, `npm run check:026-rebuild`.
-- Full Vitest, Vite/Netlify production build and browser/WebGL remain unvalidated until application dependencies and a reproducible lockfile are restored.
+- `npm run check:physical-lime-industry`
+- `npm run check:physical-hemp-stalk-chain`
+- `npm run check:physical-hemp-construction`
+- `npm run check:physical-world-core`
+- `npm run check:physical-world-commands`
+- `npm run check:physical-hauling-scheduler`
+- `npm run check:physical-workstation-supply`
+- `npm run check:physical-agriculture-store`
+- `npm run check:physical-household-purchases`
+- `npm run check:simulation-types`
+- `npm run check:version`, `npm run check:playcanvas-preview`, `npm run check:skills`, `npm run check:docs`, `npm run assets:validate`.
+
+Vitest complet, build Vite/Netlify et navigateur/WebGL restent non validés tant que les dépendances applicatives et un lockfile reproductible ne sont pas restaurés. Ne pas présenter des checks TypeScript/headless comme un build navigateur.

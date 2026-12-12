@@ -105,3 +105,8 @@ Limites : le suintement n'est pas un modèle météo/hydrologie ; pas encore d'�
 ## Preview.32 — chanvre-chaux physique
 
 La branche de construction utilise des `ItemEntity` séparés du `MaterialLedger` : chènevotte brute/propre, fines de nettoyage, liant hydraulique importé, mélange humide, bloc frais et bloc curé. Quatre postes ont des buffers finis, l'eau et le liant sont stockés dans des conteneurs communautaires vides et alimentés par transfert réel depuis la sacoche. Le mixage exige 2 lots de chènevotte propre + 1 lot de chaux grade A + 500 ml d'eau ; la cure de 28 ticks déclare 396,8 g de perte d'eau. Le stockpile chantier reçoit les mêmes IDs physiques. La pose de mur n'est pas encore intégrée. Voir [`docs/architecture/physical-hemp-lime-construction.md`](docs/architecture/physical-hemp-lime-construction.md).
+
+
+## Carrière et liant hydraulique local — preview.35
+
+La filière physique du liant est décrite dans [`docs/architecture/physical-limestone-local-hydraulic-lime.md`](docs/architecture/physical-limestone-local-hydraulic-lime.md). Elle partage `PhysicalWorldState`, les `ItemEntity`, les `ContainerEntity`, le dispatcher A* et les `PhysicalWorkstation`; elle produit le même identifiant de liant que le mélangeur chanvre-chaux existant. Le registre CO₂ reste une donnée de procédé, non une simulation environnementale.

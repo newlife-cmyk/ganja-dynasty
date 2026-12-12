@@ -7,6 +7,7 @@ import { roadPointToWorld } from './worldRegions';
 import { COTTAGE_GEOMETRY } from '../world/architecture/houseGeometry';
 import { HEMP_PAPER_WATER_RESERVOIR_LAYOUT, HEMP_SEED_PROCESSING_LAYOUT } from './physicalHempIndustryLayout';
 import { HEMP_LIME_CONSTRUCTION_SOLID_OBSTACLES } from './physicalHempConstructionLayout';
+import { PHYSICAL_LIME_INDUSTRY_SOLID_OBSTACLES } from './physicalLimeIndustryLayout';
 import { PHYSICAL_HOUSEHOLD_DINING_BENCHES, PHYSICAL_HOUSEHOLD_DINING_TABLE_BOUNDS, PHYSICAL_HOUSEHOLD_DINING_TABLE_POSITION } from './physicalHouseholdDiningLayout';
 
 export interface VillageBuildingPlacement { id: string; village: VillageRoadId; position: RoadPoint; scale: number; kind: 'home' | 'teilleuse' | 'drying' | 'paper' | 'hemp-lime'; yaw: number; frontage: BuildingRoadAccess | null; }
@@ -163,6 +164,7 @@ export const BASSE_RIVE_SOLID_OBSTACLES: readonly VillageSolidObstacle[] = [
     position: roadPointToWorld('basse_rive', obstacle.position),
   })),
   ...HEMP_LIME_CONSTRUCTION_SOLID_OBSTACLES.map(obstacle => ({ ...obstacle, position: obstacle.position as RoadPoint })),
+  ...PHYSICAL_LIME_INDUSTRY_SOLID_OBSTACLES.map(obstacle => ({ ...obstacle, position: obstacle.position as RoadPoint })),
 ];
 
 /** One non-overlapping work/idle station per resident, ordered to match the village roster. */

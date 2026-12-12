@@ -33,8 +33,8 @@
 - [ ] Travailleur agricole autonome, outils, stockage champ, charrette et transport.
 - [x] Déployer la ligne tiges → fibres → fil → cordage et la branche tow → papier A4 physique — preview.31.
 - [x] Ajouter la chaîne physique chènevotte → blocs chanvre-chaux et la pose transactionnelle d’une cloison 4×2 avec huit ItemEntity curés — preview.32–33 ; pas de miroir ledger.
-- [ ] Construire une chaîne minérale réelle : extraction de calcaire physique, transport, combustible/énergie, four, rendement, pertes/émissions documentées et production de liant hydraulique.
-- [ ] Développer les bâtisseurs PNJ autonomes : plan de travail, réservation de blocs/outils, portage physique, A*, pose, progression, pauses, blocages, reprise et réaffectation.
+- [x] Construire la première chaîne minérale physique : gisement fini, mineur/pioche, concassage, four consommant poussières de chanvre, extinction à l’eau réelle, broyage, bilan CO₂ et livraison du liant grade A — preview.35. Reste à faire : énergie, météo, contrôle de résistance, extinction robuste et scénario monolithique tout-automatique.
+- [x] Développer les bâtisseurs PNJ autonomes pour la cloison échantillon : réservation blocs/sockets, portage réel, A*, pose, progression et reprise — preview.34. Reste à faire : pauses, décès/absence, outils et réaffectation multi-chantiers.
 - [ ] Étendre le chantier à des bâtiments multi-modules : fondations, murs, poteaux, charpente, planchers, ouvertures, toiture, réparations/démolition et contrôle des accès.
 - [ ] Achever les chaînes fibre → textile, panneaux/isolation, fines → consommateur compost contrôlé, et énergie/maintenance des ateliers.
 - [ ] Lots physiques : origine, quantité, grade, humidité fictive, profil qualité, dates, propriétaire et statut.
@@ -70,3 +70,11 @@
 - [ ] Compression GLB / meshopt / Draco / quantification sur copies non destructives.
 - [ ] Textures KTX2/Basis pour VRAM et poids; préserver sources et comparer rendu.
 - [ ] Build/test Netlify reproductible, diagnostics F3/F8 et capture de benchmark normalisée.
+
+
+## P1 — carrière et construction physique
+- [ ] Tester la chaîne complète d'approvisionnement de bout en bout sans fixture : récolte → poussières de décortication → transport combustible → four → extinction → broyage → palette mélangeur → production bloc → chantier → pose.
+- [ ] Ajouter bilan énergétique, consommation/stockage du combustible, météo et entretien du four ; préserver les limites de ressource et les files d'attente.
+- [ ] Développer fondations, soubassements, poteaux, linteaux, charpente, planchers, ouvertures, toiture et intérieurs avec sockets persistants.
+- [ ] Ajouter interruption, réaffectation, décès/absence, outils, récupération, démolition et réparation pour les chantiers multi-bâtiments.
+- [ ] Tester résistance, durabilité, qualité et exigences constructives sans appeler les grades internes des certifications.

@@ -1,3 +1,14 @@
+## 0.12.3-preview.35 — carrière et liant hydraulique local
+
+- Ajout d’un gisement de calcaire fini de 24 kg, d’extraction par lots ItemEntity de 500 g, d’un mineur PNJ autonome, d’une pioche réelle à usure et d’un stockpile borné. Un stock plein ou un outil usé bloque l’extraction sans créer de pierre ni débiter la réserve.
+- Ajout de quatre ateliers physiques : concassage/calibrage, four hydraulique, extinction et broyage/finition. Les profils minéraux et seuils qualité sont partagés par les commandes, l’approvisionnement, l’automatisation et le dépôt manuel.
+- Le four utilise de vraies poussières issues de la décortication du chanvre. Le CO₂ de calcination et les pertes de fumées sont des sorties de procédé explicitement consignées. L’extinction consomme de l’eau physique et préserve 500 ml pour le mélangeur chanvre-chaux.
+- Le broyage produit le même ID de liant hydraulique grade A que le mélangeur existant ; une course A* apporte le même ItemEntity du broyeur à la palette du mélangeur. Les buffers, la réserve d’eau et la palette commencent vides sur les anciennes sauvegardes.
+- Ajout du panneau HUD et des projections 3D pour la carrière, le râtelier, les ateliers et le mineur. Ajout du contrat `check:physical-lime-industry` (89 assertions).
+- Corrige un défaut transversal de longueur d’identifiant dans les événements de dispatch/livraison des courses longues : tokens FNV-1a 64 bits déterministes ; les IDs persistants des jobs/items sont conservés et les raisons de blocage sont validées comme des messages bornés.
+- Préservation `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`; pas de crédit au MaterialLedger legacy.
+- Limites : le CO₂ est un registre de procédé, pas une simulation atmosphérique. Les recettes sont des paramètres gameplay. Vitest, build Vite/Netlify et navigateur/WebGL non validés faute de dépendances installées.
+
 ## 0.12.3-preview.34 — ouvriers bâtisseurs autonomes
 
 - Ajout de jobs persistants de construction : un résident libre réserve exactement un bloc chanvre-chaux curé et un socket du mur. Les réservations de bloc et de slot sont mutuellement exclusives.

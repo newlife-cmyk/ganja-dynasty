@@ -88,3 +88,14 @@ Toute évolution qui modifie un contrat doit ajouter ou mettre à jour un test c
 - BUD peut poser manuellement depuis le HUD lorsque les vrais blocs sont dans le dépôt. Ne pas décrire ceci comme un bâtisseur PNJ autonome : scheduler, portage main/sac, reprise et affectation de travail restent à développer.
 - Le liant hydraulique reste importé ; ne pas ajouter une production implicite. La carrière et le four doivent consommer des ItemEntity de calcaire et de combustible et déclarer pertes/énergie/émissions.
 - `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` préservés. `npm run check:physical-hemp-construction` lance maintenant le contrat matériau et le test mural (30 assertions).
+
+
+## Carrière de calcaire et liant hydraulique local — preview.35
+
+- Préserver `physicalLimeIndustry.ts` comme branche d'items `ItemEntity` distincte du ledger minéral historique. La réserve 24 kg est finie et chaque extraction 500 g doit réduire la réserve dans la même transaction que l'ajout du lot.
+- La pioche de carrière est un objet persistant dans le râtelier ; le mineur l'emprunte, use le même item et le rend. Ne pas re-seeder un nouvel outil à chaque migration ou perte.
+- Quatre ateliers indépendants avec buffers finis : concasseur, four, slaker, broyeur. Les recettes et leur auto-supply partagent les filtres minéraux. Les poussières de chanvre sont un véritable combustible, et l'eau d'extinction provient du réservoir chanvre-chaux.
+- Le slaker doit réserver 500 ml pour le mélangeur chanvre-chaux. Ne pas supprimer `sourceReserveByDefinitionId` ni permettre à la nouvelle ligne de siphonner l'eau nécessaire à la recette de blocs.
+- Le liant produit garde `HEMP_LIME_BINDER_ID` et doit être livré au `HEMP_LIME_BINDER_PALLET_ID` via A* avec le même ID d'item. Aucune mise à jour du MaterialLedger agrégé.
+- Les commandes de transport utilisent des tokens déterministes courts pour l'enveloppe/événement ; ne pas réintroduire les longues chaînes de request IDs dans `commandId`. Les IDs d'objets et jobs historiques restent inchangés. `blockedReason` est une chaîne d'état à taille bornée, pas une clé d'identité.
+- Voir [`physical-limestone-local-hydraulic-lime.md`](docs/architecture/physical-limestone-local-hydraulic-lime.md) ; exécuter le test de lime, la chaîne chanvre, scheduler et agriculture-store avant toute modification de la logistique.

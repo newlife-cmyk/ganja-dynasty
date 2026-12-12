@@ -35,6 +35,16 @@ export interface PhysicalHaulAssignmentResult {
 const COURIER_SPEED_METRES_PER_TICK = 4.2;
 const POSITION_EPSILON = 0.035;
 
+/** Compact deterministic token for command IDs derived from potentially long persisted haul IDs. */
+function haulCommandToken(value: string): string {
+  let hash = 0xcbf29ce484222325n;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= BigInt(value.charCodeAt(index));
+    hash = (hash * 0x100000001b3n) & 0xffffffffffffffffn;
+  }
+  return hash.toString(36);
+}
+
 /** Starts the authored Basse-Rive quest delivery through the generic dispatcher. */
 export function assignBasseRiveScrapCourier(
   source: PhysicalWorldState,
@@ -130,7 +140,7 @@ function blockJob(
     ...state,
     haulingJobs: {
       ...(state.haulingJobs ?? {}),
-      [job.id]: { ...job, phase: 'blocked', resumePhase, blockedReason: message, updatedTick: state.worldTick, version: job.version + 1 },
+      [job.id]: { ...job, phase: 'blocked', resumePhase, blockedReason: message.trim().slice(0, 512) || 'Transport bloqué.', updatedTick: state.worldTick, version: job.version + 1 },
     },
   };
 }
@@ -177,7 +187,7 @@ export function advancePhysicalHaulingJobs(
     const reachedEnd = movement.reachedEnd || Math.hypot(worker.position.x - lastPoint.x, worker.position.z - lastPoint.z) <= POSITION_EPSILON;
     if (!reachedEnd) continue;
 
-    const transferCommandId = `haul:${job.id}:${activePhase === 'to-source' ? 'pickup' : 'deliver'}:${state.worldTick}`;
+    const transferCommandId = `haul:${haulCommandToken(job.id)}:${activePhase === 'to-source' ? 'pickup' : 'deliver'}:${state.worldTick}`;
     const transfer = executeTransferItem(state, {
       type: 'transfer-item',
       commandId: transferCommandId,

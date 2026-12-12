@@ -34,6 +34,8 @@ import {
 } from '../simulation/physicalHempIndustry';
 import { HEMP_LIME_BINDER_PALLET_ID, HEMP_LIME_HURD_CLEANER_ID, HEMP_LIME_MIXER_ID, HEMP_LIME_PRESS_ID, HEMP_LIME_CURING_ID, HEMP_LIME_WATER_RESERVOIR_ID, HEMP_LIME_SITE_STAGING_ID, HEMP_LIME_WALL_SITE_ID, HEMP_LIME_WET_BLOCK_ID, HEMP_LIME_CURED_BLOCK_ID } from '../simulation/physicalHempConstruction';
 import { HEMP_LIME_CONSTRUCTION_LAYOUT } from '../simulation/physicalHempConstructionLayout';
+import { PHYSICAL_LIME_QUARRY_PICKAXE_ID, PHYSICAL_LIME_QUARRY_TOOLS_ID, PHYSICAL_LIME_QUARRY_OUTPUT_ID, PHYSICAL_LIME_CRUSHER_ID, PHYSICAL_LIME_KILN_ID, PHYSICAL_LIME_SLACKER_ID, PHYSICAL_LIME_GRINDER_ID } from '../simulation/physicalLimeIndustry';
+import { PHYSICAL_LIME_INDUSTRY_LAYOUT } from '../simulation/physicalLimeIndustryLayout';
 import { BASSE_RIVE_HEMP_MARKET_CONTAINER_ID, BASSE_RIVE_HEMP_MARKET_POSITION } from '../simulation/physicalHempCommerce';
 import { BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_CONTAINER_ID, BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_POSITION } from '../simulation/physicalHouseholdGoods';
 import { getHempSeedStationLayout } from '../simulation/physicalHempIndustryLayout';
@@ -240,6 +242,18 @@ function AnimatedVillager({ resident, index, workPoint, playerPosition }: { resi
       itemId: carried.id, definitionId: carried.definitionId, quantity: carried.quantity,
     } : null } : null;
   });
+  const limeQuarryWorker = useGameStore(state => {
+    const job = Object.values(state.physicalWorld.limeIndustry?.workerJobs ?? {}).find(candidate =>
+      candidate.residentId === resident.id && ['to-tools', 'to-face', 'mining', 'return-tools', 'blocked'].includes(candidate.phase));
+    if (!job) return null;
+    const actor = state.physicalWorld.actors[job.actorId];
+    const bag = state.physicalWorld.containers[job.workerContainerId];
+    const carried = bag?.itemIds.map(id => state.physicalWorld.items[id]).find(item => item?.id === job.toolItemId
+      && item.definitionId === PHYSICAL_LIME_QUARRY_PICKAXE_ID);
+    return actor ? { job, actor, carriedItem: carried ? {
+      itemId: carried.id, definitionId: carried.definitionId, quantity: carried.quantity,
+    } : null } : null;
+  });
   const mealTrayItem = useGameStore(state => {
     const journey = state.physicalWorld.householdFood?.residents[resident.id]?.mealJourney;
     if (!journey) return null;
@@ -291,6 +305,25 @@ function AnimatedVillager({ resident, index, workPoint, playerPosition }: { resi
       return;
     }
     eatingPose.current = false;
+    if (limeQuarryWorker) {
+      releaseResidentCrowdActor(resident.id);
+      const dx = limeQuarryWorker.actor.position.x - actor.position.x;
+      const dz = limeQuarryWorker.actor.position.z - actor.position.z;
+      const distance = Math.hypot(dx, dz);
+      const moving = distance > 0.035;
+      const smoothing = 1 - Math.exp(-delta * 7);
+      actor.position.x += dx * smoothing;
+      actor.position.z += dz * smoothing;
+      actor.position.y = WORLD_SURFACE_Y + (moving ? .008 : 0);
+      locomotion.current = moving ? Math.min(1.25, Math.max(.45, distance / Math.max(.001, delta) * .22)) : 0;
+      carrying.current = !!limeQuarryWorker.carriedItem;
+      workActive.current = !moving && limeQuarryWorker.job.phase === 'mining';
+      eatingPose.current = false;
+      const yaw = moving ? Math.atan2(dx, dz) : (limeQuarryWorker.actor.heading ?? actor.rotation.y);
+      const angleDelta = Math.atan2(Math.sin(yaw - actor.rotation.y), Math.cos(yaw - actor.rotation.y));
+      actor.rotation.y += angleDelta * (1 - Math.exp(-delta * 7));
+      return;
+    }
     if (constructionWorker) {
       releaseResidentCrowdActor(resident.id);
       const dx = constructionWorker.actor.position.x - actor.position.x;
@@ -379,10 +412,10 @@ function AnimatedVillager({ resident, index, workPoint, playerPosition }: { resi
     actor.rotation.y += angleDelta * (1 - Math.exp(-delta * 7));
   });
   return <group ref={ref} position={[x, WORLD_SURFACE_Y, z]} onClick={event => { if (!ref.current?.visible || !isObjectHierarchyVisible(event.object)) return; event.stopPropagation(); meetResident(resident.id); }}>
-    <VillagerAvatar profession={resident.profession} activity={constructionWorker ? (constructionWorker.job.phase === 'to-site' ? 'transporte un bloc chanvre-chaux' : 'va chercher un bloc au dépôt') : compostWorker ? 'entretient le compost' : mealJourney?.status === 'eating' ? 'mange à la table commune' : mealJourney ? 'rejoint la table commune avec son repas' : resident.activity}
+    <VillagerAvatar profession={resident.profession} activity={limeQuarryWorker ? (limeQuarryWorker.job.phase === 'mining' ? 'extrait du calcaire' : 'travaille à la carrière') : constructionWorker ? (constructionWorker.job.phase === 'to-site' ? 'transporte un bloc chanvre-chaux' : 'va chercher un bloc au dépôt') : compostWorker ? 'entretient le compost' : mealJourney?.status === 'eating' ? 'mange à la table commune' : mealJourney ? 'rejoint la table commune avec son repas' : resident.activity}
       seed={resident.id} movementSpeed={locomotion} workActive={workActive} carrying={carrying}
       eating={eatingPose} seated={eatingPose} sittingForwardOffset={mealSeat?.sittingForwardOffset ?? 0}
-      carriedItem={constructionWorker?.carriedItem ?? compostWorker?.carriedItem ?? (mealJourney?.status === 'eating' ? undefined : mealTrayItem ?? carriedItem ?? undefined)}
+      carriedItem={limeQuarryWorker?.carriedItem ?? constructionWorker?.carriedItem ?? compostWorker?.carriedItem ?? (mealJourney?.status === 'eating' ? undefined : mealTrayItem ?? carriedItem ?? undefined)}
       playerPosition={playerPosition} />
   </group>;
 }
@@ -731,6 +764,7 @@ export function GreenDistrict({ playerPosition, onReturn }: { playerPosition: Mu
     <HempWorkshopProps/>
     <PhysicalHempIndustryProps world={physicalWorld} />
     <PhysicalHempConstructionProps world={physicalWorld} />
+    <PhysicalLimeIndustryProps world={physicalWorld} />
     <group position={[0, WORLD_SURFACE_Y, -8]} userData={{ cameraOccluder: true }}>
       <mesh position={[0,1.35,-1.55]} castShadow receiveShadow><boxGeometry args={[4.2,2.7,.12]}/><primitive object={hempcreteMaterial} attach="material"/></mesh>
       <mesh position={[-2.05,1.35,0]} castShadow receiveShadow><boxGeometry args={[.12,2.7,3.2]}/><primitive object={hempcreteMaterial} attach="material"/></mesh>
@@ -1150,6 +1184,91 @@ function PhysicalHouseholdGoodsMarketStall({ world }: { world: ReturnType<typeof
   </group>;
 }
 
+
+/** Quarry, kiln and lime finishing stations are visual projections of the authoritative physical containers. */
+function PhysicalLimeIndustryProps({ world }: { world: ReturnType<typeof useGameStore.getState>['physicalWorld'] }) {
+  const layout = PHYSICAL_LIME_INDUSTRY_LAYOUT;
+  const quarry = world.limeIndustry?.quarry;
+  const tools = world.containers[PHYSICAL_LIME_QUARRY_TOOLS_ID];
+  const rawOutput = world.containers[PHYSICAL_LIME_QUARRY_OUTPUT_ID];
+  const stationSpecs = [
+    { id: PHYSICAL_LIME_CRUSHER_ID, kind: 'crusher', label: 'Concasseur et calibreur de calcaire' },
+    { id: PHYSICAL_LIME_KILN_ID, kind: 'kiln', label: 'Four à chaux hydraulique' },
+    { id: PHYSICAL_LIME_SLACKER_ID, kind: 'slaker', label: 'Bac d’extinction contrôlée' },
+    { id: PHYSICAL_LIME_GRINDER_ID, kind: 'grinder', label: 'Broyeur et finisseur de liant' },
+  ] as const;
+  const itemStack = (containerId: string, offset: number, tint: string) => {
+    const container = world.containers[containerId];
+    return container?.itemIds.slice(0, 12).map((id, index) => {
+      const item = world.items[id];
+      if (!item || item.location.kind !== 'container' || item.location.containerId !== containerId) return null;
+      return <mesh key={id} castShadow receiveShadow position={[offset + (index % 3 - 1) * .18, .30 + Math.floor(index / 3) * .12, (index % 2) * .12]}
+        userData={{ entityId: id, affordances: ['inspect', 'pickup'], label: item.definitionId.replaceAll('_', ' ') }}>
+        <boxGeometry args={[.16, .10, .14]} /><meshStandardMaterial color={tint} roughness={.96} />
+      </mesh>;
+    }) ?? null;
+  };
+  return <group>
+    <group position={[layout.quarryFace.position[0], WORLD_SURFACE_Y, layout.quarryFace.position[1]]}
+      userData={{ entityId: quarry?.id ?? 'basse-rive-limestone-quarry-face', affordances: ['inspect', 'work'], label: 'Front de carrière · réserve géologique' }}>
+      <mesh castShadow receiveShadow position={[0,.58,0]}><dodecahedronGeometry args={[.9,1]} /><meshStandardMaterial color="#8e8b80" roughness={1} /></mesh>
+      <mesh castShadow position={[-.55,.24,.18]} rotation={[.08,.34,.04]}><dodecahedronGeometry args={[.32,0]} /><meshStandardMaterial color="#a19d91" roughness={1} /></mesh>
+      <mesh castShadow position={[.5,.20,-.15]} rotation={[.1,-.2,0]}><dodecahedronGeometry args={[.28,0]} /><meshStandardMaterial color="#77786f" roughness={1} /></mesh>
+      <mesh position={[0,1.24,0]}><boxGeometry args={[.78,.035,.035]} /><meshStandardMaterial color="#9a7950" /></mesh>
+    </group>
+    {tools?.position && <group position={[tools.position.x, WORLD_SURFACE_Y, tools.position.z]}
+      userData={{ containerId: tools.id, affordances: ['inspect', 'pickup'], label: 'Râtelier des outils de carrière' }}>
+      <mesh castShadow receiveShadow position={[0,.48,0]}><boxGeometry args={[.66,.12,.45]} /><meshStandardMaterial color="#76583d" roughness={.95} /></mesh>
+      {[-.25,.25].map(x => <mesh key={x} castShadow position={[x,.22,0]}><boxGeometry args={[.07,.44,.07]} /><meshStandardMaterial color="#75573d" /></mesh>)}
+      {itemStack(tools.id, -.08, '#8e8c84')}
+    </group>}
+    {rawOutput?.position && <group position={[rawOutput.position.x, WORLD_SURFACE_Y, rawOutput.position.z]}
+      userData={{ containerId: rawOutput.id, affordances: ['inspect', 'pickup'], label: 'Stock de pierre brute extraite' }}>
+      <mesh castShadow receiveShadow position={[0,.12,0]}><boxGeometry args={[.92,.20,.72]} /><meshStandardMaterial color="#705d4c" roughness={.96} /></mesh>
+      {itemStack(rawOutput.id, 0, '#98958a')}
+    </group>}
+    {stationSpecs.map(spec => {
+      const station = world.workstations[spec.id];
+      const stationLayout = layout.stations.find(entry => entry.id === spec.id);
+      if (!station || !stationLayout) return null;
+      const input = world.containers[station.inputContainerId];
+      const output = world.containers[station.outputContainerId];
+      const running = Object.values(world.workOrders ?? {}).some(order => order.workstationId === spec.id && order.status === 'running');
+      return <group key={spec.id} position={[stationLayout.position[0], WORLD_SURFACE_Y, stationLayout.position[1]]}
+        userData={{ entityId: spec.id, affordances: ['inspect', 'operate'], label: spec.label }}>
+        {spec.kind === 'crusher' ? <group>
+          <mesh castShadow receiveShadow position={[0,.38,0]}><boxGeometry args={[.92,.60,.66]} /><meshStandardMaterial color="#77766e" roughness={.9} /></mesh>
+          {[-.21,.21].map(x => <mesh key={x} castShadow position={[x,.76,0]} rotation={[0,0,Math.PI/2]}><cylinderGeometry args={[.13,.13,.72,12]} /><meshStandardMaterial color="#8b8e88" metalness={.56} roughness={.46} /></mesh>)}
+        </group> : spec.kind === 'kiln' ? <group>
+          <mesh castShadow receiveShadow position={[0,.54,0]}><cylinderGeometry args={[.58,.65,1.02,14]} /><meshStandardMaterial color="#77716a" roughness={.98} /></mesh>
+          <mesh castShadow position={[0,1.12,0]}><cylinderGeometry args={[.18,.22,.28,10]} /><meshStandardMaterial color="#67635e" roughness={.98} /></mesh>
+          <mesh position={[0,.40,.53]}><circleGeometry args={[.22,16]} /><meshStandardMaterial color={running ? '#f0a04d' : '#453b32'} emissive={running ? '#d65b18' : '#000000'} emissiveIntensity={running ? .8 : 0} /></mesh>
+        </group> : spec.kind === 'slaker' ? <group>
+          <mesh castShadow receiveShadow position={[0,.36,0]}><boxGeometry args={[.94,.58,.66]} /><meshStandardMaterial color="#7b705f" roughness={.94} /></mesh>
+          <mesh position={[0,.68,0]}><boxGeometry args={[.74,.035,.48]} /><meshStandardMaterial color="#b3b6a4" roughness={.52} /></mesh>
+          <mesh position={[0,.71,0]}><boxGeometry args={[.64,.02,.38]} /><meshStandardMaterial color="#b8c5bc" roughness={.42} transparent opacity={.78} /></mesh>
+        </group> : <group>
+          <mesh castShadow receiveShadow position={[0,.36,0]}><boxGeometry args={[.86,.56,.64]} /><meshStandardMaterial color="#756c5e" roughness={.96} /></mesh>
+          <mesh castShadow position={[0,.74,.02]} rotation={[Math.PI/2,0,0]}><cylinderGeometry args={[.30,.30,.12,16]} /><meshStandardMaterial color="#99958a" metalness={.52} roughness={.5} /></mesh>
+        </group>}
+        <mesh position={[0,1.26,0]}><boxGeometry args={[.48,.035,.035]} /><meshStandardMaterial color={running ? '#79ad70' : '#92754e'} emissive={running ? '#304d2d' : '#000000'} emissiveIntensity={running ? .35 : 0} /></mesh>
+        {[{ container: input, offset: stationLayout.input.position, tint: '#826748' }, { container: output, offset: stationLayout.output.position, tint: '#a18c69' }].map((entry, index) => {
+          if (!entry.container) return null;
+          return <group key={entry.container.id} position={[entry.offset[0] - stationLayout.position[0],.10,entry.offset[1] - stationLayout.position[1]]}
+            userData={{ containerId: entry.container.id, affordances: ['inspect', 'deposit', 'pickup'], label: index === 0 ? 'Intrants' : 'Produits' }}>
+            <mesh castShadow receiveShadow><boxGeometry args={[.42,.20,.40]} /><meshStandardMaterial color={entry.tint} roughness={.96} /></mesh>
+            {itemStack(entry.container.id, -.06, spec.kind === 'kiln' && index === 0 ? '#aaa397' : '#9b927e')}
+          </group>;
+        })}
+      </group>;
+    })}
+    {world.containers[HEMP_LIME_BINDER_PALLET_ID]?.position && <group position={[world.containers[HEMP_LIME_BINDER_PALLET_ID].position!.x,WORLD_SURFACE_Y,world.containers[HEMP_LIME_BINDER_PALLET_ID].position!.z]}
+      userData={{ containerId: HEMP_LIME_BINDER_PALLET_ID, affordances: ['inspect','pickup'], label: 'Palettes de chaux hydraulique produite localement' }}>
+      <mesh castShadow receiveShadow position={[0,.12,0]}><boxGeometry args={[.88,.22,.70]} /><meshStandardMaterial color="#805f43" roughness={.96} /></mesh>
+      {itemStack(HEMP_LIME_BINDER_PALLET_ID, -.04, '#d0c6af')}
+    </group>}
+  </group>;
+}
 
 function PhysicalHempConstructionProps({ world }: { world: ReturnType<typeof useGameStore.getState>['physicalWorld'] }) {
   const specs = [

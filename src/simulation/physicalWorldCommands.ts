@@ -11,6 +11,7 @@ import {
   isValidPhysicalHempHurdProfile,
   isValidPhysicalHempLimeBinderProfile,
   isValidPhysicalHempLimeProductProfile,
+  isValidPhysicalLimeMineralProfile,
   matchesPhysicalRecipeInput,
   validatePhysicalWorldInvariants,
   type CommandReceipt,
@@ -1145,6 +1146,7 @@ export function executeCompleteRecipe(
     hempHurdProfile?: PhysicalRecipeDefinition['outputs'][number]['hempHurdProfile'];
     hempLimeBinderProfile?: PhysicalRecipeDefinition['outputs'][number]['hempLimeBinderProfile'];
     hempLimeProductProfile?: PhysicalRecipeDefinition['outputs'][number]['hempLimeProductProfile'];
+    limeMineralProfile?: PhysicalRecipeDefinition['outputs'][number]['limeMineralProfile'];
   }[] = [];
   let outputIndex = 0;
   for (const requirement of recipe.outputs) {
@@ -1174,6 +1176,9 @@ export function executeCompleteRecipe(
     if (requirement.hempLimeProductProfile !== undefined && !isValidPhysicalHempLimeProductProfile(requirement.hempLimeProductProfile)) {
       return fail(state, command.commandId, 'INVALID_COMMAND', `Profil de composite chanvre-chaux invalide pour ${requirement.definitionId}.`);
     }
+    if (requirement.limeMineralProfile !== undefined && !isValidPhysicalLimeMineralProfile(requirement.limeMineralProfile)) {
+      return fail(state, command.commandId, 'INVALID_COMMAND', `Profil minéral de chaux invalide pour ${requirement.definitionId}.`);
+    }
     if (!Number.isSafeInteger(definition.maxStack) || definition.maxStack < 1
         || !Number.isFinite(definition.unitMassKg) || definition.unitMassKg < 0
         || !Number.isFinite(definition.unitVolumeLitres) || definition.unitVolumeLitres < 0) {
@@ -1196,7 +1201,8 @@ export function executeCompleteRecipe(
         ...(requirement.hempPaperProfile ? { hempPaperProfile: requirement.hempPaperProfile } : {}),
         ...(requirement.hempHurdProfile ? { hempHurdProfile: requirement.hempHurdProfile } : {}),
         ...(requirement.hempLimeBinderProfile ? { hempLimeBinderProfile: requirement.hempLimeBinderProfile } : {}),
-        ...(requirement.hempLimeProductProfile ? { hempLimeProductProfile: requirement.hempLimeProductProfile } : {}) });
+        ...(requirement.hempLimeProductProfile ? { hempLimeProductProfile: requirement.hempLimeProductProfile } : {}),
+        ...(requirement.limeMineralProfile ? { limeMineralProfile: requirement.limeMineralProfile } : {}) });
       stackIndex += 1;
       remaining -= stackQuantity;
     }
@@ -1306,6 +1312,7 @@ export function executeCompleteRecipe(
       ...(plan.hempHurdProfile ? { hempHurdProfile: { ...plan.hempHurdProfile } } : {}),
       ...(plan.hempLimeBinderProfile ? { hempLimeBinderProfile: { ...plan.hempLimeBinderProfile } } : {}),
       ...(plan.hempLimeProductProfile ? { hempLimeProductProfile: { ...plan.hempLimeProductProfile } } : {}),
+      ...(plan.limeMineralProfile ? { limeMineralProfile: { ...plan.limeMineralProfile } } : {}),
       ...(definition.shelfLifeTicks !== undefined && definition.tags.includes('perishable') ? {
         foodFreshness: { producedTick: state.worldTick, expiresAtTick: state.worldTick + definition.shelfLifeTicks },
       } : {}),
@@ -1337,7 +1344,7 @@ export function executeCompleteRecipe(
   return commit(state, command, {
     type: 'RecipeCompleted', recipeId: recipe.id, jobId: command.jobId, batchCount: command.batchCount,
     entityIds: [...consumedIds, ...outputIds, ...toolWearByItem.keys(), workstation.id, inputContainer.id, outputContainer.id, workOrder.id],
-    ...(recipe.massBalance ? { massBalance: { mode: recipe.massBalance.mode, inputMassKg, outputMassKg, deltaKg: inputMassKg - outputMassKg, ...(recipe.massBalance.reason ? { reason: recipe.massBalance.reason } : {}) } } : {}),
+    ...(recipe.massBalance ? { massBalance: { mode: recipe.massBalance.mode, inputMassKg, outputMassKg, deltaKg: inputMassKg - outputMassKg, ...(recipe.massBalance.reason ? { reason: recipe.massBalance.reason } : {}), ...(recipe.massBalance.processEmissions ? { processEmissions: { ...recipe.massBalance.processEmissions } } : {}) } } : {}),
   }, { items, containers, workstations, reservations, workOrders }, { affectedEntityIds: [...consumedIds, ...outputIds, ...toolWearByItem.keys(), workOrder.id] });
 }
 
