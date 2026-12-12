@@ -1,3 +1,11 @@
+## 0.12.3-preview.38 — scénario intégral sans fixtures champ → liant local
+
+- Ajout d'un scénario headless unique, à partir d'un monde authored neuf, qui fait traverser à des objets physiques réels les cultures de chanvre, récolte, rouissage, séchage, décortication, quatre combustibles, carrière finie, concassage, eau du puits, four, extinction, broyage et palette du mélangeur.
+- Le test complet passe 81 assertions. Il vérifie la provenance croisée crop/quarry/eau, les réservations atomiques, les refus sans débit partiel (combustible manquant, trop humide, sortie pleine), le JSON save/resume du four et du slaker et le plan d'approvisionnement du mélangeur.
+- Le liant garde la définition et le profil grade A attendus par l'ancienne recette chanvre-chaux ; le même ItemEntity est livré à la palette sans stock fictif ni miroir MaterialLedger.
+- `check:physical-lime-full-chain-integration` est intégré à `check:all` et au bundle `check:lime-preview38`. Profil `lime-field-fuel-to-binder` : 15 skills canoniques + 19 modules source lus; `check:skills` valide les 39 skills et les 60 modules importés.
+- `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` préservés. Les rendements et températures restent des paramètres de gameplay. Build Vite, Vitest global et navigateur/WebGL non revendiqués sans dépendances/runtime.
+
 ## 0.12.3-preview.37 — récolte réelle jusqu'au combustible de four et skills obligatoires
 
 - Le paquet de skills utilisateur est conservé intégralement sous `references/skills-rpg-ganja-cbd/` (60 SKILL, 60 références, 60 exemples). Fusion par thème dans 39 skills canoniques, dont cinq nouveaux domaines, avec mapping explicite pour éviter les doublons.

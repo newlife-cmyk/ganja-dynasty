@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "taskId": "lime-field-fuel-to-binder",
-  "goal": "Intégration réelle champ de chanvre → tiges récoltées → rouissage/séchage/décortication → quatre lots de poussières profilées transportés par A* à l’entrée du four, avec propriété communautaire et délégation destination-aware; conserver la validation indépendante carrière/four.",
+  "goal": "Preview.38 — intégrer un unique scénario sans ItemEntity fixture : cultures réelles → tiges récoltées → rouissage/séchage/décortication → poussières de combustible A*; extraction réelle du calcaire → concassage → cuisson atomique avec les quatre lots de poussière → extinction avec eau du puits → broyage → livraison du liant réel à la palette, puis validation de son approvisionnement vers le mélangeur chanvre-chaux. Tester réservations, profils, propriétés, reprise JSON et absence de double débit.",
   "selectedCanonicalSkills": [
     "project-onboarding",
     "authoritative-gameplay-backend",
@@ -79,11 +79,11 @@
     "securite_privacy_et_supply_chain"
   ],
   "selectionRationale": {
-    "authoritative_state": "Backend, items, automation and transactions are mandatory because crop lots, jobs, containers and recipe outputs are authoritative.",
-    "production_chain": "La culture réelle, la récolte des tiges, la transformation en poussière à profil de combustible et la validation de recette du four sont simultanément dans le scope.",
-    "workers_and_navigation": "Les résidents transportent les tiges récoltées vers le rouissage puis les poussières réelles vers le four; les permissions de destination, les réservations et A* sont critiques.",
-    "persistence_and_qa": "Le scénario valide les IDs d’ItemEntity, leur provenance, les reçus A*, les profils de combustible, les invariants et le round-trip JSON.",
-    "explicit_exclusions": "Combat, camera, dialogue, quests, UI art and audio are not loaded because this tranche does not modify those systems."
+    "authoritative_state": "Le PhysicalWorldState, ItemEntity, ContainerEntity, work orders, réservations et receipts sont les sources de vérité. Aucune logique de production ne doit être exécutée par le rendu.",
+    "production_chain": "La tâche traverse les cultures, la récolte, les co-produits de décortication, la carrière, le concassage, le four, le slaking, le broyage et le liant pour le mélangeur.",
+    "workers_and_navigation": "Les ouvriers mineurs, transporteurs et porteurs d’eau doivent employer les mêmes jobs persistés, sacs physiques, ownership grants et routes A* que le jeu.",
+    "persistence_and_qa": "Le scénario doit préserver les IDs et la provenance des ItemEntity, les réservations atomiques du four, les buffers, les recettes, les receipts et le JSON round-trip; vérifier les reprises et l’absence de débit partiel.",
+    "exclusions": "Combat, progression personnage, caméra, dialogues, quêtes, audio et rendu artistique sont exclus car cette tranche ne les modifie pas. La construction autonome n’est appelée que pour l’interface de consommation du liant par le mélangeur, pas pour la pose du bâtiment."
   },
-  "readReceipt": "Pour cette tâche preview.37, les skills canoniques et les 19 modules source sélectionnés ont été lus avec leurs références et exemples; le profil complet est contrôlé par npm run check:skills."
+  "readReceipt": "Pour preview.38, le profil lime-field-fuel-to-binder a été résolu. Les 15 skills canoniques et 19 modules source sont chargés avec SKILL.md, references.md et exemples; leurs contrats de transactions, ownership, A*, persistance, économie, QA et transformation ont guidé le test de chaîne intégrale sans fixtures. Vérifié avec npm run skills:resolve -- --task=lime-field-fuel-to-binder et npm run check:skills."
 }

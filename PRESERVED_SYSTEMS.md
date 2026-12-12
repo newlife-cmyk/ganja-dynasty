@@ -2,7 +2,7 @@
 
 | Domaine | Source dominante | Contrat à préserver |
 |---|---|---|
-| Version / runtime | `package.json`, `src/main.tsx`, `src/ui/App.tsx` | preview.37; PlayCanvas uniquement route opt-in; legacy renderer par défaut jusqu'à acceptation |
+| Version / runtime | `package.json`, `src/main.tsx`, `src/ui/App.tsx` | preview.38; PlayCanvas uniquement route opt-in; legacy renderer par défaut jusqu'à acceptation |
 | Sauvegarde | `src/systems/save/saveGame.ts` | `SAVE_VERSION=14`; migration explicite, compatibilité anciennes données |
 | Simulation | `src/simulation/simulationClock.ts` | horloge/tick indépendant du rendu; pas de simulation dans RAF |
 | Navigation | `localPedestrianNavigation.ts`, `roadRouting.ts`, `worldNavigation.ts` | chemins dans obstacles, entrées libres, cache invalidé sur topologie |
@@ -18,9 +18,10 @@
 
 Toute évolution qui modifie un contrat doit ajouter ou mettre à jour un test ciblé et une note de migration. Le renderer ne crée jamais de stock, emploi ou transaction.
 
-## Release courante — preview.37
+## Release courante — preview.38
 
-La branche garde la simulation autoritaire et les sauvegardes v14. Preview.37 marque les tiges récoltées comme propriété communautaire de la ferme, autorise les transferts uniquement vers le sac propre du résident puis vers l'entrée de rouissage, et verrouille cette délégation au niveau de la destination. Un test d'intégration exécute trois cultures réelles, maturation, récolte, rouissage, séchage, décortication et livraison A* de quatre ItemEntity de poussières profilées au four sans fixture de combustible. La chaîne carrière/four distincte reste validée à 117 assertions. Le scénario unique complet associant aussi extraction de calcaire réelle, eau réelle, cuisson et livraison du liant reste à finaliser.
+La simulation physique reste la source de vérité. Le test intégral sans fixtures passe 81 assertions de la culture de chanvre au liant hydraulique livré sur la palette du mélangeur. Il préserve les IDs et provenance d'ItemEntity, les réservations atomiques du four, les sources réelles d'eau et de calcaire, les snapshots JSON et le contrat de la recette chanvre-chaux. Pas de duplication dans le ledger legacy.
+
 
 ## Items physiques et interactions — migration progressive
 
@@ -84,13 +85,13 @@ La branche garde la simulation autoritaire et les sauvegardes v14. Preview.37 ma
 - `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` restent inchangés ; la migration ajoute seulement les définitions, recettes, postes, buffers et réservoir vide.
 
 
-## Construction physique chanvre-chaux — preview.33
+## Construction physique chanvre-chaux — état de la preview.33 (historique, supersédé par previews.34 et .38)
 
 - Le dépôt `basse-rive-hemp-lime-site-staging` demeure un stock physique, pas un mur ni un compteur. Seule la commande `place-construction-block` peut transférer un bloc curé depuis ce dépôt vers l’un des huit sockets du module `basse-rive-hemp-lime-sample-wall-site`.
 - Le même `ItemEntity.id` est conservé ; la pose met à jour l’emplacement installé, le socket, le compteur site, le statut et l’événement `ConstructionBlockPlaced` dans une transaction atomique idempotente. Aucun crédit au ledger historique.
 - L’obstruction de l’emprise est présente dès le plan pour empêcher les raccourcis à travers le mur ; les personnages passent par l’access point et les contrôles de ligne de vue de la commande.
 - BUD peut poser manuellement depuis le HUD lorsque les vrais blocs sont dans le dépôt. Ne pas décrire ceci comme un bâtisseur PNJ autonome : scheduler, portage main/sac, reprise et affectation de travail restent à développer.
-- Le liant hydraulique reste importé ; ne pas ajouter une production implicite. La carrière et le four doivent consommer des ItemEntity de calcaire et de combustible et déclarer pertes/énergie/émissions.
+- À cette date, le liant hydraulique reste importé ; les previews.35–.38 ont depuis ajouté la carrière, la production locale et le parcours intégral jusqu’à la palette du mélangeur.
 - `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` préservés. `npm run check:physical-hemp-construction` lance maintenant le contrat matériau et le test mural (30 assertions).
 
 

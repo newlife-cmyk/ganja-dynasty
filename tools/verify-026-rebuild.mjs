@@ -37,7 +37,7 @@ function load(relative) { return require(path.join(root, relative)); }
 const pkg = JSON.parse(read('package.json'));
 check(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(pkg.version), 'the project build has an explicit semantic version');
 check(pkg.scripts['check:026-rebuild'] === 'node tools/verify-026-rebuild.mjs', 'the targeted reconstruction check is available as an npm script');
-check(pkg.version === '0.12.3-preview.37', 'preview.37 is the current real-field-to-kiln fuel integration release');
+check(pkg.version === '0.12.3-preview.38', 'preview.38 is the current full field-to-local-binder integration release');
 const wallCommandSource = read('src/simulation/physicalWorldCommands.ts');
 const wallStoreSource = read('src/core/store.ts');
 const wallHudSource = read('src/ui/HUD.tsx');
@@ -70,6 +70,10 @@ check(physicalCore.includes('canTransferOwnedItem?: (actor: PhysicalActor, item:
 check(spatialSimulation.includes('PHYSICAL_HEMP_FARM_OWNER') && spatialSimulation.includes('HEMP_STALK_RETTING_INPUT_ID'), 'fresh stalk delegation is scoped to resident carry bags and the retting input');
 check(spatialSimulation.includes("actor.id === 'bud' && item.ownerId === PHYSICAL_HEMP_FARM_OWNER") && spatialSimulation.includes('destination?.id === BUD_BACKPACK_ID'), 'BUD can collect communal stalk harvest only into the canonical backpack');
 check(fieldFuelIntegration.includes('harvest-physical-crop') && fieldFuelIntegration.includes('four real field-derived dust ItemEntities reach the kiln input without fuel fixtures'), 'a no-fuel-fixture regression covers actual harvest through A* kiln delivery');
+const fullLimeIntegration = read('tools/verify-physical-lime-full-chain-integration.mjs');
+check(pkg.scripts['check:physical-lime-full-chain-integration'] === 'node tools/verify-physical-lime-full-chain-integration.mjs', 'the full field-to-local-binder integration has a dedicated regression command');
+check(pkg.scripts['check:all'].includes('npm run check:physical-lime-full-chain-integration'), 'the no-fixture full lime chain is mandatory in the full regression suite');
+check(fullLimeIntegration.includes('No ItemEntity is injected anywhere in this scenario') && fullLimeIntegration.includes('slaker completed after a JSON save/resume'), 'the full chain verifies no injected materials and persisted furnace/slaker work');
 const progressionTests = read('src/tests/progression.test.ts');
 check(progressionTests.includes("RUN_LONG_ECONOMY_SIMULATIONS === '1'"), 'long-duration simulation tests require an explicit environment opt-in');
 check((progressionTests.match(/it\.skipIf\(!runLongEconomySimulations\)/g) ?? []).length === 4, '20, 56 and 120 day economy scenarios are excluded from normal test runs');

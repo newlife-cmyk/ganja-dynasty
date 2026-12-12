@@ -388,3 +388,9 @@ Tout objet physique contenant de la nourriture doit déclarer les tags `food` et
 - `npm run check:physical-hemp-construction-workers` — 24 assertions : affectation de deux résidents disponibles, exclusion d'un résident indisponible, réservations d'un bloc/socket, A* depuis les positions résidentes, sauvegarde au milieu du trajet, transfert du même ItemEntity vers le panier, pose sur le socket réservé, rejeu idempotent, contention à un bloc, route bloquée sans perte de réservation, intégration avec l'orchestrateur.
 - `npm run check:physical-hemp-construction` inclut désormais les tests matériaux (27), mur (30) et ouvriers bâtisseurs (24).
 - `npm run check:physical-world-commands` — 143 assertions, dont rejeu d'un transfert avec l'empreinte historique pré-preview.34.
+
+
+## Preview.38 — intégration champ → liant local
+
+- `npm run check:physical-lime-full-chain-integration` : scénario authored neuf sans injection de matières premières/intermédiaires, cultures → combustible → carrière → concassage → eau réelle → four → slaking → broyage → palette. Vérifie atomicité et save/resume.
+- `npm run check:skills` : profil `lime-field-fuel-to-binder`, 39 skills canoniques, pack source 60/60 et reçu de lecture actif.

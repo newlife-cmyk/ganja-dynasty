@@ -1,7 +1,11 @@
 # GANJA DYNASTY
 
-**Version source :** `0.12.3-preview.37`
-**État :** PlayCanvas reste expérimental; verticale physique Basse-Rive, filière graines/huile/beurre/farines, achats autonomes des foyers, repas PNJ assis, composteur à maturation, eau physique, entretien autonome du compost par PNJ et chaîne de tiges (rouissage/séchage/cassage/scutching/peignage/filature/retordage, papeterie, chanvre-chaux, murs et ouvriers bâtisseurs), ainsi qu’une carrière et une ligne locale de liant hydraulique avec combustible biomasse qualifié, ravitaillement d’eau par PNJ et buffers physiques intégrés au save v14; intégration réelle champ→décortication→combustible livré au four sans poussière de fixture; build navigateur non certifié.
+**Version source :** `0.12.3-preview.38`
+## Release courante — preview.38
+
+Le scénario physique complet relie désormais les cultures de chanvre réelles au combustible, à la carrière de calcaire, au four, à l'extinction, au broyage et à la palette du mélangeur, sans injection de matières premières ou d'intermédiaires. Le test dédié passe 81 assertions. La recette du mélangeur existante reconnaît le même liant physique grade A. `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` sont préservés. Voir `BUILD_REPORT-v0.12.3-preview.38-full-lime-chain-integration.md`.
+
+**État :** PlayCanvas reste expérimental; verticale physique Basse-Rive, filière graines/huile/beurre/farines, achats autonomes des foyers, repas PNJ assis, composteur à maturation, eau physique, entretien autonome du compost par PNJ et chaîne de tiges (rouissage/séchage/cassage/scutching/peignage/filature/retordage, papeterie, chanvre-chaux, murs et ouvriers bâtisseurs), ainsi qu’une carrière et une ligne locale de liant hydraulique intégralement raccordée au champ de chanvre : extraction, concassage, combustible issu des poussières récoltées, eau apportée par PNJ, cuisson, extinction, broyage et livraison du liant grade A au mélangeur dans un scénario sans matière fixture; build navigateur non certifié.
 
 Ganja Dynasty est un RPG médiéval de construction de village et de filières agricoles/industrielles autour du chanvre. La simulation, les métiers, l'économie, les commandes d'atelier, les routes et les sauvegardes doivent rester indépendants du framerate et du moteur de rendu.
 

@@ -131,3 +131,10 @@ La cuisine chanvrière transforme huile de graines + farine protéinée + farine
 - L'auto-supply cible le buffer de sortie du décorticateur et le dispatcher transporte le même ItemEntity. La validation champ prouve séparément l'attribution du profil à la vraie poussière de récolte; ne prétendre à un parcours end-to-end champ→four sans fixture que si un test de chaîne continue l'a exécuté.
 - L'eau de la carrière/du four reste un ItemEntity tiré du puits partagé. Le worker `advancePhysicalLimeWaterWorkers` transporte le même récipient et le même lot d'eau; respecter 1 500 ml de réserve du yard lime, 500 ml pour le compost et 500 ml du réservoir lime réservés au mélangeur chanvre-chaux.
 - Exécuter `npm run check:physical-lime-industry`, `npm run check:physical-hemp-stalk-chain`, `npm run check:physical-organic-compost-workers`, `npm run check:physical-organic-compost-water` et `npm run check:simulation-types`. Quarantaine des lots hors specs, seuil tampon combustible et parcours monolithique sans fixture restent à développer.
+
+### Chaîne intégrale champ → liant local — preview.38
+
+- Le contrat complet est `npm run check:physical-lime-full-chain-integration` (81 assertions). Il part du monde authored neuf et n'injecte aucun ItemEntity de matière première/intermédiaire : cultures, récolte, rouissage, séchage, décortication, quatre poussières réelles, carrière finie, concassage, eau réelle, four, extinction, broyage et palette du mélangeur.
+- Le four réserve ensemble deux lots minéraux calibrés et quatre lots de biomasse ; un intrant absent, trop humide ou un output saturé doit refuser sans débit partiel.
+- Sauvegarde/reprise au milieu du four et du slaker ; préserver les mêmes ItemEntity IDs, réservations, profils et provenance. Le liant fini doit remonter à `crop:` et `quarry:` et garder la définition grade A attendue par le mélangeur.
+- Le CO2, la température, les temps et les rendements restent des variables de simulation de jeu, jamais des certifications ou consignes industrielles.

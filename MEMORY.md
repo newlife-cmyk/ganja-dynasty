@@ -11,8 +11,8 @@
 - Ne pas charger combat, dialogue, caméra ou audio pour une tâche industrielle, sauf modification effective de ces domaines.
 
 
-- Version source courante : `0.12.3-preview.37` — test d'intégration réel du champ de chanvre jusqu'à quatre lots de poussières de décortication livrés par A* à l'entrée du four, sans poussières fixture; délégation d'items récoltés via propriété communautaire de la ferme et destination autorisée (sac du résident → entrée de rouissage). Carrière/four maintenus, 117 assertions industrie et 44 assertions champ→combustible. Le parcours unique complet avec calcaire réel, eau et cuisson jusqu'au liant reste à fermer.
-- Branche : `feature/playcanvas-engine-migration-preview14`. Base release preview.37 : reprendre le HEAD Git courant. La carrière/four résident dans `src/simulation/physicalLimeIndustry.ts`; le profil biomasse est autoritaire dans `physicalWorldCore.ts`; la propriété de récolte et les transferts destination-aware résident dans `physicalAgriculture.ts`, `physicalWorldCore.ts` et `physicalWorldSpatial.ts`.
+- Version source courante : `0.12.3-preview.38` — scénario intégré sans ItemEntity fixtures du monde authored neuf jusqu'au liant hydraulique local livré à la palette chanvre-chaux : trois cultures, quatre lots de poussières, carrière finie, concassage, eau de source transportée, four, extinction et broyage. 81 assertions dédiées, provenance crop/quarry/eau, réservation atomique et save/resume four/slaker.
+- Branche : `feature/playcanvas-engine-migration-preview14`. Base release preview.38 : reprendre le HEAD Git courant. Le test permanent est `tools/verify-physical-lime-full-chain-integration.mjs`; carrière/four dans `src/simulation/physicalLimeIndustry.ts`; profil biomasse dans `physicalWorldCore.ts`; propriété de récolte/délégation destination-aware dans `physicalAgriculture.ts`, `physicalWorldCore.ts` et `physicalWorldSpatial.ts`.
 - Base de sauvegarde : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`; `constructionWorkerJobs` est une migration additive; les empreintes des transferts ordinaires conservent le format historique pour rejouer les reçus existants ; aucun bump `SAVE_VERSION` n'est requis ; `ensurePhysicalHouseholdFoodInfrastructure` migre idempotemment les anciennes positions porte vers la position du meuble en conservant les stocks.
 - Renderer production : Three.js/R3F/Rapier. PlayCanvas reste laboratoire opt-in ; le runtime actuel ne bascule pas de moteur.
 - Règle de vérité : `PhysicalWorldState` possède les items/conteneurs, transactions, jobs, besoins et sauvegardes. Rendu/HUD ne font que projeter les IDs et envoyer des actions store validées.
@@ -23,12 +23,12 @@
 - Tests ajoutés : `check:physical-household-food-store` passe avec 37 assertions (accès, portée, ouverture, aucun stock créé/retiré, fermeture et vérifications de projection). `check:physical-household-goods` passe avec 49 assertions depuis preview.28 et `check:physical-household-goods-store` avec 16 ; agriculture-store 41 vérifie la vente de l’huile physique au second marché. Tests complets Vite/React/Three/Netlify et navigateur restent à exécuter lorsque les dépendances seront installées ; ne pas revendiquer runtime validé.
 
 
-## Construction physique preview.34
+## Construction physique — état de la preview.34 (historique, remplacé par les previews.35–.38)
 
 - `PhysicalConstructionWorkerJob` persiste résident, panier, bloc, réservation, socket, phase, route et curseur A*. L'affectation exclut les résidents engagés dans hauling/coursier, repas, shopping, compost et autres chantiers.
 - Pickup atomique vers le vrai panier du résident ; placement via `executePlaceConstructionBlock` en conservant le même ItemEntity. Un chemin bloqué garde le bloc dans son conteneur et la réservation, avec replanification ultérieure.
 - Les animations/HUD ne sont que des projections du job/actor/item autoritaires. Le chantier validé reste la cloison d'échantillon 4×2 ; annulation/réaffectation après décès, outils, autres modules et chantier multi-bâtiments restent à faire.
-- Liant hydraulique toujours importé. Preview.35 doit développer carrière finie → extraction physique → transport → four consommant combustible → liant produit avec pertes/rejets tracés, tout en gardant l'import comme alternative.
+- À la preview.34, le liant hydraulique était encore importé ; la chaîne locale a ensuite été ajoutée en previews.35–.38. La recette conserve l'option de liant existant, sans stock automatique.
 
 ## Objectif artistique
 

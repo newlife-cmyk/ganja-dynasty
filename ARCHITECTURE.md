@@ -1,19 +1,19 @@
-## Filière champ → combustible de four — preview.37
+## Filière complète champ → liant hydraulique local — preview.38
 
 - `PhysicalBiogenicFuelProfile` est une métadonnée ItemEntity contrôlée au cœur : type, matière sèche en grammes, humidité, contamination et PCI. La masse unitaire doit être égale à matière sèche / (1 - humidité) ; les lots sans profil restent des matières ordinaires et ne sont pas combustibles par défaut.
 - Le décorticateur produit la poussière physique avec un profil énergie. La recette du four applique `biogenicFuelRequirement` dans `matchesPhysicalRecipeInput`, donc le contrôle est partagé par auto-supply, planification, démarrage, exécution et dépôt manuel.
-- Les lots conformes sont approvisionnés depuis `HEMP_STALK_DECORTICATOR_OUTPUT_ID` vers `PHYSICAL_LIME_KILN_INPUT_ID` par le dispatcher A*. Depuis preview.37, `verify-physical-lime-field-fuel-integration.mjs` produit les poussières depuis trois cultures réellement récoltées et les livre par A* sans fixture de combustible (44 assertions). Le test minéral reste séparé; calcaire extrait réellement + eau + cuisson + liant fini dans une seule simulation restent à intégrer.
+- Les lots conformes sont approvisionnés depuis `HEMP_STALK_DECORTICATOR_OUTPUT_ID` vers `PHYSICAL_LIME_KILN_INPUT_ID` par le dispatcher A*. Preview.38 ajoute `verify-physical-lime-full-chain-integration.mjs` : un monde authored neuf relie sans fixture cultures, poussières issues du champ, carrière, concassage, eau du puits, cuisson, extinction, broyage et liant livré à la palette (81 assertions).
 - `advancePhysicalLimeWaterWorkers` est appelé depuis `advancePhysicalWorldWithAutomation`. Le résident utilise le même récipient, le même lot d'eau et les mêmes commandes transactionnelles que le monde physique; le trajet A* et les phases sont persistés dans `limeIndustry.waterWorkerJobs`. La migration ne recrée pas un seau perdu (marqueur `waterVesselSeeded`).
 - Les prélèvements partagés respectent les planchers déclarés : 500 ml pour les usages compost et 1 500 ml pour les courses du yard lime; l'auto-supply du slaker maintient en plus 500 ml pour le mélangeur chanvre-chaux.
 - Aucun stock de combustible ou d'eau n'est créé par les recettes. Vitest, build Vite et navigateur/WebGL ne sont pas validés dans l'environnement sans dépendances.
 
 # Architecture vivante — Ganja Dynasty
 
-**Version documentée :** `0.12.3-preview.37` — laboratoire PlayCanvas expérimental, runtime Three.js/R3F historique encore par défaut.
+**Version documentée :** `0.12.3-preview.38` — laboratoire PlayCanvas expérimental, runtime Three.js/R3F historique encore par défaut.
 
-## Release actuelle — preview.37
+## Release actuelle — preview.38
 - Les tiges récoltées sont propriété communautaire de la ferme; la délégation de transfert dépend de la destination, autorisant seulement le sac propre du résident puis l’entrée de rouissage.
-- Le test d’intégration réel couvre récolte de trois cultures, transformation des tiges et livraison A* de quatre lots de poussières profilées à l’entrée du four, sans fixture de combustible. Le parcours complet jusqu’au liant avec calcaire réel dans le même scénario reste à terminer.
+- Le test `check:physical-lime-full-chain-integration` couvre 81 assertions de la culture réelle à la livraison du liant grade A, avec calcaire et eau réels, cuisson atomique, save/resume, provenance et tests négatifs sans débit partiel. Le liant est reconnu par la recette existante du mélangeur.
 - Le routeur de skills charge plusieurs domaines pertinents à partir d’un profil explicite; `npm run check:skills` contrôle le registre et le reçu de lecture.
 
 ## Stack
