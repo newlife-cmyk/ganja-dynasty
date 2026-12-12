@@ -192,8 +192,16 @@ const itemsFor = definitionId => Object.values(world.items).filter(item => item.
 const liveItemsFor = definitionId => itemsFor(definitionId).filter(item => item.location.kind !== 'consumed' && item.location.kind !== 'destroyed');
 const retted = itemsFor(industry.HEMP_RETTED_STALK_ID);
 const dried = itemsFor(industry.HEMP_DRY_STALK_ID);
+const decorticationFuelLots = itemsFor(industry.HEMP_DECORTICATION_DUST_ID);
 assertCount(retted.length > 0 && retted.every(item => item.provenance.includes(`crop:${cropId}`)), 'retted stalk ItemEntities preserve crop provenance');
 assertCount(dried.length > 0 && dried.every(item => item.moisturePercent === 12), 'dry stems are separate physical products at target moisture');
+assertCount(decorticationFuelLots.length === expectedBatches
+  && decorticationFuelLots.every(item => item.biogenicFuelProfile?.fuelType === 'hemp-decortication-dust'
+    && core.isValidPhysicalBiogenicFuelProfile(item.biogenicFuelProfile)
+    && core.matchesPhysicalRecipeInput(item, { biogenicFuelRequirement: { fuelType: 'hemp-decortication-dust', minimumDryMatterGrams: 24,
+      maximumMoisturePercent: 15, maximumContaminationPpm: 5_000, minimumLowerHeatingValueMjPerKg: 12 } })
+    && item.provenance.includes(`crop:${cropId}`)),
+  'real decortication dust from the field carries a measured, kiln-compatible fuel profile and crop provenance');
 
 const broken = itemsFor(industry.HEMP_BROKEN_BAST_ID);
 const scutched = itemsFor(industry.HEMP_SCUTCHED_BAST_ID);

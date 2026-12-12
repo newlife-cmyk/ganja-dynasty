@@ -26,12 +26,14 @@ try {
   const lime = require(join(sim, 'physicalLimeIndustry.js'));
   const layout = require(join(sim, 'physicalLimeIndustryLayout.js'));
   const hemp = require(join(sim, 'physicalHempIndustry.js'));
+  const agriculture = require(join(sim, 'physicalAgriculture.js'));
   const construction = require(join(sim, 'physicalHempConstruction.js'));
   const compost = require(join(sim, 'physicalOrganicCompost.js'));
   const navigation = require(join(sim, 'localPedestrianNavigation.js'));
   const workstationSupply = require(join(sim, 'physicalWorkstationSupply.js'));
   const hauling = require(join(sim, 'physicalWorldHauling.js'));
   const scheduler = require(join(sim, 'physicalHaulingScheduler.js'));
+  const automation = require(join(sim, 'physicalWorldAutomation.js'));
   const hempLayout = require(join(sim, 'physicalHempIndustryLayout.js'));
 
   let assertions = 0;
@@ -45,7 +47,8 @@ try {
   equal(world.limeIndustry.quarry.remainingReserveGrams, lime.PHYSICAL_LIME_QUARRY_RESERVE_GRAMS, 'the quarry begins with a finite, explicit geological reserve');
   equal(world.limeIndustry.quarry.extractedMassGrams, 0, 'the geological reserve begins unmined');
   equal(world.containers[lime.PHYSICAL_LIME_QUARRY_OUTPUT_ID].itemIds.length, 0, 'the quarry stockpile begins empty');
-  equal(world.containers[lime.PHYSICAL_LIME_QUARRY_TOOLS_ID].itemIds.length, 1, 'only the single starter pick is provided');
+  equal(world.containers[lime.PHYSICAL_LIME_QUARRY_TOOLS_ID].itemIds.length, 2, 'one starter pick and one water vessel are provided, not fuel or process stock');
+  verify(world.containers[lime.PHYSICAL_LIME_QUARRY_TOOLS_ID].itemIds.some(id => world.items[id]?.definitionId === compost.PHYSICAL_COMPOST_WATER_VESSEL_ID), 'the lime yard provisions one physical water vessel for autonomous replenishment');
   equal(world.containers[construction.HEMP_LIME_BINDER_PALLET_ID].itemIds.length, 0, 'the local binder pallet begins empty');
   for (const stationId of [lime.PHYSICAL_LIME_CRUSHER_ID, lime.PHYSICAL_LIME_KILN_ID, lime.PHYSICAL_LIME_SLACKER_ID, lime.PHYSICAL_LIME_GRINDER_ID]) {
     const station = world.workstations[stationId];
@@ -95,7 +98,15 @@ try {
 
   const migrated = lime.ensurePhysicalLimeIndustryInfrastructure(world);
   verify(migrated === world, 'additive infrastructure migration is referentially idempotent');
-  equal(migrated.containers[lime.PHYSICAL_LIME_QUARRY_TOOLS_ID].itemIds.length, 1, 'migration cannot duplicate the starter pick');
+  equal(migrated.containers[lime.PHYSICAL_LIME_QUARRY_TOOLS_ID].itemIds.length, 2, 'migration cannot duplicate the starter pick or water vessel');
+  const seededVessel = world.items[lime.PHYSICAL_LIME_WATER_VESSEL_ITEM_ID];
+  const { [seededVessel.id]: _removedVessel, ...itemsWithoutVessel } = world.items;
+  const worldWithoutVessel = { ...world, items: itemsWithoutVessel, containers: {
+    ...world.containers, [lime.PHYSICAL_LIME_QUARRY_TOOLS_ID]: { ...world.containers[lime.PHYSICAL_LIME_QUARRY_TOOLS_ID],
+      itemIds: world.containers[lime.PHYSICAL_LIME_QUARRY_TOOLS_ID].itemIds.filter(id => id !== seededVessel.id) },
+  } };
+  const migratedWithoutVessel = lime.ensurePhysicalLimeIndustryInfrastructure(worldWithoutVessel);
+  verify(!migratedWithoutVessel.items[lime.PHYSICAL_LIME_WATER_VESSEL_ITEM_ID], 'the one-time migration marker prevents respawning a lost lime-yard water vessel');
 
   // Real resident quarry loop: A* pathing, physical tool transfer, extraction, finite reserve and tool return.
   world = food.ensurePhysicalHouseholdFoodInfrastructure(world, [
@@ -163,7 +174,17 @@ try {
   const rejectedStone = { ...world.items[rawStoneIds[0]], limeMineralProfile: { ...rawProfile, contaminationPpm: 9_000 } };
   verify(!core.matchesPhysicalRecipeInput(rejectedStone, crushingRecipe.inputs[0]),
     'contaminated quarry stone is refused by the crushing recipe gate');
-  const kilnRequirement = world.recipes[lime.PHYSICAL_LIME_KILN_RECIPE_ID].inputs[0];
+  const kilnRecipe = world.recipes[lime.PHYSICAL_LIME_KILN_RECIPE_ID];
+  const kilnRequirement = kilnRecipe.inputs[0];
+  const kilnFuelRequirement = kilnRecipe.inputs.find(input => input.definitionId === hemp.HEMP_DECORTICATION_DUST_ID);
+  verify(!!kilnFuelRequirement?.biogenicFuelRequirement, 'the kiln recipe persists a dedicated biogenic-fuel acceptance contract');
+  const validFuel = { id: 'lime-valid-fuel-profile-fixture', definitionId: hemp.HEMP_DECORTICATION_DUST_ID, quantity: 1,
+    location: { kind: 'container', containerId: hemp.HEMP_STALK_DECORTICATOR_OUTPUT_ID },
+    biogenicFuelProfile: { fuelType: 'hemp-decortication-dust', dryMatterGrams: 26.4, moisturePercent: 12, contaminationPpm: 3_000, lowerHeatingValueMjPerKg: 15 } };
+  verify(core.matchesPhysicalRecipeInput(validFuel, kilnFuelRequirement), 'measured dry decortication dust meets the kiln fuel gate');
+  verify(!core.matchesPhysicalRecipeInput({ ...validFuel, biogenicFuelProfile: { ...validFuel.biogenicFuelProfile, moisturePercent: 20 } }, kilnFuelRequirement), 'wet hemp dust is refused by the kiln fuel gate');
+  verify(!core.matchesPhysicalRecipeInput({ ...validFuel, biogenicFuelProfile: { ...validFuel.biogenicFuelProfile, contaminationPpm: 6_000 } }, kilnFuelRequirement), 'contaminated hemp dust is refused by the kiln fuel gate');
+  verify(!core.matchesPhysicalRecipeInput({ ...validFuel, biogenicFuelProfile: undefined }, kilnFuelRequirement), 'unprofiled dust cannot be used as kiln fuel');
   const kilnFeedDefinition = world.definitions[lime.PHYSICAL_LIMESTONE_KILN_FEED_ID];
   const validFeed = { id: 'feed-profile-fixture', definitionId: kilnFeedDefinition.id, quantity: 1,
     location: { kind: 'container', containerId: lime.PHYSICAL_LIME_KILN_INPUT_ID }, condition: 100,
@@ -192,9 +213,10 @@ try {
         [destinationId]: { ...destination, itemIds: [...destination.itemIds, itemId], version: destination.version + 1 },
       } };
   };
-  const addStack = (state, containerId, id, definitionId, quantity, provenance, profile) => {
+  const addStack = (state, containerId, id, definitionId, quantity, provenance, profile, ownerId = 'bud') => {
     const item = { id, definitionId, quantity, location: { kind: 'container', containerId }, condition: 100,
-      ownerId: 'bud', ...(profile ? { limeMineralProfile: profile } : {}), provenance, version: 0 };
+      ...(ownerId ? { ownerId } : {}), ...(profile?.limeMineralProfile ? { limeMineralProfile: profile.limeMineralProfile } : {}),
+      ...(profile?.biogenicFuelProfile ? { biogenicFuelProfile: profile.biogenicFuelProfile } : {}), provenance, version: 0 };
     return addItem(state, containerId, item);
   };
   const runRecipe = (state, stationId, recipeId, jobId) => {
@@ -237,10 +259,33 @@ try {
   verify(Object.values(world.haulingJobs ?? {}).filter(job => quarryStoneRequests.some(request => request.itemId === job.itemId))
     .every(job => job.phase === 'completed'), 'both stone haul jobs commit delivery receipts without duplicate items');
   const dustSource = hemp.HEMP_STALK_DECORTICATOR_OUTPUT_ID;
+  const kilnFuelItemIds = [];
   for (let index = 0; index < 4; index += 1) {
-    world = addStack(world, dustSource, `lime-kiln-hemp-dust-${index}`, hemp.HEMP_DECORTICATION_DUST_ID, 1,
-      ['fixture:actual-hemp-decortication-coproduct', 'fuel:lime-kiln']);
+    const id = `lime-kiln-hemp-dust-${index}`;
+    kilnFuelItemIds.push(id);
+    world = addStack(world, dustSource, id, hemp.HEMP_DECORTICATION_DUST_ID, 1,
+      ['fixture:actual-hemp-decortication-coproduct', 'fuel:lime-kiln'], { biogenicFuelProfile: {
+        fuelType: 'hemp-decortication-dust', dryMatterGrams: 26.4, moisturePercent: 12, contaminationPpm: 3_000, lowerHeatingValueMjPerKg: 15,
+      } }, null);
   }
+  const plannedFuelRequests = workstationSupply.buildPhysicalWorkstationSupplyPlan(world).requests.filter(request =>
+    request.destinationContainerId === lime.PHYSICAL_LIME_KILN_INPUT_ID && kilnFuelItemIds.includes(request.itemId));
+  equal(plannedFuelRequests.length, 4, 'automatic workstation supply selects all four eligible physical dust lots from the decorticator output');
+  const firstFuelDispatch = scheduler.dispatchPhysicalHaulingRequests(world, factory.BASSE_RIVE_LOGISTICS_DISPATCHER_ID, plannedFuelRequests, context);
+  verify(firstFuelDispatch.assigned.length >= 1, `at least one resident is assigned a real kiln-fuel delivery; failures=${JSON.stringify(firstFuelDispatch.failures)}`);
+  world = firstFuelDispatch.state;
+  for (let index = 0; index < 240 && kilnFuelItemIds.some(id => world.items[id]?.location.kind !== 'container' || world.items[id]?.location.containerId !== lime.PHYSICAL_LIME_KILN_INPUT_ID); index += 1) {
+    world = core.advancePhysicalWorldTick(world, 1);
+    world = hauling.advancePhysicalHaulingJobs(world, context).state;
+    const remainingFuelRequests = workstationSupply.buildPhysicalWorkstationSupplyPlan(world).requests.filter(request =>
+      request.destinationContainerId === lime.PHYSICAL_LIME_KILN_INPUT_ID && kilnFuelItemIds.includes(request.itemId));
+    if (remainingFuelRequests.length) {
+      const nextFuelDispatch = scheduler.dispatchPhysicalHaulingRequests(world, factory.BASSE_RIVE_LOGISTICS_DISPATCHER_ID, remainingFuelRequests, context);
+      world = nextFuelDispatch.state;
+    }
+  }
+  verify(kilnFuelItemIds.every(id => world.items[id]?.location.kind === 'container' && world.items[id]?.location.containerId === lime.PHYSICAL_LIME_KILN_INPUT_ID),
+    'the same four profiled decortication-dust ItemEntity IDs are autonomously hauled by residents into the kiln input');
   const crushingInput = lime.PHYSICAL_LIME_CRUSHER_INPUT_ID;
   for (const itemId of availableRawIds.slice(0, 2)) {
     if (world.items[itemId]?.location.kind !== 'container' || world.items[itemId]?.location.containerId !== crushingInput) {
@@ -257,8 +302,7 @@ try {
     + world.definitions[lime.PHYSICAL_LIMESTONE_CRUSHING_FINES_ID].unitMassKg, 1, 1e-8, 'crushing conserves the 1 kg stone input');
   const kilnInput = lime.PHYSICAL_LIME_KILN_INPUT_ID;
   for (const id of feedIds) world = moveItem(world, id, kilnInput);
-  for (let index = 0; index < 4; index += 1) world = moveItem(world, `lime-kiln-hemp-dust-${index}`, kilnInput);
-  verify(world.containers[dustSource].itemIds.every(id => !id.startsWith('lime-kiln-hemp-dust-')), 'the kiln fuel items leave their hemp-decortication source container');
+  verify(world.containers[dustSource].itemIds.every(id => !kilnFuelItemIds.includes(id)), 'the kiln fuel items leave their hemp-decortication source container through A* hauling');
   world = runRecipe(world, lime.PHYSICAL_LIME_KILN_ID, lime.PHYSICAL_LIME_KILN_RECIPE_ID, 'lime-kiln-test-batch');
   const kilnOutput = world.containers[lime.PHYSICAL_LIME_KILN_OUTPUT_ID];
   const quicklimeId = kilnOutput.itemIds.find(id => world.items[id].definitionId === lime.PHYSICAL_QUICKLIME_ID);
@@ -318,6 +362,50 @@ try {
   const roundTrip = JSON.parse(JSON.stringify(world));
   verify(factory.isValidPhysicalWorldState(roundTrip) && core.validatePhysicalWorldInvariants(roundTrip).length === 0,
     'JSON round-trip preserves the quarry, profiles, process emissions, binder items and delivery plan');
+
+  // Autonomous lime-yard water supply: real residents and empty household bags are created
+  // through the same additive infrastructure used by the live world; no water stack is inserted.
+  let waterWorld = factory.createBasseRivePhysicalWorld().state;
+  waterWorld = food.ensurePhysicalHouseholdFoodInfrastructure(waterWorld, [
+    { id: 'lime-water-worker-a', village: 'basse_rive', home: 'Maison du Moulin' },
+    { id: 'lime-water-worker-b', village: 'basse_rive', home: 'Maison du Moulin' },
+  ]);
+  waterWorld = goods.ensurePhysicalHouseholdGoodsInfrastructure(waterWorld);
+  const initialSpring = waterWorld.organicCompost.waterSource.availableMillilitres;
+  let completedWaterJob;
+  let waterWorkerSaveRoundTrip = false;
+  for (let tick = 0; tick < 24; tick += 1) {
+    waterWorld = automation.advancePhysicalWorldWithAutomation(waterWorld, context).state;
+    const activeWaterJob = Object.values(waterWorld.limeIndustry.waterWorkerJobs ?? {}).find(job => job.phase !== 'completed');
+    if (!waterWorkerSaveRoundTrip && activeWaterJob && activeWaterJob.phase !== 'blocked') {
+      const savedWorkerWorld = JSON.parse(JSON.stringify(waterWorld));
+      verify(factory.isValidPhysicalWorldState(savedWorkerWorld) && core.validatePhysicalWorldInvariants(savedWorkerWorld).length === 0,
+        'an in-flight water-courier route, vessel and worker phase survive a JSON save/load round-trip');
+      waterWorld = savedWorkerWorld;
+      waterWorkerSaveRoundTrip = true;
+    }
+    completedWaterJob = Object.values(waterWorld.limeIndustry.waterWorkerJobs ?? {}).find(job => job.phase === 'completed');
+    if (completedWaterJob) break;
+  }
+  verify(waterWorkerSaveRoundTrip, 'the autonomous water run crossed a persisted in-flight worker checkpoint before completion');
+  verify(!!completedWaterJob, 'a resident autonomously retrieves a bucket, draws spring water, stocks the lime reservoir and returns the vessel');
+  const storedWater = Object.values(waterWorld.items).find(item => item.definitionId === waterDefinition
+    && item.location.kind === 'container' && item.location.containerId === construction.HEMP_LIME_WATER_RESERVOIR_ID);
+  verify(!!storedWater && storedWater.quantity === lime.PHYSICAL_LIME_WATER_REPLENISH_TARGET_ML,
+    'the lime-yard reservoir receives one real 1,000 ml water ItemEntity from the natural spring');
+  equal(storedWater?.ownerId, 'community:basse-rive-lime-yard', 'the delivered water lot becomes community-owned only after the physical transfer commits');
+  verify(storedWater?.provenance.includes(`world-node:${compost.PHYSICAL_COMPOST_WATER_SOURCE_ID}`),
+    'the reservoir water retains natural-spring provenance');
+  verify(waterWorld.items[lime.PHYSICAL_LIME_WATER_VESSEL_ITEM_ID]?.location.kind === 'container'
+    && waterWorld.items[lime.PHYSICAL_LIME_WATER_VESSEL_ITEM_ID]?.location.containerId === lime.PHYSICAL_LIME_QUARRY_TOOLS_ID,
+    'the exact water vessel ItemEntity returns to the communal tool rack after delivery');
+  verify(waterWorld.organicCompost.waterSource.availableMillilitres >= lime.PHYSICAL_LIME_WATER_SOURCE_RESERVE_ML,
+    'autonomous lime replenishment leaves the shared natural-water reserve intact');
+  verify(waterWorld.events.some(event => event.type === 'HempLimeWaterStocked' && event.itemId === storedWater?.id)
+    && waterWorld.events.some(event => event.type === 'LimeWaterWorkerJobCompleted' && event.jobId === completedWaterJob?.id),
+    'water stocking and the completed worker trip are persisted as domain events');
+  verify(core.validatePhysicalWorldInvariants(waterWorld).length === 0,
+    `autonomous lime-water supply preserves world invariants: ${core.validatePhysicalWorldInvariants(waterWorld).join('; ')}`);
 
   console.log(`Physical lime industry: ${assertions} assertions passed.`);
 } finally {

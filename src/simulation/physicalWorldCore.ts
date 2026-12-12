@@ -259,6 +259,57 @@ export function matchesPhysicalHempHurdRequirement(
     && (requirement.minimumMeanParticleLengthMm === undefined || p.meanParticleLengthMm >= requirement.minimumMeanParticleLengthMm);
 }
 
+/** Measured energy/moisture/contamination profile for biomass used as process fuel. */
+export interface PhysicalBiogenicFuelProfile {
+  fuelType: 'hemp-decortication-dust';
+  dryMatterGrams: number;
+  moisturePercent: number;
+  contaminationPpm: number;
+  lowerHeatingValueMjPerKg: number;
+}
+
+export function isValidPhysicalBiogenicFuelProfile(value: unknown): value is PhysicalBiogenicFuelProfile {
+  if (!value || typeof value !== 'object') return false;
+  const p = value as Partial<PhysicalBiogenicFuelProfile>;
+  return p.fuelType === 'hemp-decortication-dust'
+    && Number.isFinite(p.dryMatterGrams) && (p.dryMatterGrams ?? 0) > 0 && (p.dryMatterGrams ?? 0) <= 1000
+    && Number.isFinite(p.moisturePercent) && (p.moisturePercent ?? -1) >= 0 && (p.moisturePercent ?? 101) < 100
+    && Number.isFinite(p.contaminationPpm) && (p.contaminationPpm ?? -1) >= 0 && (p.contaminationPpm ?? 1_000_001) <= 1_000_000
+    && Number.isFinite(p.lowerHeatingValueMjPerKg) && (p.lowerHeatingValueMjPerKg ?? 0) > 0 && (p.lowerHeatingValueMjPerKg ?? 100) <= 40;
+}
+
+export interface PhysicalBiogenicFuelRequirement {
+  fuelType: PhysicalBiogenicFuelProfile['fuelType'];
+  minimumDryMatterGrams?: number;
+  maximumMoisturePercent?: number;
+  maximumContaminationPpm?: number;
+  minimumLowerHeatingValueMjPerKg?: number;
+}
+
+export function isValidPhysicalBiogenicFuelRequirement(value: unknown): value is PhysicalBiogenicFuelRequirement {
+  if (!value || typeof value !== 'object') return false;
+  const r = value as PhysicalBiogenicFuelRequirement;
+  if (r.fuelType !== 'hemp-decortication-dust') return false;
+  const limits = [r.minimumDryMatterGrams, r.maximumMoisturePercent, r.maximumContaminationPpm, r.minimumLowerHeatingValueMjPerKg];
+  return limits.every(n => n === undefined || (Number.isFinite(n) && n >= 0))
+    && (r.maximumMoisturePercent === undefined || r.maximumMoisturePercent < 100)
+    && (r.maximumContaminationPpm === undefined || r.maximumContaminationPpm <= 1_000_000)
+    && (r.minimumLowerHeatingValueMjPerKg === undefined || r.minimumLowerHeatingValueMjPerKg <= 40);
+}
+
+export function matchesPhysicalBiogenicFuelRequirement(
+  item: Pick<ItemEntity, 'biogenicFuelProfile'>,
+  requirement: PhysicalBiogenicFuelRequirement | undefined,
+): boolean {
+  if (!requirement) return true;
+  const p = item.biogenicFuelProfile;
+  if (!p || !isValidPhysicalBiogenicFuelProfile(p) || p.fuelType !== requirement.fuelType) return false;
+  return (requirement.minimumDryMatterGrams === undefined || p.dryMatterGrams >= requirement.minimumDryMatterGrams)
+    && (requirement.maximumMoisturePercent === undefined || p.moisturePercent <= requirement.maximumMoisturePercent)
+    && (requirement.maximumContaminationPpm === undefined || p.contaminationPpm <= requirement.maximumContaminationPpm)
+    && (requirement.minimumLowerHeatingValueMjPerKg === undefined || p.lowerHeatingValueMjPerKg >= requirement.minimumLowerHeatingValueMjPerKg);
+}
+
 /** Mineral feed and intermediate chemistry tracked through the physical lime kiln line.
  * Grades are simulation gates, not EN/ASTM product certification.
  */
@@ -524,6 +575,8 @@ export interface ItemEntity {
   hempLimeBinderProfile?: PhysicalHempLimeBinderProfile;
   hempLimeProductProfile?: PhysicalHempLimeProductProfile;
   limeMineralProfile?: PhysicalLimeMineralProfile;
+  /** Fuel-quality measurements for biomass lots used by physical kilns. */
+  biogenicFuelProfile?: PhysicalBiogenicFuelProfile;
   parentStackId?: string;
   foodFreshness?: ItemFoodFreshness;
   provenance: readonly string[];
@@ -670,6 +723,7 @@ export interface PhysicalWorldEvent {
     | 'CompostWaterDrawn' | 'CompostBatchHydrated' | 'CompostWaterSourceRecharged'
     | 'CompostEquipmentStocked' | 'CompostWorkerJobAssigned' | 'CompostWorkerJobBlocked' | 'CompostWorkerJobCompleted' | 'PaperMillWaterStocked'
     | 'HempLimeWaterStocked' | 'HempLimeBinderStocked' | 'HempLimeBinderExported' | 'ConstructionBlockPlaced'
+    | 'LimeWaterWorkerJobAssigned' | 'LimeWaterWorkerJobCompleted'
     | 'ConstructionWorkerJobAssigned' | 'ConstructionWorkerJobCompleted' | 'ConstructionWorkerJobCancelled'
     | 'LimestoneQuarryWorkerJobAssigned' | 'LimestoneQuarryWorkerJobBlocked' | 'LimestoneQuarryWorkerJobCompleted' | 'LimestoneExtracted';
   actorId: string;
@@ -857,11 +911,15 @@ export interface PhysicalRecipeRequirement {
   hempLimeProductProfile?: PhysicalHempLimeProductProfile;
   limeMineralRequirement?: PhysicalLimeMineralRequirement;
   limeMineralProfile?: PhysicalLimeMineralProfile;
+  /** Input-only fuel acceptance contract; missing or wet lots are never kiln fuel. */
+  biogenicFuelRequirement?: PhysicalBiogenicFuelRequirement;
+  /** Output-only measured fuel quality copied to each resulting ItemEntity. */
+  biogenicFuelProfile?: PhysicalBiogenicFuelProfile;
 }
 
 export function matchesPhysicalRecipeInput(
-  item: Pick<ItemEntity, 'hempFiberProfile' | 'hempPulpProfile' | 'hempHurdProfile' | 'hempLimeBinderProfile' | 'hempLimeProductProfile' | 'limeMineralProfile'>,
-  requirement: Pick<PhysicalRecipeRequirement, 'hempFiberRequirement' | 'hempPulpRequirement' | 'hempHurdRequirement' | 'hempLimeBinderRequirement' | 'hempLimeProductRequirement' | 'limeMineralRequirement'>,
+  item: Pick<ItemEntity, 'hempFiberProfile' | 'hempPulpProfile' | 'hempHurdProfile' | 'hempLimeBinderProfile' | 'hempLimeProductProfile' | 'limeMineralProfile' | 'biogenicFuelProfile'>,
+  requirement: Partial<Pick<PhysicalRecipeRequirement, 'hempFiberRequirement' | 'hempPulpRequirement' | 'hempHurdRequirement' | 'hempLimeBinderRequirement' | 'hempLimeProductRequirement' | 'limeMineralRequirement' | 'biogenicFuelRequirement'>>,
 ): boolean {
   if (!matchesPhysicalHempFiberRequirement(item, requirement.hempFiberRequirement)) return false;
   if (requirement.hempPulpRequirement) {
@@ -876,7 +934,8 @@ export function matchesPhysicalRecipeInput(
   return matchesPhysicalHempHurdRequirement(item, requirement.hempHurdRequirement)
     && matchesPhysicalHempLimeBinderRequirement(item, requirement.hempLimeBinderRequirement)
     && matchesPhysicalHempLimeProductRequirement(item, requirement.hempLimeProductRequirement)
-    && matchesPhysicalLimeMineralRequirement(item, requirement.limeMineralRequirement);
+    && matchesPhysicalLimeMineralRequirement(item, requirement.limeMineralRequirement)
+    && matchesPhysicalBiogenicFuelRequirement(item, requirement.biogenicFuelRequirement);
 }
 
 export interface PhysicalRecipeDefinition {
@@ -1141,11 +1200,33 @@ export interface PhysicalLimestoneQuarryState {
   version: number;
 }
 
+export type PhysicalLimeWaterWorkerPhase = 'to-tools' | 'to-well' | 'to-reservoir' | 'return-tools' | 'blocked' | 'completed';
+
+/** Persisted worker carrying the same physical vessel and water ItemEntity between the spring and lime-yard cistern. */
+export interface PhysicalLimeWaterWorkerJob {
+  id: string;
+  residentId: string;
+  actorId: string;
+  workerContainerId: string;
+  vesselItemId: string;
+  waterItemId?: string;
+  phase: PhysicalLimeWaterWorkerPhase;
+  path: readonly WorldVector3[];
+  pathIndex: number;
+  createdTick: number;
+  updatedTick: number;
+  version: number;
+  blockedReason?: string;
+}
+
 export interface PhysicalLimeIndustryState {
   quarry: PhysicalLimestoneQuarryState;
   workerJobs: Readonly<Record<string, PhysicalLimeQuarryWorkerJob>>;
+  waterWorkerJobs?: Readonly<Record<string, PhysicalLimeWaterWorkerJob>>;
   /** Prevents migration from respawning the one starter pick if it is consumed or lost. */
   starterToolSeeded: boolean;
+  /** Additive one-time migration marker for the shared physical water vessel. */
+  waterVesselSeeded?: boolean;
 }
 
 export interface PhysicalWorldState {
@@ -1496,6 +1577,13 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
       }
     }
     if (item.limeMineralProfile !== undefined && !isValidPhysicalLimeMineralProfile(item.limeMineralProfile)) errors.push(`invalid lime mineral profile: ${itemId}`);
+    if (item.biogenicFuelProfile !== undefined) {
+      if (!isValidPhysicalBiogenicFuelProfile(item.biogenicFuelProfile)) errors.push(`invalid biogenic fuel profile: ${itemId}`);
+      else if (definition) {
+        const expectedUnitMassKg = item.biogenicFuelProfile.dryMatterGrams / (1 - item.biogenicFuelProfile.moisturePercent / 100) / 1000;
+        if (Math.abs((item.massKgPerUnit ?? definition.unitMassKg) - expectedUnitMassKg) > 1e-6) errors.push(`biogenic fuel mass does not match dry matter and moisture: ${itemId}`);
+      }
+    }
     if (!Array.isArray(item.provenance) || item.provenance.some(entry => typeof entry !== 'string' || !entry.trim())) errors.push(`invalid item provenance: ${itemId}`);
     if (item.ownerId !== undefined && !validId(item.ownerId)) errors.push(`invalid item owner: ${itemId}`);
     if (item.lotId !== undefined && !validId(item.lotId)) errors.push(`invalid item lot: ${itemId}`);
@@ -1683,7 +1771,7 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
           && !state.commerce?.markets[entityId] && !state.commerce?.listings[entityId]
           && !state.householdFood?.households[entityId] && !state.constructionSites?.[entityId]
           && !state.constructionWorkerJobs?.[entityId] && state.limeIndustry?.quarry.id !== entityId
-          && !state.limeIndustry?.workerJobs?.[entityId]) {
+          && !state.limeIndustry?.workerJobs?.[entityId] && !state.limeIndustry?.waterWorkerJobs?.[entityId]) {
         errors.push(`event entity missing: ${event.eventId}/${entityId}`);
       }
     }
@@ -1747,15 +1835,16 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
       if (requirement.hempLimeBinderRequirement !== undefined && !isValidPhysicalHempLimeBinderRequirement(requirement.hempLimeBinderRequirement)) errors.push(`invalid hemp-lime binder input contract: ${recipeId}/${requirement.definitionId}`);
       if (requirement.hempLimeProductRequirement !== undefined && !isValidPhysicalHempLimeProductRequirement(requirement.hempLimeProductRequirement)) errors.push(`invalid hemp-lime product input contract: ${recipeId}/${requirement.definitionId}`);
       if (requirement.limeMineralRequirement !== undefined && !isValidPhysicalLimeMineralRequirement(requirement.limeMineralRequirement)) errors.push(`invalid lime mineral input contract: ${recipeId}/${requirement.definitionId}`);
+      if (requirement.biogenicFuelRequirement !== undefined && !isValidPhysicalBiogenicFuelRequirement(requirement.biogenicFuelRequirement)) errors.push(`invalid biomass fuel input contract: ${recipeId}/${requirement.definitionId}`);
       if (requirement.hempFiberProfile !== undefined || requirement.hempYarnProfile !== undefined || requirement.hempCordageProfile !== undefined
           || requirement.hempPulpProfile !== undefined || requirement.hempPaperProfile !== undefined || requirement.hempHurdProfile !== undefined
           || requirement.hempLimeBinderProfile !== undefined || requirement.hempLimeProductProfile !== undefined
-          || requirement.limeMineralProfile !== undefined) errors.push(`output-only item profile declared on recipe input: ${recipeId}/${requirement.definitionId}`);
+          || requirement.limeMineralProfile !== undefined || requirement.biogenicFuelProfile !== undefined) errors.push(`output-only item profile declared on recipe input: ${recipeId}/${requirement.definitionId}`);
     }
     for (const requirement of recipe.outputs ?? []) {
       if (requirement.hempFiberRequirement !== undefined || requirement.hempPulpRequirement !== undefined || requirement.hempHurdRequirement !== undefined
           || requirement.hempLimeBinderRequirement !== undefined || requirement.hempLimeProductRequirement !== undefined
-          || requirement.limeMineralRequirement !== undefined) errors.push(`input-only material contract declared on recipe output: ${recipeId}/${requirement.definitionId}`);
+          || requirement.limeMineralRequirement !== undefined || requirement.biogenicFuelRequirement !== undefined) errors.push(`input-only material contract declared on recipe output: ${recipeId}/${requirement.definitionId}`);
       if (requirement.hempFiberProfile !== undefined && !isValidPhysicalHempFiberProfile(requirement.hempFiberProfile)) errors.push(`invalid hemp fibre output profile: ${recipeId}/${requirement.definitionId}`);
       if (requirement.hempYarnProfile !== undefined && !isValidPhysicalHempYarnProfile(requirement.hempYarnProfile)) errors.push(`invalid hemp yarn output profile: ${recipeId}/${requirement.definitionId}`);
       if (requirement.hempCordageProfile !== undefined && !isValidPhysicalHempCordageProfile(requirement.hempCordageProfile)) errors.push(`invalid hemp cordage output profile: ${recipeId}/${requirement.definitionId}`);
@@ -1765,6 +1854,7 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
       if (requirement.hempLimeBinderProfile !== undefined && !isValidPhysicalHempLimeBinderProfile(requirement.hempLimeBinderProfile)) errors.push(`invalid hemp-lime binder output profile: ${recipeId}/${requirement.definitionId}`);
       if (requirement.hempLimeProductProfile !== undefined && !isValidPhysicalHempLimeProductProfile(requirement.hempLimeProductProfile)) errors.push(`invalid hemp-lime product output profile: ${recipeId}/${requirement.definitionId}`);
       if (requirement.limeMineralProfile !== undefined && !isValidPhysicalLimeMineralProfile(requirement.limeMineralProfile)) errors.push(`invalid lime mineral output profile: ${recipeId}/${requirement.definitionId}`);
+      if (requirement.biogenicFuelProfile !== undefined && !isValidPhysicalBiogenicFuelProfile(requirement.biogenicFuelProfile)) errors.push(`invalid biomass fuel output profile: ${recipeId}/${requirement.definitionId}`);
       if (requirement.limeMineralRequirement !== undefined && !isValidPhysicalLimeMineralRequirement(requirement.limeMineralRequirement)) errors.push(`invalid lime mineral input requirement: ${recipeId}/${requirement.definitionId}`);
     }
     if (recipe.toolWearPerBatch !== undefined && !finiteNonNegative(recipe.toolWearPerBatch)) errors.push(`invalid recipe tool wear: ${recipeId}`);
@@ -2238,6 +2328,15 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
           || !Number.isSafeInteger(job.createdTick) || !Number.isSafeInteger(job.updatedTick) || !Number.isSafeInteger(job.version) || job.version < 0
           || !['to-tools', 'to-face', 'mining', 'return-tools', 'blocked', 'completed'].includes(job.phase)
           || !job.path.every(point => [point.x, point.y, point.z].every(Number.isFinite))) errors.push(`invalid limestone quarry worker job: ${jobId}`);
+    }
+    if (state.limeIndustry.waterVesselSeeded !== undefined && typeof state.limeIndustry.waterVesselSeeded !== 'boolean') errors.push('invalid lime water-vessel migration marker');
+    for (const [jobId, job] of Object.entries(state.limeIndustry.waterWorkerJobs ?? {})) {
+      if (job.id !== jobId || !state.actors[job.actorId] || !state.items[job.vesselItemId]
+          || (job.waterItemId !== undefined && !state.items[job.waterItemId])
+          || !state.containers[job.workerContainerId] || !Number.isSafeInteger(job.pathIndex) || job.pathIndex < 0 || job.pathIndex > job.path.length
+          || !Number.isSafeInteger(job.createdTick) || !Number.isSafeInteger(job.updatedTick) || !Number.isSafeInteger(job.version) || job.version < 0
+          || !['to-tools', 'to-well', 'to-reservoir', 'return-tools', 'blocked', 'completed'].includes(job.phase)
+          || !job.path.every(point => [point.x, point.y, point.z].every(Number.isFinite))) errors.push(`invalid lime water-worker job: ${jobId}`);
     }
   }
   return errors;

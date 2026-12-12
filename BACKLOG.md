@@ -1,3 +1,11 @@
+## P0 — Preview.37 : fin de boucle du combustible et résilience four
+
+- Chaîne de test segmentée champ réel → poussière profilée → auto-supply → transport A* → buffer four → batch cuisson sans fixtures d'items, avec JSON snapshot entre les segments si nécessaire.
+- Stock tampon combustible bas/haut et politique d'arrêt/reprise du four.
+- Quarantaine réelle des poussières humides, contaminées, sans profil ou PCI bas, avec destination de tri/séchage/rebut au lieu de suppression.
+- Reprise des work orders de cuisson/extinction après manque d'eau/combustible, panne ou route coupée; tests anti double-consommation.
+- Réservations hydriques atomiques entre compost, papeterie, slaker et mélangeur.
+
 # Backlog vivant — Ganja Dynasty
 
 ## P0 — valider le moteur cible

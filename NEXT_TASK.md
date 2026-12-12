@@ -1,44 +1,60 @@
-# Next development task — preview.36
+# NEXT TASK — Ganja Dynasty
 
-## Current base
+## État courant
 
-- App version : `0.12.3-preview.35`.
-- Branche : `feature/playcanvas-engine-migration-preview14` ; continuer depuis le HEAD Git courant de la preview.35.
-- Preview.35 ajoute le gisement de calcaire fini, les mineurs physiques, quatre postes minéraux, l'extinction à l'eau réelle, le broyage du liant hydraulique grade A et la livraison A* vers la palette du mélangeur chanvre-chaux existant.
-- Le gisement initial contient 24 kg. Les lots sont des `ItemEntity` de 500 g. Le mineur utilise une vraie pioche usée, puis la rapporte au râtelier.
-- `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` inchangés. Migration additive/idempotente ; aucun stock de calcaire, poussière, eau ou liant créé gratuitement.
-- Le mélangeur chanvre-chaux conserve le même ID de liant. Le slaker respecte une réserve de 500 ml pour les recettes de blocs.
-- Correctif transverse du dispatcher : identifiants de commandes pickup/delivery et dispatch dérivés d'un hash FNV-1a 64 bits stable ; IDs persistants de job/item non modifiés. `blockedReason` est un message borné, pas un ID.
+- Version : `0.12.3-preview.36`
+- Branche : `feature/playcanvas-engine-migration-preview14`
+- Base : HEAD Git courant; ne pas repartir d'une archive preview.35 ou .34.
+- Sauvegardes : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` — migration additive uniquement.
+- Renderer de production : Three.js/R3F/Rapier. PlayCanvas demeure un laboratoire opt-in; ne pas annoncer de build navigateur sans dépendances et test navigateur.
 
-## Priorité preview.36 — boucle d'approvisionnement entièrement autonome
+## Livré en preview.36
 
-1. Construire un test d'intégration monolithique champ → récolte → vraie poussière de décortication → four, sans injecter de combustible de fixture dans le buffer du four.
-2. Prouver l'alimentation automatique de chaque buffer par les travailleurs A* : pierre brute, feed calibré, combustible, eau, chaux vive et chaux éteinte. Les transactions de recettes doivent s'enchaîner sur ticks logiques ; vérifier les files d'attente et les capacités.
-3. Ajouter une gestion explicite du combustible : stock tampon minimal, attribution des lots, refus si poussière humide/contaminée, priorité et seuil d'arrêt du four.
-4. Ajouter les réservations d'eau comme ressource partagée entre compost, papeterie, extinction et mélange chanvre-chaux ; éviter toute consommation en dessous des planchers réservés.
-5. Ajouter la persistance/reprise des batches pendant la cuisson et l'extinction, avec interruption/reprise, outil manquant, four endommagé, absence du mineur et route coupée.
-6. Développer un contrôle qualité produit (grade, phase hydraulique, humidité, finesse) et le rejet/quarantaine des lots hors recette ; ne pas présenter ces grades comme une certification.
-7. Vérifier que la vente ou livraison du liant local ne double pas les stocks/importations et que le mélangeur accepte indifféremment un vrai lot importé ou produit localement.
+1. Les poussières de décortication physique portent un profil de combustible : type, matière sèche, humidité, contamination et PCI. L'invariant vérifie la masse par unité.
+2. Le four à chaux exige quatre lots de poussière conformes (matière sèche ≥24 g, humidité ≤15 %, contamination ≤5 000 ppm, PCI ≥12 MJ/kg). Le filtre commun `matchesPhysicalRecipeInput` est utilisé par le planning, l'auto-supply, les commandes et les dépôts.
+3. Le plan d'approvisionnement sélectionne les poussières depuis le buffer de sortie du décorticateur; le dispatcher et les coursiers A* transportent les mêmes ItemEntity dans le buffer du four.
+4. La récolte/chaîne tiges prouve séparément que la vraie poussière de récolte reçoit un profil valide et conserve sa provenance. Le test four utilise des lots conformes en fixture pour isoler transport et cuisson : pas encore un scénario monolithique champ→four sans fixture.
+5. Un worker résident prend un seau physique au râtelier, prélève l'eau du puits dans un ItemEntity, livre ce lot au réservoir chanvre-chaux puis rapporte le même seau. Tâche et trajet sont persistés.
+6. Les puisages compost respectent un plancher de 500 ml, le ravitaillement lime un plancher de 1 500 ml; le slaker réserve encore 500 ml du réservoir au mélangeur des blocs.
+7. Le HUD carrière expose les courses d'eau, la réserve du puits, l'eau au réservoir et le stock de poussière admissible.
 
-## Suite bâtiment — après sécurisation de la chaîne minérale
+## Priorité preview.37 — terminer la chaîne sans fixtures et ajouter quarantaine
 
-- Étendre le chantier au-delà de la cloison 4×2 : fondation, soubassement, murs, ouvertures, poteaux, poutres, charpente, planchers et toiture.
-- Ajouter dimensions/recettes de matériaux par module, sockets persistants et progression dérivée des pièces posées.
-- Permettre les interruptions, pauses, réaffectation après absence/décès et récupération des matériaux lors d'une démolition.
-- Développer outils de maçon, consommables, usure et animations d'ouvriers ; les animations restent des projections des jobs autoritaires.
+1. Écrire un scénario d'intégration plus fin (pas monolithique au point de dépasser la fenêtre des tests) qui produit la poussière depuis un vrai champ, attend la sortie du décorticateur, demande son auto-supply, transporte le lot au four et démarre/termine une cuisson sans insérer de poussière de fixture. Si le coût dépasse la limite, segmenter en contrats qui partagent les mêmes ItemEntity persistés/JSON snapshots, sans prétendre à un seul test end-to-end.
+2. Relier le planning de combustible à un tampon minimal avec priorité de stock, seuil bas/haut et arrêt automatique du four quand l'approvisionnement est insuffisant.
+3. Ajouter quarantaine physique explicite pour poussière humide, contaminée, sans profil ou PCI insuffisant. Aucun lot refusé ne doit être consommé ni ré-étiqueté silencieusement. Ajouter une action de séchage/tri ou une destination de rebut/compost contrôlée.
+4. Ajouter persistance/reprise des work orders de four et extincteur en cas de manque de combustible/eau, panne, outil manquant ou route coupée. Éviter le double débit et les batches fantômes.
+5. Tester la réserve hydrique partagée sous concurrence : compost, papeterie, lime slaker, mélangeur chanvre-chaux, avec réservations atomiques et planchers non contournables.
+6. Valider le produit à la sortie du four par profils gameplay (humidité, conversion, phase, fines) et éviter tout langage de certification EN/ASTM sans protocoles/mesures réelles.
+
+## Ensuite — bâtiments modulaires et économie
+
+- Étendre le chantier test 4×2 à fondations, soubassement, murs, ouvertures, poteaux, poutres, charpente, planchers et toiture. Les sockets et progressions restent dérivés des ItemEntity effectivement posés.
+- Construire/entretenir des fours et carrières : combustible, usure machine, maintenance, pièces, pannes et personnel qualifié.
+- Réparation/démolition avec récupération de blocs par transactions physiques, tri qualité et transport.
+- Étendre la carrière à d'autres villages/gisements via layout et stocks propres; pas de duplication des réserves mondiales.
 
 ## Contrôles obligatoires
 
-- `npm run check:physical-lime-industry`
-- `npm run check:physical-hemp-stalk-chain`
-- `npm run check:physical-hemp-construction`
-- `npm run check:physical-world-core`
-- `npm run check:physical-world-commands`
-- `npm run check:physical-hauling-scheduler`
-- `npm run check:physical-workstation-supply`
-- `npm run check:physical-agriculture-store`
-- `npm run check:physical-household-purchases`
-- `npm run check:simulation-types`
-- `npm run check:version`, `npm run check:playcanvas-preview`, `npm run check:skills`, `npm run check:docs`, `npm run assets:validate`.
+```bash
+npm run check:physical-lime-industry
+npm run check:physical-hemp-stalk-chain
+npm run check:physical-organic-compost-workers
+npm run check:physical-organic-compost-water
+npm run check:physical-hemp-construction
+npm run check:physical-world-core
+npm run check:physical-world-commands
+npm run check:physical-hauling-scheduler
+npm run check:physical-workstation-supply
+npm run check:physical-agriculture-store
+npm run check:physical-household-purchases
+npm run check:simulation-types
+npm run check:version
+npm run check:026-rebuild
+npm run check:playcanvas-preview
+npm run check:skills
+npm run check:docs
+npm run assets:validate
+```
 
-Vitest complet, build Vite/Netlify et navigateur/WebGL restent non validés tant que les dépendances applicatives et un lockfile reproductible ne sont pas restaurés. Ne pas présenter des checks TypeScript/headless comme un build navigateur.
+Vitest complet, build Vite/Netlify et navigateur/WebGL restent non validés tant que les dépendances applicatives et un lockfile reproductible ne sont pas restaurés. Ne pas présenter les tests ciblés/TSX transpilation comme un build navigateur.

@@ -11,9 +11,11 @@ import { BUD_BACKPACK_ID } from '../simulation/physicalWorldFactory';
 import { BASSE_RIVE_HEMP_MARKET_ID, BASSE_RIVE_HEMP_MARKET_CONTAINER_ID, getPhysicalHempMarketListings } from '../simulation/physicalHempCommerce';
 import { BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_ID, BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_CONTAINER_ID } from '../simulation/physicalHouseholdGoods';
 import { getPhysicalHouseholdGoodsCategory, quotePhysicalHouseholdGoods } from '../simulation/physicalHouseholdGoodsPricing';
-import type { PhysicalWorldState } from '../simulation/physicalWorldCore';
-import { HEMP_LIME_BINDER_ID, HEMP_LIME_BINDER_PALLET_ID, HEMP_LIME_CURED_BLOCK_ID, HEMP_LIME_SITE_STAGING_ID, HEMP_LIME_WALL_SITE_ID } from '../simulation/physicalHempConstruction';
-import { PHYSICAL_QUICKLIME_ID, PHYSICAL_LIME_QUARRY_OUTPUT_ID, PHYSICAL_LIME_QUARRY_TOOLS_ID, PHYSICAL_LIME_KILN_RECIPE_ID, PHYSICAL_LIME_KILN_OUTPUT_ID, PHYSICAL_LIMESTONE_RAW_ID } from '../simulation/physicalLimeIndustry';
+import { matchesPhysicalRecipeInput, type PhysicalWorldState } from '../simulation/physicalWorldCore';
+import { HEMP_LIME_BINDER_ID, HEMP_LIME_BINDER_PALLET_ID, HEMP_LIME_CURED_BLOCK_ID, HEMP_LIME_SITE_STAGING_ID, HEMP_LIME_WALL_SITE_ID, HEMP_LIME_WATER_RESERVOIR_ID } from '../simulation/physicalHempConstruction';
+import { PHYSICAL_QUICKLIME_ID, PHYSICAL_LIME_QUARRY_OUTPUT_ID, PHYSICAL_LIME_QUARRY_TOOLS_ID, PHYSICAL_LIME_KILN_RECIPE_ID, PHYSICAL_LIME_KILN_OUTPUT_ID, PHYSICAL_LIME_KILN_INPUT_ID, PHYSICAL_LIME_WATER_REPLENISH_TARGET_ML, PHYSICAL_LIME_WATER_SOURCE_RESERVE_ML, PHYSICAL_LIMESTONE_RAW_ID } from '../simulation/physicalLimeIndustry';
+import { HEMP_DECORTICATION_DUST_ID, HEMP_STALK_DECORTICATOR_OUTPUT_ID } from '../simulation/physicalHempIndustry';
+import { PHYSICAL_COMPOST_WATER_ITEM_ID } from '../simulation/physicalOrganicCompost';
 
 const marketStatusLabels: Record<string, string> = {
  achete: 'achat effectué', rupture: 'rupture de stock', budget: 'budget insuffisant',
@@ -118,6 +120,14 @@ function LimestoneQuarryBoard({ world }: { world: PhysicalWorldState }) {
  const jobs = Object.values(world.limeIndustry?.workerJobs ?? {}).sort((a,b)=>b.updatedTick-a.updatedTick || a.id.localeCompare(b.id));
  const active = jobs.filter(job => ['to-tools','to-face','mining','return-tools','blocked'].includes(job.phase));
  const completed = jobs.filter(job => job.phase === 'completed').length;
+ const waterJobs = Object.values(world.limeIndustry?.waterWorkerJobs ?? {}).sort((a,b)=>b.updatedTick-a.updatedTick || a.id.localeCompare(b.id));
+ const activeWaterJobs = waterJobs.filter(job => ['to-tools','to-well','to-reservoir','return-tools','blocked'].includes(job.phase));
+ const waterReservoir = world.containers[HEMP_LIME_WATER_RESERVOIR_ID];
+ const waterMl = (waterReservoir?.itemIds ?? []).reduce((sum,id)=>sum+(world.items[id]?.definitionId === PHYSICAL_COMPOST_WATER_ITEM_ID ? world.items[id].quantity : 0),0);
+ const springMl = world.organicCompost?.waterSource.availableMillilitres ?? 0;
+ const kilnInput = world.containers[PHYSICAL_LIME_KILN_INPUT_ID];
+ const fuelAtKiln = (kilnInput?.itemIds ?? []).reduce((sum,id)=>{const item=world.items[id];const requirement=world.recipes[PHYSICAL_LIME_KILN_RECIPE_ID]?.inputs.find(input=>input.definitionId===HEMP_DECORTICATION_DUST_ID);return item?.definitionId===HEMP_DECORTICATION_DUST_ID&&requirement&&matchesPhysicalRecipeInput(item,requirement)?sum+item.quantity:sum;},0);
+ const fuelAtDecorticator = (world.containers[HEMP_STALK_DECORTICATOR_OUTPUT_ID]?.itemIds ?? []).reduce((sum,id)=>{const item=world.items[id];const requirement=world.recipes[PHYSICAL_LIME_KILN_RECIPE_ID]?.inputs.find(input=>input.definitionId===HEMP_DECORTICATION_DUST_ID);return item?.definitionId===HEMP_DECORTICATION_DUST_ID&&requirement&&matchesPhysicalRecipeInput(item,requirement)?sum+item.quantity:sum;},0);
  const raw = world.containers[PHYSICAL_LIME_QUARRY_OUTPUT_ID];
  const tools = world.containers[PHYSICAL_LIME_QUARRY_TOOLS_ID];
  const kiln = world.containers[PHYSICAL_LIME_KILN_OUTPUT_ID];
@@ -130,7 +140,7 @@ function LimestoneQuarryBoard({ world }: { world: PhysicalWorldState }) {
  const percentage = quarry.initialReserveGrams > 0 ? quarry.remainingReserveGrams / quarry.initialReserveGrams * 100 : 0;
  const labels: Record<string,string> = { 'to-tools':'va chercher la pioche', 'to-face':'rejoint le front de taille', mining:'extrait la pierre', 'return-tools':'rapporte la pioche', blocked:'travail bloqué' };
  return <section className="workshop-board lime-industry-board">
-  <div className="eyebrow">CARRIÈRE & FOUR À CHAUX · {active.length} ORDRE(S) MINEUR</div>
+  <div className="eyebrow">CARRIÈRE & FOUR À CHAUX · {active.length} ORDRE(S) MINEUR · {activeWaterJobs.length} COURSE(S) D’EAU</div>
   <div className="construction-progress"><b>{(quarry.remainingReserveGrams/1000).toFixed(1)} / {(quarry.initialReserveGrams/1000).toFixed(1)} KG DE CALCAIRE</b><span>{quarry.extractedMassGrams.toLocaleString('fr-FR')} G EXTRAITS</span></div>
   <div className="meter construction-meter"><span style={{width:`${Math.max(0,Math.min(100,percentage))}%`}}/></div>
   {active.length > 0 && <div className="workshop-orders">{active.map(job=><article className="workshop-order" key={job.id} data-stage={job.phase}>
@@ -138,13 +148,20 @@ function LimestoneQuarryBoard({ world }: { world: PhysicalWorldState }) {
    <small>Pioche {job.toolItemId} · trajet {job.pathIndex}/{job.path.length}</small>
    {job.blockedReason && <small>{job.blockedReason}</small>}
   </article>)}</div>}
+  {activeWaterJobs.length > 0 && <div className="workshop-orders">{activeWaterJobs.map(job=><article className="workshop-order" key={job.id} data-stage={job.phase}>
+   <b>{job.residentId.replaceAll('-',' ')}</b><span>{({ 'to-tools':'va chercher le seau', 'to-well':'rejoint le puits', 'to-reservoir':'livre l’eau au réservoir', 'return-tools':'rapporte le seau', blocked:'course d’eau bloquée' }[job.phase] ?? job.phase)}</span>
+   <small>Seau {job.vesselItemId} · trajet {job.pathIndex}/{job.path.length}</small>
+   {job.blockedReason && <small>{job.blockedReason}</small>}
+  </article>)}</div>}
   <div className="workshop-orders lime-industry-stats">
    <article><b>{rawCount}</b><span>Pierre brute au dépôt</span></article>
    <article><b>{quicklimeCount}</b><span>Chaux vive au four</span></article>
    <article><b>{binderCount}</b><span>Liant au magasin</span></article>
+   <article><b>{waterMl} / {PHYSICAL_LIME_WATER_REPLENISH_TARGET_ML} ml</b><span>Eau au réservoir · printemps {springMl} ml (plancher {PHYSICAL_LIME_WATER_SOURCE_RESERVE_ML} ml)</span></article>
+   <article><b>{fuelAtKiln} + {fuelAtDecorticator}</b><span>Lots de combustible admissible · four + teillage</span></article>
    <article><b>{Math.round(co2)} g</b><span>CO₂ de calcination comptabilisé</span></article>
   </div>
-  <small className="workshop-empty">Pioche(s) au râtelier : {tools?.itemIds.length ?? 0} · {completed} extraction(s) terminée(s). La réserve est finie ; le liant n’apparaît qu’après concassage, cuisson, extinction et broyage.</small>
+  <small className="workshop-empty">Pioche(s) au râtelier : {tools?.itemIds.length ?? 0} · {completed} extraction(s) terminée(s). Le four refuse les poussières sans profil énergétique conforme ; le liant n’apparaît qu’après concassage, cuisson, extinction et broyage.</small>
  </section>;
 }
 

@@ -12,6 +12,7 @@ import {
   isValidPhysicalHempLimeBinderProfile,
   isValidPhysicalHempLimeProductProfile,
   isValidPhysicalLimeMineralProfile,
+  isValidPhysicalBiogenicFuelProfile,
   matchesPhysicalRecipeInput,
   validatePhysicalWorldInvariants,
   type CommandReceipt,
@@ -1147,6 +1148,7 @@ export function executeCompleteRecipe(
     hempLimeBinderProfile?: PhysicalRecipeDefinition['outputs'][number]['hempLimeBinderProfile'];
     hempLimeProductProfile?: PhysicalRecipeDefinition['outputs'][number]['hempLimeProductProfile'];
     limeMineralProfile?: PhysicalRecipeDefinition['outputs'][number]['limeMineralProfile'];
+    biogenicFuelProfile?: PhysicalRecipeDefinition['outputs'][number]['biogenicFuelProfile'];
   }[] = [];
   let outputIndex = 0;
   for (const requirement of recipe.outputs) {
@@ -1179,6 +1181,9 @@ export function executeCompleteRecipe(
     if (requirement.limeMineralProfile !== undefined && !isValidPhysicalLimeMineralProfile(requirement.limeMineralProfile)) {
       return fail(state, command.commandId, 'INVALID_COMMAND', `Profil minéral de chaux invalide pour ${requirement.definitionId}.`);
     }
+    if (requirement.biogenicFuelProfile !== undefined && !isValidPhysicalBiogenicFuelProfile(requirement.biogenicFuelProfile)) {
+      return fail(state, command.commandId, 'INVALID_COMMAND', `Profil de combustible biomasse invalide pour ${requirement.definitionId}.`);
+    }
     if (!Number.isSafeInteger(definition.maxStack) || definition.maxStack < 1
         || !Number.isFinite(definition.unitMassKg) || definition.unitMassKg < 0
         || !Number.isFinite(definition.unitVolumeLitres) || definition.unitVolumeLitres < 0) {
@@ -1202,7 +1207,8 @@ export function executeCompleteRecipe(
         ...(requirement.hempHurdProfile ? { hempHurdProfile: requirement.hempHurdProfile } : {}),
         ...(requirement.hempLimeBinderProfile ? { hempLimeBinderProfile: requirement.hempLimeBinderProfile } : {}),
         ...(requirement.hempLimeProductProfile ? { hempLimeProductProfile: requirement.hempLimeProductProfile } : {}),
-        ...(requirement.limeMineralProfile ? { limeMineralProfile: requirement.limeMineralProfile } : {}) });
+        ...(requirement.limeMineralProfile ? { limeMineralProfile: requirement.limeMineralProfile } : {}),
+        ...(requirement.biogenicFuelProfile ? { biogenicFuelProfile: requirement.biogenicFuelProfile } : {}) });
       stackIndex += 1;
       remaining -= stackQuantity;
     }
@@ -1313,6 +1319,7 @@ export function executeCompleteRecipe(
       ...(plan.hempLimeBinderProfile ? { hempLimeBinderProfile: { ...plan.hempLimeBinderProfile } } : {}),
       ...(plan.hempLimeProductProfile ? { hempLimeProductProfile: { ...plan.hempLimeProductProfile } } : {}),
       ...(plan.limeMineralProfile ? { limeMineralProfile: { ...plan.limeMineralProfile } } : {}),
+      ...(plan.biogenicFuelProfile ? { biogenicFuelProfile: { ...plan.biogenicFuelProfile } } : {}),
       ...(definition.shelfLifeTicks !== undefined && definition.tags.includes('perishable') ? {
         foodFreshness: { producedTick: state.worldTick, expiresAtTick: state.worldTick + definition.shelfLifeTicks },
       } : {}),

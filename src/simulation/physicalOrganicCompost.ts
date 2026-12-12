@@ -40,6 +40,8 @@ export const PHYSICAL_COMPOST_EQUIPMENT_CONTAINER_ID = 'basse-rive-compost-equip
 export const PHYSICAL_COMPOST_EQUIPMENT_POSITION: WorldVector3 = { x: 7.0, y: -0.08, z: -29.1 };
 export const PHYSICAL_COMPOST_EQUIPMENT_INTERACTION_POSITION: WorldVector3 = { x: 7.0, y: -0.08, z: -28.35 };
 export const PHYSICAL_COMPOST_WATER_DRAW_MILLILITRES = 1000;
+/** Shared natural-well reserve protects compost and the industrial lime/paper draw loop from exhausting the source. */
+export const PHYSICAL_COMPOST_WATER_SHARED_RESERVE_ML = 500;
 export const PHYSICAL_COMPOST_TARGET_MOISTURE_PERCENT = 58;
 export const PHYSICAL_COMPOST_WATER_SOURCE_POSITION: WorldVector3 = { x: 5.7, y: -0.08, z: -27.45 };
 export const PHYSICAL_COMPOST_WATER_INTERACTION_POSITION: WorldVector3 = { x: 5.7, y: -0.08, z: -26.48 };
@@ -483,6 +485,8 @@ export interface DrawPhysicalCompostWaterCommand {
   /** When supplied, a real physical water vessel must be in the carrier container. */
   waterVesselItemId?: string;
   expectedWorldVersion: number;
+  /** Minimum natural-well reserve left after the draw; shared by all autonomous consumers. */
+  minimumRemainingMillilitres?: number;
 }
 
 export interface HydratePhysicalCompostBatchCommand {
@@ -519,6 +523,7 @@ export function drawPhysicalCompostWater(
   const replay = commandReplay(source, command.commandId, commandFingerprint);
   if (replay) return replay;
   if (!command.commandId.trim() || command.commandId.length > 160 || !command.actorId.trim()
+      || (command.minimumRemainingMillilitres !== undefined && (!Number.isSafeInteger(command.minimumRemainingMillilitres) || command.minimumRemainingMillilitres < 0))
       || !Number.isSafeInteger(command.expectedWorldVersion) || command.expectedWorldVersion < 0
       || !Number.isSafeInteger(command.quantityMillilitres) || command.quantityMillilitres < 1
       || command.quantityMillilitres > PHYSICAL_COMPOST_WATER_DRAW_MILLILITRES) {
@@ -531,7 +536,11 @@ export function drawPhysicalCompostWater(
   if (!waterSource || waterSource.id !== PHYSICAL_COMPOST_WATER_SOURCE_ID) return fail(source, command.commandId, 'WORKSTATION_UNAVAILABLE', 'La source d’eau du compost est indisponible.');
   if (distance(actor.position, waterSource.interactionPosition) > actor.interactionRangeMetres + 0.035) return fail(source, command.commandId, 'OUT_OF_RANGE', 'Approche-toi du puits pour prélever de l’eau.');
   if (!context.hasLineOfSightToPosition(actor, waterSource.interactionPosition)) return fail(source, command.commandId, 'NO_LINE_OF_SIGHT', 'Le puits est masqué ou inaccessible.');
-  if (waterSource.availableMillilitres < command.quantityMillilitres) return fail(source, command.commandId, 'WORKSTATION_UNAVAILABLE', `Réserve insuffisante · ${waterSource.availableMillilitres} ml disponibles.`);
+  const remainingAfterDraw = waterSource.availableMillilitres - command.quantityMillilitres;
+  const minimumRemaining = command.minimumRemainingMillilitres ?? 0;
+  if (waterSource.availableMillilitres < command.quantityMillilitres || remainingAfterDraw < minimumRemaining) {
+    return fail(source, command.commandId, 'WORKSTATION_UNAVAILABLE', `Réserve d’eau partagée insuffisante · ${waterSource.availableMillilitres} ml disponibles, ${minimumRemaining} ml à préserver.`);
+  }
   const destination = source.containers[command.destinationContainerId];
   if (!destination || !canAccessContainer(actor.id, destination)) return fail(source, command.commandId, 'NO_ACCESS', 'Le récipient de transport ne t’appartient pas ou est inaccessible.');
   if (command.waterVesselItemId) {

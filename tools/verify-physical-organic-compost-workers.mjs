@@ -176,11 +176,16 @@ try {
   const drawnEvent = world.events.find(event => event.type === 'CompostWaterDrawn' && event.actorId === workerActorId);
   const rechargedSinceStart = world.events.filter(event => event.type === 'CompostWaterSourceRecharged' && event.worldTick > beforeWaterTick)
     .reduce((total, event) => total + (event.quantity ?? 0), 0);
-  check(!!drawnEvent && world.organicCompost.waterSource.availableMillilitres === beforeSource + rechargedSinceStart - (drawnEvent?.quantity ?? 0),
-    'the worker draws real water only on arrival and the reserve balance reconciles natural recharge minus physical withdrawals');
-  check(Object.values(world.items).filter(item => item.definitionId === compost.PHYSICAL_COMPOST_WATER_ITEM_ID).length === 1
-    && Object.values(world.items).filter(item => item.definitionId === compost.PHYSICAL_COMPOST_WATER_ITEM_ID).every(item => item.location.kind === 'consumed'),
-    'only the physically drawn water object exists and is consumed into compost after arrival');
+  const allDrawsSinceStart = world.events.filter(event => event.type === 'CompostWaterDrawn' && event.worldTick > beforeWaterTick);
+  const totalPhysicalDrawn = allDrawsSinceStart.reduce((total, event) => total + (event.quantity ?? 0), 0);
+  check(!!drawnEvent && world.organicCompost.waterSource.availableMillilitres === beforeSource + rechargedSinceStart - totalPhysicalDrawn,
+    'the natural spring reconciles every real compost and lime-yard draw against recharge; no consumer receives virtual water');
+  const waterItems = Object.values(world.items).filter(item => item.definitionId === compost.PHYSICAL_COMPOST_WATER_ITEM_ID);
+  check(waterItems.some(item => item.location.kind === 'consumed')
+    && waterItems.some(item => item.location.kind === 'container' && item.location.containerId === 'basse-rive-hemp-lime-water-reservoir'),
+    'compost consumes its own drawn water ItemEntity while the lime-yard worker stores a distinct real water ItemEntity in the shared industrial reservoir');
+  check(Object.values(world.limeIndustry?.waterWorkerJobs ?? {}).some(job => job.phase === 'completed'),
+    'the autonomous lime-water worker completes its own persisted supply trip without taking the compost worker or its tools');
   check(world.items['test-garden-tool'].condition === 100,
     'watering does not wear the garden tool when no turning action occurred');
   check(world.events.some(event => event.type === 'CompostBatchHydrated' && event.actorId === workerActorId)

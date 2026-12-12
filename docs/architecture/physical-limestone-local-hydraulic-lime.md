@@ -1,4 +1,4 @@
-# Carrière de calcaire et production locale de liant hydraulique — preview.35
+# Carrière de calcaire et production locale de liant hydraulique — preview.36
 
 ## Portée
 
@@ -29,6 +29,12 @@ Les propriétés minérales (carbonate, silice/alumine, magnésie, contamination
 
 ## Combustible, eau et bilans
 
+Preview.36 ajoute `PhysicalBiogenicFuelProfile` aux ItemEntity de poussières physiques : matière sèche 26,4 g par unité, humidité 12 %, contamination 3 000 ppm et PCI 15 MJ/kg dans la recette authored. Le profil valide la masse unitaire par rapport à la matière sèche et à l'humidité. Le four exige par lot au moins 24 g de matière sèche, au plus 15 % d'humidité, au plus 5 000 ppm de contamination et au moins 12 MJ/kg de PCI. Le filtre est partagé par le matcher de recettes, le plan d'approvisionnement, les commandes et le dépôt manuel.
+
+Le plan de ravitaillement choisit les ItemEntity depuis la sortie réelle du décorticateur et le dispatcher les transporte par A* au four. Le test de filière agricole prouve séparément que les poussières issues du champ reçoivent ce profil et gardent leur provenance; le test lime ajoute des lots profilés en fixture pour vérifier sélection, transport, cuisson et émissions sans coupler le très long scénario agricole complet. Le test unitaire ne doit donc pas être décrit comme une unique simulation continue champ→four.
+
+Preview.36 ajoute aussi un worker eau : un résident prend le même seau au râtelier, prélève un ItemEntity d'eau au puits, le dépose physiquement dans le réservoir chanvre-chaux puis retourne le récipient. La tâche, sa route et les IDs du récipient/eau sont persistés. Le réservoir vise 1 000 ml par course; le puits conserve un plancher de 1 500 ml pour le yard lime et 500 ml partagé pour les usages du compost. Le slaker garde son plancher séparé de 500 ml au réservoir chanvre-chaux pour le mélangeur.
+
 Le four consomme quatre véritables ItemEntity de poussières issues de la décortication du chanvre. Il ne fabrique pas son combustible. La recette déclare une perte de 373,44 g, ventilée dans le profil de procédé en 253,44 g de CO₂ de calcination et 120 g de pertes de fumées/combustion. Le CO₂ est journalisé dans `massBalance.processEmissions` ; ce n'est pas encore un ItemEntity gazeux, un calcul atmosphérique ni une analyse de cycle de vie.
 
 L'extincteur consomme 78 ml d'un ItemEntity d'eau pris dans le réservoir de la filière chanvre-chaux. La politique d'approvisionnement préserve 500 ml pour le mélangeur de blocs. Le réservoir, son eau et le liant initial sont vides sur un nouveau monde ; aucun liquide ni liant n'est créé au démarrage.
@@ -45,7 +51,7 @@ Le concassage conserve 1 000 g : 800 g calibrés + 200 g fines. La calcination c
 
 ## Validation et limites
 
-`npm run check:physical-lime-industry` couvre la réserve finie, la pioche, les travailleurs, l'extraction, les buffers, les filtres, les quatre bilans, les profils, les migrations, les transferts A* de pierre et de liant et le round-trip JSON (89 assertions). Le scénario de test place certains intrants intermédiaires dans leurs buffers de recette pour isoler les transactions ; les routes A* et les transports d'entrée/sortie sont vérifiés séparément. La génération de poussières de combustible par la chaîne agricole réelle reste couverte par le test de filière chanvre (251 assertions), pas par une simulation monolithique unique carrière→four.
+`npm run check:physical-lime-industry` couvre la réserve finie, la pioche, les travailleurs, l'extraction, les buffers, les filtres, les quatre bilans, les profils, les migrations, les transferts A* de pierre et de liant et le round-trip JSON (109 assertions en preview.36). Le scénario de test place certains intrants intermédiaires dans leurs buffers de recette pour isoler les transactions ; les routes A* et les transports d'entrée/sortie sont vérifiés séparément. La génération de poussières de combustible par la chaîne agricole réelle reste couverte par le test de filière chanvre (251 assertions), pas par une simulation monolithique unique carrière→four.
 
 Les valeurs de température, durée et composition sont des paramètres de gameplay. Il manque encore une simulation énergétique complète du four, une météo, un contrôle de résistance/certification du liant, une modélisation environnementale du CO₂, l'entretien/remplacement du four et un test navigateur/WebGL. La carrière n'est actuellement authorée que pour Basse-Rive.
 

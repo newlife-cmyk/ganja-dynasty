@@ -1,3 +1,12 @@
+## Combustible biomasse et eau carrière — preview.36
+
+- `PhysicalBiogenicFuelProfile` est une métadonnée ItemEntity contrôlée au cœur : type, matière sèche en grammes, humidité, contamination et PCI. La masse unitaire doit être égale à matière sèche / (1 - humidité) ; les lots sans profil restent des matières ordinaires et ne sont pas combustibles par défaut.
+- Le décorticateur produit la poussière physique avec un profil énergie. La recette du four applique `biogenicFuelRequirement` dans `matchesPhysicalRecipeInput`, donc le contrôle est partagé par auto-supply, planification, démarrage, exécution et dépôt manuel.
+- Les lots conformes sont approvisionnés depuis `HEMP_STALK_DECORTICATOR_OUTPUT_ID` vers `PHYSICAL_LIME_KILN_INPUT_ID` par le dispatcher A*. Les fixtures du test industriel isolent quatre lots avec une propriété conforme; le test de filière champ valide à part la poussière réellement issue de la récolte. Un test monolithique champ→four sans fixture reste un objectif explicite.
+- `advancePhysicalLimeWaterWorkers` est appelé depuis `advancePhysicalWorldWithAutomation`. Le résident utilise le même récipient, le même lot d'eau et les mêmes commandes transactionnelles que le monde physique; le trajet A* et les phases sont persistés dans `limeIndustry.waterWorkerJobs`. La migration ne recrée pas un seau perdu (marqueur `waterVesselSeeded`).
+- Les prélèvements partagés respectent les planchers déclarés : 500 ml pour les usages compost et 1 500 ml pour les courses du yard lime; l'auto-supply du slaker maintient en plus 500 ml pour le mélangeur chanvre-chaux.
+- Aucun stock de combustible ou d'eau n'est créé par les recettes. Vitest, build Vite et navigateur/WebGL ne sont pas validés dans l'environnement sans dépendances.
+
 # Architecture vivante — Ganja Dynasty
 
 **Version documentée :** `0.12.3-preview.31` — laboratoire PlayCanvas expérimental, runtime Three.js/R3F historique encore par défaut.

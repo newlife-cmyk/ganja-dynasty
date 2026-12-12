@@ -26,6 +26,7 @@ import {
   PHYSICAL_COMPOST_STATION_ID,
   PHYSICAL_COMPOST_TARGET_MOISTURE_PERCENT,
   PHYSICAL_COMPOST_WATER_ITEM_ID,
+  PHYSICAL_COMPOST_WATER_SHARED_RESERVE_ML,
   PHYSICAL_COMPOST_WATER_INTERACTION_POSITION,
   PHYSICAL_COMPOST_WATER_VESSEL_ID,
   turnPhysicalCompostBatch,
@@ -293,6 +294,7 @@ function advanceJob(
       type: 'draw-physical-compost-water', commandId: `compost-worker-draw:${job.id}`,
       actorId: job.actorId, destinationContainerId: job.workerContainerId,
       quantityMillilitres: required, waterVesselItemId: vessel.id, expectedWorldVersion: state.worldVersion,
+      minimumRemainingMillilitres: PHYSICAL_COMPOST_WATER_SHARED_RESERVE_ML,
     }, context);
     if (!draw.ok) {
       const path = routeTo(state, job.actorId, PHYSICAL_COMPOST_EQUIPMENT_INTERACTION_POSITION);

@@ -238,6 +238,11 @@ const rawHurdProfile: PhysicalHempHurdProfile = {
   finesPercent: 9, contaminationPpm: 16_000, meanParticleLengthMm: 24,
 };
 
+const decorticationFuelProfile = {
+  fuelType: 'hemp-decortication-dust' as const, dryMatterGrams: 26.4, moisturePercent: 12,
+  contaminationPpm: 3_000, lowerHeatingValueMjPerKg: 15,
+};
+
 const legacyStalkRecipes: readonly PhysicalRecipeDefinition[] = [
   {
     // Keep the original recipe available to finish saved preview.28 work orders
@@ -248,7 +253,7 @@ const legacyStalkRecipes: readonly PhysicalRecipeDefinition[] = [
       { definitionId: HEMP_LONG_BAST_FIBRE_ID, quantity: 1 },
       { definitionId: HEMP_TOW_FIBRE_ID, quantity: 1 },
       { definitionId: HEMP_DECORTICATION_HURD_ID, quantity: 1, hempHurdProfile: rawHurdProfile },
-      { definitionId: HEMP_DECORTICATION_DUST_ID, quantity: 1 },
+      { definitionId: HEMP_DECORTICATION_DUST_ID, quantity: 1, biogenicFuelProfile: decorticationFuelProfile },
     ],
     durationTicks: 8, massBalance: { mode: 'conserved' }, outputQualityMode: 'weighted-average', outputMoisturePercent: 12,
   },
@@ -276,7 +281,7 @@ const stalkRecipes: readonly PhysicalRecipeDefinition[] = [
     outputs: [
       { definitionId: HEMP_BROKEN_BAST_ID, quantity: 1 },
       { definitionId: HEMP_DECORTICATION_HURD_ID, quantity: 1, hempHurdProfile: rawHurdProfile },
-      { definitionId: HEMP_DECORTICATION_DUST_ID, quantity: 1 },
+      { definitionId: HEMP_DECORTICATION_DUST_ID, quantity: 1, biogenicFuelProfile: decorticationFuelProfile },
     ],
     durationTicks: 7, massBalance: { mode: 'conserved' }, outputQualityMode: 'weighted-average', outputMoisturePercent: 12,
   },

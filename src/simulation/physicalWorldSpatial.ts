@@ -81,7 +81,7 @@ export function createBasseRivePhysicalCommandContext(): PhysicalWorldDomainCont
       || (actor.id.startsWith('resident:') && source?.id === HEMP_LIME_SITE_STAGING_ID && item.ownerId === 'community:basse-rive-hemp-lime-yard')
       || (actor.id.startsWith('resident:') && (source?.id === PHYSICAL_LIME_QUARRY_OUTPUT_ID || source?.id === PHYSICAL_LIME_QUARRY_TOOLS_ID
         || (source?.id.startsWith('resident-goods-bag:') === true && source.access.policy === 'owner' && source.access.ownerId === actor.id))
-        && item.ownerId === PHYSICAL_LIME_QUARRY_OWNER)
+        && (item.ownerId === PHYSICAL_LIME_QUARRY_OWNER || item.ownerId === 'community:basse-rive-lime-yard'))
       || (actor.id.startsWith('resident:') && source?.id.startsWith('resident-goods-bag:') === true && item.ownerId === 'community:basse-rive-hemp-lime-yard')
       || (actor.id.startsWith('resident:') && source?.access.policy === 'owner' && source.access.ownerId === actor.id && item.ownerId === 'community:basse-rive-paper-mill')
       || (actor.id.startsWith('resident:') && source?.access.policy === 'owner' && source.access.ownerId === actor.id && item.ownerId === 'community:basse-rive-hemp-lime-yard')

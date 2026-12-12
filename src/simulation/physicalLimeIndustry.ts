@@ -9,6 +9,8 @@ import {
   type ItemEntity,
   type PhysicalLimeMineralProfile,
   type PhysicalLimeQuarryWorkerJob,
+  type PhysicalLimeWaterWorkerJob,
+  type PhysicalBiogenicFuelProfile,
   type PhysicalRecipeDefinition,
   type PhysicalWorldEvent,
   type PhysicalWorldState,
@@ -17,7 +19,7 @@ import {
 import type { PhysicalWorldDomainContext } from './physicalWorldCommands';
 import type { PhysicalHaulRequest } from './physicalHaulingScheduler';
 import { HEMP_DECORTICATION_DUST_ID, HEMP_LOGISTICS_DISPATCHER_ID, HEMP_STALK_DECORTICATOR_OUTPUT_ID } from './physicalHempIndustry';
-import { PHYSICAL_COMPOST_WATER_ITEM_ID } from './physicalOrganicCompost';
+import { drawPhysicalCompostWater, PHYSICAL_COMPOST_WATER_ITEM_ID, PHYSICAL_COMPOST_WATER_SOURCE_ID, PHYSICAL_COMPOST_WATER_VESSEL_ID, PHYSICAL_COMPOST_WATER_INTERACTION_POSITION } from './physicalOrganicCompost';
 import { HEMP_LIME_BINDER_ID, HEMP_LIME_BINDER_PALLET_ID, HEMP_LIME_WATER_RESERVOIR_ID } from './physicalHempConstruction';
 import { physicalResidentGoodsBagId } from './physicalHouseholdGoods';
 import { findPedestrianPath, isPedestrianSegmentClear } from './localPedestrianNavigation';
@@ -30,6 +32,9 @@ export const PHYSICAL_QUICKLIME_ID = 'chaux_vive_hydraulique_intermediaire_physi
 export const PHYSICAL_SLACKED_LIME_ID = 'chaux_hydraulique_eteinte_brute_physique';
 export const PHYSICAL_LIME_GRINDING_FINES_ID = 'fines_broyage_chaux_physiques';
 export const PHYSICAL_LIME_QUARRY_PICKAXE_ID = 'pioche_carriere_calcaire_physique';
+export const PHYSICAL_LIME_WATER_VESSEL_ITEM_ID = 'basse-rive-lime-yard-water-vessel';
+export const PHYSICAL_LIME_WATER_REPLENISH_TARGET_ML = 1_000;
+export const PHYSICAL_LIME_WATER_SOURCE_RESERVE_ML = 1_500;
 
 export const PHYSICAL_LIME_QUARRY_ID = 'basse-rive-limestone-quarry';
 export const PHYSICAL_LIME_QUARRY_TOOLS_ID = `${PHYSICAL_LIME_QUARRY_ID}-tools`;
@@ -70,6 +75,8 @@ const QUARRY_MINING_TICKS = 3;
 const PATH_CLEARANCE = 0.34;
 const PATH_STEP = 0.12;
 const ACTIVE_PHASES = new Set(['to-tools', 'to-face', 'mining', 'return-tools', 'blocked']);
+const ACTIVE_WATER_PHASES = new Set(['to-tools', 'to-well', 'to-reservoir', 'return-tools', 'blocked']);
+const WATER_WORKER_SPEED = 80;
 
 function point(position: readonly [number, number]): WorldVector3 { return { x: position[0], y: SURFACE_Y, z: position[1] }; }
 function stationPosition(layout: LimeIndustryStationLayout): WorldVector3 { return point(layout.position); }
@@ -96,6 +103,7 @@ const slakedLimeProfile: PhysicalLimeMineralProfile = {
   ...quicklimeProfile, stage: 'slaked', particleSizeMm: 0.25, slakedFractionPercent: 75, freeLimePercent: 10,
 };
 const binderProfile = { binderType: 'hydraulic-lime' as const, grade: 'A' as const, dryBinderGrams: 600, moisturePercent: 0 };
+const kilnFuelRequirement = { fuelType: 'hemp-decortication-dust' as const, minimumDryMatterGrams: 24, maximumMoisturePercent: 15, maximumContaminationPpm: 5_000, minimumLowerHeatingValueMjPerKg: 12 };
 
 const definitions: readonly ItemDefinition[] = [
   { id: PHYSICAL_LIMESTONE_RAW_ID, maxStack: 1, unitMassKg: .5, unitVolumeLitres: .32, tags: ['material', 'mineral', 'limestone', 'quarry-stone', 'building-input'] },
@@ -105,6 +113,7 @@ const definitions: readonly ItemDefinition[] = [
   { id: PHYSICAL_SLACKED_LIME_ID, maxStack: 1, unitMassKg: .62456, unitVolumeLitres: .42, tags: ['material', 'mineral', 'lime-intermediate', 'slaked-lime'] },
   { id: PHYSICAL_LIME_GRINDING_FINES_ID, maxStack: 1, unitMassKg: .02456, unitVolumeLitres: .025, tags: ['material', 'mineral', 'byproduct', 'lime-fines'] },
   { id: PHYSICAL_LIME_QUARRY_PICKAXE_ID, maxStack: 1, unitMassKg: 2.4, unitVolumeLitres: 1.8, tags: ['tool', 'tool:quarry', 'tool:mining', 'household-good'] },
+  { id: PHYSICAL_COMPOST_WATER_VESSEL_ID, maxStack: 1, unitMassKg: 0.45, unitVolumeLitres: 1.2, tags: ['tool', 'tool:water-container', 'water-container', 'household-good'] },
 ];
 
 const recipes: readonly PhysicalRecipeDefinition[] = [
@@ -125,7 +134,7 @@ const recipes: readonly PhysicalRecipeDefinition[] = [
         stage: 'kiln-feed', allowedGrades: ['A'], minimumSilicaAluminaPercent: 14,
         maximumContaminationPpm: 5_000, maximumMoisturePercent: 6, maximumParticleSizeMm: 40,
       } },
-      { definitionId: HEMP_DECORTICATION_DUST_ID, quantity: 4 },
+      { definitionId: HEMP_DECORTICATION_DUST_ID, quantity: 4, biogenicFuelRequirement: kilnFuelRequirement },
     ],
     outputs: [{ definitionId: PHYSICAL_QUICKLIME_ID, quantity: 1, limeMineralProfile: quicklimeProfile }],
     durationTicks: 18,
@@ -214,7 +223,11 @@ export function ensurePhysicalLimeIndustryInfrastructure(source: PhysicalWorldSt
   const definitionsMap: Record<string, ItemDefinition> = { ...source.definitions };
   for (const definition of definitions) definitionsMap[definition.id] ??= definition;
   const containers: Record<string, ContainerEntity> = { ...source.containers };
-  containers[PHYSICAL_LIME_QUARRY_TOOLS_ID] ??= buffer(PHYSICAL_LIME_QUARRY_TOOLS_ID, 'generic', layout.toolRack.position, layout.toolRack.interactionPosition, 12, 8, 6, ['tool:quarry', 'tool:mining']);
+  containers[PHYSICAL_LIME_QUARRY_TOOLS_ID] ??= buffer(PHYSICAL_LIME_QUARRY_TOOLS_ID, 'generic', layout.toolRack.position, layout.toolRack.interactionPosition, 12, 8, 6, ['tool:quarry', 'tool:mining', 'tool:water-container']);
+  if (!containers[PHYSICAL_LIME_QUARRY_TOOLS_ID].allowedTags?.includes('tool:water-container')) {
+    const rack = containers[PHYSICAL_LIME_QUARRY_TOOLS_ID];
+    containers[PHYSICAL_LIME_QUARRY_TOOLS_ID] = { ...rack, allowedTags: [...(rack.allowedTags ?? []), 'tool:water-container'], version: rack.version + 1 };
+  }
   containers[PHYSICAL_LIME_QUARRY_OUTPUT_ID] ??= buffer(PHYSICAL_LIME_QUARRY_OUTPUT_ID, 'generic', layout.quarryOutput.position, layout.quarryOutput.interactionPosition, 500, 450, 500, ['quarry-stone', 'limestone']);
   for (const spec of stationSpecs) {
     const stationLayout = layout.stations.find(entry => entry.id === spec.id);
@@ -240,6 +253,16 @@ export function ensurePhysicalLimeIndustryInfrastructure(source: PhysicalWorldSt
     };
     containers[PHYSICAL_LIME_QUARRY_TOOLS_ID] = { ...containers[PHYSICAL_LIME_QUARRY_TOOLS_ID],
       itemIds: [...containers[PHYSICAL_LIME_QUARRY_TOOLS_ID].itemIds, 'basse-rive-lime-quarry-starter-pick'], version: containers[PHYSICAL_LIME_QUARRY_TOOLS_ID].version + 1 };
+  }
+  const priorWaterVesselSeeded = priorLime?.waterVesselSeeded === true;
+  if (!priorWaterVesselSeeded && !items[PHYSICAL_LIME_WATER_VESSEL_ITEM_ID]) {
+    items[PHYSICAL_LIME_WATER_VESSEL_ITEM_ID] = {
+      id: PHYSICAL_LIME_WATER_VESSEL_ITEM_ID, definitionId: PHYSICAL_COMPOST_WATER_VESSEL_ID, quantity: 1,
+      location: { kind: 'container', containerId: PHYSICAL_LIME_QUARRY_TOOLS_ID }, condition: 100,
+      ownerId: PHYSICAL_LIME_YARD_OWNER, provenance: ['starter-tool:basse-rive-lime-water-vessel', 'migration:preview36-lime-water-worker'], version: 0,
+    };
+    containers[PHYSICAL_LIME_QUARRY_TOOLS_ID] = { ...containers[PHYSICAL_LIME_QUARRY_TOOLS_ID],
+      itemIds: [...containers[PHYSICAL_LIME_QUARRY_TOOLS_ID].itemIds, PHYSICAL_LIME_WATER_VESSEL_ITEM_ID], version: containers[PHYSICAL_LIME_QUARRY_TOOLS_ID].version + 1 };
   }
   const workstations: Record<string, import('./physicalWorldCore').PhysicalWorkstation> = { ...(source.workstations ?? {}) };
   const actors: Record<string, import('./physicalWorldCore').PhysicalActor> = { ...source.actors };
@@ -268,11 +291,14 @@ export function ensurePhysicalLimeIndustryInfrastructure(source: PhysicalWorldSt
     actors[actorId] ??= { id: actorId, position: stationPosition(entry), interactionRangeMetres: 3.5 };
   }
   actors[HEMP_LOGISTICS_DISPATCHER_ID] ??= { id: HEMP_LOGISTICS_DISPATCHER_ID, position: stationPosition(layout.stations[0]), interactionRangeMetres: 4 };
-  const nextLime = priorLime ?? { quarry, workerJobs: {}, starterToolSeeded: true };
+  const nextLime = { ...(priorLime ?? { quarry, workerJobs: {}, starterToolSeeded: true }),
+    waterWorkerJobs: priorLime?.waterWorkerJobs ?? {}, waterVesselSeeded: true };
   const changed = firstCreation || definitions.some(definition => !source.definitions[definition.id])
     || !source.containers[PHYSICAL_LIME_QUARRY_TOOLS_ID] || !source.containers[PHYSICAL_LIME_QUARRY_OUTPUT_ID]
     || stationSpecs.some(spec => !source.workstations?.[spec.id] || !source.containers[spec.inputId] || !source.containers[spec.outputId])
-    || !source.containers[HEMP_LIME_BINDER_PALLET_ID] || recipes.some(recipe => !source.recipes?.[recipe.id]);
+    || !source.containers[HEMP_LIME_BINDER_PALLET_ID] || !priorWaterVesselSeeded
+    || !containers[PHYSICAL_LIME_QUARRY_TOOLS_ID].allowedTags?.includes('tool:water-container')
+    || recipes.some(recipe => !source.recipes?.[recipe.id]);
   if (!changed && source.limeIndustry) return source;
   const next: PhysicalWorldState = {
     ...source, worldVersion: source.worldVersion + 1, definitions: definitionsMap, items, containers,
@@ -410,7 +436,8 @@ function residentBusy(state: PhysicalWorldState, residentId: string, unavailable
   if (Object.values(state.householdGoods?.households ?? {}).some(home => home.shoppingTrip?.residentId === residentId)) return true;
   if (Object.values(state.organicCompost?.workerJobs ?? {}).some(job => job.residentId === residentId && ['to-equipment', 'to-well', 'to-compost', 'return-equipment'].includes(job.phase))) return true;
   if (Object.values(state.constructionWorkerJobs ?? {}).some(job => job.residentId === residentId && ['to-staging', 'to-site'].includes(job.phase))) return true;
-  return Object.values(state.limeIndustry?.workerJobs ?? {}).some(job => job.residentId === residentId && activeWorkerPhases(job));
+  return Object.values(state.limeIndustry?.workerJobs ?? {}).some(job => job.residentId === residentId && activeWorkerPhases(job))
+    || Object.values(state.limeIndustry?.waterWorkerJobs ?? {}).some(job => job.residentId === residentId && ACTIVE_WATER_PHASES.has(job.phase));
 }
 
 function advanceJob(initial: PhysicalWorldState, original: PhysicalLimeQuarryWorkerJob, context: PhysicalWorldDomainContext): PhysicalWorldState {
@@ -529,4 +556,202 @@ export function advancePhysicalLimestoneQuarryWorkers(
   }
   const activeResidentIds = [...new Set([...activeAtStart, ...Object.values(state.limeIndustry?.workerJobs ?? {}).filter(activeWorkerPhases).map(job => job.residentId)])].sort();
   return { state, assignedJobIds, completedJobIds, blockedJobIds, activeResidentIds };
+}
+
+
+function activeWaterWorker(job: PhysicalLimeWaterWorkerJob): boolean { return ACTIVE_WATER_PHASES.has(job.phase); }
+
+function saveWaterJob(state: PhysicalWorldState, job: PhysicalLimeWaterWorkerJob): PhysicalWorldState {
+  return { ...state, worldVersion: state.worldVersion + 1,
+    limeIndustry: { ...(state.limeIndustry ?? { quarry: undefined as never, starterToolSeeded: true, workerJobs: {} }),
+      waterWorkerJobs: { ...(state.limeIndustry?.waterWorkerJobs ?? {}), [job.id]: job } } };
+}
+
+function moveWaterWorker(state: PhysicalWorldState, job: PhysicalLimeWaterWorkerJob): { state: PhysicalWorldState; job: PhysicalLimeWaterWorkerJob; arrived: boolean } {
+  const actor = state.actors[job.actorId];
+  if (!actor || !job.path.length) return { state, job, arrived: false };
+  let position = { ...actor.position };
+  let heading = actor.heading ?? 0;
+  let index = Math.max(0, Math.min(job.pathIndex, job.path.length));
+  let remaining = WATER_WORKER_SPEED;
+  while (index < job.path.length && remaining > .001) {
+    const target = job.path[index];
+    const dx = target.x - position.x; const dz = target.z - position.z; const distance = Math.hypot(dx, dz);
+    if (distance <= .04) { position = { ...target }; index += 1; continue; }
+    heading = Math.atan2(dx, dz);
+    if (distance <= remaining) { position = { ...target }; remaining -= distance; index += 1; }
+    else { const ratio = remaining / distance; position = { x: position.x + dx * ratio, y: SURFACE_Y, z: position.z + dz * ratio }; remaining = 0; }
+  }
+  const bag = state.containers[job.workerContainerId];
+  const next = { ...state, worldVersion: state.worldVersion + 1,
+    actors: { ...state.actors, [actor.id]: { ...actor, position, heading } },
+    ...(bag ? { containers: { ...state.containers, [bag.id]: { ...bag, position: { ...position }, interactionPosition: { ...position }, version: bag.version + 1 } } } : {}) };
+  const movedJob = { ...job, pathIndex: index, updatedTick: state.worldTick, version: job.version + 1 };
+  return { state: next, job: movedJob, arrived: index >= job.path.length };
+}
+
+function setWaterRoute(
+  state: PhysicalWorldState, job: PhysicalLimeWaterWorkerJob,
+  phase: PhysicalLimeWaterWorkerJob['phase'], target: WorldVector3,
+): PhysicalWorldState {
+  const actor = state.actors[job.actorId];
+  if (!actor) return saveWaterJob(state, { ...job, phase: 'blocked', path: [], pathIndex: 0, blockedReason: 'resident-actor-missing', updatedTick: state.worldTick, version: job.version + 1 });
+  const path = route(actor.position, target);
+  if (!path) return saveWaterJob(state, { ...job, phase: 'blocked', path: [], pathIndex: 0, blockedReason: 'water-worker-route-blocked', updatedTick: state.worldTick, version: job.version + 1 });
+  return saveWaterJob(state, { ...job, phase, path, pathIndex: path.length > 1 ? 1 : path.length,
+    blockedReason: undefined, updatedTick: state.worldTick, version: job.version + 1 });
+}
+
+function transferWaterWorkerItem(
+  state: PhysicalWorldState, job: PhysicalLimeWaterWorkerJob, itemId: string, destinationContainerId: string,
+  commandSuffix: string, context: PhysicalWorldDomainContext,
+): PhysicalWorldState | null {
+  const item = state.items[itemId];
+  if (!item || item.location.kind !== 'container') return null;
+  const result = executeTransferItem(state, { type: 'transfer-item', commandId: `lime-water:${job.id}:${commandSuffix}`,
+    actorId: job.actorId, itemId, quantity: item.quantity, destinationContainerId, expectedWorldVersion: state.worldVersion }, context);
+  return result.ok ? result.state : null;
+}
+
+function advanceWaterWorkerJob(
+  initial: PhysicalWorldState, original: PhysicalLimeWaterWorkerJob, context: PhysicalWorldDomainContext,
+): PhysicalWorldState {
+  let state = initial; let job = original;
+  const actor = state.actors[job.actorId]; const bag = state.containers[job.workerContainerId];
+  const vessel = state.items[job.vesselItemId];
+  const rack = state.containers[PHYSICAL_LIME_QUARRY_TOOLS_ID];
+  const reservoir = state.containers[HEMP_LIME_WATER_RESERVOIR_ID];
+  const spring = state.organicCompost?.waterSource;
+  if (!actor || !bag || !rack || !reservoir) {
+    return saveWaterJob(state, { ...job, phase: 'blocked', path: [], pathIndex: 0, blockedReason: 'lime-water-worker-infrastructure-missing', updatedTick: state.worldTick, version: job.version + 1 });
+  }
+  if (!vessel || vessel.condition <= 0) {
+    if (job.phase === 'blocked' && job.blockedReason === 'water-vessel-missing-or-worn') return state;
+    return saveWaterJob(state, { ...job, phase: 'blocked', path: [], pathIndex: 0, blockedReason: 'water-vessel-missing-or-worn', updatedTick: state.worldTick, version: job.version + 1 });
+  }
+  if (job.phase === 'blocked') {
+    const vesselInBag = vessel.location.kind === 'container' && vessel.location.containerId === bag.id;
+    const waterInBag = !!job.waterItemId && state.items[job.waterItemId]?.location.kind === 'container'
+      && (state.items[job.waterItemId]?.location as { kind: 'container'; containerId: string }).containerId === bag.id;
+    const waterDelivered = !!job.waterItemId && state.items[job.waterItemId]?.location.kind === 'container'
+      && (state.items[job.waterItemId]?.location as { kind: 'container'; containerId: string }).containerId === reservoir.id;
+    const target = waterDelivered ? (rack.interactionPosition ?? rack.position)
+      : waterInBag ? (reservoir.interactionPosition ?? reservoir.position)
+        : vesselInBag ? PHYSICAL_COMPOST_WATER_INTERACTION_POSITION
+          : (rack.interactionPosition ?? rack.position);
+    const phase = waterDelivered ? 'return-tools' : waterInBag ? 'to-reservoir' : vesselInBag ? 'to-well' : 'to-tools';
+    if (!target) return state;
+    state = setWaterRoute(state, job, phase, target);
+    job = state.limeIndustry!.waterWorkerJobs![job.id];
+    if (job.phase === 'blocked') return state;
+  }
+  if (job.path.length) {
+    const moved = moveWaterWorker(state, job); state = moved.state; job = moved.job; state = saveWaterJob(state, job);
+    if (!moved.arrived) return state;
+  }
+  if (job.phase === 'to-tools') {
+    const moved = transferWaterWorkerItem(state, job, job.vesselItemId, bag.id, 'vessel-pickup', context);
+    if (!moved) return saveWaterJob(state, { ...job, phase: 'blocked', path: [], pathIndex: 0, blockedReason: 'water-vessel-not-transferable', updatedTick: state.worldTick, version: job.version + 1 });
+    state = moved;
+    return setWaterRoute(state, job, 'to-well', PHYSICAL_COMPOST_WATER_INTERACTION_POSITION);
+  }
+  if (job.phase === 'to-well') {
+    if (!spring || spring.availableMillilitres <= PHYSICAL_LIME_WATER_SOURCE_RESERVE_ML) {
+      return saveWaterJob(state, { ...job, phase: 'blocked', path: [], pathIndex: 0, blockedReason: 'shared-natural-water-reserve-low', updatedTick: state.worldTick, version: job.version + 1 });
+    }
+    const currentWater = reservoir.itemIds.reduce((sum, itemId) => {
+      const item = state.items[itemId]; return sum + (item?.definitionId === PHYSICAL_COMPOST_WATER_ITEM_ID ? item.quantity : 0);
+    }, 0);
+    const drawQuantity = Math.min(1_000, PHYSICAL_LIME_WATER_REPLENISH_TARGET_ML - currentWater,
+      spring.availableMillilitres - PHYSICAL_LIME_WATER_SOURCE_RESERVE_ML);
+    if (drawQuantity < 1) return setWaterRoute(state, job, 'return-tools', rack.interactionPosition ?? rack.position!);
+    const commandId = `lime-water-draw:${job.id}`;
+    const drawn = drawPhysicalCompostWater(state, { type: 'draw-physical-compost-water', commandId, actorId: job.actorId,
+      destinationContainerId: bag.id, quantityMillilitres: drawQuantity, waterVesselItemId: job.vesselItemId,
+      expectedWorldVersion: state.worldVersion, minimumRemainingMillilitres: PHYSICAL_LIME_WATER_SOURCE_RESERVE_ML }, context);
+    if (!drawn.ok) return saveWaterJob(state, { ...job, phase: 'blocked', path: [], pathIndex: 0, blockedReason: `water-draw-${drawn.error.code.toLowerCase()}`, updatedTick: state.worldTick, version: job.version + 1 });
+    state = drawn.state;
+    const waterItemId = (drawn.receipt.affectedEntityIds ?? []).find(id => state.items[id]?.definitionId === PHYSICAL_COMPOST_WATER_ITEM_ID);
+    if (!waterItemId) return saveWaterJob(state, { ...job, phase: 'blocked', path: [], pathIndex: 0, blockedReason: 'water-draw-item-missing', updatedTick: state.worldTick, version: job.version + 1 });
+    const nextJob = { ...job, waterItemId, updatedTick: state.worldTick, version: job.version + 1 };
+    state = saveWaterJob(state, nextJob);
+    return setWaterRoute(state, nextJob, 'to-reservoir', reservoir.interactionPosition ?? reservoir.position!);
+  }
+  if (job.phase === 'to-reservoir') {
+    const waterItem = job.waterItemId ? state.items[job.waterItemId] : undefined;
+    if (!waterItem || waterItem.location.kind !== 'container' || waterItem.location.containerId !== bag.id) {
+      return saveWaterJob(state, { ...job, phase: 'blocked', path: [], pathIndex: 0, blockedReason: 'carried-water-lot-missing', updatedTick: state.worldTick, version: job.version + 1 });
+    }
+    const moved = transferWaterWorkerItem(state, job, waterItem.id, reservoir.id, 'water-delivery', context);
+    if (!moved) return saveWaterJob(state, { ...job, phase: 'blocked', path: [], pathIndex: 0, blockedReason: 'water-reservoir-delivery-failed', updatedTick: state.worldTick, version: job.version + 1 });
+    state = moved;
+    const movedItem = state.items[waterItem.id];
+    state = { ...state, worldVersion: state.worldVersion + 1, items: { ...state.items,
+      [movedItem.id]: { ...movedItem, ownerId: PHYSICAL_LIME_YARD_OWNER, version: movedItem.version + 1 } } };
+    state = appendEvent(state, 'HempLimeWaterStocked', `lime-water-stocked:${job.id}`, job.actorId, waterItem.id, job.id,
+      [waterItem.id, reservoir.id, PHYSICAL_COMPOST_WATER_SOURCE_ID], waterItem.quantity);
+    return setWaterRoute(state, job, 'return-tools', rack.interactionPosition ?? rack.position!);
+  }
+  if (job.phase === 'return-tools') {
+    const returned = transferWaterWorkerItem(state, job, job.vesselItemId, rack.id, 'vessel-return', context);
+    if (!returned) return saveWaterJob(state, { ...job, phase: 'blocked', path: [], pathIndex: 0, blockedReason: 'water-vessel-return-failed', updatedTick: state.worldTick, version: job.version + 1 });
+    state = returned;
+    const completed = { ...job, phase: 'completed' as const, path: [], pathIndex: 0, updatedTick: state.worldTick, version: job.version + 1 };
+    state = saveWaterJob(state, completed);
+    return appendEvent(state, 'LimeWaterWorkerJobCompleted', `lime-water-completed:${job.id}`, job.actorId, job.waterItemId, job.id,
+      [job.vesselItemId, ...(job.waterItemId ? [job.waterItemId] : []), reservoir.id, rack.id]);
+  }
+  return state;
+}
+
+/** Resident-operated water supply for the lime-yard reservoir. A physical bucket and real well ItemEntity are carried on A* paths. */
+export function advancePhysicalLimeWaterWorkers(
+  source: PhysicalWorldState, context: PhysicalWorldDomainContext, unavailableResidentIds: readonly string[] = [],
+): { state: PhysicalWorldState; assignedJobIds: readonly string[]; completedJobIds: readonly string[]; blockedJobIds: readonly string[]; activeResidentIds: readonly string[] } {
+  if (!source.limeIndustry || !source.householdFood || !source.householdGoods || !source.organicCompost?.waterSource) {
+    return { state: source, assignedJobIds: [], completedJobIds: [], blockedJobIds: [], activeResidentIds: [] };
+  }
+  let state = source;
+  const initialJobs = source.limeIndustry.waterWorkerJobs ?? {};
+  const before = new Map(Object.entries(initialJobs).map(([id, job]) => [id, job.phase]));
+  const activeAtStart = Object.values(initialJobs).filter(activeWaterWorker).map(job => job.residentId);
+  const activeJobs = Object.values(initialJobs).filter(activeWaterWorker).sort((a, b) => a.createdTick - b.createdTick || a.id.localeCompare(b.id));
+  for (const job of activeJobs) state = advanceWaterWorkerJob(state, job, context);
+  const completedJobIds = Object.entries(state.limeIndustry?.waterWorkerJobs ?? {})
+    .filter(([id, job]) => before.has(id) && job.phase === 'completed' && before.get(id) !== 'completed').map(([id]) => id);
+  const blockedJobIds = Object.entries(state.limeIndustry?.waterWorkerJobs ?? {})
+    .filter(([id, job]) => before.has(id) && job.phase === 'blocked').map(([id]) => id);
+  const unavailable = new Set([...unavailableResidentIds, ...activeAtStart]);
+  const reservoir = state.containers[HEMP_LIME_WATER_RESERVOIR_ID];
+  const stocked = reservoir?.itemIds.reduce((sum, itemId) => {
+    const item = state.items[itemId]; return sum + (item?.definitionId === PHYSICAL_COMPOST_WATER_ITEM_ID ? item.quantity - getReservedItemQuantity(state, itemId) : 0);
+  }, 0) ?? PHYSICAL_LIME_WATER_REPLENISH_TARGET_ML;
+  const spring = state.organicCompost?.waterSource;
+  const limeState = state.limeIndustry;
+  const foodState = state.householdFood;
+  const hasActive = Object.values(limeState?.waterWorkerJobs ?? {}).some(activeWaterWorker);
+  const vessel = state.containers[PHYSICAL_LIME_QUARRY_TOOLS_ID]?.itemIds.map(id => state.items[id]).find(item => item?.definitionId === PHYSICAL_COMPOST_WATER_VESSEL_ID
+    && item.quantity === 1 && item.condition > 0 && getReservedItemQuantity(state, item.id) === 0);
+  if (limeState && foodState && spring && !hasActive && stocked < PHYSICAL_LIME_WATER_REPLENISH_TARGET_ML && spring.availableMillilitres > PHYSICAL_LIME_WATER_SOURCE_RESERVE_ML && vessel) {
+    const residents = Object.values(foodState.households).flatMap(home => home.residentIds).sort();
+    const residentId = residents.find(id => !residentBusy(state, id, unavailable)
+      && !!state.actors[`resident:${id}`] && !!state.containers[physicalResidentGoodsBagId(id)]);
+    if (residentId) {
+      const actorId = `resident:${residentId}`; const bagId = physicalResidentGoodsBagId(residentId);
+      const path = route(state.actors[actorId].position, state.containers[PHYSICAL_LIME_QUARRY_TOOLS_ID].interactionPosition ?? state.containers[PHYSICAL_LIME_QUARRY_TOOLS_ID].position!);
+      if (path) {
+        const jobId = `lime-water-worker:${state.worldTick}:${residentId}`;
+        const job: PhysicalLimeWaterWorkerJob = { id: jobId, residentId, actorId, workerContainerId: bagId,
+          vesselItemId: vessel.id, phase: 'to-tools', path, pathIndex: path.length > 1 ? 1 : path.length,
+          createdTick: state.worldTick, updatedTick: state.worldTick, version: 0 };
+        state = saveWaterJob(state, job);
+        state = appendEvent(state, 'LimeWaterWorkerJobAssigned', `lime-water-assigned:${jobId}`, actorId, vessel.id, jobId,
+          [jobId, vessel.id, bagId, PHYSICAL_COMPOST_WATER_SOURCE_ID, HEMP_LIME_WATER_RESERVOIR_ID]);
+      }
+    }
+  }
+  const activeResidentIds = [...new Set([...activeAtStart, ...Object.values(state.limeIndustry?.waterWorkerJobs ?? {})
+    .filter(activeWaterWorker).map(job => job.residentId)])].sort();
+  return { state, assignedJobIds: Object.values(state.limeIndustry?.waterWorkerJobs ?? {}).filter(job => !before.has(job.id)).map(job => job.id),
+    completedJobIds, blockedJobIds, activeResidentIds };
 }

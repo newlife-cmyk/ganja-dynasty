@@ -18,6 +18,10 @@
 
 Toute évolution qui modifie un contrat doit ajouter ou mettre à jour un test ciblé et une note de migration. Le renderer ne crée jamais de stock, emploi ou transaction.
 
+## Release courante — preview.36
+
+La branche garde la simulation autoritaire et les sauvegardes v14. Preview.36 ajoute profil de combustible biomasse, sélection et transport A* de poussière vers le four et worker résident d’approvisionnement d’eau du yard lime. `NEXT_TASK.md` distingue le test des poussières réelles de la récolte du test d’approvisionnement par fixtures; aucun parcours champ→four monolithique n’est revendiqué.
+
 ## Items physiques et interactions — migration progressive
 
 - L'inventaire de BUD v14 (`id + count`), le ledger partiel et les lots historiques restent en place pour les familles non migrées. Ne pas les remplacer tous ensemble.

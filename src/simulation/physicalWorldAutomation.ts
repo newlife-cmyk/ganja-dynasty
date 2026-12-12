@@ -8,7 +8,7 @@ import { advancePhysicalHempConstructionWorkers } from './physicalHempConstructi
 import { advancePhysicalAgriculture } from './physicalAgriculture';
 import { advancePhysicalOrganicCompostBatches, registerPhysicalCompostBatchesFromEvents } from './physicalOrganicCompost';
 import { advancePhysicalOrganicCompostWorkers } from './physicalOrganicCompostWorkers';
-import { advancePhysicalLimestoneQuarryWorkers, buildPhysicalLimeBinderDeliveryPlan } from './physicalLimeIndustry';
+import { advancePhysicalLimeWaterWorkers, advancePhysicalLimestoneQuarryWorkers, buildPhysicalLimeBinderDeliveryPlan } from './physicalLimeIndustry';
 import { advancePhysicalHouseholdFood, buildPhysicalHouseholdFoodPlan } from './physicalHouseholdFood';
 import { advancePhysicalHouseholdGoods, buildPhysicalHouseholdGoodsPlan } from './physicalHouseholdGoods';
 
@@ -46,6 +46,9 @@ export interface PhysicalAutomationTickResult {
   assignedLimeQuarryWorkerJobIds: readonly string[];
   completedLimeQuarryWorkerJobIds: readonly string[];
   blockedLimeQuarryWorkerJobIds: readonly string[];
+  assignedLimeWaterWorkerJobIds: readonly string[];
+  completedLimeWaterWorkerJobIds: readonly string[];
+  blockedLimeWaterWorkerJobIds: readonly string[];
 }
 
 export interface PhysicalAutomationOptions {
@@ -141,7 +144,7 @@ export function advancePhysicalWorldWithAutomation(
 ): PhysicalAutomationTickResult {
   let state = advancePhysicalWorldTick(source, 1);
   if (state === source) {
-    return { state: source, advanced: false, completedJobIds: [], completedHaulJobIds: [], movedHaulJobIds: [], pickedUpItemIds: [], failures: [], assignedHaulJobIds: [], deferredHaulRequestIds: [], startedWorkOrderIds: [], supplyShortages: [], householdFoodShortages: [], householdGoodsShortages: [], deliveredHouseholdGoodsItemIds: [], consumedFoodItemIds: [], spoiledFoodItemIds: [], missedMealResidentIds: [], assignedCompostWorkerJobIds: [], completedCompostWorkerJobIds: [], blockedCompostWorkerJobIds: [], assignedConstructionWorkerJobIds: [], completedConstructionWorkerJobIds: [], blockedConstructionWorkerJobIds: [], assignedLimeQuarryWorkerJobIds: [], completedLimeQuarryWorkerJobIds: [], blockedLimeQuarryWorkerJobIds: [] };
+    return { state: source, advanced: false, completedJobIds: [], completedHaulJobIds: [], movedHaulJobIds: [], pickedUpItemIds: [], failures: [], assignedHaulJobIds: [], deferredHaulRequestIds: [], startedWorkOrderIds: [], supplyShortages: [], householdFoodShortages: [], householdGoodsShortages: [], deliveredHouseholdGoodsItemIds: [], consumedFoodItemIds: [], spoiledFoodItemIds: [], missedMealResidentIds: [], assignedCompostWorkerJobIds: [], completedCompostWorkerJobIds: [], blockedCompostWorkerJobIds: [], assignedConstructionWorkerJobIds: [], completedConstructionWorkerJobIds: [], blockedConstructionWorkerJobIds: [], assignedLimeQuarryWorkerJobIds: [], completedLimeQuarryWorkerJobIds: [], blockedLimeQuarryWorkerJobIds: [], assignedLimeWaterWorkerJobIds: [], completedLimeWaterWorkerJobIds: [], blockedLimeWaterWorkerJobIds: [] };
   }
 
   state = advancePhysicalAgriculture(state);
@@ -150,7 +153,10 @@ export function advancePhysicalWorldWithAutomation(
   const activeCompostWorkers = Object.values(state.organicCompost?.workerJobs ?? {})
     .filter(job => ['to-equipment', 'to-well', 'to-compost', 'return-equipment'].includes(job.phase))
     .map(job => job.residentId);
-  const initiallyUnavailableResidentIds = [...new Set([...(options.unavailableResidentIds ?? []), ...activeCompostWorkers])];
+  const activeLimeWaterWorkers = Object.values(state.limeIndustry?.waterWorkerJobs ?? {})
+    .filter(job => ['to-tools', 'to-well', 'to-reservoir', 'return-tools', 'blocked'].includes(job.phase))
+    .map(job => job.residentId);
+  const initiallyUnavailableResidentIds = [...new Set([...(options.unavailableResidentIds ?? []), ...activeCompostWorkers, ...activeLimeWaterWorkers])];
   const limeWorkers = advancePhysicalLimestoneQuarryWorkers(state, context, initiallyUnavailableResidentIds);
   state = limeWorkers.state;
   const limeUnavailableResidentIds = [...new Set([...initiallyUnavailableResidentIds, ...limeWorkers.activeResidentIds])];
@@ -242,6 +248,11 @@ export function advancePhysicalWorldWithAutomation(
   state = goodsTick.state;
   const compostWorkers = advancePhysicalOrganicCompostWorkers(state, context, unavailableResidentIds);
   state = compostWorkers.state;
+  const limeWaterUnavailable = [...new Set([...unavailableResidentIds, ...Object.values(state.organicCompost?.workerJobs ?? {})
+    .filter(job => ['to-equipment', 'to-well', 'to-compost', 'return-equipment', 'blocked'].includes(job.phase))
+    .map(job => job.residentId)])];
+  const limeWaterWorkers = advancePhysicalLimeWaterWorkers(state, context, limeWaterUnavailable);
+  state = limeWaterWorkers.state;
 
   return {
     state, advanced: true, completedJobIds, completedHaulJobIds: hauling.deliveredJobIds,
@@ -260,5 +271,8 @@ export function advancePhysicalWorldWithAutomation(
     assignedLimeQuarryWorkerJobIds: limeWorkers.assignedJobIds,
     completedLimeQuarryWorkerJobIds: limeWorkers.completedJobIds,
     blockedLimeQuarryWorkerJobIds: limeWorkers.blockedJobIds,
+    assignedLimeWaterWorkerJobIds: limeWaterWorkers.assignedJobIds,
+    completedLimeWaterWorkerJobIds: limeWaterWorkers.completedJobIds,
+    blockedLimeWaterWorkerJobIds: limeWaterWorkers.blockedJobIds,
   };
 }
