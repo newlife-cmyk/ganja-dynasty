@@ -1,3 +1,10 @@
+## 0.12.3-preview.40 — reconditionnement physique du combustible
+
+- Restaure la couche de traitement correctif à partir de l’archive v39 : séchoir et bac de rebut finis, demandes A*, séchage tick-based, matière sèche/ItemEntity conservés, nouvelle mesure qualité et libération uniquement si conforme au four.
+- Ajoute la recette physique de compostage des poussières et ne clôt le statut composté qu’après `RecipeCompleted` ; les rejets restent des items physiques.
+- Test traitement 60 ; quarantaine 95 ; industrie chaux 117 ; champ→liant 81 ; champ→combustible 44 ; compost 33, workers 37, eau 22 ; TypeScript strict PASS.
+- `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` conservés.
+
 ## 0.12.3-preview.39 — quarantaine physique de la biomasse hors spécification
 
 - Classifie les poussières de décortication selon les contraintes de la recette du four à chaux et recommande séchage, rejet ou compostage sans réétiqueter ni consommer le lot.

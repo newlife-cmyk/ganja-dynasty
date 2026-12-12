@@ -37,7 +37,7 @@ function load(relative) { return require(path.join(root, relative)); }
 const pkg = JSON.parse(read('package.json'));
 check(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(pkg.version), 'the project build has an explicit semantic version');
 check(pkg.scripts['check:026-rebuild'] === 'node tools/verify-026-rebuild.mjs', 'the targeted reconstruction check is available as an npm script');
-check(pkg.version === '0.12.3-preview.39', 'preview.39 is the current physical biogenic-fuel quarantine release');
+check(pkg.version === '0.12.3-preview.40', 'preview.40 is the current physical biogenic-fuel reconditioning release');
 const wallCommandSource = read('src/simulation/physicalWorldCommands.ts');
 const wallStoreSource = read('src/core/store.ts');
 const wallHudSource = read('src/ui/HUD.tsx');
@@ -78,6 +78,16 @@ check(limeAutomation.includes('buildPhysicalLimeFuelQuarantinePlan') && limeAuto
 check(limeHud.includes('fuelQuarantineRecords') && limeHud.includes('PHYSICAL_LIME_FUEL_QUARANTINE_ID'), 'HUD reports quarantined fuel lots and their recommended remediation');
 check(limeRender.includes('PHYSICAL_LIME_FUEL_QUARANTINE_ID'), 'the quarantine buffer is projected as a physical world container');
 check(quarantineTest.includes('after the same ItemEntity arrives') && quarantineTest.includes('after JSON load') && quarantineTest.includes('A*'), 'quarantine tests preserve item identity, routing and persisted recovery');
+const fuelTreatmentSource = read('src/simulation/physicalLimeIndustry.ts');
+const fuelTreatmentTest = read('tools/verify-physical-lime-fuel-treatment.mjs');
+const compostSource = read('src/simulation/physicalOrganicCompost.ts');
+check(pkg.scripts['check:physical-lime-fuel-treatment'] === 'node tools/verify-physical-lime-fuel-treatment.mjs', 'physical fuel reconditioning has a dedicated regression');
+check(pkg.scripts['check:all'].includes('npm run check:physical-lime-fuel-treatment') && pkg.scripts['check:lime-preview40'].includes('check:physical-lime-fuel-treatment'), 'fuel reconditioning is mandatory in preview.40 release checks');
+check(fuelTreatmentSource.includes('buildPhysicalLimeFuelTreatmentPlan') && fuelTreatmentSource.includes('advancePhysicalLimeFuelTreatments') && fuelTreatmentSource.includes('remeasuredAcceptedForKiln'), 'drying is persistent and kiln release requires the second quality decision');
+check(limeAutomation.includes('buildPhysicalLimeFuelTreatmentPlan') && limeAutomation.includes('advancePhysicalLimeFuelTreatments') && limeAutomation.includes('registerPhysicalLimeFuelTreatmentAssignments'), 'treatment is advanced only by authoritative automation ticks and registered NPC assignments');
+check(limeHud.includes('PHYSICAL_LIME_FUEL_DRYER_ID') && limeRender.includes('PHYSICAL_LIME_FUEL_DRYER_ID') && limeRender.includes('PHYSICAL_LIME_FUEL_REJECT_ID'), 'HUD and 3D world project the dryer and reject bay');
+check(compostSource.includes('PHYSICAL_COMPOST_RECIPE_DECORTICATION_DUST') && compostSource.includes('quantity: 3') && compostSource.includes('quantity: 2'), 'compatible hemp dust has a mass-conserved compost recipe');
+check(fuelTreatmentTest.includes('exact ItemEntity identity') && fuelTreatmentTest.includes('remeasuredAcceptedForKiln') && fuelTreatmentTest.includes('JSON'), 'treatment regression verifies identity, measured approval, disposition and persistence');
 const fullLimeIntegration = read('tools/verify-physical-lime-full-chain-integration.mjs');
 check(pkg.scripts['check:physical-lime-full-chain-integration'] === 'node tools/verify-physical-lime-full-chain-integration.mjs', 'the full field-to-local-binder integration has a dedicated regression command');
 check(pkg.scripts['check:all'].includes('npm run check:physical-lime-full-chain-integration'), 'the no-fixture full lime chain is mandatory in the full regression suite');

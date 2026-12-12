@@ -226,7 +226,7 @@
       ]
     },
     "lime-material-quality-resilience": {
-      "description": "Preview.39 — quality classification and persistent physical quarantine for off-spec biomass/fuel lots in the hemp-to-hydraulic-lime chain; authorized A* hauling, bounded destination, item identity/provenance, event audit and save/replay resilience.",
+      "description": "Preview.40 — physical reconditioning of quarantined hemp decortication dust: NPC A* transfer to dryer/compost/reject, tick-based moisture removal with dry-matter conservation, remeasurement-gated kiln release, persisted lifecycle and save/replay safety.",
       "canonicalSkills": [
         "project-onboarding",
         "authoritative-gameplay-backend",

@@ -1,3 +1,9 @@
+## Preview.40 — reconditionnement de la biomasse
+
+- `npm run check:physical-lime-fuel-treatment` : 60 assertions, séchage, re-mesure, libération au four, compost réel, rebut, capacité et save/replay.
+- Non-régressions : quarantaine 95 ; industrie 117 ; champ→liant 81 ; champ→combustible 44 ; compost 33 ; travailleurs 37 ; eau 22.
+- TypeScript strict simulation PASS ; `check:skills` confirme 39 skills et pack source 60/60.
+
 ## Preview.39 — quarantaine du combustible biomasse
 
 - `npm run check:physical-lime-fuel-quarantine` : 95 assertions ; migration additive idempotente depuis une save preview.38, phases en transit/bloquée et raison bornée ; profils absents/invalides, mauvais type, humidité/contamination excessives, matière sèche/PCI insuffisants, lots conformes exclus, planification A*, même ItemEntity/provenance, events idempotents, JSON round-trip, capacité de quarantaine pleine et absence de débit partiel.

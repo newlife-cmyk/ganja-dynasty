@@ -725,6 +725,8 @@ export interface PhysicalWorldEvent {
     | 'HempLimeWaterStocked' | 'HempLimeBinderStocked' | 'HempLimeBinderExported' | 'ConstructionBlockPlaced'
     | 'LimeWaterWorkerJobAssigned' | 'LimeWaterWorkerJobCompleted'
     | 'BiogenicFuelQuarantineRegistered' | 'BiogenicFuelQuarantined' | 'BiogenicFuelQuarantineBlocked'
+    | 'BiogenicFuelDryingStarted' | 'BiogenicFuelRemeasured' | 'BiogenicFuelReleased'
+    | 'BiogenicFuelSentToCompost' | 'BiogenicFuelRejected' | 'BiogenicFuelComposted' | 'BiogenicFuelTreatmentBlocked'
     | 'ConstructionWorkerJobAssigned' | 'ConstructionWorkerJobCompleted' | 'ConstructionWorkerJobCancelled'
     | 'LimestoneQuarryWorkerJobAssigned' | 'LimestoneQuarryWorkerJobBlocked' | 'LimestoneQuarryWorkerJobCompleted' | 'LimestoneExtracted';
   actorId: string;
@@ -744,6 +746,8 @@ export interface PhysicalWorldEvent {
   placementSlotId?: string;
   qualityReason?: PhysicalLimeFuelQuarantineReason;
   recommendedAction?: PhysicalLimeFuelQuarantineAction;
+  fuelMeasurement?: { dryMatterGrams: number; moisturePercent: number; contaminationPpm: number; lowerHeatingValueMjPerKg: number; evaporatedWaterGrams?: number };
+  fuelAcceptedForKiln?: boolean;
 }
 
 export type PhysicalCropStage = 'seedling' | 'vegetative' | 'flowering' | 'mature' | 'withered' | 'harvested';
@@ -1226,7 +1230,8 @@ export type PhysicalLimeFuelQuarantineReason =
   | 'missing-profile' | 'invalid-profile' | 'wrong-fuel-type' | 'excess-moisture'
   | 'excess-contamination' | 'insufficient-dry-matter' | 'low-heating-value';
 export type PhysicalLimeFuelQuarantineAction = 'dry' | 'reject' | 'compost';
-export type PhysicalLimeFuelQuarantineStatus = 'reserved' | 'in-transit' | 'quarantined' | 'blocked' | 'cancelled';
+export type PhysicalLimeFuelQuarantineStatus = 'reserved' | 'in-transit' | 'quarantined' | 'blocked' | 'cancelled'
+  | 'treating' | 'drying' | 'ready-for-review' | 'to-kiln' | 'released' | 'composting' | 'composted' | 'rejected';
 
 /** Persisted audit record for a real off-spec biomass lot moved to the isolated lime-yard quarantine. */
 export interface PhysicalLimeFuelQuarantineRecord {
@@ -1248,12 +1253,40 @@ export interface PhysicalLimeFuelQuarantineRecord {
   blockedReason?: string;
 }
 
+export type PhysicalLimeFuelTreatmentPhase = 'to-dryer' | 'drying' | 'awaiting-disposition' | 'to-kiln'
+  | 'to-compost' | 'to-reject' | 'composting' | 'composted' | 'released' | 'rejected' | 'blocked';
+
+/** Persistent corrective-treatment workflow; always references the same real fuel ItemEntity. */
+export interface PhysicalLimeFuelTreatmentJob {
+  id: string;
+  quarantineRecordId: string;
+  itemId: string;
+  phase: PhysicalLimeFuelTreatmentPhase;
+  action: PhysicalLimeFuelQuarantineAction;
+  haulingJobId?: string;
+  destinationContainerId?: string;
+  startedTick?: number;
+  lastProcessedTick: number;
+  initialMoisturePercent?: number;
+  finalMoisturePercent?: number;
+  evaporatedWaterGrams: number;
+  remeasuredTick?: number;
+  remeasuredReason?: PhysicalLimeFuelQuarantineReason;
+  remeasuredAction?: PhysicalLimeFuelQuarantineAction;
+  remeasuredAcceptedForKiln?: boolean;
+  updatedTick: number;
+  version: number;
+  blockedReason?: string;
+}
+
 export interface PhysicalLimeIndustryState {
   quarry: PhysicalLimestoneQuarryState;
   workerJobs: Readonly<Record<string, PhysicalLimeQuarryWorkerJob>>;
   waterWorkerJobs?: Readonly<Record<string, PhysicalLimeWaterWorkerJob>>;
   /** Persistent one-record-per-haul audit trail for off-spec hemp fuel lots. */
   fuelQuarantineRecords?: Readonly<Record<string, PhysicalLimeFuelQuarantineRecord>>;
+  /** Persistent drying/re-measurement/disposition workflow keyed by quarantine record ID. */
+  fuelTreatmentJobs?: Readonly<Record<string, PhysicalLimeFuelTreatmentJob>>;
   /** Prevents migration from respawning the one starter pick if it is consumed or lost. */
   starterToolSeeded: boolean;
   /** Additive one-time migration marker for the shared physical water vessel. */
@@ -2376,13 +2409,34 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
           || !state.containers[record.quarantineContainerId]
           || !['missing-profile', 'invalid-profile', 'wrong-fuel-type', 'excess-moisture', 'excess-contamination', 'insufficient-dry-matter', 'low-heating-value'].includes(record.reason)
           || !['dry', 'reject', 'compost'].includes(record.recommendedAction)
-          || !['reserved', 'in-transit', 'quarantined', 'blocked', 'cancelled'].includes(record.status)
+          || !['reserved', 'in-transit', 'quarantined', 'blocked', 'cancelled', 'treating', 'drying', 'ready-for-review', 'to-kiln', 'released', 'composting', 'composted', 'rejected'].includes(record.status)
           || (record.ownerId !== undefined && !validId(record.ownerId))
           || !Number.isSafeInteger(record.detectedTick) || record.detectedTick < 0 || record.detectedTick > state.worldTick
           || !Number.isSafeInteger(record.updatedTick) || record.updatedTick < record.detectedTick || record.updatedTick > state.worldTick
           || !Number.isSafeInteger(record.version) || record.version < 0
           || (record.blockedReason !== undefined && (typeof record.blockedReason !== 'string' || record.blockedReason.length > 512))) {
         errors.push(`invalid lime fuel quarantine record: ${recordId}`);
+      }
+    }
+    for (const [jobId, job] of Object.entries(state.limeIndustry.fuelTreatmentJobs ?? {})) {
+      const record = state.limeIndustry.fuelQuarantineRecords?.[job.quarantineRecordId];
+      const item = state.items[job.itemId];
+      if (!validId(jobId) || job.id !== jobId || !record || record.itemId !== job.itemId || !item
+          || !['dry', 'reject', 'compost'].includes(job.action)
+          || !['to-dryer', 'drying', 'awaiting-disposition', 'to-kiln', 'to-compost', 'to-reject', 'composting', 'composted', 'released', 'rejected', 'blocked'].includes(job.phase)
+          || (job.haulingJobId !== undefined && !validId(job.haulingJobId))
+          || (job.destinationContainerId !== undefined && !state.containers[job.destinationContainerId])
+          || !Number.isSafeInteger(job.lastProcessedTick) || job.lastProcessedTick < 0 || job.lastProcessedTick > state.worldTick
+          || (job.startedTick !== undefined && (!Number.isSafeInteger(job.startedTick) || job.startedTick < 0 || job.startedTick > state.worldTick))
+          || (job.remeasuredTick !== undefined && (!Number.isSafeInteger(job.remeasuredTick) || job.remeasuredTick < 0 || job.remeasuredTick > state.worldTick))
+          || !Number.isFinite(job.evaporatedWaterGrams) || job.evaporatedWaterGrams < 0
+          || !Number.isSafeInteger(job.updatedTick) || job.updatedTick < 0 || job.updatedTick > state.worldTick
+          || !Number.isSafeInteger(job.version) || job.version < 0
+          || (job.blockedReason !== undefined && (typeof job.blockedReason !== 'string' || job.blockedReason.length > 512))
+          || (job.remeasuredAcceptedForKiln !== undefined && typeof job.remeasuredAcceptedForKiln !== 'boolean')
+          || (job.initialMoisturePercent !== undefined && (!Number.isFinite(job.initialMoisturePercent) || job.initialMoisturePercent < 0 || job.initialMoisturePercent >= 100))
+          || (job.finalMoisturePercent !== undefined && (!Number.isFinite(job.finalMoisturePercent) || job.finalMoisturePercent < 0 || job.finalMoisturePercent >= 100))) {
+        errors.push(`invalid lime fuel treatment job: ${jobId}`);
       }
     }
   }

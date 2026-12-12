@@ -34,7 +34,7 @@ import {
 } from '../simulation/physicalHempIndustry';
 import { HEMP_LIME_BINDER_PALLET_ID, HEMP_LIME_HURD_CLEANER_ID, HEMP_LIME_MIXER_ID, HEMP_LIME_PRESS_ID, HEMP_LIME_CURING_ID, HEMP_LIME_WATER_RESERVOIR_ID, HEMP_LIME_SITE_STAGING_ID, HEMP_LIME_WALL_SITE_ID, HEMP_LIME_WET_BLOCK_ID, HEMP_LIME_CURED_BLOCK_ID } from '../simulation/physicalHempConstruction';
 import { HEMP_LIME_CONSTRUCTION_LAYOUT } from '../simulation/physicalHempConstructionLayout';
-import { PHYSICAL_LIME_QUARRY_PICKAXE_ID, PHYSICAL_LIME_QUARRY_TOOLS_ID, PHYSICAL_LIME_QUARRY_OUTPUT_ID, PHYSICAL_LIME_CRUSHER_ID, PHYSICAL_LIME_KILN_ID, PHYSICAL_LIME_SLACKER_ID, PHYSICAL_LIME_GRINDER_ID, PHYSICAL_LIME_FUEL_QUARANTINE_ID } from '../simulation/physicalLimeIndustry';
+import { PHYSICAL_LIME_QUARRY_PICKAXE_ID, PHYSICAL_LIME_QUARRY_TOOLS_ID, PHYSICAL_LIME_QUARRY_OUTPUT_ID, PHYSICAL_LIME_CRUSHER_ID, PHYSICAL_LIME_KILN_ID, PHYSICAL_LIME_SLACKER_ID, PHYSICAL_LIME_GRINDER_ID, PHYSICAL_LIME_FUEL_QUARANTINE_ID, PHYSICAL_LIME_FUEL_DRYER_ID, PHYSICAL_LIME_FUEL_REJECT_ID } from '../simulation/physicalLimeIndustry';
 import { PHYSICAL_LIME_INDUSTRY_LAYOUT } from '../simulation/physicalLimeIndustryLayout';
 import { BASSE_RIVE_HEMP_MARKET_CONTAINER_ID, BASSE_RIVE_HEMP_MARKET_POSITION } from '../simulation/physicalHempCommerce';
 import { BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_CONTAINER_ID, BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_POSITION } from '../simulation/physicalHouseholdGoods';
@@ -1203,7 +1203,8 @@ function PhysicalLimeIndustryProps({ world }: { world: ReturnType<typeof useGame
       const item = world.items[id];
       if (!item || item.location.kind !== 'container' || item.location.containerId !== containerId) return null;
       const quarantineRecord = Object.values(world.limeIndustry?.fuelQuarantineRecords ?? {}).find(record => record.itemId === id);
-      const displayLabel = quarantineRecord ? `Combustible isolé · ${quarantineRecord.reason} · ${quarantineRecord.recommendedAction}` : item.definitionId.replaceAll('_', ' ');
+      const treatment = quarantineRecord ? world.limeIndustry?.fuelTreatmentJobs?.[quarantineRecord.id] : undefined;
+      const displayLabel = quarantineRecord ? `Combustible contrôlé · ${quarantineRecord.reason} · ${quarantineRecord.recommendedAction} · ${treatment?.phase ?? quarantineRecord.status}` : item.definitionId.replaceAll('_', ' ');
       return <mesh key={id} castShadow receiveShadow position={[offset + (index % 3 - 1) * .18, .30 + Math.floor(index / 3) * .12, (index % 2) * .12]}
         userData={{ entityId: id, affordances: ['inspect', 'pickup'], label: displayLabel }}>
         <boxGeometry args={[.16, .10, .14]} /><meshStandardMaterial color={tint} roughness={.96} />
@@ -1276,6 +1277,19 @@ function PhysicalLimeIndustryProps({ world }: { world: ReturnType<typeof useGame
       <mesh castShadow position={[-.22,.49,.02]} rotation={[.04,0,.05]}><boxGeometry args={[.30,.30,.30]} /><meshStandardMaterial color="#68645c" roughness={1} /></mesh>
       <mesh castShadow position={[.18,.46,-.04]} rotation={[0,.18,-.08]}><boxGeometry args={[.30,.25,.28]} /><meshStandardMaterial color="#777269" roughness={1} /></mesh>
       {itemStack(PHYSICAL_LIME_FUEL_QUARANTINE_ID, -.06, '#77736a')}
+    </group>}
+    {world.containers[PHYSICAL_LIME_FUEL_DRYER_ID]?.position && <group position={[world.containers[PHYSICAL_LIME_FUEL_DRYER_ID].position!.x,WORLD_SURFACE_Y,world.containers[PHYSICAL_LIME_FUEL_DRYER_ID].position!.z]}
+      userData={{ containerId: PHYSICAL_LIME_FUEL_DRYER_ID, affordances: ['inspect', 'pickup'], label: 'Séchoir de reconditionnement des poussières de chanvre' }}>
+      <mesh castShadow receiveShadow position={[0,.28,0]}><boxGeometry args={[1.18,.52,.82]} /><meshStandardMaterial color="#8a6948" roughness={.96} /></mesh>
+      <mesh castShadow receiveShadow position={[0,.60,0]}><boxGeometry args={[1.02,.08,.72]} /><meshStandardMaterial color="#b08c5f" roughness={.92} /></mesh>
+      {[-.36,-.12,.12,.36].map(x=><mesh key={x} position={[x,.48,.426]}><boxGeometry args={[.035,.30,.025]}/><meshStandardMaterial color="#514d43" metalness={.28}/></mesh>)}
+      {itemStack(PHYSICAL_LIME_FUEL_DRYER_ID, -.08, '#aa8b60')}
+    </group>}
+    {world.containers[PHYSICAL_LIME_FUEL_REJECT_ID]?.position && <group position={[world.containers[PHYSICAL_LIME_FUEL_REJECT_ID].position!.x,WORLD_SURFACE_Y,world.containers[PHYSICAL_LIME_FUEL_REJECT_ID].position!.z]}
+      userData={{ containerId: PHYSICAL_LIME_FUEL_REJECT_ID, affordances: ['inspect', 'pickup'], label: 'Bac fermé de rebut combustible non compostable' }}>
+      <mesh castShadow receiveShadow position={[0,.20,0]}><boxGeometry args={[.94,.40,.72]} /><meshStandardMaterial color="#5d5148" roughness={.98} /></mesh>
+      <mesh castShadow receiveShadow position={[0,.44,0]}><boxGeometry args={[.98,.08,.76]} /><meshStandardMaterial color="#73685d" roughness={.98} /></mesh>
+      {itemStack(PHYSICAL_LIME_FUEL_REJECT_ID, -.06, '#655c53')}
     </group>}
   </group>;
 }

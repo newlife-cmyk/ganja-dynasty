@@ -23,7 +23,7 @@ import {
 import type { PhysicalWorldDomainContext } from './physicalWorldCommands';
 import { HEMP_SEED_PROCESSING_POSITIONS } from './physicalHempIndustry';
 import { HEMP_SEED_CHAFF_DEFINITION_ID } from './physicalAgriculture';
-import { HEMP_SEED_HULLS_ID, HEMP_SEED_PROCESSING_FINES_ID, HEMP_SEED_KITCHEN_SCRAPS_ID } from './physicalHempIndustry';
+import { HEMP_DECORTICATION_DUST_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_PROCESSING_FINES_ID, HEMP_SEED_KITCHEN_SCRAPS_ID } from './physicalHempIndustry';
 import { HEMP_LOGISTICS_DISPATCHER_ID } from './physicalHempIndustry';
 import { PHYSICAL_COMPOST_ITEM_ID } from './physicalCompostTypes';
 export { PHYSICAL_COMPOST_ITEM_ID } from './physicalCompostTypes';
@@ -51,12 +51,14 @@ export const PHYSICAL_COMPOST_RECIPE_KITCHEN_SCRAPS = 'organic-composting-kitche
 export const PHYSICAL_COMPOST_RECIPE_SEED_CHAFF = 'organic-composting-hemp-seed-chaff';
 export const PHYSICAL_COMPOST_RECIPE_PROCESSING_FINES = 'organic-composting-hemp-fines';
 export const PHYSICAL_COMPOST_RECIPE_HULLS = 'organic-composting-hemp-hulls';
+export const PHYSICAL_COMPOST_RECIPE_DECORTICATION_DUST = 'organic-composting-hemp-decortication-dust';
 export const PHYSICAL_COMPOST_RECIPE_IDS = [
   PHYSICAL_COMPOST_RECIPE_SPOILED_FOOD,
   PHYSICAL_COMPOST_RECIPE_KITCHEN_SCRAPS,
   PHYSICAL_COMPOST_RECIPE_SEED_CHAFF,
   PHYSICAL_COMPOST_RECIPE_PROCESSING_FINES,
   PHYSICAL_COMPOST_RECIPE_HULLS,
+  PHYSICAL_COMPOST_RECIPE_DECORTICATION_DUST,
 ] as const;
 
 const COMPOST_DURATION_TICKS = 24;
@@ -151,6 +153,14 @@ const recipes: readonly PhysicalRecipeDefinition[] = [
     outputs: [{ definitionId: PHYSICAL_COMPOST_ITEM_ID, quantity: 1 }],
     durationTicks: COMPOST_DURATION_TICKS,
     massBalance: { mode: 'conserved' }, outputQualityMode: 'weighted-average', outputMoisturePercent: 55,
+  },
+  {
+    id: PHYSICAL_COMPOST_RECIPE_DECORTICATION_DUST,
+    stationTags: ['organic-composting'],
+    inputs: [{ definitionId: HEMP_DECORTICATION_DUST_ID, quantity: 3 }],
+    outputs: [{ definitionId: PHYSICAL_COMPOST_ITEM_ID, quantity: 2 }],
+    durationTicks: COMPOST_DURATION_TICKS,
+    massBalance: { mode: 'conserved' }, outputQualityMode: 'weighted-average', outputMoisturePercent: 54,
   },
 ];
 

@@ -166,10 +166,15 @@ export function dispatchPhysicalHaulingRequests(
       const options = { clearance: 0.34, cellSize: 0.5, maxCells: 24_000, searchMargin: 8 };
       const sourcePath = findPedestrianPath(start, sourcePoint, options);
       const destinationPath = findPedestrianPath(sourcePoint, destinationPoint, options);
-      if (!sourcePath || !destinationPath || sourcePath.points.length < 2 || destinationPath.points.length < 2) {
+      const alreadyAtSource = Math.hypot(start[0] - sourcePoint[0], start[1] - sourcePoint[1]) <= 0.30;
+      if (!sourcePath || !destinationPath || (!alreadyAtSource && sourcePath.points.length < 2) || destinationPath.points.length < 2) {
         lastRouteFailure = true;
         continue;
       }
+      // Workers can finish a previous haul exactly at a shared loading pad. An
+      // already-satisfied source leg is represented by a zero-distance segment
+      // so the normal pickup command/path persistence remains authoritative.
+      const persistedSourcePath = sourcePath.points.length >= 2 ? sourcePath.points : [start, sourcePoint];
       const jobId = request.jobId ?? `haul:${request.id}`;
       const result = executePhysicalWorldDomainCommand(state, {
         type: 'assign-haul-job',
@@ -183,7 +188,7 @@ export function dispatchPhysicalHaulingRequests(
         ...(sourceContainer ? { sourceContainerId: sourceContainer.id } : {}),
         reservationId: request.reservationId ?? `haul-reservation:${request.id}`,
         destinationContainerId: destination.id,
-        sourcePath: worldPath(sourcePath.points, candidate.actor.position.y),
+        sourcePath: worldPath(persistedSourcePath, candidate.actor.position.y),
         destinationPath: worldPath(destinationPath.points, candidate.actor.position.y),
         speedMetresPerTick: request.speedMetresPerTick ?? DEFAULT_SPEED,
         expectedWorldVersion: state.worldVersion,

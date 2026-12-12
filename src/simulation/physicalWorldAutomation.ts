@@ -8,7 +8,7 @@ import { advancePhysicalHempConstructionWorkers } from './physicalHempConstructi
 import { advancePhysicalAgriculture } from './physicalAgriculture';
 import { advancePhysicalOrganicCompostBatches, registerPhysicalCompostBatchesFromEvents } from './physicalOrganicCompost';
 import { advancePhysicalOrganicCompostWorkers } from './physicalOrganicCompostWorkers';
-import { advancePhysicalLimeWaterWorkers, advancePhysicalLimestoneQuarryWorkers, buildPhysicalLimeBinderDeliveryPlan, buildPhysicalLimeFuelQuarantinePlan, syncPhysicalLimeFuelQuarantineRecords } from './physicalLimeIndustry';
+import { advancePhysicalLimeFuelTreatments, advancePhysicalLimeWaterWorkers, advancePhysicalLimestoneQuarryWorkers, buildPhysicalLimeBinderDeliveryPlan, buildPhysicalLimeFuelQuarantinePlan, buildPhysicalLimeFuelTreatmentPlan, registerPhysicalLimeFuelTreatmentAssignments, syncPhysicalLimeFuelQuarantineRecords } from './physicalLimeIndustry';
 import { advancePhysicalHouseholdFood, buildPhysicalHouseholdFoodPlan } from './physicalHouseholdFood';
 import { advancePhysicalHouseholdGoods, buildPhysicalHouseholdGoodsPlan } from './physicalHouseholdGoods';
 
@@ -169,6 +169,7 @@ export function advancePhysicalWorldWithAutomation(
   const failures: PhysicalAutomationFailure[] = [];
   const hauling = advancePhysicalHaulingJobs(state, context);
   state = syncPhysicalLimeFuelQuarantineRecords(hauling.state);
+  state = advancePhysicalLimeFuelTreatments(state);
   for (const failure of hauling.failures) failures.push({ jobId: failure.jobId, code: failure.code, message: failure.message });
 
   const supplyPlan = buildPhysicalWorkstationSupplyPlan(state, options.activeQuestIds ? new Set(options.activeQuestIds) : undefined);
@@ -177,7 +178,7 @@ export function advancePhysicalWorldWithAutomation(
   const deferredHaulRequestIds: string[] = [];
   const byDispatcher = new Map<string, typeof supplyPlan.requests[number][]>();
   const allHaulRequests = [...supplyPlan.requests, ...householdFoodPlan.requests, ...buildPhysicalHempConstructionDeliveryPlan(state),
-    ...buildPhysicalLimeBinderDeliveryPlan(state), ...buildPhysicalLimeFuelQuarantinePlan(state)];
+    ...buildPhysicalLimeBinderDeliveryPlan(state), ...buildPhysicalLimeFuelQuarantinePlan(state), ...buildPhysicalLimeFuelTreatmentPlan(state)];
   for (const request of allHaulRequests) {
     const dispatcherId = request.dispatcherActorId;
     if (!dispatcherId) continue;
@@ -188,6 +189,7 @@ export function advancePhysicalWorldWithAutomation(
   for (const [dispatcherId, requests] of [...byDispatcher.entries()].sort(([a], [b]) => a.localeCompare(b))) {
     const dispatched = dispatchPhysicalHaulingRequests(state, dispatcherId, requests, context, Number.MAX_SAFE_INTEGER, unavailableResidentIds);
     state = dispatched.state;
+    state = registerPhysicalLimeFuelTreatmentAssignments(state, requests, dispatched.assigned);
     if (dispatched.assigned.length > 0) {
       const destinationByRequestId = new Map(requests.map(request => [request.id, request.destinationContainerId]));
       const assignedDestinationIds = new Set(dispatched.assigned
@@ -209,6 +211,7 @@ export function advancePhysicalWorldWithAutomation(
   }
 
   state = syncPhysicalLimeFuelQuarantineRecords(state);
+  state = advancePhysicalLimeFuelTreatments(state);
 
   const autoStarted = startAutomaticWorkOrders(state, context, options.activeQuestIds);
   state = autoStarted.state;
@@ -244,6 +247,7 @@ export function advancePhysicalWorldWithAutomation(
     state = registerPhysicalCompostBatchesFromEvents(state, state.events.slice(eventStart));
     completedJobIds.push(job.id);
   }
+  state = advancePhysicalLimeFuelTreatments(state);
 
   const foodTick = advancePhysicalHouseholdFood(state, context, options.worldHourOfDay, unavailableResidentIds);
   state = foodTick.state;
