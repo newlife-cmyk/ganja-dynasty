@@ -358,7 +358,8 @@ export function isValidPhysicalWorldState(value: unknown): value is PhysicalWorl
     if (!isRecord(value.limeIndustry) || !isRecord(value.limeIndustry.quarry) || !isRecord(value.limeIndustry.workerJobs)
         || (value.limeIndustry.fuelQuarantineRecords !== undefined && !isRecord(value.limeIndustry.fuelQuarantineRecords))
         || (value.limeIndustry.fuelTreatmentJobs !== undefined && !isRecord(value.limeIndustry.fuelTreatmentJobs))
-        || (value.limeIndustry.fuelTreatmentJobs !== undefined && !isRecord(value.limeIndustry.fuelTreatmentJobs))
+        || (value.limeIndustry.equipmentIncidents !== undefined && !isRecord(value.limeIndustry.equipmentIncidents))
+        || (value.limeIndustry.maintenanceJobs !== undefined && !isRecord(value.limeIndustry.maintenanceJobs))
         || typeof value.limeIndustry.starterToolSeeded !== 'boolean') return false;
   }
   if (value.commerce !== undefined) {

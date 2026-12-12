@@ -1,12 +1,12 @@
-# Audit projet — architecture backend et état courant preview.40
+# Audit projet — architecture backend et état courant preview.41
 
-## État actuel — preview.40
+## État actuel — preview.41
 
-Le cycle de quarantaine biomasse est complété par séchage tick-based, re-mesure, compost et rebut physiques ; 60 assertions de traitement dédiées. La base v40 a été reconstruite depuis l’archive v39 fournie, car celle-ci ne contenait pas le hash v40 précédemment annoncé.
+La v41 ajoute la résilience industrielle à la ligne de chaux : usure des quatre machines, états ready/degraded/failed/maintenance, incidents persistés, pause des ordres avec réservations conservées et première maintenance physique complète sur le concasseur (74 assertions). La reconstruction v40 du séchage correctif/quarantaine est préservée.
 
-La base release courante est `0.12.3-preview.40`, reconstruite en descendant du commit v39 fourni `9cc6031`, sur `feature/playcanvas-engine-migration-preview14`. La filière physique champ de chanvre → combustible → carrière → four → liant hydraulique reste intégrée sans matières premières/intermédiaires injectés (81 assertions). La quarantaine v39 (95 assertions) est prolongée par le séchage, la re-mesure, la libération au four, le compostage et le rebut physiques (60 assertions). `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`; PlayCanvas reste une route de laboratoire, renderer de production Three.js/R3F.
+La base release courante est `0.12.3-preview.41` sur `feature/playcanvas-engine-migration-preview14`, descendant du HEAD v40. La filière champ → combustible → carrière → four → liant reste intégrée (81 assertions), la quarantaine v39 (95 assertions), le traitement v40 (60 assertions). `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` ; PlayCanvas reste une route de laboratoire, renderer de production Three.js/R3F.
 
-Le build Vite complet, Vitest global et une session navigateur/WebGL ne sont pas certifiés dans l'environnement de travail courant, faute de dépendances applicatives installées. Voir `BUILD_REPORT-v0.12.3-preview.40-physical-biogenic-fuel-reconditioning.md` pour les contrôles de release et les limites.
+Vitest complet, build Vite et navigateur/WebGL ne sont pas certifiés ici faute des dépendances applicatives. Voir `BUILD_REPORT-v0.12.3-preview.41-industrial-maintenance-resilience.md`.
 
 ## Portée et base
 

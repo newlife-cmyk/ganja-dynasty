@@ -250,7 +250,7 @@ function validateAvailableQuantity(
     if (reservation.itemId !== item.id || reservation.actorId !== command.actorId || command.quantity > reservation.quantity) {
       return fail(state, command.commandId, 'RESERVATION_MISMATCH', 'La réservation ne correspond pas à cet acteur, cet item ou cette quantité.');
     }
-    if (reservation.jobId && state.workOrders?.[reservation.jobId]?.status === 'running') {
+    if (reservation.jobId && ['running', 'paused'].includes(state.workOrders?.[reservation.jobId]?.status ?? '')) {
       return fail(state, command.commandId, 'ITEM_RESERVED', 'Cet objet est verrouillé par un ordre de travail actif.');
     }
   } else if (command.quantity > item.quantity - reserved) {
@@ -736,7 +736,7 @@ export function executeReserveItem(
     return fail(state, command.commandId, 'INVALID_COMMAND', 'Commande de réservation invalide.');
   }
   if (state.reservations?.[command.reservationId]) return fail(state, command.commandId, 'RESERVATION_ID_CONFLICT', 'Cette réservation existe déjà.');
-  if (command.jobId && state.workOrders?.[command.jobId]?.status === 'running') {
+  if (command.jobId && ['running', 'paused'].includes(state.workOrders?.[command.jobId]?.status ?? '')) {
     return fail(state, command.commandId, 'ITEM_RESERVED', 'Les réservations d’un ordre actif sont gérées uniquement par son ordonnanceur.');
   }
   const sourceResult = validateSourceContainer(state, command, context);
@@ -772,7 +772,7 @@ export function executeReleaseItemReservation(
   if (!validId(command.reservationId)) return fail(state, command.commandId, 'INVALID_COMMAND', 'Identifiant de réservation invalide.');
   const reservation = state.reservations?.[command.reservationId];
   if (!reservation) return fail(state, command.commandId, 'RESERVATION_NOT_FOUND', 'Réservation introuvable.');
-  if (reservation.jobId && state.workOrders?.[reservation.jobId]?.status === 'running') {
+  if (reservation.jobId && ['running', 'paused'].includes(state.workOrders?.[reservation.jobId]?.status ?? '')) {
     return fail(state, command.commandId, 'ITEM_RESERVED', 'Cette réservation est détenue par un ordre de travail actif.');
   }
   const haulingJob = reservation.jobId ? state.haulingJobs?.[reservation.jobId] : undefined;
@@ -894,7 +894,7 @@ export function executeStartWorkOrder(
   const recipe = state.recipes?.[command.recipeId];
   if (!workstation) return fail(state, command.commandId, 'WORKSTATION_NOT_FOUND', 'Atelier introuvable.');
   if (!recipe) return fail(state, command.commandId, 'RECIPE_NOT_FOUND', 'Recette introuvable.');
-  if (!workstation.active || workstation.condition <= 0) return fail(state, command.commandId, 'WORKSTATION_UNAVAILABLE', 'L’atelier est inactif ou hors service.');
+  if (!workstation.active || workstation.condition <= 0 || workstation.operationalStatus === 'failed' || workstation.operationalStatus === 'maintenance') return fail(state, command.commandId, 'WORKSTATION_UNAVAILABLE', 'L’atelier est inactif, en panne ou en maintenance.');
   if (!canAccess(actor.id, { id: workstation.id, kind: 'generic', itemIds: [], capacityMassKg: 0, capacityVolumeLitres: 0, maxSlots: 0, access: workstation.access, version: workstation.version })) {
     return fail(state, command.commandId, 'NO_ACCESS', 'Accès refusé à cet atelier.');
   }
@@ -1001,7 +1001,7 @@ export function executeCancelWorkOrder(
   if (!validId(command.jobId)) return fail(state, command.commandId, 'INVALID_COMMAND', 'Identifiant de travail invalide.');
   const job = state.workOrders?.[command.jobId];
   if (!job) return fail(state, command.commandId, 'WORK_ORDER_NOT_FOUND', 'Ordre de travail introuvable.');
-  if (job.status !== 'running') return fail(state, command.commandId, 'WORK_ORDER_CLOSED', 'Cet ordre de travail est déjà fermé.');
+  if (!['running', 'paused'].includes(job.status)) return fail(state, command.commandId, 'WORK_ORDER_CLOSED', 'Cet ordre de travail est déjà fermé.');
   const actor = state.actors[command.actorId];
   if (job.actorId !== actor.id && !context.canManageWorkOrder?.(actor, job)) {
     return fail(state, command.commandId, 'NO_ACCESS', 'Seul le propriétaire ou un responsable peut annuler ce travail.');
@@ -1037,7 +1037,7 @@ export function executeCompleteRecipe(
       || workOrder.batchCount !== command.batchCount || state.worldTick < workOrder.dueTick) {
     return fail(state, command.commandId, 'WORK_ORDER_NOT_READY', 'Ordre absent, incohérent ou pas encore arrivé à échéance.');
   }
-  if (!workstation.active || workstation.condition <= 0) return fail(state, command.commandId, 'WORKSTATION_UNAVAILABLE', 'L’atelier est inactif ou hors service.');
+  if (!workstation.active || workstation.condition <= 0 || workstation.operationalStatus === 'failed' || workstation.operationalStatus === 'maintenance') return fail(state, command.commandId, 'WORKSTATION_UNAVAILABLE', 'L’atelier est inactif, en panne ou en maintenance.');
   if (!canAccess(actor.id, { id: workstation.id, kind: 'generic', itemIds: [], capacityMassKg: 0, capacityVolumeLitres: 0, maxSlots: 0, access: workstation.access, version: workstation.version })) {
     return fail(state, command.commandId, 'NO_ACCESS', 'Accès refusé à cet atelier.');
   }

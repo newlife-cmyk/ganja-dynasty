@@ -43,7 +43,7 @@ export function buildPhysicalWorkstationSupplyPlan(
   for (const workstation of workstations) {
     const policy = workstation.autoSupply;
     if (!policy?.enabled || (policy.activationQuestId && activeQuestIds && !activeQuestIds.has(policy.activationQuestId))
-        || !workstation.active || workstation.condition <= 0) continue;
+        || !workstation.active || workstation.condition <= 0 || workstation.operationalStatus === 'failed' || workstation.operationalStatus === 'maintenance') continue;
     const recipeIds = policy.recipeIds?.length ? policy.recipeIds : [policy.recipeId];
     const recipes = recipeIds.map(recipeId => state.recipes?.[recipeId]).filter((recipe): recipe is NonNullable<typeof recipe> => !!recipe);
     const input = state.containers[workstation.inputContainerId];

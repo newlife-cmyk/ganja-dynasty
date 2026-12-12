@@ -300,24 +300,27 @@ export function ensurePhysicalLimeIndustryInfrastructure(source: PhysicalWorldSt
           dispatcherActorId: HEMP_LOGISTICS_DISPATCHER_ID, inputDefinitionIds,
           sourceContainerKinds: ['chest', 'shelf', 'generic', 'cargo', 'workbench-output'] as const,
           sourceContainerIdsByDefinitionId: spec.sourceContainerIdsByDefinitionId, sourceReserveByDefinitionId: spec.sourceReserveByDefinitionId, autoStart: true };
+    const currentCondition = current?.condition ?? 100;
+    const operationalStatus = current?.operationalStatus ?? (currentCondition <= 12 ? 'failed' : currentCondition <= 55 ? 'degraded' : 'ready');
     workstations[spec.id] = current
       ? { ...current, tags: [...new Set([...current.tags, spec.tag])], position: stationPosition(entry), inputContainerId: spec.inputId,
-          outputContainerId: spec.outputId, active: true, autoSupply, version: current.version + 1 }
+          outputContainerId: spec.outputId, active: true, operationalStatus, autoSupply, version: current.version + 1 }
       : { id: spec.id, tags: [spec.tag, 'physical-lime-industry'], position: stationPosition(entry), inputContainerId: spec.inputId,
-          outputContainerId: spec.outputId, access: { policy: 'open' }, active: true, condition: 100, version: 0, autoSupply };
+          outputContainerId: spec.outputId, access: { policy: 'open' }, active: true, condition: 100, operationalStatus: 'ready', version: 0, autoSupply };
     const actorId = `automation:${spec.id}`;
     actors[actorId] ??= { id: actorId, position: stationPosition(entry), interactionRangeMetres: 3.5 };
   }
   actors[HEMP_LOGISTICS_DISPATCHER_ID] ??= { id: HEMP_LOGISTICS_DISPATCHER_ID, position: stationPosition(layout.stations[0]), interactionRangeMetres: 4 };
   const nextLime = { ...(priorLime ?? { quarry, workerJobs: {}, starterToolSeeded: true }),
     waterWorkerJobs: priorLime?.waterWorkerJobs ?? {}, fuelQuarantineRecords: priorLime?.fuelQuarantineRecords ?? {},
-    fuelTreatmentJobs: priorLime?.fuelTreatmentJobs ?? {}, waterVesselSeeded: true };
+    fuelTreatmentJobs: priorLime?.fuelTreatmentJobs ?? {}, equipmentIncidents: priorLime?.equipmentIncidents ?? {},
+    maintenanceJobs: priorLime?.maintenanceJobs ?? {}, waterVesselSeeded: true };
   const changed = firstCreation || definitions.some(definition => !source.definitions[definition.id])
     || !source.containers[PHYSICAL_LIME_QUARRY_TOOLS_ID] || !source.containers[PHYSICAL_LIME_QUARRY_OUTPUT_ID]
     || stationSpecs.some(spec => !source.workstations?.[spec.id] || !source.containers[spec.inputId] || !source.containers[spec.outputId])
     || !source.containers[HEMP_LIME_BINDER_PALLET_ID] || !source.containers[PHYSICAL_LIME_FUEL_QUARANTINE_ID]
     || !source.containers[PHYSICAL_LIME_FUEL_DRYER_ID] || !source.containers[PHYSICAL_LIME_FUEL_REJECT_ID]
-    || priorLime?.fuelTreatmentJobs === undefined
+    || priorLime?.fuelTreatmentJobs === undefined || priorLime?.equipmentIncidents === undefined || priorLime?.maintenanceJobs === undefined
     || priorLime?.fuelQuarantineRecords === undefined || !priorWaterVesselSeeded
     || !containers[PHYSICAL_LIME_QUARRY_TOOLS_ID].allowedTags?.includes('tool:water-container')
     || recipes.some(recipe => !source.recipes?.[recipe.id]);

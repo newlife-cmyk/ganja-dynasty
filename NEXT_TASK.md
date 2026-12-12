@@ -1,33 +1,45 @@
 # NEXT TASK — Ganja Dynasty
 
 ## État courant
-- Version : `0.12.3-preview.40`
+
+- Version : `0.12.3-preview.41`
 - Branche : `feature/playcanvas-engine-migration-preview14`
-- Base Git de cette reconstruction : HEAD v40 descendant de la v39 fournie `9cc6031`.
-- Saves : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` ; migrations additives uniquement.
-- Runtime de production : Three.js/R3F/Rapier ; PlayCanvas reste opt-in/laboratoire.
-- Skills : profil `lime-material-quality-resilience`, 18 skills canoniques, 22 modules sources ; pack 39/60 contrôlé par `check:skills`.
+- Base : reprendre le HEAD Git de la release preview.41.
+- Sauvegardes : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` — migrations additives uniquement.
+- Renderer production : Three.js/R3F/Rapier. PlayCanvas reste opt-in/laboratoire. Ne pas annoncer un build navigateur sans dépendances et session navigateur réels.
+- Skills obligatoires : résoudre le profil pour chaque tâche, lire tous les skills/modules avec références et exemples, actualiser `skills/ACTIVE_TASK.json`, justifier les exclusions et exécuter `npm run check:skills`.
 
-## Livré en preview.40
-- Séchoir/rebut physiques finis ; transferts PNJ A* depuis la quarantaine vers séchoir/compost/rebut puis four si approuvé.
-- Séchage tick-based 2 points d’humidité/tick jusqu’à 12 %, matière sèche constante, masse humide/PCI recalculés et eau évaporée auditée.
-- Nouvelle mesure obligatoire ; seul profil respectant la recette du four peut être libéré.
-- Compostage réel 3 poussières → 2 compost ; statut composté seulement après `RecipeCompleted` ; déchets non récupérables gardés comme objets physiques.
-- État et événements persistants ; migrations v14 additives/idempotentes ; HUD et projection 3D read-only.
-- Tests : traitement 60 ; quarantaine 95 ; industrie 117 ; champ→liant 81 ; champ→combustible 44 ; compost 33 ; workers 37 ; eau 22 ; TypeScript strict.
+## Livré en preview.41
 
-## Priorités preview.41 — résilience industrielle
-1. État persistant par machine : condition/usure, état opérationnel (`ready`, `degraded`, `failed`, `maintenance`), dernier incident et cause ; usure issue des work orders réellement terminés.
-2. Pannes déterministes et explicables : seuils d’usure, surcharge, manque d’intrant et sortie pleine ; les work orders en cours conservent leurs réservations et passent en pause, sans débit partiel.
-3. Maintenance par PNJ avec job/route A*, kit d’outils et pièces physiques réellement réservés ; consommation atomique à la fin ; remise en service seulement après réussite.
-4. Reprise automatique des ordres suspendus après maintenance/sauvegarde ; une sortie ne peut être produite deux fois et une réservation n’est jamais perdue ou recréée.
-5. Tests panne pendant ordre, save/load, maintenance interrompue, matériel absent, double commande et recovery.
-6. Étendre ensuite à l’allocation concurrente d’eau entre compost, papeterie, slaker, mélangeur et besoins domestiques.
+- Usure indépendante par tick de work order pour concasseur, four, slaker et broyeur.
+- États opérationnels `ready`, `degraded`, `failed`, `maintenance`; seuil dégradé 55, panne 12.
+- `lastEquipmentWearTick` garantit qu'un rejeu du même tick n'applique pas deux fois l'usure.
+- En cas de panne, création d'un incident persistant ; tous les work orders actifs de la machine passent en `paused`, avec leurs réservations d'intrants/outils/output intactes, nombre de ticks restants, raison et date de pause.
+- Mireille est le mécanicien de la première verticale. La ferraille récupérée dans le monde est acheminée par le dispatcher au banc de réparation ; la clé mécanique existante est prise au râtelier. Les deux items sont transportés dans le panier et réservés séparément.
+- Réparation pendant trois ticks ; une pièce réelle consommée, clé physique usée de cinq points et rendue au râtelier ; la machine revient à au moins 85 ; seul après le retour de la clé l'incident est résolu et les work orders d'origine redémarrent.
+- Le dueTick du work order est décalé du temps d'arrêt exact. Les mêmes IDs/réservations de pierre sont conservés jusqu'à consommation unique après reprise.
+- État incident/job, route, mécanicien, panier, IDs d'items, réservations, phase et événements persistent dans JSON. Répétition du même tick et replay de commande idempotents.
+- HUD et projections 3D montrent condition, statut, incident et phase de réparation pour les quatre machines.
+- Test dédié : 74 assertions. Régressions ciblées : chaux 117/quarantaine 95/traitement 60/chaîne complète 81 ; filière chanvre 252 ; construction 27/30/24 ; compost 33/37/22 ; agriculture 47/41 ; core/commands 50/143 ; scheduler/supply 11/27 ; foyers 142/37/105/39/55/21. TypeScript strict, version 5/5, rebuild 2 205/182, docs 475 liens/400 fichiers, PlayCanvas 42/42, skills 39/60 et profil 18/22 validés.
+- `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` inchangés.
 
-## Limites connues
-- Le traitement biomasse reste circonscrit à Basse-Rive et aux poussières de décortication.
-- Les taux de séchage et seuils restent des paramètres de jeu, non des certifications industrielles.
-- Vitest global, build Vite/Netlify et runtime navigateur/WebGL ne sont pas validés lorsque les dépendances applicatives manquent.
+## Limites explicites
 
-## Profil skills v41
-Combiner le profil `lime-material-quality-resilience` avec les skills de jobs/transactions/persistance, logistique/IA PNJ, QA et économie ; charger les compétences d’UI/rendu uniquement pour les projections modifiées. Ne pas charger combat/dialogue/caméra.
+- La boucle de réparation complète est prouvée sur le concasseur. Four/slaker/broyeur partagent l'usure et les statuts mais n'ont pas encore leurs pièces, diagnostics et procédures spécifiques.
+- La réparation consomme actuellement de la ferraille réelle et utilise la clé mécanique déjà présente ; pas de catalogue de pièces spécialisées ni de maintenance préventive planifiée.
+- Une seule intervention est prise en charge à la fois via Mireille. Priorité concurrente des pannes et plusieurs mécaniciens à faire.
+- `npm test` échoue (`vitest: not found`) ; `npm run build` est bloqué par les modules/types Zustand, React, R3F/Drei, Three.js et Vite non installés. Pas de bundling Netlify ni de navigateur/WebGL certifié.
+
+## Priorités preview.42
+
+1. Décliner des procédures et pièces spécifiques sur le four, le slaker et le broyeur (joints, briques/réfractaire, axe, pales, courroie), avec vrais items, outils, compétences d'ouvrier, durées et conditions de sécurité de jeu.
+2. Ajouter diagnostic par sous-système, pannes autres que l'usure (surcharge, buffer bloqué, fuite d'eau fictive de gameplay), et une UI d'incident avec cause et demande de pièces.
+3. Ajouter plusieurs mécaniciens, file de priorité, jobs de maintenance persistants et conflits de réservation contrôlés.
+4. Tester la concurrence entre les réserves d'eau : compost, papeterie, slaker, mélangeur et foyers ; allocations atomiques, planchers, priorités et diagnostic des pénuries.
+5. Étendre carrière/four à plusieurs sites et villages, avec outils, matériaux, transports et capacités finis.
+6. Étendre la construction complète : fondations, ouvertures, poteaux/poutres, planchers, charpente et toiture ; objets physiques du stock à l'installation.
+7. Restaurer les dépendances verrouillées pour exécuter Vitest, build Vite/Netlify et une session navigateur/WebGL réelle.
+
+## Profil skills de la prochaine tâche
+
+Commencer avec `lime-industrial-maintenance-resilience`. Ajouter stocks/réservations/transactions et les compétences propres aux machines effectivement modifiées ; charger UI/rendu uniquement si les surfaces évoluent. Pour l'eau, sélectionner explicitement les consommateurs (compost, papier, slaker, mélangeur, foyers) et les systèmes d'allocation atomique. Ne pas charger combat/dialogue/caméra sans changement réel.

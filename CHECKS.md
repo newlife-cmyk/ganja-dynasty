@@ -1,3 +1,13 @@
+## Preview.41 — maintenance industrielle persistante
+
+- `npm run check:physical-lime-machine-maintenance` : 74 assertions ; taux d'usure quatre machines, dégradation, panne, pause avec réservations intactes, maintenance réelle par Mireille, pièce/clé physiques, retour d'outil, save/load et reprise sans doublon.
+- `npm run check:skills` : 39 canoniques, pack source 60/60, profil `lime-industrial-maintenance-resilience` (18 skills / 22 modules) et reçu complet.
+- `npm run check:simulation-types` : TypeScript strict simulation PASS.
+- `npm run check:version` : contrat package/runtime/HUD/bootstrap/benchmark 5/5.
+- `npm run check:026-rebuild` : 2 205 assertions et 182 fichiers TypeScript/TSX transpilés. `check:docs` : 475 liens locaux / 400 fichiers, aucun cassé.
+- Le test dédié est obligatoire dans `check:all` et `check:lime-preview41`. Non-régressions validées : chaux 117, quarantaine 95, traitement v40 60, champ→liant 81, champ→combustible 44 ; chanvre 252 ; construction/mur/maçons 27/30/24 ; compost/ouvriers/eau 33/37/22 ; agriculture/store 47/41 ; core/commands 50/143 ; scheduler/supply 11/27 ; repas/store/pose 142/37/105, achats 39, biens/store 55/21.
+- `npm test` échoue (`vitest: not found`) ; `npm run build` s’arrête à `tsc -b` faute de Zustand, React, R3F/Drei, Three.js et Vite. Aucun bundling, Netlify ou navigateur/WebGL certifié.
+
 ## Preview.40 — reconditionnement de la biomasse
 
 - `npm run check:physical-lime-fuel-treatment` : 60 assertions, séchage, re-mesure, libération au four, compost réel, rebut, capacité et save/replay.

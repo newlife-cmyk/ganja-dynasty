@@ -1237,15 +1237,20 @@ function PhysicalLimeIndustryProps({ world }: { world: ReturnType<typeof useGame
       const input = world.containers[station.inputContainerId];
       const output = world.containers[station.outputContainerId];
       const running = Object.values(world.workOrders ?? {}).some(order => order.workstationId === spec.id && order.status === 'running');
+      const incident = Object.values(world.limeIndustry?.equipmentIncidents ?? {}).find(value => value.workstationId === spec.id && value.status === 'active');
+      const maintenance = Object.values(world.limeIndustry?.maintenanceJobs ?? {}).find(value => value.workstationId === spec.id && value.phase !== 'completed');
+      const machineStatus = station.operationalStatus ?? 'ready';
+      const statusTint = machineStatus === 'failed' ? '#bd5547' : machineStatus === 'maintenance' ? '#d5a04d' : machineStatus === 'degraded' ? '#c48d45' : '#6e9b70';
+      const machineLabel = `${spec.label} · ${machineStatus} · ${station.condition.toFixed(1)}%${incident ? ` · ${incident.reason}` : ''}${maintenance ? ` · ${maintenance.phase}` : ''}`;
       return <group key={spec.id} position={[stationLayout.position[0], WORLD_SURFACE_Y, stationLayout.position[1]]}
-        userData={{ entityId: spec.id, affordances: ['inspect', 'operate'], label: spec.label }}>
+        userData={{ entityId: spec.id, affordances: ['inspect', 'operate'], label: machineLabel, status: machineStatus, condition: station.condition, incidentId: incident?.id, maintenanceJobId: maintenance?.id }}>
         {spec.kind === 'crusher' ? <group>
           <mesh castShadow receiveShadow position={[0,.38,0]}><boxGeometry args={[.92,.60,.66]} /><meshStandardMaterial color="#77766e" roughness={.9} /></mesh>
           {[-.21,.21].map(x => <mesh key={x} castShadow position={[x,.76,0]} rotation={[0,0,Math.PI/2]}><cylinderGeometry args={[.13,.13,.72,12]} /><meshStandardMaterial color="#8b8e88" metalness={.56} roughness={.46} /></mesh>)}
         </group> : spec.kind === 'kiln' ? <group>
           <mesh castShadow receiveShadow position={[0,.54,0]}><cylinderGeometry args={[.58,.65,1.02,14]} /><meshStandardMaterial color="#77716a" roughness={.98} /></mesh>
           <mesh castShadow position={[0,1.12,0]}><cylinderGeometry args={[.18,.22,.28,10]} /><meshStandardMaterial color="#67635e" roughness={.98} /></mesh>
-          <mesh position={[0,.40,.53]}><circleGeometry args={[.22,16]} /><meshStandardMaterial color={running ? '#f0a04d' : '#453b32'} emissive={running ? '#d65b18' : '#000000'} emissiveIntensity={running ? .8 : 0} /></mesh>
+          <mesh position={[0,.40,.53]}><circleGeometry args={[.22,16]} /><meshStandardMaterial color={machineStatus === 'failed' ? statusTint : running ? '#f0a04d' : machineStatus === 'degraded' ? statusTint : '#453b32'} emissive={running ? '#d65b18' : machineStatus === 'failed' ? '#5b1713' : '#000000'} emissiveIntensity={running || machineStatus === 'failed' ? .8 : 0} /></mesh>
         </group> : spec.kind === 'slaker' ? <group>
           <mesh castShadow receiveShadow position={[0,.36,0]}><boxGeometry args={[.94,.58,.66]} /><meshStandardMaterial color="#7b705f" roughness={.94} /></mesh>
           <mesh position={[0,.68,0]}><boxGeometry args={[.74,.035,.48]} /><meshStandardMaterial color="#b3b6a4" roughness={.52} /></mesh>

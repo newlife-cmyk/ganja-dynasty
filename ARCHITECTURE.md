@@ -1,3 +1,11 @@
+## Résilience des ateliers industriels — preview.41
+
+- Quatre machines de la ligne calcaire consomment de la condition uniquement pendant un work order réel. Taux par machine dans `PHYSICAL_INDUSTRIAL_WEAR_PER_RUNNING_TICK`; seuil dégradé 55 et panne 12.
+- Tick marker `lastEquipmentWearTick` assure l'idempotence. Une panne ouvre un `PhysicalIndustrialEquipmentIncident`, met la machine à failed et pause les ordres sans libérer leurs réservations.
+- La maintenance est une tâche persistée avec route A*, mécanicien, panier, vrai item pièce, vrai outil réutilisable, reservations, durée et phase. Le test du concasseur couvre le kit livré par dispatcher, l'intervention, le retour outil, la résolution et la reprise exacte du work order.
+- Le HUD et GreenDistrict sont read-only et montrent condition, statut et incident pour quatre stations. La réparation complète spécifique de chaque machine reste une évolution.
+- Test `check:physical-lime-machine-maintenance` : 74 assertions ; `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` inchangés.
+
 ## Reconditionnement du combustible — preview.40
 
 Le système de quarantaine v39 est prolongé par des `ContainerEntity` dédiés au séchage et au rebut. Les transferts se font par le dispatcher A* et les mêmes ItemEntity ; le planner ne déplace aucun item directement. Le séchoir fait avancer l'humidité au tick, conserve la matière sèche, recalcule la masse humide et le PCI sur base humide, puis exige une re-mesure qui repasse le classificateur du four. Seuls les lots approuvés reçoivent une nouvelle demande vers l'entrée du four. Les lots contaminés/profil invalides restent physiquement isolés au rebut ; les lots à faible matière sèche/PCI rejoignent une recette de compostage réelle. Les dossiers et événements restent persistés et idempotents ; le HUD/monde sont en lecture seule. Tests v40 : traitement 60, quarantaine 95, industrie 117, champ→liant 81.
@@ -22,9 +30,9 @@ Le système de quarantaine v39 est prolongé par des `ContainerEntity` dédiés 
 
 # Architecture vivante — Ganja Dynasty
 
-**Version documentée :** `0.12.3-preview.40` — laboratoire PlayCanvas expérimental, runtime Three.js/R3F historique encore par défaut.
+**Version documentée :** `0.12.3-preview.41` — laboratoire PlayCanvas expérimental, runtime Three.js/R3F historique encore par défaut.
 
-## Release actuelle — preview.40
+## Release actuelle — preview.41
 - La quarantaine du combustible est une extension additive du système carrière/four : voir la section détaillée en tête de document.
 - Les tiges récoltées sont propriété communautaire de la ferme; la délégation de transfert dépend de la destination, autorisant seulement le sac propre du résident puis l’entrée de rouissage.
 - Le test `check:physical-lime-full-chain-integration` couvre 81 assertions de la culture réelle à la livraison du liant grade A, avec calcaire et eau réels, cuisson atomique, save/resume, provenance et tests négatifs sans débit partiel. Le liant est reconnu par la recette existante du mélangeur.

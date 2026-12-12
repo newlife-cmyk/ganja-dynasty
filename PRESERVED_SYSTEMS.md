@@ -2,7 +2,7 @@
 
 | Domaine | Source dominante | Contrat à préserver |
 |---|---|---|
-| Version / runtime | `package.json`, `src/main.tsx`, `src/ui/App.tsx` | preview.40; PlayCanvas uniquement route opt-in; legacy renderer par défaut jusqu'à acceptation |
+| Version / runtime | `package.json`, `src/main.tsx`, `src/ui/App.tsx` | preview.41; PlayCanvas uniquement route opt-in; legacy renderer par défaut jusqu'à acceptation |
 | Sauvegarde | `src/systems/save/saveGame.ts` | `SAVE_VERSION=14`; migration explicite, compatibilité anciennes données |
 | Simulation | `src/simulation/simulationClock.ts` | horloge/tick indépendant du rendu; pas de simulation dans RAF |
 | Navigation | `localPedestrianNavigation.ts`, `roadRouting.ts`, `worldNavigation.ts` | chemins dans obstacles, entrées libres, cache invalidé sur topologie |
@@ -18,11 +18,11 @@
 
 Toute évolution qui modifie un contrat doit ajouter ou mettre à jour un test ciblé et une note de migration. Le renderer ne crée jamais de stock, emploi ou transaction.
 
-## Release courante — preview.40
+## Release courante — preview.41
 
 Le cycle qualité du combustible est maintenant une chaîne physique complète : quarantaine, séchoir, mesure à 12 % cible, reclassification, livraison au four seulement si conforme, compostage réel si la matière est valorisable, rebut physique sinon. Les transferts réutilisent la logistique A* et conservent les ItemEntity. Tests : 60 traitement, 95 quarantaine, 117 industrie, 81 champ→liant. Save v14 préservée.
 
-La simulation physique reste la source de vérité. Le test intégral sans fixtures passe 81 assertions de la culture de chanvre au liant hydraulique livré sur la palette du mélangeur. La preview.40 ajoute le séchoir, la re-mesure, la réadmission contrôlée au four, le compostage réel et le rejet physique. Les dossiers et la provenance restent attachés aux mêmes ItemEntity. Le contrat de save v14 est préservé. Pas de duplication dans le ledger legacy.
+La simulation physique reste la source de vérité. La preview.41 ajoute l’usure, les incidents et la maintenance des quatre machines à chaux. Le test de panne/réparation du concasseur prouve réservations conservées, kit physique, outil restitué, reprise de l’ordre et aucun double débit (74 assertions). Les chaînes chanvre→liant et la quarantaine/séchage de preview.40 restent préservés. Le contrat de save v14 est préservé ; pas de duplication dans le ledger legacy.
 
 
 ## Items physiques et interactions — migration progressive

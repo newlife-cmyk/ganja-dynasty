@@ -1,9 +1,9 @@
 # GANJA DYNASTY
 
-**Version source :** `0.12.3-preview.40`
-## Release courante — preview.40
+**Version source :** `0.12.3-preview.41`
+## Release courante — preview.41
 
-Le cycle correctif de la quarantaine est maintenant physique : séchoir, re-mesure, réadmission au four si le profil est conforme, compostage réel des lots compatibles et bac de rebut. Les transports conservent l’identité et la provenance des items. Test dédié : 60 assertions ; quarantaine 95 ; industrie 117 ; chaîne complète champ→liant 81.
+Ajoute la résilience de la ligne de chaux : usure des quatre machines, états dégradé/panne/maintenance, incidents persistants, pause des ordres avec réservations conservées et réparation physique par PNJ. Mireille transporte la ferraille et la clé mécanique, consomme la pièce, rend la clé et reprend le même ordre après la panne. Le test dédié passe 74 assertions, incluant save/load, re-jeu, retour d'outil et production unique. La quarantaine et le séchage correctif preview.40 restent intégrés. Voir `BUILD_REPORT-v0.12.3-preview.41-industrial-maintenance-resilience.md` et `docs/architecture/physical-industrial-maintenance-resilience.md`.
 
 **État :** PlayCanvas reste expérimental; verticale physique Basse-Rive, filière graines/huile/beurre/farines, achats autonomes des foyers, repas PNJ assis, composteur à maturation, eau physique, entretien autonome du compost par PNJ et chaîne de tiges (rouissage/séchage/cassage/scutching/peignage/filature/retordage, papeterie, chanvre-chaux, murs et ouvriers bâtisseurs), ainsi qu’une carrière et une ligne locale de liant hydraulique intégralement raccordée au champ de chanvre : extraction, concassage, combustible issu des poussières récoltées, eau apportée par PNJ, cuisson, extinction, broyage et livraison du liant grade A au mélangeur dans un scénario sans matière fixture; build navigateur non certifié.
 

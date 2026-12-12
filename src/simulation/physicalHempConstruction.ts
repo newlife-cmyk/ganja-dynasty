@@ -172,7 +172,7 @@ export function ensurePhysicalHempConstructionInfrastructure(source: PhysicalWor
   const stationsReady = stationSpecs.every(spec => {
     const workstation = source.workstations?.[spec.id];
     const input = source.containers[spec.inputId]; const output = source.containers[spec.outputId];
-    return !!workstation && workstation.active && workstation.tags.includes(spec.tag)
+    return !!workstation && workstation.active && workstation.operationalStatus !== 'failed' && workstation.operationalStatus !== 'maintenance' && workstation.tags.includes(spec.tag)
       && workstation.autoSupply?.recipeId === spec.recipeId && workstation.autoSupply.autoStart
       && (!spec.sourceContainerIdsByDefinitionId || JSON.stringify(workstation.autoSupply.sourceContainerIdsByDefinitionId) === JSON.stringify(spec.sourceContainerIdsByDefinitionId))
       && !!input?.interactionPosition && !!output?.interactionPosition;

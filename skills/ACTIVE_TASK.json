@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "taskId": "lime-material-quality-resilience",
-  "goal": "Preview.40 — rétablir et livrer le cycle correctif des poussières en quarantaine : transport A* vers séchoir / compost / rebut, séchage progressif sans changer l’identité ItemEntity, masse humide et PCI recalculés à matière sèche constante, re-mesure stricte et autorisation explicite avant entrée au four; statuts/événements/jobs persistants, migration v14 idempotente, HUD/monde en lecture seule.",
+  "taskId": "lime-industrial-maintenance-resilience",
+  "goal": "Preview.41 — ajouter la résilience aux quatre machines de chaux de Basse-Rive : usure déterministe issue des ticks de work orders, états ready/degraded/failed/maintenance et incidents persistés; panne en cours d’ordre avec pause conservant exactement réservations intrants/outils/capacité; mécanicien PNJ A* utilisant pièces de rechange réelles et outil physique réservés; réparation atomique, retour d’outil, reprise du work order avec durée restante et sans double consommation/production après save/load/replay.",
   "selectedCanonicalSkills": [
     "project-onboarding",
     "authoritative-gameplay-backend",
@@ -91,12 +91,12 @@
     "localisation_et_accessibilite"
   ],
   "selectionRationale": {
-    "authoritative_state": "PhysicalWorldState, ItemEntity, ContainerEntity, work orders, hauling jobs, reservations and receipts remain authoritative. Quarantine is a physical destination plus persisted classification metadata, not a parallel inventory.",
-    "quality_gate": "Le contrôle utilise toujours la recette du four. Le séchage agit uniquement sur l’humidité et la masse/PCI humides, conserve matière sèche et énergie sèche, puis une seconde mesure strictement validée décide du four, du compost ou du rebut.",
-    "logistics_and_ownership": "Les transferts successifs sont des courses PNJ A* avec réservations de stock et capacité; les destinations séchoir, compost, rebut et four sont explicitement autorisées par le dispatcher Basse-Rive.",
-    "persistence_and_recovery": "Les jobs de traitement, événements de séchage/re-mesure/libération/compostage/rebut et le cumul d’eau évaporée sont sauvegardés; reprise JSON et replay ne doivent ni sécher à nouveau la même période, ni répéter les événements. SAVE_VERSION=14 et physicalWorld.schemaVersion=1 restent inchangés.",
-    "exclusions": "Combat, caméra, dialogue, quêtes et audio interactif sont hors périmètre. Le module combiné audio_et_ui a été chargé uniquement pour ses règles de lisibilité/états HUD; aucun son n’est modifié. pipeline_assets_3d a été consulté pour les conventions de projection et de lifecycle des objets; aucun import ou nouveau fichier asset n’est créé. Les sockets de construction et l’équilibrage économique général sont exclus.",
-    "presentation_and_world_projection": "HUD and the visible quarantine bay are read-only projections of persisted quarantine records and the dedicated ContainerEntity; no gameplay decision or item mutation is delegated to React or Three.js."
+    "authoritative_state": "PhysicalWorkstation, PhysicalWorkOrder, ItemEntity, ContainerEntity, ItemReservation, events/receipts and PhysicalLimeIndustryState are the only source of truth. Renderer and HUD are read-only projections.",
+    "machine_lifecycle": "Station condition wears only while an actual work order runs. Deterministic thresholds set degraded/failed; machine incidents are append-only, persisted and linked to the affected work order.",
+    "pause_and_transactions": "An interrupted work order switches to paused without releasing or recreating input, tool or output-capacity reservations. Its remaining ticks and accumulated pause duration are persisted and validated.",
+    "maintenance_and_navigation": "A resident mechanic A* routes to the repair supply point, reserves and carries one real ferraille spare part and one real cle_mecanique tool in their physical basket, then travels to the failed machine. Atomic completion consumes the spare, returns the reusable tool, repairs condition and resumes the order.",
+    "persistence_and_replay": "Maintenance jobs, incident resolution, item reservations, worker route/progress, paused work order timing and receipts survive JSON round-trip. Duplicate completion/replay cannot consume another spare or create a second output.",
+    "exclusions": "Combat, quests/dialogue, renderer migration, construction sockets, market pricing and cross-village maintenance are excluded. This slice is the lime-industry vertical; other workstation domains can adopt the contract after its test passes."
   },
-  "readReceipt": "Preview.40 restored from the supplied v39 baseline: 18 canonical skills and 22 source modules selected. Read all 18 SKILL.md files plus 22 source SKILL.md, references.md and example folders. The profile drives the physical drying/re-measurement, compost/reject flow, authoritative hauling, persistence and read-only HUD/world projections."
+  "readReceipt": "Preview.41 profile lime-industrial-maintenance-resilience: all 18 canonical SKILL.md files and all 22 source module SKILL.md/references.md/scenario_minimal.md reviewed. Backend, physical item transactions, work orders, NPC jobs, A*, inventory reservation, persistence, deterministic simulation, UI projections and release QA contracts applied."
 }

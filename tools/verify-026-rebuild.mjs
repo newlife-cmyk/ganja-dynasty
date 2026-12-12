@@ -37,7 +37,7 @@ function load(relative) { return require(path.join(root, relative)); }
 const pkg = JSON.parse(read('package.json'));
 check(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(pkg.version), 'the project build has an explicit semantic version');
 check(pkg.scripts['check:026-rebuild'] === 'node tools/verify-026-rebuild.mjs', 'the targeted reconstruction check is available as an npm script');
-check(pkg.version === '0.12.3-preview.40', 'preview.40 is the current physical biogenic-fuel reconditioning release');
+check(pkg.version === '0.12.3-preview.41', 'preview.41 is the current physical industrial maintenance resilience release');
 const wallCommandSource = read('src/simulation/physicalWorldCommands.ts');
 const wallStoreSource = read('src/core/store.ts');
 const wallHudSource = read('src/ui/HUD.tsx');
@@ -53,6 +53,7 @@ check(builderSimulation.includes('advancePhysicalHempConstructionWorkers') && bu
 check(builderSimulation.includes('findPedestrianPath') && builderSimulation.includes('reservationId'), 'builder jobs persist pedestrian routes and reserve a real block');
 const limeIndustry = read('src/simulation/physicalLimeIndustry.ts');
 const limeAutomation = read('src/simulation/physicalWorldAutomation.ts');
+const limeCore = read('src/simulation/physicalWorldCore.ts');
 const limeHud = read('src/ui/HUD.tsx');
 const limeRender = read('src/world/GreenDistrict.tsx');
 check(limeIndustry.includes('PHYSICAL_LIME_QUARRY_RESERVE_GRAMS') && limeIndustry.includes('PHYSICAL_LIME_QUARRY_PICKAXE_ID'), 'the limestone quarry uses a finite deposit and a physical pick');
@@ -88,6 +89,16 @@ check(limeAutomation.includes('buildPhysicalLimeFuelTreatmentPlan') && limeAutom
 check(limeHud.includes('PHYSICAL_LIME_FUEL_DRYER_ID') && limeRender.includes('PHYSICAL_LIME_FUEL_DRYER_ID') && limeRender.includes('PHYSICAL_LIME_FUEL_REJECT_ID'), 'HUD and 3D world project the dryer and reject bay');
 check(compostSource.includes('PHYSICAL_COMPOST_RECIPE_DECORTICATION_DUST') && compostSource.includes('quantity: 3') && compostSource.includes('quantity: 2'), 'compatible hemp dust has a mass-conserved compost recipe');
 check(fuelTreatmentTest.includes('exact ItemEntity identity') && fuelTreatmentTest.includes('remeasuredAcceptedForKiln') && fuelTreatmentTest.includes('JSON'), 'treatment regression verifies identity, measured approval, disposition and persistence');
+const industrialMaintenance = read('src/simulation/physicalIndustrialMaintenance.ts');
+const industrialMaintenanceTest = read('tools/verify-physical-lime-machine-maintenance.mjs');
+check(pkg.scripts['check:physical-lime-machine-maintenance'] === 'node tools/verify-physical-lime-machine-maintenance.mjs', 'physical industrial maintenance has a dedicated regression');
+check(pkg.scripts['check:all'].includes('npm run check:physical-lime-machine-maintenance') && pkg.scripts['check:lime-preview41'].includes('check:physical-lime-machine-maintenance'), 'maintenance resilience is mandatory in preview.41 release checks');
+check(industrialMaintenance.includes('advancePhysicalIndustrialEquipment') && industrialMaintenance.includes('advancePhysicalIndustrialMaintenance') && industrialMaintenance.includes('resumeWorkOrders'), 'equipment failure pauses and maintenance resumes real work orders');
+check(limeCore.includes('equipmentIncidents') && limeCore.includes('maintenanceJobs') && limeCore.includes("'paused'"), 'industrial incidents, mechanic jobs and paused work orders are persisted and validated');
+check(limeAutomation.includes('advancePhysicalIndustrialEquipment') && limeAutomation.includes('advancePhysicalIndustrialMaintenance'), 'industrial wear and repair advance only on authoritative automation ticks');
+check(industrialMaintenanceTest.includes('same physical wrench') && industrialMaintenanceTest.includes('same two stone reservations') && industrialMaintenanceTest.includes('save/load preserves mechanic'), 'maintenance regression verifies real parts/tools, held production inputs and save/resume');
+check(limeHud.includes('machineSpecs') && limeHud.includes('maintenancePhaseLabels') && limeHud.includes('activeIncidents'), 'the quarry HUD exposes machine condition, active failures and mechanic progress');
+check(limeRender.includes('machineLabel') && limeRender.includes('statusTint') && limeRender.includes('maintenanceJobId'), 'the physical world projects machine condition and incident state without mutating the backend');
 const fullLimeIntegration = read('tools/verify-physical-lime-full-chain-integration.mjs');
 check(pkg.scripts['check:physical-lime-full-chain-integration'] === 'node tools/verify-physical-lime-full-chain-integration.mjs', 'the full field-to-local-binder integration has a dedicated regression command');
 check(pkg.scripts['check:all'].includes('npm run check:physical-lime-full-chain-integration'), 'the no-fixture full lime chain is mandatory in the full regression suite');

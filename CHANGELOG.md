@@ -1,3 +1,13 @@
+## 0.12.3-preview.41 — résilience des machines industrielles
+
+- Ajoute usure par tick et états ready/degraded/failed/maintenance pour concasseur, four, slaker et broyeur.
+- Une panne écrit un incident, met les work orders en pause et conserve toutes les réservations d'intrants, d'outils et de capacité de sortie.
+- Première verticale de réparation autonome prouvée sur concasseur : ferraille réelle depuis le monde, clé mécanique du banc, panier physique de Mireille, réservations distinctes, consommation atomique de la pièce, usure/retour de l'outil, incident résolu et reprise du même work order.
+- Sauvegarde/reprise pendant la panne et la réparation ; ticks, commandes, événements et production sont idempotents.
+- HUD et monde 3D affichent statut, condition, incident et phase d'intervention pour les quatre machines.
+- Test maintenance : 74 assertions ; skills 39 + pack source 60/60 ; TypeScript strict simulation ; contrat version 5/5 ; reconstruction 2 205 assertions / 182 fichiers TS/TSX.
+- `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` inchangés. Les procédures dédiées au four/slaker/broyeur et maintenance multi-mécaniciens restent à faire. Vitest, Vite et navigateur/WebGL non revendiqués faute de dépendances/runtime.
+
 ## 0.12.3-preview.40 — reconditionnement physique du combustible
 
 - Restaure la couche de traitement correctif à partir de l’archive v39 : séchoir et bac de rebut finis, demandes A*, séchage tick-based, matière sèche/ItemEntity conservés, nouvelle mesure qualité et libération uniquement si conforme au four.

@@ -9,6 +9,7 @@ import { advancePhysicalAgriculture } from './physicalAgriculture';
 import { advancePhysicalOrganicCompostBatches, registerPhysicalCompostBatchesFromEvents } from './physicalOrganicCompost';
 import { advancePhysicalOrganicCompostWorkers } from './physicalOrganicCompostWorkers';
 import { advancePhysicalLimeFuelTreatments, advancePhysicalLimeWaterWorkers, advancePhysicalLimestoneQuarryWorkers, buildPhysicalLimeBinderDeliveryPlan, buildPhysicalLimeFuelQuarantinePlan, buildPhysicalLimeFuelTreatmentPlan, registerPhysicalLimeFuelTreatmentAssignments, syncPhysicalLimeFuelQuarantineRecords } from './physicalLimeIndustry';
+import { advancePhysicalIndustrialEquipment, advancePhysicalIndustrialMaintenance, buildIndustrialMaintenanceSupplyPlan, startPhysicalIndustrialMaintenance } from './physicalIndustrialMaintenance';
 import { advancePhysicalHouseholdFood, buildPhysicalHouseholdFoodPlan } from './physicalHouseholdFood';
 import { advancePhysicalHouseholdGoods, buildPhysicalHouseholdGoodsPlan } from './physicalHouseholdGoods';
 
@@ -102,8 +103,8 @@ function startAutomaticWorkOrders(
   for (const workstation of workstations) {
     const policy = workstation.autoSupply;
     if (!policy?.enabled || !policy.autoStart || (policy.activationQuestId && activeQuests && !activeQuests.has(policy.activationQuestId))) continue;
-    if (!workstation.active || workstation.condition <= 0
-        || Object.values(state.workOrders ?? {}).some(job => job.workstationId === workstation.id && job.status === 'running')) continue;
+    if (!workstation.active || workstation.condition <= 0 || workstation.operationalStatus === 'failed' || workstation.operationalStatus === 'maintenance'
+        || Object.values(state.workOrders ?? {}).some(job => job.workstationId === workstation.id && ['running', 'paused'].includes(job.status))) continue;
     const actorId = `automation:${workstation.id}`;
     if (!state.actors[actorId]) continue;
     const recipeIds = policy.recipeIds?.length ? policy.recipeIds : [policy.recipeId];
@@ -143,6 +144,7 @@ export function advancePhysicalWorldWithAutomation(
   options: PhysicalAutomationOptions = {},
 ): PhysicalAutomationTickResult {
   let state = advancePhysicalWorldTick(source, 1);
+  state = advancePhysicalIndustrialEquipment(state);
   if (state === source) {
     return { state: source, advanced: false, completedJobIds: [], completedHaulJobIds: [], movedHaulJobIds: [], pickedUpItemIds: [], failures: [], assignedHaulJobIds: [], deferredHaulRequestIds: [], startedWorkOrderIds: [], supplyShortages: [], householdFoodShortages: [], householdGoodsShortages: [], deliveredHouseholdGoodsItemIds: [], consumedFoodItemIds: [], spoiledFoodItemIds: [], missedMealResidentIds: [], assignedCompostWorkerJobIds: [], completedCompostWorkerJobIds: [], blockedCompostWorkerJobIds: [], assignedConstructionWorkerJobIds: [], completedConstructionWorkerJobIds: [], blockedConstructionWorkerJobIds: [], assignedLimeQuarryWorkerJobIds: [], completedLimeQuarryWorkerJobIds: [], blockedLimeQuarryWorkerJobIds: [], assignedLimeWaterWorkerJobIds: [], completedLimeWaterWorkerJobIds: [], blockedLimeWaterWorkerJobIds: [] };
   }
@@ -156,7 +158,10 @@ export function advancePhysicalWorldWithAutomation(
   const activeLimeWaterWorkers = Object.values(state.limeIndustry?.waterWorkerJobs ?? {})
     .filter(job => ['to-tools', 'to-well', 'to-reservoir', 'return-tools', 'blocked'].includes(job.phase))
     .map(job => job.residentId);
-  const initiallyUnavailableResidentIds = [...new Set([...(options.unavailableResidentIds ?? []), ...activeCompostWorkers, ...activeLimeWaterWorkers])];
+  const activeIndustrialMaintenanceWorkers = Object.values(state.limeIndustry?.maintenanceJobs ?? {})
+    .filter(job => ['to-supplies', 'acquiring-kit', 'to-machine', 'repairing', 'returning-tools', 'blocked'].includes(job.phase))
+    .map(job => job.residentId);
+  const initiallyUnavailableResidentIds = [...new Set([...(options.unavailableResidentIds ?? []), ...activeCompostWorkers, ...activeLimeWaterWorkers, ...activeIndustrialMaintenanceWorkers])];
   const limeWorkers = advancePhysicalLimestoneQuarryWorkers(state, context, initiallyUnavailableResidentIds);
   state = limeWorkers.state;
   const limeUnavailableResidentIds = [...new Set([...initiallyUnavailableResidentIds, ...limeWorkers.activeResidentIds])];
@@ -164,12 +169,13 @@ export function advancePhysicalWorldWithAutomation(
   state = constructionWorkers.state;
   // Keep a resident reserved for this whole logical tick even if their placement
   // completed during the tick; other schedulers may use them on the next tick.
-  const unavailableResidentIds = [...new Set([...limeUnavailableResidentIds, ...constructionWorkers.activeResidentIds])];
+  let unavailableResidentIds = [...new Set([...limeUnavailableResidentIds, ...constructionWorkers.activeResidentIds, ...activeIndustrialMaintenanceWorkers])];
   const completedJobIds: string[] = [];
   const failures: PhysicalAutomationFailure[] = [];
   const hauling = advancePhysicalHaulingJobs(state, context);
   state = syncPhysicalLimeFuelQuarantineRecords(hauling.state);
   state = advancePhysicalLimeFuelTreatments(state);
+  state = advancePhysicalIndustrialMaintenance(state, context);
   for (const failure of hauling.failures) failures.push({ jobId: failure.jobId, code: failure.code, message: failure.message });
 
   const supplyPlan = buildPhysicalWorkstationSupplyPlan(state, options.activeQuestIds ? new Set(options.activeQuestIds) : undefined);
@@ -178,7 +184,8 @@ export function advancePhysicalWorldWithAutomation(
   const deferredHaulRequestIds: string[] = [];
   const byDispatcher = new Map<string, typeof supplyPlan.requests[number][]>();
   const allHaulRequests = [...supplyPlan.requests, ...householdFoodPlan.requests, ...buildPhysicalHempConstructionDeliveryPlan(state),
-    ...buildPhysicalLimeBinderDeliveryPlan(state), ...buildPhysicalLimeFuelQuarantinePlan(state), ...buildPhysicalLimeFuelTreatmentPlan(state)];
+    ...buildPhysicalLimeBinderDeliveryPlan(state), ...buildPhysicalLimeFuelQuarantinePlan(state), ...buildPhysicalLimeFuelTreatmentPlan(state),
+    ...buildIndustrialMaintenanceSupplyPlan(state)];
   for (const request of allHaulRequests) {
     const dispatcherId = request.dispatcherActorId;
     if (!dispatcherId) continue;
@@ -212,6 +219,11 @@ export function advancePhysicalWorldWithAutomation(
 
   state = syncPhysicalLimeFuelQuarantineRecords(state);
   state = advancePhysicalLimeFuelTreatments(state);
+  state = startPhysicalIndustrialMaintenance(state);
+  state = advancePhysicalIndustrialMaintenance(state, context);
+  unavailableResidentIds = [...new Set([...unavailableResidentIds, ...Object.values(state.limeIndustry?.maintenanceJobs ?? {})
+    .filter(job => ['to-supplies', 'acquiring-kit', 'to-machine', 'repairing', 'returning-tools', 'blocked'].includes(job.phase))
+    .map(job => job.residentId)])];
 
   const autoStarted = startAutomaticWorkOrders(state, context, options.activeQuestIds);
   state = autoStarted.state;

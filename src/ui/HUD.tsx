@@ -13,7 +13,7 @@ import { BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_ID, BASSE_RIVE_HOUSEHOLD_GOODS_MARKET
 import { getPhysicalHouseholdGoodsCategory, quotePhysicalHouseholdGoods } from '../simulation/physicalHouseholdGoodsPricing';
 import { matchesPhysicalRecipeInput, type PhysicalWorldState } from '../simulation/physicalWorldCore';
 import { HEMP_LIME_BINDER_ID, HEMP_LIME_BINDER_PALLET_ID, HEMP_LIME_CURED_BLOCK_ID, HEMP_LIME_SITE_STAGING_ID, HEMP_LIME_WALL_SITE_ID, HEMP_LIME_WATER_RESERVOIR_ID } from '../simulation/physicalHempConstruction';
-import { PHYSICAL_QUICKLIME_ID, PHYSICAL_LIME_QUARRY_OUTPUT_ID, PHYSICAL_LIME_QUARRY_TOOLS_ID, PHYSICAL_LIME_KILN_RECIPE_ID, PHYSICAL_LIME_KILN_OUTPUT_ID, PHYSICAL_LIME_KILN_INPUT_ID, PHYSICAL_LIME_WATER_REPLENISH_TARGET_ML, PHYSICAL_LIME_WATER_SOURCE_RESERVE_ML, PHYSICAL_LIMESTONE_RAW_ID, PHYSICAL_LIME_FUEL_QUARANTINE_ID, PHYSICAL_LIME_FUEL_DRYER_ID, PHYSICAL_LIME_FUEL_REJECT_ID } from '../simulation/physicalLimeIndustry';
+import { PHYSICAL_QUICKLIME_ID, PHYSICAL_LIME_QUARRY_OUTPUT_ID, PHYSICAL_LIME_QUARRY_TOOLS_ID, PHYSICAL_LIME_KILN_RECIPE_ID, PHYSICAL_LIME_KILN_OUTPUT_ID, PHYSICAL_LIME_KILN_INPUT_ID, PHYSICAL_LIME_WATER_REPLENISH_TARGET_ML, PHYSICAL_LIME_WATER_SOURCE_RESERVE_ML, PHYSICAL_LIMESTONE_RAW_ID, PHYSICAL_LIME_FUEL_QUARANTINE_ID, PHYSICAL_LIME_FUEL_DRYER_ID, PHYSICAL_LIME_FUEL_REJECT_ID, PHYSICAL_LIME_CRUSHER_ID, PHYSICAL_LIME_KILN_ID, PHYSICAL_LIME_SLACKER_ID, PHYSICAL_LIME_GRINDER_ID } from '../simulation/physicalLimeIndustry';
 import { HEMP_DECORTICATION_DUST_ID, HEMP_STALK_DECORTICATOR_OUTPUT_ID } from '../simulation/physicalHempIndustry';
 import { PHYSICAL_COMPOST_WATER_ITEM_ID } from '../simulation/physicalOrganicCompost';
 
@@ -150,6 +150,16 @@ function LimestoneQuarryBoard({ world }: { world: PhysicalWorldState }) {
  const co2 = world.events.filter(event => event.type === 'RecipeCompleted' && event.recipeId === PHYSICAL_LIME_KILN_RECIPE_ID)
   .reduce((sum,event)=>sum+(event.massBalance?.processEmissions?.calcinationCo2Grams ?? 0),0);
  const percentage = quarry.initialReserveGrams > 0 ? quarry.remainingReserveGrams / quarry.initialReserveGrams * 100 : 0;
+ const machineSpecs = [
+  { id: PHYSICAL_LIME_CRUSHER_ID, name: 'Concasseur' },
+  { id: PHYSICAL_LIME_KILN_ID, name: 'Four à chaux' },
+  { id: PHYSICAL_LIME_SLACKER_ID, name: 'Extincteur' },
+  { id: PHYSICAL_LIME_GRINDER_ID, name: 'Broyeur' },
+ ];
+ const machineStatusLabels: Record<string,string> = { ready:'opérationnel', degraded:'usure avancée', failed:'en panne', maintenance:'en maintenance' };
+ const maintenancePhaseLabels: Record<string,string> = { 'to-supplies':'approvisionnement du banc', 'acquiring-kit':'récupère les pièces et outils', 'to-machine':'rejoint la machine', repairing:'réparation en cours', 'returning-tools':'retour de la clé mécanique', blocked:'intervention bloquée', completed:'intervention terminée' };
+ const activeMaintenance = Object.values(world.limeIndustry?.maintenanceJobs ?? {}).filter(job => job.phase !== 'completed').sort((a,b)=>b.updatedTick-a.updatedTick);
+ const activeIncidents = Object.values(world.limeIndustry?.equipmentIncidents ?? {}).filter(incident => incident.status === 'active');
  const labels: Record<string,string> = { 'to-tools':'va chercher la pioche', 'to-face':'rejoint le front de taille', mining:'extrait la pierre', 'return-tools':'rapporte la pioche', blocked:'travail bloqué' };
  return <section className="workshop-board lime-industry-board">
   <div className="eyebrow">CARRIÈRE & FOUR À CHAUX · {active.length} ORDRE(S) MINEUR · {activeWaterJobs.length} COURSE(S) D’EAU</div>
@@ -166,6 +176,14 @@ function LimestoneQuarryBoard({ world }: { world: PhysicalWorldState }) {
    {job.blockedReason && <small>{job.blockedReason}</small>}
   </article>)}</div>}
   <div className="workshop-orders lime-industry-stats">
+   <article><b>{activeIncidents.length} incident(s) · {activeMaintenance.length} intervention(s)</b><span>Maintenance industrielle · pièces et clé physiques</span></article>
+   {machineSpecs.map(spec => {
+    const machine = world.workstations[spec.id];
+    if (!machine) return null;
+    const incident = Object.values(world.limeIndustry?.equipmentIncidents ?? {}).find(value => value.workstationId === spec.id && value.status === 'active');
+    const maintenance = Object.values(world.limeIndustry?.maintenanceJobs ?? {}).find(value => value.workstationId === spec.id && value.phase !== 'completed');
+    return <article key={spec.id} data-stage={machine.operationalStatus ?? 'ready'}><b>{spec.name} · {machine.condition.toFixed(1)}%</b><span>{machineStatusLabels[machine.operationalStatus ?? 'ready'] ?? machine.operationalStatus}</span>{incident && <small>Incident {incident.reason} · tick {incident.occurredTick}</small>}{maintenance && <small>{maintenance.residentId.replaceAll('-',' ')} · {maintenancePhaseLabels[maintenance.phase] ?? maintenance.phase}{maintenance.blockedReason ? ` · ${maintenance.blockedReason}` : ''}</small>}</article>;
+   })}
    <article><b>{rawCount}</b><span>Pierre brute au dépôt</span></article>
    <article><b>{quicklimeCount}</b><span>Chaux vive au four</span></article>
    <article><b>{binderCount}</b><span>Liant au magasin</span></article>

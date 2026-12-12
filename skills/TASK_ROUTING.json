@@ -271,6 +271,53 @@
         "pipeline_assets_3d",
         "localisation_et_accessibilite"
       ]
+    },
+    "lime-industrial-maintenance-resilience": {
+      "description": "Preview.41 — deterministic wear/failure, pause-with-reservations, resident A* industrial maintenance using physical spare parts/tools, and save/replay-safe work-order resumption for the Basse-Rive lime machines.",
+      "canonicalSkills": [
+        "project-onboarding",
+        "authoritative-gameplay-backend",
+        "physical-world-items-and-interactions",
+        "world-item-automation-and-simulation",
+        "persistence-and-transactions",
+        "quality-engineering-and-release",
+        "hemp-value-chain",
+        "physical-agriculture-and-harvest",
+        "physical-organic-compost-and-soil",
+        "autonomous-physical-logistics",
+        "npc-ai-and-navigation",
+        "recruitment-and-village-employment",
+        "simulation-economy",
+        "open-world-settlement-design",
+        "adaptive-world-simulation",
+        "gameplay-ui-and-progression",
+        "threejs-webgl-art-direction",
+        "world-rendering-and-performance"
+      ],
+      "sourceModules": [
+        "architecture_jeu",
+        "data_driven_design",
+        "tests_et_debug",
+        "navmesh_et_pathfinding",
+        "persistance_monde",
+        "chaines_de_production",
+        "logistique_et_caravanes",
+        "simulation_stocks_et_entrepots",
+        "job_system_et_priorites",
+        "utility_ai_goap",
+        "pathfinding_crowds",
+        "transport_ressources",
+        "cultivation_et_varietes",
+        "transformation_extraction",
+        "ecology_durabilite_et_ethique",
+        "git_et_versioning",
+        "documentation",
+        "release_qa_et_telemetrie",
+        "securite_privacy_et_supply_chain",
+        "audio_et_ui",
+        "pipeline_assets_3d",
+        "localisation_et_accessibilite"
+      ]
     }
   }
 }

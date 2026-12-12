@@ -727,6 +727,8 @@ export interface PhysicalWorldEvent {
     | 'BiogenicFuelQuarantineRegistered' | 'BiogenicFuelQuarantined' | 'BiogenicFuelQuarantineBlocked'
     | 'BiogenicFuelDryingStarted' | 'BiogenicFuelRemeasured' | 'BiogenicFuelReleased'
     | 'BiogenicFuelSentToCompost' | 'BiogenicFuelRejected' | 'BiogenicFuelComposted' | 'BiogenicFuelTreatmentBlocked'
+    | 'IndustrialEquipmentDegraded' | 'IndustrialEquipmentFailed' | 'IndustrialMaintenanceStarted'
+    | 'IndustrialMaintenanceCompleted' | 'IndustrialMaintenanceBlocked' | 'IndustrialWorkOrderPaused' | 'IndustrialWorkOrderResumed'
     | 'ConstructionWorkerJobAssigned' | 'ConstructionWorkerJobCompleted' | 'ConstructionWorkerJobCancelled'
     | 'LimestoneQuarryWorkerJobAssigned' | 'LimestoneQuarryWorkerJobBlocked' | 'LimestoneQuarryWorkerJobCompleted' | 'LimestoneExtracted';
   actorId: string;
@@ -748,6 +750,12 @@ export interface PhysicalWorldEvent {
   recommendedAction?: PhysicalLimeFuelQuarantineAction;
   fuelMeasurement?: { dryMatterGrams: number; moisturePercent: number; contaminationPpm: number; lowerHeatingValueMjPerKg: number; evaporatedWaterGrams?: number };
   fuelAcceptedForKiln?: boolean;
+  workstationId?: string;
+  incidentId?: string;
+  maintenanceJobId?: string;
+  failureReason?: string;
+  conditionBefore?: number;
+  conditionAfter?: number;
 }
 
 export type PhysicalCropStage = 'seedling' | 'vegetative' | 'flowering' | 'mature' | 'withered' | 'harvested';
@@ -895,6 +903,10 @@ export interface PhysicalWorkstation {
   lastSupplyRequestedTick?: number;
   version: number;
   autoSupply?: PhysicalWorkstationSupplyPolicy;
+  /** Persisted operating state; omitted by older v14 saves and derived additively from condition. */
+  operationalStatus?: 'ready' | 'degraded' | 'failed' | 'maintenance';
+  lastIncidentId?: string;
+  lastMaintenanceTick?: number;
 }
 
 export interface PhysicalRecipeRequirement {
@@ -969,13 +981,18 @@ export interface PhysicalRecipeDefinition {
 
 export interface PhysicalWorkOrder {
   id: string;
-  status: 'running' | 'completed' | 'cancelled';
+  status: 'running' | 'paused' | 'completed' | 'cancelled';
   actorId: string;
   workstationId: string;
   recipeId: string;
   batchCount: number;
   startedTick: number;
   dueTick: number;
+  /** Original duration remains invariant; paused ticks extend the dueTick on resume. */
+  pausedTicks?: number;
+  pausedAtTick?: number;
+  remainingTicks?: number;
+  pauseReason?: string;
   inputReservationIds: readonly string[];
   toolReservationIds: readonly string[];
   outputContainerId: string;
@@ -1279,10 +1296,51 @@ export interface PhysicalLimeFuelTreatmentJob {
   blockedReason?: string;
 }
 
+export type PhysicalIndustrialEquipmentStatus = 'ready' | 'degraded' | 'failed' | 'maintenance';
+export type PhysicalIndustrialFailureReason = 'wear-threshold' | 'overload' | 'manual-diagnostic';
+export interface PhysicalIndustrialEquipmentIncident {
+  id: string;
+  workstationId: string;
+  reason: PhysicalIndustrialFailureReason;
+  occurredTick: number;
+  status: 'active' | 'resolved';
+  workOrderId?: string;
+  resolvedTick?: number;
+  maintenanceJobId?: string;
+  version: number;
+}
+export type PhysicalIndustrialMaintenancePhase = 'to-supplies' | 'acquiring-kit' | 'to-machine' | 'repairing' | 'returning-tools' | 'blocked' | 'completed';
+export interface PhysicalIndustrialMaintenanceJob {
+  id: string;
+  incidentId: string;
+  workstationId: string;
+  residentId: string;
+  actorId: string;
+  workerContainerId: string;
+  sparePartItemId: string;
+  toolItemId: string;
+  sparePartReservationId: string;
+  toolReservationId: string;
+  phase: PhysicalIndustrialMaintenancePhase;
+  path: readonly WorldVector3[];
+  pathIndex: number;
+  speedMetresPerTick: number;
+  repairTicksRemaining: number;
+  kitAcquired?: boolean;
+  createdTick: number;
+  updatedTick: number;
+  version: number;
+  blockedReason?: string;
+}
+
 export interface PhysicalLimeIndustryState {
   quarry: PhysicalLimestoneQuarryState;
   workerJobs: Readonly<Record<string, PhysicalLimeQuarryWorkerJob>>;
   waterWorkerJobs?: Readonly<Record<string, PhysicalLimeWaterWorkerJob>>;
+  equipmentIncidents?: Readonly<Record<string, PhysicalIndustrialEquipmentIncident>>;
+  maintenanceJobs?: Readonly<Record<string, PhysicalIndustrialMaintenanceJob>>;
+  /** Prevents equipment wear from being applied twice when an automation tick is replayed. */
+  lastEquipmentWearTick?: number;
   /** Persistent one-record-per-haul audit trail for off-spec hemp fuel lots. */
   fuelQuarantineRecords?: Readonly<Record<string, PhysicalLimeFuelQuarantineRecord>>;
   /** Persistent drying/re-measurement/disposition workflow keyed by quarantine record ID. */
@@ -1532,7 +1590,7 @@ export function getReservedOutputCapacity(
   exceptJobId?: string,
 ): ContainerLoad {
   return Object.values(state.workOrders ?? {}).reduce((total, job) => {
-    if (job.status !== 'running' || job.outputContainerId !== containerId || job.id === exceptJobId) return total;
+    if (!['running', 'paused'].includes(job.status) || job.outputContainerId !== containerId || job.id === exceptJobId) return total;
     return {
       massKg: total.massKg + job.reservedOutputMassKg,
       volumeLitres: total.volumeLitres + job.reservedOutputVolumeLitres,
@@ -1835,7 +1893,8 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
           && !state.commerce?.markets[entityId] && !state.commerce?.listings[entityId]
           && !state.householdFood?.households[entityId] && !state.constructionSites?.[entityId]
           && !state.constructionWorkerJobs?.[entityId] && state.limeIndustry?.quarry.id !== entityId
-          && !state.limeIndustry?.workerJobs?.[entityId] && !state.limeIndustry?.waterWorkerJobs?.[entityId]) {
+          && !state.limeIndustry?.workerJobs?.[entityId] && !state.limeIndustry?.waterWorkerJobs?.[entityId]
+          && !state.limeIndustry?.equipmentIncidents?.[entityId] && !state.limeIndustry?.maintenanceJobs?.[entityId]) {
         errors.push(`event entity missing: ${event.eventId}/${entityId}`);
       }
     }
@@ -1864,6 +1923,9 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     if (workstation.toolContainerId && !state.containers[workstation.toolContainerId]) errors.push(`workstation tool container missing: ${workstationId}`);
     if (!validAccess(workstation.access)) errors.push(`invalid workstation access: ${workstationId}`);
     if (typeof workstation.active !== 'boolean' || !Number.isFinite(workstation.condition) || workstation.condition < 0 || workstation.condition > 100) errors.push(`invalid workstation condition: ${workstationId}`);
+    if (workstation.operationalStatus !== undefined && !['ready', 'degraded', 'failed', 'maintenance'].includes(workstation.operationalStatus)) errors.push(`invalid workstation operational status: ${workstationId}`);
+    if (workstation.lastIncidentId !== undefined && (!validId(workstation.lastIncidentId) || !state.limeIndustry?.equipmentIncidents?.[workstation.lastIncidentId])) errors.push(`invalid workstation last incident: ${workstationId}`);
+    if (workstation.lastMaintenanceTick !== undefined && (!Number.isSafeInteger(workstation.lastMaintenanceTick) || workstation.lastMaintenanceTick < 0 || workstation.lastMaintenanceTick > state.worldTick)) errors.push(`invalid workstation maintenance tick: ${workstationId}`);
     if (!Number.isSafeInteger(workstation.version) || workstation.version < 0) errors.push(`invalid workstation version: ${workstationId}`);
     if (workstation.lastSupplyRequestedTick !== undefined && (!Number.isSafeInteger(workstation.lastSupplyRequestedTick) || workstation.lastSupplyRequestedTick < 0)) errors.push(`invalid workstation last supply tick: ${workstationId}`);
     if (workstation.autoSupply) {
@@ -1941,8 +2003,8 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     const job = state.workOrders?.[reservation.jobId];
     if (!job) continue; // Other domain jobs, such as a shipment, may use generic reservations.
     const ownsReference = job.inputReservationIds.includes(reservationId) || job.toolReservationIds.includes(reservationId);
-    if (job.status === 'running' && !ownsReference) errors.push(`work order does not own its extra reservation: ${reservationId}`);
-    if (job.status !== 'running') errors.push(`closed work order retains external reservation: ${reservationId}`);
+    if (['running', 'paused'].includes(job.status) && !ownsReference) errors.push(`work order does not own its extra reservation: ${reservationId}`);
+    if (!['running', 'paused'].includes(job.status)) errors.push(`closed work order retains external reservation: ${reservationId}`);
   }
 
 
@@ -2000,15 +2062,21 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
 
   for (const [jobId, job] of Object.entries(state.workOrders ?? {})) {
     if (job.id !== jobId || !validId(jobId)) errors.push(`invalid work order id: ${jobId}`);
-    if (!['running', 'completed', 'cancelled'].includes(job.status)) errors.push(`invalid work order status: ${jobId}`);
+    if (!['running', 'paused', 'completed', 'cancelled'].includes(job.status)) errors.push(`invalid work order status: ${jobId}`);
     const workstation = state.workstations?.[job.workstationId];
     const recipe = state.recipes?.[job.recipeId];
     if (!state.actors[job.actorId] || !workstation || !recipe) errors.push(`work order reference missing: ${jobId}`);
     if (!Number.isSafeInteger(job.batchCount) || job.batchCount < 1 || !Number.isSafeInteger(job.startedTick) || job.startedTick < 0
         || job.startedTick > state.worldTick || !Number.isSafeInteger(job.dueTick) || job.dueTick < job.startedTick
         || !Number.isSafeInteger(job.version) || job.version < 0) errors.push(`invalid work order timing: ${jobId}`);
+    const pausedTicks = job.pausedTicks ?? 0;
+    if (!Number.isSafeInteger(pausedTicks) || pausedTicks < 0) errors.push(`invalid work order paused tick total: ${jobId}`);
     if (recipe && Number.isSafeInteger(job.batchCount) && job.batchCount > 0
-        && job.dueTick !== job.startedTick + recipe.durationTicks * job.batchCount) errors.push(`work order duration does not match recipe: ${jobId}`);
+        && job.dueTick !== job.startedTick + recipe.durationTicks * job.batchCount + pausedTicks) errors.push(`work order duration does not match recipe: ${jobId}`);
+    if (job.status === 'paused' && (!Number.isSafeInteger(job.pausedAtTick) || (job.pausedAtTick ?? -1) < job.startedTick
+        || (job.pausedAtTick ?? 0) > state.worldTick || !Number.isSafeInteger(job.remainingTicks) || (job.remainingTicks ?? -1) < 0
+        || typeof job.pauseReason !== 'string' || job.pauseReason.length === 0 || job.pauseReason.length > 512)) errors.push(`invalid paused work order: ${jobId}`);
+    if (job.status !== 'paused' && (job.pausedAtTick !== undefined || job.remainingTicks !== undefined || job.pauseReason !== undefined)) errors.push(`non-paused work order retains pause metadata: ${jobId}`);
     if (!state.containers[job.outputContainerId]) errors.push(`work order output container missing: ${jobId}`);
     if (workstation && job.outputContainerId !== workstation.outputContainerId) errors.push(`work order output container no longer matches station: ${jobId}`);
     if (!finiteNonNegative(job.reservedOutputMassKg) || !finiteNonNegative(job.reservedOutputVolumeLitres)
@@ -2019,18 +2087,18 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     const expectedToolContainer = workstation?.toolContainerId ?? expectedInputContainer;
     for (const reservationId of reservationIds) {
       const reservation = state.reservations?.[reservationId];
-      if (job.status === 'running' && (!reservation || reservation.jobId !== jobId || reservation.actorId !== job.actorId)) errors.push(`work order reservation missing: ${jobId}/${reservationId}`);
-      if (job.status !== 'running' && reservation) errors.push(`closed work order still holds reservation: ${jobId}/${reservationId}`);
-      if (job.status === 'running' && reservation) {
+      if (['running', 'paused'].includes(job.status) && (!reservation || reservation.jobId !== jobId || reservation.actorId !== job.actorId)) errors.push(`work order reservation missing: ${jobId}/${reservationId}`);
+      if (!['running', 'paused'].includes(job.status) && reservation) errors.push(`closed work order still holds reservation: ${jobId}/${reservationId}`);
+      if (['running', 'paused'].includes(job.status) && reservation) {
         if (!validId(reservationId)) errors.push(`invalid work order reservation id: ${jobId}/${reservationId}`);
         const item = state.items[reservation.itemId];
         const expectedContainerId = job.inputReservationIds.includes(reservationId) ? expectedInputContainer : expectedToolContainer;
         if (!item || item.location.kind !== 'container' || item.location.containerId !== expectedContainerId) errors.push(`work order reservation item left its assigned buffer: ${jobId}/${reservationId}`);
       }
     }
-    if (job.status !== 'running' && (job.inputReservationIds.length > 0 || job.toolReservationIds.length > 0
+    if (!['running', 'paused'].includes(job.status) && (job.inputReservationIds.length > 0 || job.toolReservationIds.length > 0
         || job.reservedOutputMassKg !== 0 || job.reservedOutputVolumeLitres !== 0 || job.reservedOutputSlots !== 0)) errors.push(`closed work order retains reservations: ${jobId}`);
-    if (job.status === 'running' && job.reservedOutputSlots < 1) errors.push(`running work order has no reserved output slot: ${jobId}`);
+    if (['running', 'paused'].includes(job.status) && job.reservedOutputSlots < 1) errors.push(`active work order has no reserved output slot: ${jobId}`);
   }
 
   if (state.agriculture) {
@@ -2439,6 +2507,74 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
         errors.push(`invalid lime fuel treatment job: ${jobId}`);
       }
     }
+    if (state.limeIndustry.lastEquipmentWearTick !== undefined
+        && (!Number.isSafeInteger(state.limeIndustry.lastEquipmentWearTick) || state.limeIndustry.lastEquipmentWearTick < 0
+          || state.limeIndustry.lastEquipmentWearTick > state.worldTick)) {
+      errors.push('invalid industrial equipment wear tick marker');
+    }
+    for (const [incidentId, incident] of Object.entries(state.limeIndustry.equipmentIncidents ?? {})) {
+      if (!validId(incidentId) || incident.id !== incidentId || !state.workstations?.[incident.workstationId]
+          || !['wear-threshold', 'overload', 'manual-diagnostic'].includes(incident.reason)
+          || !['active', 'resolved'].includes(incident.status)
+          || !Number.isSafeInteger(incident.occurredTick) || incident.occurredTick < 0 || incident.occurredTick > state.worldTick
+          || (incident.resolvedTick !== undefined && (!Number.isSafeInteger(incident.resolvedTick) || incident.resolvedTick < incident.occurredTick || incident.resolvedTick > state.worldTick))
+          || (incident.status === 'resolved' && incident.resolvedTick === undefined)
+          || (incident.workOrderId !== undefined && !state.workOrders?.[incident.workOrderId])
+          || (incident.maintenanceJobId !== undefined && !state.limeIndustry.maintenanceJobs?.[incident.maintenanceJobId])
+          || !Number.isSafeInteger(incident.version) || incident.version < 0) errors.push(`invalid industrial equipment incident: ${incidentId}`);
+    }
+    for (const [jobId, job] of Object.entries(state.limeIndustry.maintenanceJobs ?? {})) {
+      const incident = state.limeIndustry.equipmentIncidents?.[job.incidentId];
+      const station = state.workstations?.[job.workstationId];
+      const workerBag = state.containers[job.workerContainerId];
+      const part = state.items[job.sparePartItemId]; const tool = state.items[job.toolItemId];
+      const active = job.kitAcquired === true && ['to-machine', 'repairing', 'returning-tools', 'blocked'].includes(job.phase);
+      if (!validId(jobId) || job.id !== jobId || !incident || !station || !state.actors[job.actorId]
+          || !workerBag || !part || !tool || incident.workstationId !== job.workstationId
+          || !['to-supplies', 'acquiring-kit', 'to-machine', 'repairing', 'returning-tools', 'blocked', 'completed'].includes(job.phase)
+          || !validId(job.residentId) || !validId(job.sparePartReservationId) || !validId(job.toolReservationId)
+          || !Number.isSafeInteger(job.pathIndex) || job.pathIndex < 0 || job.pathIndex > job.path.length
+          || !Number.isFinite(job.speedMetresPerTick) || job.speedMetresPerTick <= 0
+          || !Number.isSafeInteger(job.repairTicksRemaining) || job.repairTicksRemaining < 0
+          || !Number.isSafeInteger(job.createdTick) || job.createdTick < 0 || job.createdTick > state.worldTick
+          || !Number.isSafeInteger(job.updatedTick) || job.updatedTick < job.createdTick || job.updatedTick > state.worldTick
+          || !Number.isSafeInteger(job.version) || job.version < 0
+          || (job.kitAcquired !== undefined && typeof job.kitAcquired !== 'boolean')
+          || !job.path.every(validVector3)
+          || (job.blockedReason !== undefined && (typeof job.blockedReason !== 'string' || job.blockedReason.length > 512))) {
+        errors.push(`invalid industrial maintenance job: ${jobId}`);
+      }
+      if (active) {
+        const partReservation = state.reservations?.[job.sparePartReservationId];
+        const toolReservation = state.reservations?.[job.toolReservationId];
+        const partConsumed = part.location.kind === 'consumed' && part.location.reason === `industrial-maintenance:${job.workstationId}`;
+        if (!partConsumed && (part.location.kind !== 'container' || part.location.containerId !== job.workerContainerId
+            || !partReservation || partReservation.itemId !== job.sparePartItemId || partReservation.quantity !== 1
+            || partReservation.actorId !== job.actorId || partReservation.jobId !== job.id)) {
+          errors.push(`industrial maintenance spare part is not reserved in the worker bag: ${jobId}`);
+        }
+        if (partConsumed && partReservation) errors.push(`consumed industrial maintenance spare part retains a reservation: ${jobId}`);
+        const toolReturned = tool.location.kind === 'container' && tool.location.containerId === 'basse-rive-repair-bench-tools';
+        const returnCommitInProgress = job.phase === 'returning-tools' && toolReturned && !toolReservation;
+        if (!returnCommitInProgress && (!toolReservation || toolReservation.itemId !== job.toolItemId || toolReservation.quantity !== 1
+            || toolReservation.actorId !== job.actorId || toolReservation.jobId !== job.id
+            || tool.location.kind !== 'container' || tool.location.containerId !== job.workerContainerId)) {
+          errors.push(`industrial maintenance tool is not reserved in the worker bag: ${jobId}`);
+        }
+      }
+      if (job.phase === 'to-supplies' && (job.kitAcquired || part.location.kind !== 'container' || part.location.containerId !== 'basse-rive-repair-bench-input'
+          || tool.location.kind !== 'container' || tool.location.containerId !== 'basse-rive-repair-bench-tools')) errors.push(`maintenance kit source locations mismatch: ${jobId}`);
+      if (job.phase === 'acquiring-kit' && job.kitAcquired) errors.push(`maintenance kit acquisition phase is already marked acquired: ${jobId}`);
+      if (job.kitAcquired === false && job.phase === 'blocked'
+          && !(['basse-rive-repair-bench-input', job.workerContainerId].includes(part.location.kind === 'container' ? part.location.containerId : '')
+            && ['basse-rive-repair-bench-tools', job.workerContainerId].includes(tool.location.kind === 'container' ? tool.location.containerId : ''))) {
+        errors.push(`blocked maintenance kit is not recoverable from bench or worker bag: ${jobId}`);
+      }
+      if (job.phase === 'completed' && (state.reservations?.[job.sparePartReservationId] || state.reservations?.[job.toolReservationId]
+          || part.location.kind !== 'consumed' || tool.location.kind !== 'container' || tool.location.containerId !== 'basse-rive-repair-bench-tools')) {
+        errors.push(`completed maintenance has not returned or consumed its physical kit: ${jobId}`);
+      }
+    }
   }
   return errors;
 }
@@ -2556,7 +2692,7 @@ export function executeTransferItem(
     if (reservation.itemId !== item.id || reservation.actorId !== command.actorId || command.quantity > reservation.quantity) {
       return failure(state, command.commandId, 'RESERVATION_MISMATCH', 'La réservation ne correspond pas à cet acteur, cet item ou cette quantité.');
     }
-    if (reservation.jobId && state.workOrders?.[reservation.jobId]?.status === 'running') {
+    if (reservation.jobId && ['running', 'paused'].includes(state.workOrders?.[reservation.jobId]?.status ?? '')) {
       return failure(state, command.commandId, 'ITEM_RESERVED', 'Cet objet est verrouillé par un ordre de travail actif.');
     }
   } else if (command.quantity > item.quantity - reservedTotal) {
