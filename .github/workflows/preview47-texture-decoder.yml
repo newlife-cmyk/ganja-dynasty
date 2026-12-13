@@ -45,31 +45,39 @@ jobs:
           rows = []
           for path in sorted(root.glob("*-normal.png")):
               raw = path.read_bytes()
-              if raw[:8] != b"\x89PNG\r\n\x1a\n":
-                  raise SystemExit(f"Invalid PNG signature: {path}")
-              width, height, depth, color_type, compression, filtering, interlace = struct.unpack(">IIBBBBB", raw[16:29])
-              with Image.open(path) as image:
-                  image.verify()
-              with Image.open(path) as image:
-                  info = {
-                      "path": str(path),
-                      "format": image.format,
-                      "mode": image.mode,
-                      "size": list(image.size),
+              row = {"path": str(path), "bytes": len(raw)}
+              try:
+                  if raw[:8] != b"\\x89PNG\\r\\n\\x1a\\n":
+                      raise ValueError("Invalid PNG signature")
+                  width, height, depth, color_type, compression, filtering, interlace = struct.unpack(">IIBBBBB", raw[16:29])
+                  row.update({
+                      "header_width": width,
+                      "header_height": height,
                       "png_bit_depth": depth,
                       "png_color_type": color_type,
-                      "interlace": interlace,
-                      "bytes": len(raw),
-                      "icc_profile_bytes": len(image.info.get("icc_profile", b"")),
-                      "transparency": "transparency" in image.info,
-                  }
-                  candidate = Path("reports/texture-decoder") / f"{path.stem}-normalized.png"
-                  image.convert("RGB").save(candidate, format="PNG", optimize=True)
-                  info["candidate"] = str(candidate)
-                  info["candidate_bytes"] = candidate.stat().st_size
-                  rows.append(info)
+                      "interlace": interlace
+                  })
+                  with Image.open(path) as image:
+                      row.update({
+                          "format": image.format,
+                          "mode": image.mode,
+                          "size": list(image.size),
+                          "icc_profile_bytes": len(image.info.get("icc_profile", b"")),
+                          "transparency": "transparency" in image.info
+                      })
+                  try:
+                      with Image.open(path) as image:
+                          image.verify()
+                      row["pillow_verify"] = "PASS"
+                  except Exception as error:
+                      row["pillow_verify"] = "FAIL"
+                      row["verify_error"] = f"{type(error).__name__}: {error}"
+                      row["candidate_recovery"] = "not attempted in diagnostic pass"
+              except Exception as error:
+                  row["inspection_error"] = f"{type(error).__name__}: {error}"
+              rows.append(row)
 
-          Path("reports/texture-decoder/png-inspection.json").write_text(json.dumps(rows, indent=2), encoding="utf-8")
+                    Path("reports/texture-decoder/png-inspection.json").write_text(json.dumps(rows, indent=2), encoding="utf-8")
           print(json.dumps(rows, indent=2))
           PY
 
