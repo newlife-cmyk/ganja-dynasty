@@ -1,17 +1,17 @@
 # Historique Git consolidé — Ganja Dynasty
 
-> Snapshot généré le 2026-12-13T04:13:51.408Z. Branche active : `feature/playcanvas-engine-migration-preview43`.
+> Snapshot généré le 2026-12-13T04:14:57.497Z. Branche active : `feature/playcanvas-engine-migration-preview43`.
 > Tous les commits accessibles par les références Git au moment de cette génération sont listés ci-dessous, dans l’ordre chronologique, avec leur SHA complet, parent(s), auteur, date, décorations et statistiques de fichiers.
 > `.git` demeure la source de vérité pour le graphe complet, les objets, les diffs et les reflogs. Ce fichier est un export texte consultable; le commit qui enregistre une mise à jour de ce fichier ne peut pas contenir son propre SHA dans son contenu, et apparaîtra dans la génération suivante.
 
 ## Références Git (2)
 
 ```text
-ec6b652d9297b2737f719d02e816808b89fd7e2f refs/heads/feature/playcanvas-engine-migration-preview43
+ef2e804b0f31b91c8b3df4031f570d727d65f581 refs/heads/feature/playcanvas-engine-migration-preview43
 e224f6c618fb39ec6ac471c70e2b3d8e37aa93b6 refs/heads/main
 ```
 
-## Commits (46, chronologiques)
+## Commits (47, chronologiques)
 
 ### cf80fe8 — feat: preload playable session and establish project memory
 
@@ -2397,7 +2397,6 @@ e224f6c618fb39ec6ac471c70e2b3d8e37aa93b6 refs/heads/main
 - Date : 2026-12-13T04:13:48Z
 - Auteur : Ganja Dynasty Maintainer <maintainer@localhost>
 - Parent(s) : 40bafbb47c72438da28ca1a901066c587ea3c577
-- Références : HEAD -> feature/playcanvas-engine-migration-preview43
 
 ```text
  .gitignore                                         |    2 +
@@ -2611,5 +2610,18 @@ e224f6c618fb39ec6ac471c70e2b3d8e37aa93b6 refs/heads/main
  tools/verify-repository-hygiene.mjs                |   32 +
  tools/verify-version-contract.mjs                  |    2 +-
  210 files changed, 3666 insertions(+), 20791 deletions(-)
+```
+
+### ef2e804 — docs: refresh consolidated Git history for preview43
+
+- SHA : `ef2e804b0f31b91c8b3df4031f570d727d65f581`
+- Date : 2026-12-13T04:13:51Z
+- Auteur : Ganja Dynasty Maintainer <maintainer@localhost>
+- Parent(s) : ec6b652d9297b2737f719d02e816808b89fd7e2f
+- Références : HEAD -> feature/playcanvas-engine-migration-preview43
+
+```text
+ GIT_HISTORY.md | 230 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 226 insertions(+), 4 deletions(-)
 ```
 
