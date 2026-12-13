@@ -1,3 +1,4 @@
+import { getUnmaskedRenderer } from './deviceInfo';
 import type {
   AppBase,
   Entity as PlayCanvasEntity,
@@ -136,6 +137,7 @@ type SurfaceMaps = {
   timberRoughness: PcTexture;
   thatchColor: PcTexture;
   thatchNormal: PcTexture;
+  thatchRoughness: PcTexture;
   hempPlasterColor: PcTexture;
   hempPlasterNormal: PcTexture;
   hempPlasterRoughness: PcTexture;
@@ -215,7 +217,8 @@ async function loadSurfaceMaps(pc: RuntimePc, app: AppBase, onProgress: (loaded:
   // Complete PBR manifest: base color (sRGB), normal and roughness (linear).
   // Roughness maps are fed through PlayCanvas glossInvert rather than being
   // mistaken for gloss maps. Every source map is decoded before the scene starts.
-  const manifest = [
+  type SurfaceMapManifestEntry = readonly [key: keyof SurfaceMaps, name: string, url: string, srgb: boolean];
+  const manifest: readonly SurfaceMapManifestEntry[] = [
     ['packedEarthColor', 'Packed earth · color', '/textures/village/roads/packed-earth-color.png', true],
     ['packedEarthNormal', 'Packed earth · normal', '/textures/village/roads/packed-earth-normal.png', false],
     ['packedEarthRoughness', 'Packed earth · roughness', '/textures/village/roads/packed-earth-roughness.png', false],
@@ -318,7 +321,6 @@ function createSun(pc: RuntimePc, app: AppBase) {
     cascadeDistribution: 0.42,
     shadowDistance: 145,
     normalOffsetBias: 0.035,
-    bias: 0.00035,
   });
   sun.setLocalEulerAngles(48, 28, -24);
   app.root.addChild(sun);
@@ -443,7 +445,7 @@ export async function createPlayCanvasWorld(
     deviceTypes: [pc.DEVICETYPE_WEBGPU],
   });
   const backend: 'WebGPU' | 'WebGL 2' = device.deviceType === pc.DEVICETYPE_WEBGPU ? 'WebGPU' : 'WebGL 2';
-  const gpu = device.unmaskedRenderer || 'GPU non exposé par le navigateur';
+  const gpu = getUnmaskedRenderer(device) ?? 'GPU non exposé par le navigateur';
   // Enable asynchronous GPU frame timings when the backend exposes a timer
   // profiler (WebGL timer-query / WebGPU timestamp-query). Unsupported devices
   // simply keep gpuFrameTime undefined; CPU and draw-call counters still work.
