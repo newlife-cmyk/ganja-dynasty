@@ -1,0 +1,140 @@
+name: Preview.47 road normal map decoder investigation
+
+on:
+  push:
+    branches: [qa/preview47-texture-decoder]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview47-texture-decoder
+  cancel-in-progress: true
+
+jobs:
+  inspect-textures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: qa/preview47-texture-decoder
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.16.0
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+
+      - name: Install Python image tools
+        run: python -m pip install --disable-pip-version-check -r requirements-assets.txt
+
+      - name: Inspect and normalize road normal maps to temporary candidates
+        shell: bash
+        run: |
+          mkdir -p reports/texture-decoder
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          import json, struct
+
+          root = Path("public/textures/village/roads")
+          rows = []
+          for path in sorted(root.glob("*-normal.png")):
+              raw = path.read_bytes()
+              if raw[:8] != b"\x89PNG\r\n\x1a\n":
+                  raise SystemExit(f"Invalid PNG signature: {path}")
+              width, height, depth, color_type, compression, filtering, interlace = struct.unpack(">IIBBBBB", raw[16:29])
+              with Image.open(path) as image:
+                  image.verify()
+              with Image.open(path) as image:
+                  info = {
+                      "path": str(path),
+                      "format": image.format,
+                      "mode": image.mode,
+                      "size": list(image.size),
+                      "png_bit_depth": depth,
+                      "png_color_type": color_type,
+                      "interlace": interlace,
+                      "bytes": len(raw),
+                      "icc_profile_bytes": len(image.info.get("icc_profile", b"")),
+                      "transparency": "transparency" in image.info,
+                  }
+                  candidate = Path("reports/texture-decoder") / f"{path.stem}-normalized.png"
+                  image.convert("RGB").save(candidate, format="PNG", optimize=True)
+                  info["candidate"] = str(candidate)
+                  info["candidate_bytes"] = candidate.stat().st_size
+                  rows.append(info)
+
+          Path("reports/texture-decoder/png-inspection.json").write_text(json.dumps(rows, indent=2), encoding="utf-8")
+          print(json.dumps(rows, indent=2))
+          PY
+
+      - name: Install ephemeral Chromium test tooling
+        run: |
+          npm install --prefix /tmp/ganja-texture-qa --no-save --no-audit --no-fund playwright
+          /tmp/ganja-texture-qa/node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Compare browser decode of source maps and normalized candidates
+        shell: bash
+        run: |
+          node --input-type=module - <<'NODE'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import { chromium } from '/tmp/ganja-texture-qa/node_modules/playwright/index.mjs';
+
+          const root = 'public/textures/village/roads';
+          const candidates = fs.readdirSync('reports/texture-decoder').filter(name => name.endsWith('-normalized.png'));
+          const reports = [];
+          const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+          try {
+            const page = await browser.newPage();
+            for (const candidateName of candidates) {
+              const stem = candidateName.replace('-normalized.png', '');
+              const originalPath = path.join(root, stem + '.png');
+              const candidatePath = path.join('reports/texture-decoder', candidateName);
+              const original = fs.readFileSync(originalPath).toString('base64');
+              const normalized = fs.readFileSync(candidatePath).toString('base64');
+              const result = await page.evaluate(async ({ original, normalized }) => {
+                async function decode(base64) {
+                  const image = new Image();
+                  image.src = 'data:image/png;base64,' + base64;
+                  try {
+                    await image.decode();
+                    const canvas = document.createElement('canvas');
+                    canvas.width = image.naturalWidth;
+                    canvas.height = image.naturalHeight;
+                    canvas.getContext('2d')?.drawImage(image, 0, 0);
+                    return { ok: true, width: image.naturalWidth, height: image.naturalHeight };
+                  } catch (error) {
+                    return { ok: false, error: String(error) };
+                  }
+                }
+                return {
+                  original: await decode(original),
+                  normalized: await decode(normalized)
+                };
+              }, { original, normalized });
+              reports.push({ originalPath, candidatePath, ...result });
+            }
+          } finally {
+            await browser.close();
+          }
+          fs.writeFileSync('reports/texture-decoder/chromium-decode.json', JSON.stringify(reports, null, 2));
+          console.log(JSON.stringify(reports, null, 2));
+          if (reports.some(item => !item.normalized.ok)) {
+            throw new Error('At least one normalized road normal map still fails Chromium decode.');
+          }
+          NODE
+
+      - name: Upload texture decoder evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview47-texture-decoder-evidence
+          path: reports/texture-decoder/
+          if-no-files-found: error
+          retention-days: 30
