@@ -1,0 +1,203 @@
+name: Install preview.47 project root
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/install-preview47-root.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: preview47-root-install-main
+  cancel-in-progress: false
+
+jobs:
+  install:
+    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'ci: add preview.47 root installer'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout main with full history
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Verify both archives and existing project history
+        id: inspect
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin feature/playcanvas-engine-migration-preview47-netlify-build-repair
+          python3 - <<'PY'
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile
+          import hashlib, json, subprocess, sys
+
+          plain = Path("ganja-dynasty-v0.12.3-preview.47.zip")
+          git_zip = Path("ganja-dynasty-v0.12.3-preview.47-git.zip")
+          for archive in (plain, git_zip):
+              if not archive.is_file():
+                  raise SystemExit(f"Required archive missing: {archive}")
+
+          def normalized_entries(zf):
+              files = []
+              for info in zf.infolist():
+                  if info.is_dir():
+                      continue
+                  path = PurePosixPath(info.filename)
+                  if path.is_absolute() or ".." in path.parts:
+                      raise SystemExit(f"Unsafe path in archive: {info.filename}")
+                  parts = path.parts
+                  if ".git" in parts or "node_modules" in parts:
+                      continue
+                  files.append((info.filename, parts))
+              if not files:
+                  raise SystemExit("Archive has no project files.")
+              first = files[0][1][0]
+              common_root = first if all(len(parts) > 1 and parts[0] == first for _, parts in files) else None
+              result = {}
+              for name, parts in files:
+                  rel = parts[1:] if common_root else parts
+                  if not rel:
+                      continue
+                  key = PurePosixPath(*rel).as_posix()
+                  if key in result:
+                      raise SystemExit(f"Duplicate normalized path: {key}")
+                  data = zf.read(name)
+                  blob = b"blob " + str(len(data)).encode() + b"\\0" + data
+                  result[key] = (hashlib.sha1(blob).hexdigest(), data)
+              return result
+
+          with ZipFile(plain) as zf:
+              plain_files = normalized_entries(zf)
+          with ZipFile(git_zip) as zf:
+              git_files = normalized_entries(zf)
+
+          plain_hashes = {p: v[0] for p, v in plain_files.items()}
+          git_hashes = {p: v[0] for p, v in git_files.items()}
+          archive_diff = {
+              "only_plain": sorted(set(plain_hashes) - set(git_hashes)),
+              "only_git": sorted(set(git_hashes) - set(plain_hashes)),
+              "different": sorted(p for p in set(plain_hashes) & set(git_hashes) if plain_hashes[p] != git_hashes[p]),
+          }
+          if any(archive_diff.values()):
+              Path("archive-compare-report.json").write_text(json.dumps(archive_diff, indent=2))
+              raise SystemExit(f"The two archives differ; no files changed. See archive-compare-report.json: {archive_diff}")
+
+          ref = "origin/feature/playcanvas-engine-migration-preview47-netlify-build-repair"
+          tree = subprocess.check_output(["git", "ls-tree", "-rz", "--full-tree", ref])
+          branch_hashes = {}
+          for entry in tree.split(b"\\0"):
+              if not entry:
+                  continue
+              meta, path = entry.split(b"\\t", 1)
+              fields = meta.decode().split()
+              if len(fields) != 3 or fields[1] != "blob":
+                  continue
+              branch_hashes[path.decode("utf-8", "surrogateescape")] = fields[2]
+
+          missing = sorted(set(branch_hashes) - set(git_hashes))
+          extra = sorted(set(git_hashes) - set(branch_hashes))
+          different = sorted(p for p in set(git_hashes) & set(branch_hashes) if git_hashes[p] != branch_hashes[p])
+          branch_diff = {"only_branch": missing, "only_archives": extra, "different": different}
+          Path("archive-compare-report.json").write_text(json.dumps({
+              "plain_archive_files": len(plain_hashes),
+              "git_archive_files": len(git_hashes),
+              "branch_files": len(branch_hashes),
+              "archive_comparison": archive_diff,
+              "branch_comparison": branch_diff
+          }, indent=2))
+          if any(branch_diff.values()):
+              raise SystemExit(f"Archives do not exactly match the existing project branch; no files changed. See report: {branch_diff}")
+
+          import json as jsonlib
+          package = jsonlib.loads(git_files["package.json"][1])
+          if package.get("version") != "0.12.3-preview.47":
+              raise SystemExit(f"Wrong archive version: {package.get('version')!r}")
+
+          Path("archive-compare-report.json").write_text(json.dumps({
+              "status": "MATCH",
+              "version": package["version"],
+              "plain_archive_files": len(plain_hashes),
+              "git_archive_files": len(git_hashes),
+              "project_branch": ref,
+              "branch_files": len(branch_hashes),
+              "git_metadata": "ignored; repository history will be preserved as a second parent",
+              "source": git_zip.name
+          }, indent=2))
+          print("PASS: both ZIP contents match each other and the current project branch.")
+          PY
+
+      - name: Preserve both Git histories
+        run: git merge --allow-unrelated-histories --strategy=ours --no-commit origin/feature/playcanvas-engine-migration-preview47-netlify-build-repair
+
+      - name: Extract git archive into repository root and remove the two ZIP files
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile
+          import shutil
+
+          archive = Path("ganja-dynasty-v0.12.3-preview.47-git.zip")
+          stage = Path(".preview47-root-stage")
+          if stage.exists():
+              shutil.rmtree(stage)
+          stage.mkdir()
+
+          with ZipFile(archive) as zf:
+              files = [i for i in zf.infolist() if not i.is_dir()]
+              parts_all = [PurePosixPath(i.filename).parts for i in files]
+              first = parts_all[0][0]
+              root = first if all(len(parts) > 1 and parts[0] == first for parts in parts_all) else None
+              for info, parts in zip(files, parts_all):
+                  p = PurePosixPath(info.filename)
+                  if p.is_absolute() or ".." in p.parts:
+                      raise SystemExit(f"Unsafe archive path: {info.filename}")
+                  relative = parts[1:] if root else parts
+                  if not relative or ".git" in relative or "node_modules" in relative:
+                      continue
+                  target = stage.joinpath(*relative)
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  with zf.open(info) as src, target.open("wb") as dst:
+                      shutil.copyfileobj(src, dst)
+
+          for source in stage.iterdir():
+              target = Path(source.name)
+              if source.is_dir():
+                  shutil.copytree(source, target, dirs_exist_ok=True)
+              else:
+                  shutil.copy2(source, target)
+          shutil.rmtree(stage)
+
+          for name in (
+              "ganja-dynasty-v0.12.3-preview.47.zip",
+              "ganja-dynasty-v0.12.3-preview.47-git.zip",
+          ):
+              Path(name).unlink(missing_ok=True)
+
+          if not Path("package.json").is_file():
+              raise SystemExit("package.json is missing from repository root after extraction.")
+          print("Preview.47 extracted. Original outer .git preserved. Both project ZIP files removed.")
+          PY
+
+      - name: Commit installed project root
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "build: install preview.47 project at repository root"
+          git push origin HEAD:main
+
+      - name: Upload archive comparison proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview47-archive-comparison
+          path: archive-compare-report.json
+          if-no-files-found: ignore
+          retention-days: 30
