@@ -346,6 +346,40 @@
         "securite_privacy_et_supply_chain",
         "audio_et_ui"
       ]
+    },
+    "lime-industrial-preventive-maintenance": {
+      "description": "Preview.45 — maintenance préventive autonome des quatre machines de la filière chaux à partir de l’usure réelle, seuils de condition, criticité, commandes en cours et disponibilité physique des pièces/outils/EPI. Réutilise les jobs, réservations, transports A* et procédures métier existants ; pas de stock synthétique et pas d’arrêt au milieu d’un work order.",
+      "canonicalSkills": [
+        "project-onboarding",
+        "authoritative-gameplay-backend",
+        "physical-world-items-and-interactions",
+        "world-item-automation-and-simulation",
+        "persistence-and-transactions",
+        "quality-engineering-and-release",
+        "autonomous-physical-logistics",
+        "npc-ai-and-navigation",
+        "recruitment-and-village-employment",
+        "adaptive-world-simulation",
+        "world-authoring-and-telemetry"
+      ],
+      "sourceModules": [
+        "architecture_jeu",
+        "data_driven_design",
+        "tests_et_debug",
+        "persistance_monde",
+        "chaines_de_production",
+        "logistique_et_caravanes",
+        "simulation_stocks_et_entrepots",
+        "job_system_et_priorites",
+        "navmesh_et_pathfinding",
+        "utility_ai_goap",
+        "pathfinding_crowds",
+        "transport_ressources",
+        "git_et_versioning",
+        "documentation",
+        "release_qa_et_telemetrie",
+        "securite_privacy_et_supply_chain"
+      ]
     }
   }
 }

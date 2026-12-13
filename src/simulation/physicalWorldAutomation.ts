@@ -104,7 +104,10 @@ function startAutomaticWorkOrders(
   for (const workstation of workstations) {
     const policy = workstation.autoSupply;
     if (!policy?.enabled || !policy.autoStart || (policy.activationQuestId && activeQuests && !activeQuests.has(policy.activationQuestId))) continue;
+    const maintenanceDue = Object.values(state.limeIndustry?.equipmentIncidents ?? {})
+      .some(incident => incident.workstationId === workstation.id && incident.status === 'active');
     if (!workstation.active || workstation.condition <= 0 || workstation.operationalStatus === 'failed' || workstation.operationalStatus === 'maintenance'
+        || maintenanceDue
         || Object.values(state.workOrders ?? {}).some(job => job.workstationId === workstation.id && ['running', 'paused'].includes(job.status))) continue;
     const actorId = `automation:${workstation.id}`;
     if (!state.actors[actorId]) continue;

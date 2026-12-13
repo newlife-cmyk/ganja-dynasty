@@ -1,39 +1,41 @@
-# Audit de projet — preview.44
+# Audit de projet — preview.45
 
 ## Résumé
 
-La base applicative est `0.12.3-preview.44`. La tranche ajoute une instrumentation physique persistée des cycles du four à chaux, de la consommation/débit calculé du slaker et de l’usure modélisée du roulement/courroie du broyeur. `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` restent inchangés. Le renderer de production demeure Three.js/R3F/Drei/Rapier ; PlayCanvas reste isolé en preview opt-in.
+La base applicative est `0.12.3-preview.45`. Cette tranche ajoute la maintenance préventive autonome des quatre machines industrielles de la filière chaux. Les fenêtres de service reposent sur la condition agrégée de chaque machine ; le broyeur dispose en plus de seuils dédiés au roulement (78 %) et à la tension de courroie (88 %), calculés par le modèle d’usure persisté. Une recommandation n’interrompt jamais un work order engagé, mais bloque les nouveaux ordres manuels et automatiques. Le dispatch physique, les réservations, les compétences, les outils, la consignation/EPI et les réparations existantes sont réutilisés.
 
-## Architecture instrumentation
+`SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` sont inchangés. Aucun stock, item, capteur ou mesure instantanée fictif n’est ajouté. Le renderer de production reste Three.js/R3F/Drei/Rapier ; PlayCanvas demeure une preview opt-in.
 
-`PhysicalLimeIndustryState.instrumentation` est un champ additif. L’horodatage `lastProcessedTick` protège l’update contre un double comptage dans un même tick logique. L’instrumentation observe les work orders, puis enregistre les données de procédé seulement après un événement `RecipeCompleted` réussi. Elle ne crée, ne réserve, ne déplace et ne consomme aucun item. Les données sont sauvegardées avec l’état physique et les anciennes sauvegardes sans ce champ restent valides.
+## Systèmes préservés
 
-- Four : l’ItemEntity de quicklime produit référence le profil thermique de lot ; la durée active du cycle est calculée depuis les ticks du work order moins les pauses. Il ne s’agit pas d’une température instantanée.
-- Slaker : l’eau mesurée est la quantité des ItemEntity consommées lors de la transaction ; le débit est le quotient de cette quantité par la durée active du work order.
-- Broyeur : usure séparée du roulement et perte de tension de courroie par tick opérant ; vibration RMS et désalignement sont des estimations transparentes du modèle de gameplay. La maintenance restaurée remet le sous-modèle à l’état réparé.
-- Le HUD montre ces données et garde la pression, fuite, tirage, température instantanée et capteurs directs comme non instrumentés.
+- Items physiques, ownership et réservations uniques ; pas de clone de pièces pendant le dispatch.
+- Transport des pièces par les jobs de hauling et le pathfinding A* existants.
+- Procédures correctives spécifiques au four, au slaker, au broyeur et au concasseur.
+- Sauvegardes historiques v14 sans nouveau champ racine ni migration.
+- Télémétrie de la preview.44 : profil de lot du four, eau consommée/débit du slaker et modèle d’usure roulement/courroie du broyeur.
+- Historique Git conservé dans un seul `GIT_HISTORY.md`, sans rapports de release redondants par preview.
 
-Contrat complet : [`docs/architecture/physical-lime-instrumentation.md`](docs/architecture/physical-lime-instrumentation.md).
+## Validation preview.45
 
-## Nettoyage et conservation
+| Vérification | Résultat constaté |
+|---|---:|
+| Maintenance préventive | PASS — 76 assertions |
+| Maintenance corrective des machines | PASS — 79 assertions |
+| Procédures industrielles spécialisées | PASS — 190 assertions |
+| Diagnostics industriels | PASS — 49 assertions |
+| Instrumentation industrielle | PASS — 30 assertions |
+| Commandes du monde physique | PASS — 143 assertions |
+| Contrat Netlify | PASS — 17 assertions de configuration |
+| Filière chaux | PASS — 117 assertions |
+| Typage strict des modules simulation | PASS |
+| Contrat de version | PASS — 6/6 |
+| Hygiène du dépôt | PASS — 10 assertions |
+| Skills | PASS — 39 skills canoniques, 60/60 modules fusionnés, profil actif 11/16 |
+| Liens documentaires | PASS — 481 liens locaux, 0 cassé |
+| Régressions transverses | PASS — 2 227 assertions, 184 fichiers TS/TSX |
 
-La consolidation documentaire de preview.43 reste appliquée : pas de pile de rapports de release par preview ; l’historique des commits est centralisé dans `GIT_HISTORY.md`. Les architectures, ADR, skills et documents toujours référencés restent conservés. Aucun module de gameplay n’est supprimé sur la seule base d’un import statique.
+Les tests ciblés prouvent les seuils de maintenance, le déclenchement composant du broyeur, l’idempotence, les stocks finis, les transports, la fin du work order courant, le blocage de nouveaux ordres, la réparation physique et la validation de sauvegarde. Le contrôle `npm run check:netlify-pipeline` passe 17 assertions de configuration. Le lancement de `npm run build:netlify` a été tenté ; son préflight échoue car `node_modules` et les trois dépendances build (TypeScript, Vite, plugin React) sont absents. La compilation Vite réelle reste non certifiée.
 
-## Netlify / limites build
+## Netlify et limites environnementales
 
-`netlify.toml` garde Node `22.16.0`, npm `10.9.2`, publication `dist`, caches d’assets, revalidation HTML et fallback SPA. Le dépôt livré n’a pas de `package-lock.json` ni `node_modules`. Les essais précédents de restauration npm ont échoué sur `EAI_AGAIN` et le cache hors ligne était incomplet. Le build `tsc -b && vite build`, Vitest complet, navigateur/WebGL et déploiement Netlify réel restent non certifiés tant qu’une vraie installation de dépendances ne peut pas être exécutée. Ne pas déclarer ce build réussi sur la seule base des tests TypeScript simulation.
-
-## Validation preview.44
-
-- `npm run check:physical-lime-instrumentation` — PASS (30 assertions).
-- `npm run check:physical-lime-diagnostics` — PASS (49 assertions).
-- `npm run check:physical-lime-machine-maintenance` — PASS (74 assertions).
-- `npm run check:physical-industrial-maintenance-procedures` — PASS (190 assertions).
-- `npm run check:physical-lime-industry` — PASS (117 assertions).
-- `npm run check:simulation-types` — PASS (TypeScript strict sur tous les modules simulation).
-- `npm run check:physical-lime-fuel-quarantine` — PASS (95 assertions).
-- `npm run check:physical-lime-field-fuel-integration` — PASS (44 assertions; 283 ticks simulés, 4 lots livrés).
-- `npm run check:project-regressions` — PASS (2 219 assertions; 184 fichiers TypeScript/TSX transpiled sans erreur de syntaxe).
-- `npm run check:version`, `check:skills`, `check:docs`, `check:netlify-pipeline`, `check:repo-hygiene` — PASS; 5 contrats de version, 39 skills canoniques, 479 liens locaux sans lien cassé, 17 assertions Netlify, 10 assertions d’hygiène.
-- `npm run check:physical-lime-fuel-treatment` — TEST ARRÊTÉ PAR DÉPASSEMENT DE TEMPS dans la séquence combinée ; résultat non certifié.
-- `npm run check:physical-lime-full-chain-integration` — DÉPASSEMENT DE TEMPS à l’exécution isolée (120 s) ; résultat non certifié.
+Le projet contient le contrat Netlify et ses contrôles de configuration. Le dossier de travail ne contient ni `node_modules` ni lockfile officiel. Les précédentes tentatives d’accès au registre npm ont échoué avec `EAI_AGAIN`. Ne pas créer de `package-lock.json` artificiel et ne pas déclarer le build Vite complet réussi avant `npm ci`, `tsc -b`, `vite build`, les tests Vitest et un contrôle navigateur/WebGL sur un environnement disposant des dépendances.

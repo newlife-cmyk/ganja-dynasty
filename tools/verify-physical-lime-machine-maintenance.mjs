@@ -71,29 +71,49 @@ try {
       [inputId]: { ...input, itemIds: [...input.itemIds, ...stoneIds], version: input.version + 1 },
       [outputId]: { ...crusherOutput, capacityMassKg: 80, capacityVolumeLitres: 80, maxSlots: 20 },
     }, workstations: { ...world.workstations,
-      [stationId]: { ...station, condition: 12.8, operationalStatus: 'degraded', version: station.version + 1 },
+      [stationId]: { ...station, condition: 12, operationalStatus: 'degraded', version: station.version + 1 },
     } };
   validWorld(world, 'crusher is prepared with two real-profile physical stone items and low equipment condition');
 
-  // Degraded warning is distinct from a hard failure and is also tick-idempotent.
+  // Preventive service opens above the degraded band and waits for the current order.
   let degradedProbe = { ...world, workstations: { ...world.workstations,
     [stationId]: { ...world.workstations[stationId], condition: 56, operationalStatus: 'ready' },
   } };
-  const degradedStart = commands.executePhysicalWorldDomainCommand(degradedProbe, {
-    type: 'start-work-order', commandId: 'v41-maintenance:degraded-probe:start', actorId: `automation:${stationId}`,
-    workstationId: stationId, recipeId: lime.PHYSICAL_LIME_CRUSHING_RECIPE_ID, jobId: 'v41-maintenance:degraded-probe',
+  const preventiveStart = commands.executePhysicalWorldDomainCommand(degradedProbe, {
+    type: 'start-work-order', commandId: 'v45-maintenance:preventive-probe:start', actorId: `automation:${stationId}`,
+    workstationId: stationId, recipeId: lime.PHYSICAL_LIME_CRUSHING_RECIPE_ID, jobId: 'v45-maintenance:preventive-probe',
     batchCount: 1, expectedWorldVersion: degradedProbe.worldVersion,
   }, context);
-  verify(degradedStart.ok, 'a healthy machine can start a work order before reaching its degraded threshold');
-  if (!degradedStart.ok) throw new Error(degradedStart.error.message);
-  degradedProbe = core.advancePhysicalWorldTick(degradedStart.state, 1);
+  verify(preventiveStart.ok, 'a machine may finish the order already committed when its preventive threshold is crossed');
+  if (!preventiveStart.ok) throw new Error(preventiveStart.error.message);
+  degradedProbe = core.advancePhysicalWorldTick(preventiveStart.state, 1);
   degradedProbe = maintenance.advancePhysicalIndustrialEquipment(degradedProbe);
-  equal(degradedProbe.workstations[stationId].operationalStatus, 'degraded', 'the first wear threshold marks a machine degraded before failure');
-  near(degradedProbe.workstations[stationId].condition, 54.95, .0001, 'degraded threshold applies one exact wear amount');
-  equal(degradedProbe.workOrders['v41-maintenance:degraded-probe'].status, 'running', 'a degraded machine continues its current order until the hard failure threshold');
-  verify(degradedProbe.events.some(event => event.type === 'IndustrialEquipmentDegraded'), 'degraded condition emits a persistent diagnostic event');
-  verify(maintenance.advancePhysicalIndustrialEquipment(degradedProbe) === degradedProbe, 'degraded wear cannot be replayed twice in one logical tick');
-  validWorld(degradedProbe, 'degraded machine and running order satisfy the world invariants');
+  equal(degradedProbe.workstations[stationId].operationalStatus, 'ready', 'preventive inspection occurs before the degraded condition band');
+  near(degradedProbe.workstations[stationId].condition, 56, .0001, 'preventive recommendation does not add artificial wear while waiting for a safe service window');
+  equal(degradedProbe.workOrders['v45-maintenance:preventive-probe'].status, 'running', 'a current order is allowed to finish during the preventive window');
+  const preventiveIncident = Object.values(degradedProbe.limeIndustry.equipmentIncidents).find(incident => incident.workstationId === stationId && incident.status === 'active');
+  equal(preventiveIncident?.reason, 'preventive-maintenance', 'condition below the station policy creates a preventive incident');
+  equal(preventiveIncident?.workOrderId, 'v45-maintenance:preventive-probe', 'the preventive incident remembers the work order that must finish');
+  verify(degradedProbe.events.some(event => event.type === 'IndustrialMaintenanceRecommended' && event.workstationId === stationId), 'preventive recommendation emits a persistent event');
+  const blockedStart = commands.executePhysicalWorldDomainCommand(degradedProbe, {
+    type: 'start-work-order', commandId: 'v45-maintenance:preventive-probe:blocked-start', actorId: `automation:${stationId}`,
+    workstationId: stationId, recipeId: lime.PHYSICAL_LIME_CRUSHING_RECIPE_ID, jobId: 'v45-maintenance:preventive-probe:second',
+    batchCount: 1, expectedWorldVersion: degradedProbe.worldVersion,
+  }, context);
+  verify(!blockedStart.ok && blockedStart.error.code === 'MAINTENANCE_REQUIRED', 'a preventive incident blocks additional work orders');
+  verify(maintenance.advancePhysicalIndustrialEquipment(degradedProbe) === degradedProbe, 'a preventive inspection cannot be duplicated in the same logical tick');
+  const currentOrder = degradedProbe.workOrders['v45-maintenance:preventive-probe'];
+  degradedProbe = core.advancePhysicalWorldTick(degradedProbe, Math.max(1, currentOrder.dueTick - degradedProbe.worldTick));
+  const finishedCurrentOrder = commands.executePhysicalWorldDomainCommand(degradedProbe, {
+    type: 'complete-recipe', commandId: 'v45-maintenance:preventive-probe:complete', actorId: `automation:${stationId}`,
+    workstationId: stationId, recipeId: lime.PHYSICAL_LIME_CRUSHING_RECIPE_ID,
+    jobId: 'v45-maintenance:preventive-probe', batchCount: 1, expectedWorldVersion: degradedProbe.worldVersion,
+  }, context);
+  verify(finishedCurrentOrder.ok, 'an active preventive recommendation never prevents the current work order from completing');
+  if (!finishedCurrentOrder.ok) throw new Error(finishedCurrentOrder.error.message);
+  degradedProbe = finishedCurrentOrder.state;
+  equal(degradedProbe.workOrders['v45-maintenance:preventive-probe'].status, 'completed', 'the current order completes cleanly before the mechanic begins maintenance');
+  validWorld(degradedProbe, 'preventive service window preserves the current order and invariant-safe reservations');
 
   const startCommand = { type: 'start-work-order', commandId: 'v41-maintenance:crusher-order:start',
     actorId: `automation:${stationId}`, workstationId: stationId, recipeId: lime.PHYSICAL_LIME_CRUSHING_RECIPE_ID,
@@ -125,7 +145,7 @@ try {
   verify(world.events.some(event => event.type === 'IndustrialWorkOrderPaused' && event.jobId === startCommand.jobId), 'pause is written to the event journal');
   const sameTickWearReplay = maintenance.advancePhysicalIndustrialEquipment(world);
   verify(sameTickWearReplay === world, 'replaying equipment wear in the same logical tick cannot degrade the machine twice');
-  near(world.workstations[stationId].condition, 11.75, .0001, 'same-tick replay preserves the exact one-tick wear amount');
+  near(world.workstations[stationId].condition, 10.95, .0001, 'same-tick replay preserves the exact one-tick wear amount');
   validWorld(world, 'failed crusher keeps its paused work order and intact reservations');
 
   // A JSON save while production is paused must preserve the order and the reservation ledger.
@@ -247,7 +267,7 @@ try {
     location: { kind: 'container', containerId: inputId } }])) };
   noSpareWorld = { ...noSpareWorld, worldVersion: noSpareWorld.worldVersion + 1, items: noSpareItems,
     containers: { ...noSpareWorld.containers, [inputId]: { ...noSpareInput, itemIds: [...noSpareInput.itemIds, ...stoneIds] } },
-    workstations: { ...noSpareWorld.workstations, [stationId]: { ...noSpareStation, condition: 12.8, operationalStatus: 'degraded' } } };
+    workstations: { ...noSpareWorld.workstations, [stationId]: { ...noSpareStation, condition: 12, operationalStatus: 'degraded' } } };
   const noSpareStart = commands.executePhysicalWorldDomainCommand(noSpareWorld, { ...startCommand,
     commandId: 'v41-maintenance:no-spare:start', jobId: 'v41-maintenance:no-spare:order', expectedWorldVersion: noSpareWorld.worldVersion }, context);
   verify(noSpareStart.ok, 'the spare-shortage branch starts a real recipe before testing failure recovery');

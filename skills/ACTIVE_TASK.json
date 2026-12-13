@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "taskId": "lime-industrial-instrumentation",
-  "goal": "Preview.44 — ajouter une télémétrie industrielle physique et persistée pour le four, le slaker et le broyeur. Mesurer les durées de cycle, rattacher le profil thermique aux vrais lots produits, calculer le débit depuis l’eau réellement consommée, modéliser séparément l’usure roulement/courroie, exposer les données dans le HUD et préserver la compatibilité SAVE_VERSION=14.",
+  "taskId": "lime-industrial-preventive-maintenance",
+  "goal": "Preview.45 — maintenance préventive autonome des quatre machines de la filière chaux à partir de l’usure réelle, seuils de condition et seuils composants persistés (roulement/courroie du broyeur), criticité, commandes en cours et disponibilité physique des pièces/outils/EPI. Réutilise les jobs, réservations, transports A* et procédures métier existants ; pas de stock synthétique et pas d’arrêt au milieu d’un work order.",
   "selectedCanonicalSkills": [
     "project-onboarding",
     "authoritative-gameplay-backend",
@@ -9,8 +9,10 @@
     "world-item-automation-and-simulation",
     "persistence-and-transactions",
     "quality-engineering-and-release",
+    "autonomous-physical-logistics",
+    "npc-ai-and-navigation",
+    "recruitment-and-village-employment",
     "adaptive-world-simulation",
-    "gameplay-ui-and-progression",
     "world-authoring-and-telemetry"
   ],
   "selectedSourceModules": [
@@ -19,13 +21,17 @@
     "tests_et_debug",
     "persistance_monde",
     "chaines_de_production",
+    "logistique_et_caravanes",
     "simulation_stocks_et_entrepots",
     "job_system_et_priorites",
+    "navmesh_et_pathfinding",
+    "utility_ai_goap",
+    "pathfinding_crowds",
+    "transport_ressources",
     "git_et_versioning",
     "documentation",
     "release_qa_et_telemetrie",
-    "securite_privacy_et_supply_chain",
-    "audio_et_ui"
+    "securite_privacy_et_supply_chain"
   ],
   "loadedCanonicalSkills": [
     "project-onboarding",
@@ -34,8 +40,10 @@
     "world-item-automation-and-simulation",
     "persistence-and-transactions",
     "quality-engineering-and-release",
+    "autonomous-physical-logistics",
+    "npc-ai-and-navigation",
+    "recruitment-and-village-employment",
     "adaptive-world-simulation",
-    "gameplay-ui-and-progression",
     "world-authoring-and-telemetry"
   ],
   "loadedSourceModules": [
@@ -44,22 +52,27 @@
     "tests_et_debug",
     "persistance_monde",
     "chaines_de_production",
+    "logistique_et_caravanes",
     "simulation_stocks_et_entrepots",
     "job_system_et_priorites",
+    "navmesh_et_pathfinding",
+    "utility_ai_goap",
+    "pathfinding_crowds",
+    "transport_ressources",
     "git_et_versioning",
     "documentation",
     "release_qa_et_telemetrie",
-    "securite_privacy_et_supply_chain",
-    "audio_et_ui"
+    "securite_privacy_et_supply_chain"
   ],
   "selectionRationale": {
-    "authoritative_backend": "La télémétrie évolue dans le tick de simulation ; le HUD n’écrit jamais dans le monde physique. Chaque update est idempotente à worldTick.",
-    "transactional_provenance": "Les valeurs four et slaker sont enregistrées uniquement après RecipeCompleted, depuis les ItemEntity et l’ordre réels ; aucun stock ou réservation n’est modifié.",
-    "modelled_components": "Le roulement et la courroie sont une usure gameplay distincte et explicitement estimée, pas des capteurs réels. La maintenance rétablit leur état.",
-    "persistence": "Le champ instrumentation est additif dans limeIndustry. Les anciennes sauvegardes v14 sans ce champ restent valides ; aucune rétro-instrumentation n’est fabriquée.",
-    "ui_and_performance": "Le HUD lit une projection diagnostique, affiche les compteurs et distingue les valeurs estimées des capteurs manquants.",
-    "quality": "Tests ciblés pour idempotence, pauses, vraie consommation d’eau, vrai ItemEntity de chaux vive, usure modélisée, maintenance et JSON round-trip.",
-    "exclusions": "Aucune pression hydraulique, fuite, température instantanée ou mesure vibratoire directe inventée. Aucun changement renderer : Three/R3F/Rapier reste la production, PlayCanvas reste preview."
+    "authoritative_backend": "La détection de maintenance et la planification sont exécutées dans le tick déterministe; le renderer et le HUD ne déclenchent aucune action métier.",
+    "physical_items": "Pièces, outils et EPI restent des ItemEntity réels; les quantités disponibles tiennent compte des réservations et des livraisons en transit.",
+    "workforce_and_jobs": "Le job préventif réutilise le mécanicien, les compétences, la réservation de travail, les phases et les procédures existants. Un work order déjà commencé peut finir; aucun nouveau work order ne démarre après recommandation.",
+    "logistics": "Les pièces sont livrées au banc par le dispatcher et les jobs de transport existants avec A*; aucun item ni stock n’est créé.",
+    "priority": "La criticité de chaque machine donne un ordre stable entre interventions; les pannes effectives restent prioritaires sur les maintenances préventives.",
+    "persistence": "Les incidents et jobs de maintenance sont déjà persistés dans physicalWorld sous SAVE_VERSION=14. La tranche ajoute uniquement un nouveau motif d’incident et un événement, sans nouveau champ de sauvegarde ni migration.",
+    "quality": "Tests de seuils, non-duplication, work order en cours, blocage d’un nouvel ordre, disponibilité réelle des pièces/outils/EPI, livraison, job et reprise save/load.",
+    "exclusions": "Pas de nouvel écran HUD, pas de changement renderer, pas de navmesh/crowd alternatif, pas de pression/fuite/capteur synthétique."
   },
-  "readReceipt": "Profil lime-industrial-instrumentation résolu et lu : 9 skills canoniques et 12 modules source avec leurs références/exemples. Contrats backend autoritaire, items physiques, work orders, transactions, tick déterministe, sauvegarde additive et HUD read-only vérifiés. Version de départ 0.12.3-preview.43, branche preview43 propre, SAVE_VERSION=14."
+  "readReceipt": "Profil lime-industrial-preventive-maintenance résolu et skills/modules du profil chargés. Contrats backend autoritaire, items et parentage uniques, automatisation par tick, transport A*, réservations, compétences, pause/reprise, télémétrie composants et sauvegarde v14 examinés. Base de travail: 0.12.3-preview.45, dérivée de preview44 (74f955f); maintenance préventive et seuils de composant ajoutés avant commit de release."
 }

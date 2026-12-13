@@ -37,7 +37,7 @@ function load(relative) { return require(path.join(root, relative)); }
 const pkg = JSON.parse(read('package.json'));
 check(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(pkg.version), 'the project build has an explicit semantic version');
 check(pkg.scripts['check:project-regressions'] === 'node tools/verify-project-regressions.mjs', 'the targeted reconstruction check is available as an npm script');
-check(pkg.version === '0.12.3-preview.44', 'preview.44 is the current release with industrial process instrumentation');
+check(pkg.version === '0.12.3-preview.45', 'preview.45 is the current release with autonomous preventive industrial maintenance');
 const limeInstrumentation = read('src/simulation/physicalLimeInstrumentation.ts');
 const limeDiagnostics = read('src/simulation/physicalLimeDiagnostics.ts');
 const limeInstrumentationTest = read('tools/verify-physical-lime-instrumentation.mjs');
@@ -121,6 +121,19 @@ check(specialistMaintenance.includes('safetyTicksRemaining') && specialistMainte
 check(specialistMaintenanceTest.includes('observedSafetyTicks') && specialistMaintenanceTest.includes('observedRepairTicks') && specialistMaintenanceTest.includes('one-time seed marker'), 'specialist procedures are tested for every countdown tick and finite inventory persistence');
 check(pkg.scripts['check:physical-industrial-maintenance-procedures'] === 'node tools/verify-physical-industrial-maintenance-procedures.mjs' && pkg.scripts['check:all'].includes('npm run check:physical-industrial-maintenance-procedures'), 'the specialist maintenance regression is mandatory in the full QA suite');
 check(physicalSpatial.includes('PHYSICAL_LIME_MAINTENANCE_STORES_ID') && physicalSpatial.includes('source?.id === REPAIR_BENCH_INPUT_ID'), 'the dispatcher delegates only the specialist maintenance stock and repair bench transfer path');
+const preventiveMaintenance = read('src/simulation/physicalIndustrialMaintenance.ts');
+const preventiveMaintenanceAutomation = read('src/simulation/physicalWorldAutomation.ts');
+const preventiveMaintenanceCommands = read('src/simulation/physicalWorldCommands.ts');
+const preventiveMaintenanceDiagnostics = read('src/simulation/physicalLimeDiagnostics.ts');
+const preventiveMaintenanceTest = read('tools/verify-physical-industrial-preventive-maintenance.mjs');
+check(pkg.scripts['check:physical-industrial-preventive-maintenance'] === 'node tools/verify-physical-industrial-preventive-maintenance.mjs', 'preventive industrial maintenance has a dedicated regression command');
+check(pkg.scripts['check:all'].includes('npm run check:physical-industrial-preventive-maintenance'), 'preventive industrial maintenance is part of the full release checks');
+check(preventiveMaintenance.includes('PHYSICAL_INDUSTRIAL_PREVENTIVE_MAINTENANCE_POLICIES') && preventiveMaintenance.includes('IndustrialMaintenanceRecommended'), 'per-machine preventive policies create persisted recommendation incidents');
+check(preventiveMaintenance.includes('sortMaintenanceIncidents') && preventiveMaintenance.includes('getPhysicalIndustrialMaintenanceReadiness'), 'corrective incidents outrank preventive service and readiness is computed from physical stock');
+check(preventiveMaintenance.includes('componentThresholds') && preventiveMaintenance.includes('getPhysicalIndustrialPreventiveMaintenanceTriggers') && preventiveMaintenanceTest.includes('bearing wear can trigger service'), 'grinder preventive service can trigger on persisted component wear before aggregate condition falls');
+check(preventiveMaintenanceCommands.includes('MAINTENANCE_REQUIRED') && preventiveMaintenanceAutomation.includes('maintenanceDue'), 'manual and automatic new work orders are blocked during a maintenance window');
+check(preventiveMaintenanceDiagnostics.includes('preventive-maintenance-due') && preventiveMaintenanceDiagnostics.includes('maintenanceReadiness'), 'machine diagnostics expose due state and real service readiness');
+check(preventiveMaintenanceTest.includes('current production order can complete') && preventiveMaintenanceTest.includes('preventive kiln repair completes') && preventiveMaintenanceTest.includes('quantityInTransit'), 'preventive maintenance regression covers safe current-order completion, physical delivery and repair');
 check(limeHud.includes('machineSpecs') && limeHud.includes('maintenancePhaseLabels') && limeHud.includes('activeIncidents'), 'the quarry HUD exposes machine condition, active failures and mechanic progress');
 check(limeRender.includes('machineLabel') && limeRender.includes('statusTint') && limeRender.includes('maintenanceJobId'), 'the physical world projects machine condition and incident state without mutating the backend');
 const fullLimeIntegration = read('tools/verify-physical-lime-full-chain-integration.mjs');

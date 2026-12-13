@@ -4,8 +4,8 @@
 
 ## État du dépôt
 
-- Application : `0.12.3-preview.44`.
-- Branche de travail : `feature/playcanvas-engine-migration-preview44` après finalisation de la tranche.
+- Application : `0.12.3-preview.45`.
+- Branche de travail : `feature/playcanvas-engine-migration-preview45` après finalisation de la tranche.
 - Sauvegarde : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`; champ instrumentation additif, absent des anciennes parties sans migration ni données rétroactives inventées.
 - Renderer production : Three.js / React Three Fiber / Drei / Rapier. PlayCanvas reste isolé en preview opt-in ; aucune bascule du renderer principal sans satisfaire l’ADR 0004 et les tests réels.
 - Simulation : modules TypeScript sous `src/simulation`; les transactions et commandes métier restent autoritaires. HUD et renderer sont des projections read-only. Tick déterministe indépendant de la fréquence de rendu.
@@ -25,6 +25,17 @@ Agriculture et récolte, filière chanvre graines/huile/beurre/farine, tiges/fib
 - Pression, fuite, tirage, température instantanée et capteurs directs vibration/tension restent non instrumentés.
 - Contrat : [`docs/architecture/physical-lime-instrumentation.md`](docs/architecture/physical-lime-instrumentation.md). Test dédié : `npm run check:physical-lime-instrumentation` — 30 assertions, y compris une ancienne sauvegarde v14 sans historique instrumenté.
 
+## Maintenance industrielle préventive — preview.45
+
+- `PHYSICAL_INDUSTRIAL_PREVENTIVE_MAINTENANCE_POLICIES` configure seuils, criticité et priorité du four, slaker, concasseur et broyeur.
+- `advancePhysicalIndustrialEquipment` ouvre les incidents `preventive-maintenance` sur les ticks autoritaires, y compris inspection d'une ancienne sauvegarde ; `IndustrialMaintenanceRecommended` est journalisé et le traitement est idempotent.
+- Un work order déjà en cours termine son batch réservé ; aucun nouvel ordre manuel ou automatique ne démarre sur une machine avec incident actif.
+- Le scheduler traite les pannes/overloads/diagnostics correctifs avant l'entretien préventif, puis trie par priorité et tick déterministes.
+- `getPhysicalIndustrialMaintenanceReadiness` lit les stocks physiques au banc/magasin/en transport, réservations, outillage, EPI, niveau de compétence, ordre courant et charge du mécanicien. Les diagnostics restent read-only.
+- Le planificateur réutilise dispatcher, A*, mêmes ItemEntitys, réservations, panier, consignation et procédures existants. Aucun stock magique.
+- Test dédié `check:physical-industrial-preventive-maintenance` : 76 assertions validées, incluant les quatre politiques, seuils composant du broyeur, disponibilité, tri, fenêtre sûre, réparation physique du four et sauvegarde.
+- Architecture : [`docs/architecture/physical-industrial-preventive-maintenance.md`](docs/architecture/physical-industrial-preventive-maintenance.md).
+
 ## Netlify et build
 
 - `netlify.toml` utilise Node `22.16.0` et npm `10.9.2`, lance `npm run build:netlify` et publie `dist`.
@@ -34,3 +45,5 @@ Agriculture et récolte, filière chanvre graines/huile/beurre/farine, tiges/fib
 ## Règles de reprise
 
 Avant chaque tranche : lire `NEXT_TASK.md` et `AGENTS.md`, vérifier Git, résoudre et charger tous les skills canoniques/modules source pertinents, mettre à jour `skills/ACTIVE_TASK.json`, exécuter `npm run check:skills`. Garder le dépôt propre, le journal Git unique, SAVE_VERSION=14 et les invariants : ItemEntity à identité unique, aucun stock magique, réservation avant transport/production, commandes métier autoritaires, A* pour déplacements, sauvegardes additives, HUD read-only et tests positifs/négatifs.
+
+- Preview.45 : le broyeur peut déclencher une maintenance préventive sur seuils du roulement (78 %) et de la tension de courroie (88 %), issus du modèle d’usure persisté, même si l’état global reste supérieur à 66 %. Le diagnostic expose les déclencheurs.

@@ -51,7 +51,7 @@ const REPAIR_CONDITION = 85;
 const REPAIR_TICKS = 3;
 const MAINTENANCE_SPEED = 3.4;
 
-interface IndustrialMaintenanceProcedure {
+export interface IndustrialMaintenanceProcedure {
   id: string;
   workstationId: string;
   partDefinitionIds: readonly string[];
@@ -90,11 +90,185 @@ export const PHYSICAL_INDUSTRIAL_MAINTENANCE_PROCEDURES: Readonly<Record<string,
   },
 };
 
+export interface PhysicalIndustrialPreventiveMaintenancePolicy {
+  /** Open a preventive recommendation before the machine reaches the degraded band. */
+  conditionThresholdPercent: number;
+  /** Component-specific model thresholds; these are condition estimates, not sensor readings. */
+  componentThresholds?: Readonly<{ bearingConditionPercent?: number; beltTensionPercent?: number }>;
+  /** 1 (low) to 5 (safety/production critical). */
+  criticality: number;
+  /** Stable scheduler priority; higher values are serviced first. */
+  priority: number;
+}
+
+/** Per-machine service windows account for process criticality and repair lead time. */
+export const PHYSICAL_INDUSTRIAL_PREVENTIVE_MAINTENANCE_POLICIES: Readonly<Record<string, PhysicalIndustrialPreventiveMaintenancePolicy>> = {
+  [PHYSICAL_LIME_KILN_ID]: { conditionThresholdPercent: 76, criticality: 5, priority: 95 },
+  [PHYSICAL_LIME_SLACKER_ID]: { conditionThresholdPercent: 72, criticality: 4, priority: 85 },
+  [PHYSICAL_LIME_CRUSHER_ID]: { conditionThresholdPercent: 68, criticality: 3, priority: 75 },
+  [PHYSICAL_LIME_GRINDER_ID]: {
+    conditionThresholdPercent: 66, criticality: 2, priority: 65,
+    componentThresholds: { bearingConditionPercent: 78, beltTensionPercent: 88 },
+  },
+};
+
 const MAINTENANCE_SAFETY_ITEM_ID = PHYSICAL_LIME_MAINTENANCE_TOOLS.safety.itemId;
 const MAINTENANCE_TOOLS_RACK_ID = REPAIR_BENCH_TOOLS_ID;
 
+export type PhysicalIndustrialMaintenanceReadinessStatus =
+  | 'not-due' | 'ready' | 'awaiting-delivery' | 'missing-parts' | 'missing-tool'
+  | 'missing-safety-kit' | 'worker-unqualified' | 'waiting-current-order' | 'waiting-courier' | 'waiting-mechanic' | 'in-progress';
+
+export interface PhysicalIndustrialMaintenancePartReadiness {
+  definitionId: string;
+  requiredQuantity: number;
+  availableAtBench: number;
+  availableInStore: number;
+  quantityInTransit: number;
+}
+
+export interface PhysicalIndustrialMaintenanceReadiness {
+  workstationId: string;
+  due: boolean;
+  conditionPercent: number;
+  policy: PhysicalIndustrialPreventiveMaintenancePolicy;
+  maintenanceTriggers: readonly string[];
+  activeIncidentId?: string;
+  maintenanceJobId?: string;
+  requiredSkill: string;
+  requiredSkillLevel: number;
+  mechanicSkillLevel: number;
+  parts: readonly PhysicalIndustrialMaintenancePartReadiness[];
+  toolStatus: 'ready' | 'missing' | 'not-at-rack' | 'reserved' | 'worn';
+  safetyKitStatus: 'ready' | 'missing' | 'not-at-rack' | 'reserved' | 'worn';
+  machineHasRunningOrder: boolean;
+  courierBusy: boolean;
+  mechanicBusy: boolean;
+  status: PhysicalIndustrialMaintenanceReadinessStatus;
+  blockers: readonly string[];
+}
+
 function procedureFor(workstationId: string): IndustrialMaintenanceProcedure | undefined {
   return PHYSICAL_INDUSTRIAL_MAINTENANCE_PROCEDURES[workstationId];
+}
+
+/** Returns the physical wear thresholds currently requesting service. */
+export function getPhysicalIndustrialPreventiveMaintenanceTriggers(
+  source: PhysicalWorldState,
+  workstationId: string,
+  condition = source.workstations?.[workstationId]?.condition ?? 100,
+): readonly string[] {
+  const policy = PHYSICAL_INDUSTRIAL_PREVENTIVE_MAINTENANCE_POLICIES[workstationId];
+  if (!policy) return [];
+  const triggers: string[] = [];
+  if (condition <= policy.conditionThresholdPercent) triggers.push('overall-condition');
+  const grinder = source.limeIndustry?.instrumentation?.machines?.[workstationId]?.grinder;
+  const componentThresholds = policy.componentThresholds;
+  if (grinder && componentThresholds?.bearingConditionPercent !== undefined
+      && grinder.bearingConditionPercent <= componentThresholds.bearingConditionPercent) triggers.push('bearing-condition');
+  if (grinder && componentThresholds?.beltTensionPercent !== undefined
+      && grinder.beltTensionPercent <= componentThresholds.beltTensionPercent) triggers.push('belt-tension');
+  return triggers;
+}
+
+function maintenanceToolStatus(source: PhysicalWorldState, itemId: string | undefined): 'ready' | 'missing' | 'not-at-rack' | 'reserved' | 'worn' {
+  if (!itemId || !source.items[itemId]) return 'missing';
+  const item = source.items[itemId];
+  if (item.location.kind !== 'container' || item.location.containerId !== MAINTENANCE_TOOLS_RACK_ID
+      || !source.containers[MAINTENANCE_TOOLS_RACK_ID]?.itemIds.includes(itemId)) return 'not-at-rack';
+  if (item.condition < 10) return 'worn';
+  if (getReservedItemQuantity(source, itemId) > 0) return 'reserved';
+  return 'ready';
+}
+
+/** Read-only readiness projection based only on real stock, reservations and live jobs. */
+export function getPhysicalIndustrialMaintenanceReadiness(
+  source: PhysicalWorldState,
+  workstationId: string,
+): PhysicalIndustrialMaintenanceReadiness | null {
+  const procedure = procedureFor(workstationId);
+  const policy = PHYSICAL_INDUSTRIAL_PREVENTIVE_MAINTENANCE_POLICIES[workstationId];
+  const workstation = source.workstations?.[workstationId];
+  if (!procedure || !policy || !workstation) return null;
+
+  const repairInput = source.containers[REPAIR_BENCH_INPUT_ID];
+  const activeIncident = activeIncidentFor(source, workstationId);
+  const maintenanceTriggers = getPhysicalIndustrialPreventiveMaintenanceTriggers(source, workstationId, workstation.condition);
+  const due = !!activeIncident || maintenanceTriggers.length > 0;
+  const parts = procedure.partDefinitionIds.map(definitionId => {
+    const availableAtBench = (repairInput?.itemIds ?? []).reduce((total, itemId) => {
+      const item = source.items[itemId];
+      return item?.definitionId === definitionId
+        ? total + Math.max(0, item.quantity - getReservedItemQuantity(source, itemId)) : total;
+    }, 0);
+    const inboundJobs = Object.values(source.haulingJobs ?? {}).filter(job => job.destinationContainerId === REPAIR_BENCH_INPUT_ID
+      && ['to-source', 'to-destination', 'blocked'].includes(job.phase)
+      && source.items[job.itemId]?.definitionId === definitionId);
+    const inboundIds = new Set(inboundJobs.map(job => job.itemId));
+    const quantityInTransit = inboundJobs.reduce((total, job) => total + Math.max(0, job.quantity), 0);
+    const candidateItems = definitionId === 'ferraille'
+      ? [source.items[SCRAP_WORLD_ITEM_ID]]
+      : Object.values(PHYSICAL_LIME_MAINTENANCE_PARTS).map(entry => source.items[entry.itemId]);
+    const availableInStore = candidateItems.reduce((total, item) => {
+      if (!item || item.definitionId !== definitionId || inboundIds.has(item.id)
+          || (item.location.kind === 'container' && item.location.containerId === REPAIR_BENCH_INPUT_ID)) return total;
+      const validSource = definitionId === 'ferraille'
+        ? item.id === SCRAP_WORLD_ITEM_ID && item.location.kind === 'world'
+        : item.location.kind === 'container' && item.location.containerId === PHYSICAL_LIME_MAINTENANCE_STORES_ID;
+      return validSource ? total + Math.max(0, item.quantity - getReservedItemQuantity(source, item.id)) : total;
+    }, 0);
+    return { definitionId, requiredQuantity: 1, availableAtBench, availableInStore, quantityInTransit };
+  });
+
+  const mechanic = source.actors[BASSE_RIVE_COURIER_ACTOR_ID];
+  const mechanicSkillLevel = mechanic?.skills?.[procedure.requiredSkill] ?? 0;
+  const mechanicQualified = mechanicSkillLevel >= procedure.requiredSkillLevel;
+  const toolStatus = maintenanceToolStatus(source, procedure.toolItemId);
+  const safetyKitStatus = maintenanceToolStatus(source, MAINTENANCE_SAFETY_ITEM_ID);
+  const machineHasRunningOrder = Object.values(source.workOrders ?? {}).some(order => order.workstationId === workstationId && order.status === 'running');
+  const courierBusy = Object.values(source.haulingJobs ?? {}).some(job => job.workerActorId === BASSE_RIVE_COURIER_ACTOR_ID
+    && ['to-source', 'to-destination', 'blocked'].includes(job.phase));
+  const activeMaintenanceJobs = Object.values(source.limeIndustry?.maintenanceJobs ?? {}).filter(job =>
+    ['to-supplies', 'acquiring-kit', 'to-machine', 'repairing', 'returning-tools', 'blocked'].includes(job.phase));
+  const currentMaintenanceJob = activeMaintenanceJobs.find(job => job.workstationId === workstationId);
+  const mechanicBusy = activeMaintenanceJobs.some(job => job.actorId === BASSE_RIVE_COURIER_ACTOR_ID && job.workstationId !== workstationId);
+  const partsMissing = parts.some(part => part.availableAtBench + part.availableInStore + part.quantityInTransit < part.requiredQuantity);
+  const partsAwaitingDelivery = parts.some(part => part.availableAtBench < part.requiredQuantity
+    && part.availableAtBench + part.availableInStore + part.quantityInTransit >= part.requiredQuantity);
+  const blockers: string[] = [];
+  let status: PhysicalIndustrialMaintenanceReadinessStatus = 'not-due';
+  if (due) {
+    if (currentMaintenanceJob) status = 'in-progress';
+    else if (partsMissing) { status = 'missing-parts'; blockers.push('Pièces absentes du stock physique et des livraisons en cours.'); }
+    else if (partsAwaitingDelivery) { status = 'awaiting-delivery'; blockers.push('Pièces disponibles mais pas encore toutes livrées au banc.'); }
+    else if (!mechanicQualified) { status = 'worker-unqualified'; blockers.push(`Compétence ${procedure.requiredSkill} niveau ${procedure.requiredSkillLevel} requise.`); }
+    else if (toolStatus !== 'ready') { status = 'missing-tool'; blockers.push(`Outil spécialisé indisponible (${toolStatus}).`); }
+    else if (safetyKitStatus !== 'ready') { status = 'missing-safety-kit'; blockers.push(`Kit de consignation/EPI indisponible (${safetyKitStatus}).`); }
+    else if (machineHasRunningOrder) { status = 'waiting-current-order'; blockers.push('Le work order en cours doit finir avant la consignation.'); }
+    else if (mechanicBusy) { status = 'waiting-mechanic'; blockers.push('Le mécanicien qualifié est déjà affecté à une autre machine.'); }
+    else if (courierBusy) { status = 'waiting-courier'; blockers.push('Le mécanicien/coursier termine un transport réservé.'); }
+    else status = 'ready';
+  }
+  return {
+    workstationId, due, conditionPercent: workstation.condition, policy, maintenanceTriggers,
+    ...(activeIncident ? { activeIncidentId: activeIncident.id } : {}),
+    ...(currentMaintenanceJob ? { maintenanceJobId: currentMaintenanceJob.id } : {}),
+    requiredSkill: procedure.requiredSkill, requiredSkillLevel: procedure.requiredSkillLevel, mechanicSkillLevel,
+    parts, toolStatus, safetyKitStatus, machineHasRunningOrder, courierBusy, mechanicBusy, status, blockers,
+  };
+}
+
+function maintenanceIncidentPriority(incident: PhysicalIndustrialEquipmentIncident): number {
+  const policy = PHYSICAL_INDUSTRIAL_PREVENTIVE_MAINTENANCE_POLICIES[incident.workstationId];
+  if (incident.reason === 'preventive-maintenance') return policy?.priority ?? 0;
+  if (incident.reason === 'manual-diagnostic') return 800;
+  if (incident.reason === 'overload') return 1_000;
+  return 1_100;
+}
+
+function sortMaintenanceIncidents(a: PhysicalIndustrialEquipmentIncident, b: PhysicalIndustrialEquipmentIncident): number {
+  return maintenanceIncidentPriority(b) - maintenanceIncidentPriority(a)
+    || a.occurredTick - b.occurredTick || a.id.localeCompare(b.id);
 }
 
 function maintenancePartIds(job: PhysicalIndustrialMaintenanceJob): readonly string[] {
@@ -268,27 +442,67 @@ function recordPause(
   return state;
 }
 
-/** Equipment wear advances only while a real recipe work order is running. */
+/** Opens a one-shot, prioritized maintenance recommendation from real condition data. */
+function recommendPreventiveMaintenance(
+  source: PhysicalWorldState,
+  workstationId: string,
+  condition: number,
+  workOrderId?: string,
+  conditionBefore = condition,
+): PhysicalWorldState {
+  const policy = PHYSICAL_INDUSTRIAL_PREVENTIVE_MAINTENANCE_POLICIES[workstationId];
+  const workstation = source.workstations?.[workstationId];
+  if (!policy || !workstation || getPhysicalIndustrialPreventiveMaintenanceTriggers(source, workstationId, condition).length === 0
+      || condition <= FAILED_CONDITION || activeIncidentFor(source, workstationId)) return source;
+  const incidentId = `industrial-preventive:${workstationId}:${source.worldTick}`;
+  const incident: PhysicalIndustrialEquipmentIncident = {
+    id: incidentId, workstationId, reason: 'preventive-maintenance', occurredTick: source.worldTick,
+    status: 'active', ...(workOrderId ? { workOrderId } : {}), version: 0,
+  };
+  const next = {
+    ...source,
+    worldVersion: source.worldVersion + 1,
+    workstations: { ...source.workstations, [workstationId]: {
+      ...workstation, condition, lastIncidentId: incidentId, version: workstation.version + 1,
+    } },
+    limeIndustry: { ...source.limeIndustry!, equipmentIncidents: {
+      ...(source.limeIndustry?.equipmentIncidents ?? {}), [incidentId]: incident,
+    } },
+  };
+  return appendIndustrialEvent(next, 'IndustrialMaintenanceRecommended', `industrial-maintenance-recommended:${incidentId}`,
+    `automation:${workstationId}`, { workstationId, incidentId, failureReason: 'preventive-maintenance',
+      conditionBefore, conditionAfter: condition, ...(workOrderId ? { jobId: workOrderId } : {}),
+      entityIds: [workstationId, incidentId, ...(workOrderId ? [workOrderId] : [])] });
+}
+
+/** Equipment wear and preventive inspection advance once per logical tick. */
 export function advancePhysicalIndustrialEquipment(source: PhysicalWorldState): PhysicalWorldState {
   if (!source.limeIndustry || source.limeIndustry.lastEquipmentWearTick === source.worldTick) return source;
   let state = source;
   for (const workstationId of [...LIME_EQUIPMENT].sort()) {
-    const workstation = state.workstations?.[workstationId];
-    if (!workstation || !workstation.active || workstation.condition <= 0 || activeIncidentFor(state, workstationId)) continue;
-    const running = Object.values(state.workOrders ?? {}).filter(order => order.workstationId === workstationId && order.status === 'running');
+    let workstation = state.workstations?.[workstationId];
+    if (!workstation || !workstation.active) continue;
+    const running = Object.values(state.workOrders ?? {}).filter(order => order.workstationId === workstationId && order.status === 'running')
+      .sort((a, b) => a.id.localeCompare(b.id));
+    // Older saves may already be inside a service window while idle. Inspect before
+    // applying wear so a reload cannot silently pass the preventive threshold. Link
+    // an already-running work order so the maintenance window can wait for it to finish.
+    state = recommendPreventiveMaintenance(state, workstationId, workstation.condition, running[0]?.id);
+    workstation = state.workstations?.[workstationId];
+    if (!workstation || workstation.condition <= 0 || activeIncidentFor(state, workstationId)) continue;
     if (!running.length) continue;
     const conditionBefore = workstation.condition;
     const conditionAfter = Math.max(0, Number((conditionBefore - (PHYSICAL_INDUSTRIAL_WEAR_PER_RUNNING_TICK[workstationId] ?? 0.7)).toFixed(3)));
-    const previousStatus = workstation.operationalStatus ?? (conditionBefore <= FAILED_CONDITION ? 'failed'
-      : conditionBefore <= DEGRADED_CONDITION ? 'degraded' : 'ready');
-    const nextStatus = conditionAfter <= FAILED_CONDITION ? 'failed'
+    const previousStatus = workstation.operationalStatus ?? (conditionBefore <= FAILED_CONDITION
+      ? 'failed' : conditionBefore <= DEGRADED_CONDITION ? 'degraded' : 'ready');
+    const nextStatus: NonNullable<typeof workstation.operationalStatus> = conditionAfter <= FAILED_CONDITION ? 'failed'
       : conditionAfter <= DEGRADED_CONDITION ? 'degraded' : 'ready';
-    const failedOrder = running[0];
-    const incidentId = `industrial-incident:${workstationId}:${failedOrder.id}:${state.worldTick}`;
+    const activeOrder = running[0];
     if (nextStatus === 'failed') {
+      const incidentId = `industrial-incident:${workstationId}:${activeOrder.id}:${state.worldTick}`;
       const incident: PhysicalIndustrialEquipmentIncident = {
         id: incidentId, workstationId, reason: 'wear-threshold', occurredTick: state.worldTick,
-        status: 'active', workOrderId: failedOrder.id, version: 0,
+        status: 'active', workOrderId: activeOrder.id, version: 0,
       };
       state = {
         ...state,
@@ -303,23 +517,24 @@ export function advancePhysicalIndustrialEquipment(source: PhysicalWorldState): 
       };
       state = appendIndustrialEvent(state, 'IndustrialEquipmentFailed', `industrial-equipment-failed:${incidentId}`,
         `automation:${workstationId}`, { workstationId, incidentId, failureReason: 'wear-threshold',
-          conditionBefore, conditionAfter, jobId: failedOrder.id, entityIds: [workstationId, incidentId, failedOrder.id] });
+          conditionBefore, conditionAfter, jobId: activeOrder.id, entityIds: [workstationId, incidentId, activeOrder.id] });
       for (const order of running) state = recordPause(state, incident, order.id);
-    } else {
-      if (nextStatus !== previousStatus) {
-        const commandId = `industrial-equipment-degraded:${workstationId}:${state.worldTick}`;
-        state = appendIndustrialEvent({ ...state, worldVersion: state.worldVersion + 1,
-          workstations: { ...state.workstations, [workstationId]: { ...workstation, condition: conditionAfter,
-            operationalStatus: nextStatus, version: workstation.version + 1 } } },
-        'IndustrialEquipmentDegraded', commandId, `automation:${workstationId}`, {
-          workstationId, failureReason: 'wear-threshold', conditionBefore, conditionAfter, entityIds: [workstationId],
-        });
-      } else {
-        state = { ...state, worldVersion: state.worldVersion + 1, workstations: {
-          ...state.workstations, [workstationId]: { ...workstation, condition: conditionAfter, operationalStatus: nextStatus,
-            version: workstation.version + 1 },
-        } };
-      }
+      continue;
+    }
+
+    const updated = {
+      ...state,
+      worldVersion: state.worldVersion + 1,
+      workstations: { ...state.workstations, [workstationId]: {
+        ...workstation, condition: conditionAfter, operationalStatus: nextStatus, version: workstation.version + 1,
+      } },
+    };
+    state = recommendPreventiveMaintenance(updated, workstationId, conditionAfter, activeOrder.id, conditionBefore);
+    if (state !== updated) continue;
+    if (nextStatus !== previousStatus) {
+      state = appendIndustrialEvent(state, 'IndustrialEquipmentDegraded', `industrial-equipment-degraded:${workstationId}:${state.worldTick}`,
+        `automation:${workstationId}`, { workstationId, failureReason: 'wear-threshold',
+          conditionBefore, conditionAfter, entityIds: [workstationId] });
     }
   }
   if (state.limeIndustry?.lastEquipmentWearTick !== state.worldTick) {
@@ -330,7 +545,7 @@ export function advancePhysicalIndustrialEquipment(source: PhysicalWorldState): 
 
 export function buildIndustrialMaintenanceSupplyPlan(state: PhysicalWorldState): PhysicalHaulRequest[] {
   const incident = Object.values(state.limeIndustry?.equipmentIncidents ?? {}).filter(value => value.status === 'active')
-    .sort((a, b) => a.occurredTick - b.occurredTick || a.id.localeCompare(b.id))[0];
+    .sort(sortMaintenanceIncidents)[0];
   if (!incident) return [];
   const procedure = procedureFor(incident.workstationId);
   const repairInput = state.containers[REPAIR_BENCH_INPUT_ID];
@@ -606,7 +821,7 @@ function returnMaintenanceTool(source: PhysicalWorldState, job: PhysicalIndustri
 /** Starts a physical maintenance assignment only when procedure-specific spares, tool, safety kit and proficiency are available. */
 export function startPhysicalIndustrialMaintenance(source: PhysicalWorldState): PhysicalWorldState {
   const incidents = Object.values(source.limeIndustry?.equipmentIncidents ?? {}).filter(incident => incident.status === 'active')
-    .sort((a, b) => a.occurredTick - b.occurredTick || a.id.localeCompare(b.id));
+    .sort(sortMaintenanceIncidents);
   for (const incident of incidents) {
     if (Object.values(source.limeIndustry?.maintenanceJobs ?? {}).some(job => job.incidentId === incident.id
         && ['to-supplies', 'acquiring-kit', 'to-machine', 'repairing', 'returning-tools', 'blocked'].includes(job.phase))) return source;

@@ -895,6 +895,10 @@ export function executeStartWorkOrder(
   if (!workstation) return fail(state, command.commandId, 'WORKSTATION_NOT_FOUND', 'Atelier introuvable.');
   if (!recipe) return fail(state, command.commandId, 'RECIPE_NOT_FOUND', 'Recette introuvable.');
   if (!workstation.active || workstation.condition <= 0 || workstation.operationalStatus === 'failed' || workstation.operationalStatus === 'maintenance') return fail(state, command.commandId, 'WORKSTATION_UNAVAILABLE', 'L’atelier est inactif, en panne ou en maintenance.');
+  const activeMaintenanceIncident = Object.values(state.limeIndustry?.equipmentIncidents ?? {})
+    .find(incident => incident.workstationId === workstation.id && incident.status === 'active');
+  if (activeMaintenanceIncident) return fail(state, command.commandId, 'MAINTENANCE_REQUIRED',
+    'Une intervention préventive ou corrective est requise avant le lancement d’un nouvel ordre.');
   if (!canAccess(actor.id, { id: workstation.id, kind: 'generic', itemIds: [], capacityMassKg: 0, capacityVolumeLitres: 0, maxSlots: 0, access: workstation.access, version: workstation.version })) {
     return fail(state, command.commandId, 'NO_ACCESS', 'Accès refusé à cet atelier.');
   }

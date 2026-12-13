@@ -6,7 +6,7 @@ The Basse-Rive limestone line has four physical machines with deterministic wear
 
 ## Machine condition and incidents
 
-`PHYSICAL_INDUSTRIAL_WEAR_PER_RUNNING_TICK` stores an independent wear rate for each machine. A station becomes `degraded` when condition crosses 55 and `failed` when it crosses 12. Degradation emits `IndustrialEquipmentDegraded`. A hard failure writes a persistent `PhysicalIndustrialEquipmentIncident`, sets the station to failed, emits `IndustrialEquipmentFailed`, and pauses every running work order at that machine.
+`PHYSICAL_INDUSTRIAL_WEAR_PER_RUNNING_TICK` stores an independent wear rate for each machine. A preventive service recommendation is opened before the degraded band using the per-machine policies documented in [`physical-industrial-preventive-maintenance.md`](physical-industrial-preventive-maintenance.md). A machine with an active recommendation does not receive new work orders; a work order already running may complete. The degraded band remains 55 and hard failure remains 12. Degradation emits `IndustrialEquipmentDegraded` only when a machine reaches that band without an earlier active service window. A hard failure writes a persistent `PhysicalIndustrialEquipmentIncident`, sets the station to failed, emits `IndustrialEquipmentFailed`, and pauses every running work order at that machine.
 
 `limeIndustry.lastEquipmentWearTick` makes wear idempotent for a given world tick. A repeated call in the same tick cannot apply wear or create another incident twice.
 
@@ -47,11 +47,15 @@ The specialized maintenance regression runs kiln, slaker and grinder all the way
 
 `LimestoneQuarryBoard` lists each machine's condition/status, active incident and mechanic phase; when a job exists it also reports the dedicated procedure, proficiency requirement, blocked reason and lockout countdown. The HUD reports remaining specialist stock. `PhysicalLimeIndustryProps` projects the maintenance store as a physical crate and adds procedure/phase/safety information to machine `userData`. Neither component mutates simulation state.
 
+## Preventive windows and readiness
+
+The preventive scheduler checks condition once per logical tick and opens a persisted `preventive-maintenance` incident. It prioritizes hard failures and corrective incidents above configured preventive priorities. The current recipe is allowed to finish; new manual and automatic work orders are blocked. The readiness projection exposes actual spare stock at the store/bench/inbound jobs, reusable tools, PPE, mechanic skill, current work order and courier availability. It does not reserve stock or mutate the world. Details and exact priorities are specified in [`physical-industrial-preventive-maintenance.md`](physical-industrial-preventive-maintenance.md).
+
 ## Read-only industrial diagnostics
 
 `getPhysicalLimeMachineDiagnostics` builds a deterministic projection from the current physical-world snapshot. It reports each machine condition/status, actual input/output buffer load, output-production reservations, hauling reservations, incidents, paused work orders and blocked maintenance jobs. Slaker water availability is calculated from the real water ItemEntities after item reservations and the protected shared-process reserve, then compared with the live recipe quantity. Kiln thermal history is read from the profile on the latest actually completed quicklime lot and compared with the downstream recipe requirement.
 
-This is not live telemetry. Instantaneous kiln temperature, heat duration/draft, slaker leakage/pressure, bearing vibration and belt tension/alignment remain explicitly uninstrumented until gameplay simulation persists real measurements. The HUD must not invent sensor values or mutate the physical world. Regression: `npm run check:physical-lime-diagnostics` (49 assertions).
+This is not live telemetry. Instantaneous kiln temperature, heat duration/draft, slaker leakage/pressure, bearing vibration and direct belt-tension/alignment sensors remain uninstrumented; the grinder only exposes a deterministic component-wear estimate from operating ticks, not live sensor readings. The HUD must not invent sensor values or mutate the physical world. Regression: `npm run check:physical-lime-diagnostics` (49 assertions).
 
 ## Migration and tests
 
@@ -59,10 +63,11 @@ The specialist inventory, skills and procedure fields are additive under the exi
 
 Run:
 
-- `npm run check:physical-lime-machine-maintenance` — preview.41 crusher/resume contract (74 assertions).
+- `npm run check:physical-lime-machine-maintenance` — crusher failure/recovery contract (79 assertions).
 - `npm run check:physical-industrial-maintenance-procedures` — kiln/slaker/grinder procedures (190 assertions).
-- `npm run check:physical-lime-diagnostics` — read-only industrial diagnostics and real measurements (49 assertions).
+- `npm run check:physical-lime-diagnostics` — read-only industrial diagnostics, readiness and real measurements (49 assertions).
+- `npm run check:physical-industrial-preventive-maintenance` — four preventive policies, grinder bearing/belt thresholds, priority, safe production window, readiness and physical kiln repair (76 assertions).
 
 ## Remaining scope
 
-True live measurements for leaks, pressure, vibration, belt alignment, and instantaneous kiln operation still need dedicated simulation state. Preventive inspections, multiple concurrent mechanics and priority queues also remain follow-up tasks. The full Vitest suite, Vite production bundle, Netlify build and browser/WebGL session require dependencies/runtime not currently present and are not claimed as passed.
+True live measurements for leaks, pressure, vibration, belt alignment, and instantaneous kiln operation still need dedicated simulation state. Multiple concurrent mechanics and multi-worker service queues remain follow-up tasks; preview.45 implements deterministic priority scheduling with the existing single mechanic/dispatcher. The full Vitest suite, Vite production bundle, Netlify build and browser/WebGL session require dependencies/runtime not currently present and are not claimed as passed.

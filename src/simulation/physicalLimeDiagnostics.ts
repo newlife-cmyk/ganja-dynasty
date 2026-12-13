@@ -17,6 +17,10 @@ import {
   HEMP_LIME_WATER_RESERVOIR_ID,
 } from './physicalHempConstruction';
 import {
+  getPhysicalIndustrialMaintenanceReadiness,
+  type PhysicalIndustrialMaintenanceReadiness,
+} from './physicalIndustrialMaintenance';
+import {
   PHYSICAL_LIME_CRUSHER_ID,
   PHYSICAL_LIME_CRUSHER_INPUT_ID,
   PHYSICAL_LIME_CRUSHER_OUTPUT_ID,
@@ -39,6 +43,8 @@ export type PhysicalLimeDiagnosticCode =
   | 'machine-degraded'
   | 'machine-maintenance'
   | 'active-incident'
+  | 'preventive-maintenance-due'
+  | 'preventive-maintenance-blocked'
   | 'maintenance-blocked'
   | 'work-order-paused'
   | 'buffer-at-capacity'
@@ -101,6 +107,7 @@ export interface PhysicalLimeMachineDiagnostic {
   pausedWorkOrderCount: number;
   activeIncidentId?: string;
   activeMaintenanceJobId?: string;
+  maintenanceReadiness?: PhysicalIndustrialMaintenanceReadiness;
   thermalSample?: PhysicalLimeThermalSample;
   waterSupply?: PhysicalLimeWaterSupplyMeasurement;
   instrumentation?: PhysicalLimeMachineInstrumentation;
@@ -259,6 +266,15 @@ export function getPhysicalLimeMachineDiagnostics(state: PhysicalWorldState): re
       .find(incident => incident.workstationId === spec.id && incident.status === 'active');
     if (activeIncident) findings.push({ code: 'active-incident', severity: 'warning',
       message: `Incident ${activeIncident.reason} ouvert au tick ${activeIncident.occurredTick}.`, sourceIds: [activeIncident.id, workstation.id] });
+    const maintenanceReadiness = getPhysicalIndustrialMaintenanceReadiness(state, spec.id);
+    if (maintenanceReadiness?.due) {
+      findings.push({ code: 'preventive-maintenance-due', severity: activeIncident?.reason === 'preventive-maintenance' ? 'warning' : 'critical',
+        message: `Maintenance requise (${maintenanceReadiness.conditionPercent.toFixed(1)} %). Déclencheurs : ${(maintenanceReadiness.maintenanceTriggers.length ? maintenanceReadiness.maintenanceTriggers.join(', ') : 'incident actif')}. Priorité ${maintenanceReadiness.policy.priority}, criticité ${maintenanceReadiness.policy.criticality}/5.`,
+        sourceIds: [workstation.id, ...(activeIncident ? [activeIncident.id] : [])] });
+      if (maintenanceReadiness.status !== 'ready') findings.push({ code: 'preventive-maintenance-blocked', severity: 'warning',
+        message: `Préparation de l’intervention : ${maintenanceReadiness.blockers.join(' ') || maintenanceReadiness.status}.`,
+        sourceIds: [workstation.id, ...(activeIncident ? [activeIncident.id] : [])] });
+    }
     const maintenance = Object.values(state.limeIndustry?.maintenanceJobs ?? {})
       .find(job => job.workstationId === spec.id && job.phase !== 'completed');
     if (maintenance?.phase === 'blocked') findings.push({ code: 'maintenance-blocked', severity: 'warning',
@@ -307,6 +323,7 @@ export function getPhysicalLimeMachineDiagnostics(state: PhysicalWorldState): re
       input, output, activeWorkOrderCount: orders.length, pausedWorkOrderCount: pausedOrders.length,
       ...(activeIncident ? { activeIncidentId: activeIncident.id } : {}),
       ...(maintenance ? { activeMaintenanceJobId: maintenance.id } : {}),
+      ...(maintenanceReadiness ? { maintenanceReadiness } : {}),
       ...(thermalSample ? { thermalSample } : {}), ...(waterSupply ? { waterSupply } : {}),
       ...(instrumentation ? { instrumentation } : {}),
       uninstrumentedSubsystems: spec.uninstrumented, findings,

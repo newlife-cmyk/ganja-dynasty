@@ -729,7 +729,7 @@ export interface PhysicalWorldEvent {
     | 'BiogenicFuelQuarantineRegistered' | 'BiogenicFuelQuarantined' | 'BiogenicFuelQuarantineBlocked'
     | 'BiogenicFuelDryingStarted' | 'BiogenicFuelRemeasured' | 'BiogenicFuelReleased'
     | 'BiogenicFuelSentToCompost' | 'BiogenicFuelRejected' | 'BiogenicFuelComposted' | 'BiogenicFuelTreatmentBlocked'
-    | 'IndustrialEquipmentDegraded' | 'IndustrialEquipmentFailed' | 'IndustrialMaintenanceStarted'
+    | 'IndustrialEquipmentDegraded' | 'IndustrialEquipmentFailed' | 'IndustrialMaintenanceRecommended' | 'IndustrialMaintenanceStarted'
     | 'IndustrialMaintenanceCompleted' | 'IndustrialMaintenanceBlocked' | 'IndustrialWorkOrderPaused' | 'IndustrialWorkOrderResumed'
     | 'ConstructionWorkerJobAssigned' | 'ConstructionWorkerJobCompleted' | 'ConstructionWorkerJobCancelled'
     | 'LimestoneQuarryWorkerJobAssigned' | 'LimestoneQuarryWorkerJobBlocked' | 'LimestoneQuarryWorkerJobCompleted' | 'LimestoneExtracted';
@@ -1299,7 +1299,7 @@ export interface PhysicalLimeFuelTreatmentJob {
 }
 
 export type PhysicalIndustrialEquipmentStatus = 'ready' | 'degraded' | 'failed' | 'maintenance';
-export type PhysicalIndustrialFailureReason = 'wear-threshold' | 'overload' | 'manual-diagnostic';
+export type PhysicalIndustrialFailureReason = 'wear-threshold' | 'overload' | 'manual-diagnostic' | 'preventive-maintenance';
 export interface PhysicalIndustrialEquipmentIncident {
   id: string;
   workstationId: string;
@@ -1534,6 +1534,7 @@ export type PhysicalWorldErrorCode =
   | 'RECIPE_NOT_FOUND'
   | 'WORKSTATION_NOT_FOUND'
   | 'WORKSTATION_UNAVAILABLE'
+  | 'MAINTENANCE_REQUIRED'
   | 'MISSING_INPUTS'
   | 'MISSING_TOOL'
   | 'OUTPUT_CAPACITY_EXCEEDED'
@@ -2636,7 +2637,7 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     }
     for (const [incidentId, incident] of Object.entries(state.limeIndustry.equipmentIncidents ?? {})) {
       if (!validId(incidentId) || incident.id !== incidentId || !state.workstations?.[incident.workstationId]
-          || !['wear-threshold', 'overload', 'manual-diagnostic'].includes(incident.reason)
+          || !['wear-threshold', 'overload', 'manual-diagnostic', 'preventive-maintenance'].includes(incident.reason)
           || !['active', 'resolved'].includes(incident.status)
           || !Number.isSafeInteger(incident.occurredTick) || incident.occurredTick < 0 || incident.occurredTick > state.worldTick
           || (incident.resolvedTick !== undefined && (!Number.isSafeInteger(incident.resolvedTick) || incident.resolvedTick < incident.occurredTick || incident.resolvedTick > state.worldTick))

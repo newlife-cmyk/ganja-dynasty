@@ -17,7 +17,7 @@ const nodeVersion = read('.nvmrc').trim();
 const netlifyNodeVersion = netlify.match(/NODE_VERSION\s*=\s*"([^"]+)"/)?.[1];
 const netlifyNpmVersion = netlify.match(/NPM_VERSION\s*=\s*"([^"]+)"/)?.[1];
 
-check(pkg.version === '0.12.3-preview.44', 'package.json declares the preview.44 release');
+check(pkg.version === '0.12.3-preview.45', 'package.json declares the preview.45 release');
 check(nodeVersion === netlifyNodeVersion, '.nvmrc and Netlify use the same exact Node.js version');
 const requiredNode = pkg.engines?.node?.match(/>=([0-9.]+)/)?.[1]?.split('.').map(Number) ?? [];
 const pinnedNode = nodeVersion.split('.').map(Number);

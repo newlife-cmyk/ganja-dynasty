@@ -1,6 +1,6 @@
 # Architecture active — Ganja Dynasty
 
-**Application :** `0.12.3-preview.44`
+**Application :** `0.12.3-preview.45`
 **Sauvegarde :** `SAVE_VERSION=14` · `physicalWorld.schemaVersion=1`
 
 ## Couches et autorité
@@ -24,7 +24,7 @@ Les changements d'inventaire, paiements, production, transport, embauche et prog
 
 - Graphe routier et A* piéton conservent le rôle de référence et de fallback.
 - Systèmes actifs : agriculture/chanvre, transformation des graines et tiges, fibres/fil/cordage/papier, compost et eau, foyers/marchés, métiers et routines PNJ, ateliers, transport physique, construction chanvre-chaux et chaîne locale du liant hydraulique.
-- La filière calcaire inclut carrière, concassage, combustible biomasse qualifié, four, extinction, broyage, livraison, incidents et maintenance physique spécialisée. Les diagnostics sont read-only; la preview.44 ajoute une télémétrie additive du cycle four, du débit calculé du slaker et du modèle d’usure broyeur. Voir `docs/architecture/physical-lime-instrumentation.md`.
+- La filière calcaire inclut carrière, concassage, combustible biomasse qualifié, four, extinction, broyage, livraison, incidents et maintenance physique spécialisée. Les diagnostics sont read-only; la preview.44 ajoute une télémétrie additive du cycle four, du débit calculé du slaker et du modèle d’usure broyeur. La preview.45 ajoute les fenêtres de maintenance préventive et la préparation read-only du kit physique ; le broyeur déclenche aussi sur l’usure modélisée du roulement et la tension de courroie. Voir `docs/architecture/physical-lime-instrumentation.md` et `docs/architecture/physical-industrial-preventive-maintenance.md`.
 - Les systèmes partiellement migrés du ledger legacy ne doivent pas être supprimés avant analyse des consommateurs, scripts, tests, UI et données de sauvegarde.
 
 ## Sauvegardes et compatibilité

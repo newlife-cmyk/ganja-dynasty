@@ -1,14 +1,14 @@
 # GANJA DYNASTY
 
-**Version courante :** `0.12.3-preview.44`
-**Branche de développement :** `feature/playcanvas-engine-migration-preview44`
+**Version courante :** `0.12.3-preview.45`
+**Branche de développement :** `feature/playcanvas-engine-migration-preview45`
 **Sauvegardes :** `SAVE_VERSION=14` · `physicalWorld.schemaVersion=1`
 
 Ganja Dynasty est un RPG médiéval en monde ouvert, avec construction de village, survie, agriculture, transformation du chanvre, économie locale, ateliers, logistique et simulation de communauté. Les systèmes de simulation et de métier sont indépendants du framerate et du renderer.
 
 ## Changement de cette version
 
-La preview.44 ajoute une instrumentation persistée des cycles industriels : le four rattache la durée active du cycle et le profil thermique au véritable lot de chaux vive produit, le slaker calcule son débit à partir de l'eau réellement consommée et du temps de cycle, et le broyeur suit un modèle d'usure indépendant pour le roulement et la courroie. Le HUD distingue les valeurs du procédé, les estimations du modèle d'usure et les capteurs directs encore absents. La preview.43 avait introduit le tableau read-only des quatre machines, leurs buffers, réservations et besoins en eau.
+La preview.45 ajoute la maintenance préventive autonome des quatre machines industrielles : inspections idempotentes, fenêtres sûres qui laissent finir le work order engagé, blocage des nouveaux ordres, priorités correctives/préventives, seuils composants sur l’usure du roulement et de la courroie du broyeur, préparation des pièces depuis les stocks réels et réparations physiques. La preview.44 avait ajouté une instrumentation persistée des cycles industriels : le four rattache la durée active du cycle et le profil thermique au véritable lot de chaux vive produit, le slaker calcule son débit à partir de l'eau réellement consommée et du temps de cycle, et le broyeur suit un modèle d'usure indépendant pour le roulement et la courroie. Le HUD distingue les valeurs du procédé, les estimations du modèle d'usure et les capteurs directs encore absents. La preview.43 avait introduit le tableau read-only des quatre machines, leurs buffers, réservations et besoins en eau.
 
 La même version met au propre le dépôt : les anciens rapports et notes de release redondants sont retirés du répertoire courant, l'historique Git est consolidé dans [`GIT_HISTORY.md`](GIT_HISTORY.md), et le pipeline Netlify est contrôlé avant compilation. Les commits restent disponibles dans `.git`.
 
