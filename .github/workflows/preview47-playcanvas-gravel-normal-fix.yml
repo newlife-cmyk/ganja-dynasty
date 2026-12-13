@@ -241,10 +241,15 @@ jobs:
             });
             if (!response || response.status() !== 200) throw new Error('PlayCanvas route did not return HTTP 200.');
             await page.waitForSelector('canvas.pc-preview__canvas', { state: 'attached', timeout: 30000 });
-            await page.waitForFunction(() => {
-              const state = document.querySelector('.pc-preview__state')?.textContent?.trim();
-              return state === 'ready' || state === 'error';
-            }, { timeout: 120000 });
+            let readinessError = null;
+            try {
+              await page.waitForFunction(() => {
+                const state = document.querySelector('.pc-preview__state')?.textContent?.trim();
+                return state === 'ready' || state === 'error';
+              }, null, { timeout: 120000 });
+            } catch (error) {
+              readinessError = error instanceof Error ? error.message : String(error);
+            }
 
             const state = await page.evaluate(() => {
               const canvas = document.querySelector('canvas.pc-preview__canvas');
@@ -262,10 +267,11 @@ jobs:
             });
 
             events.runtime = state;
+            events.readinessError = readinessError;
             fs.writeFileSync('reports/browser-audit/playcanvas-preview-events.json', JSON.stringify(events, null, 2));
             await page.screenshot({path:'reports/browser-audit/playcanvas-preview.png',fullPage:false});
 
-            if (state.phase !== 'ready') throw new Error(`PlayCanvas preview did not reach ready state: ${state.message}`);
+            if (state.phase !== 'ready') throw new Error(`PlayCanvas preview did not reach ready state: ${state.message ?? readinessError ?? 'unknown state'}`);
             if (state.width <= 0 || state.height <= 0) throw new Error('PlayCanvas canvas has a zero drawing buffer.');
             if (events.pageErrors.length > 0) throw new Error(`Uncaught PlayCanvas exceptions: ${events.pageErrors.join('\n')}`);
             if (events.responseErrors.some(item => item.status >= 500)) throw new Error('PlayCanvas route returned a server HTTP 5xx.');
