@@ -108,6 +108,28 @@ jobs:
         continue-on-error: true
         run: npm run build:netlify
 
+      - name: Set up pinned Python asset-tool environment
+        if: steps.ci.outcome == 'success'
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+          cache: pip
+          cache-dependency-path: requirements-assets.txt
+
+      - name: Install Python asset tooling and verify imports
+        if: steps.ci.outcome == 'success'
+        id: python_assets
+        run: |
+          python -m pip install --disable-pip-version-check -r requirements-assets.txt
+          python -m pip check
+          python - <<'PY'
+          from PIL import Image, ImageChops
+          import numpy, trimesh
+          print(f"Pillow={Image.__version__ if hasattr(Image, '__version__') else 'available'}")
+          print(f"NumPy={numpy.__version__}")
+          print(f"trimesh={trimesh.__version__}")
+          PY
+
       - name: Run the complete project quality matrix
         if: steps.ci.outcome == 'success'
         id: check_all
@@ -153,5 +175,6 @@ jobs:
           [[ "${{ steps.typescript.outcome }}" == "success" ]] || failed=1
           [[ "${{ steps.vitest.outcome }}" == "success" ]] || failed=1
           [[ "${{ steps.netlify.outcome }}" == "success" ]] || failed=1
+          [[ "${{ steps.python_assets.outcome }}" == "success" ]] || failed=1
           [[ "${{ steps.check_all.outcome }}" == "success" ]] || failed=1
           exit "$failed"
