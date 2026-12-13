@@ -102,6 +102,43 @@ jobs:
           }
           NODE
 
+      - name: Validate generated gravel normal map in Chromium
+        shell: bash
+        run: |
+          node --input-type=module - <<'NODE'
+          import fs from 'node:fs';
+          import { chromium } from '/tmp/ganja-texture-qa/node_modules/playwright/index.mjs';
+          const file = 'reports/texture-decoder/gravel-normal-generated.png';
+          const encoded = fs.readFileSync(file).toString('base64');
+          const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+          try {
+            const page = await browser.newPage();
+            const result = await page.evaluate(async (base64) => {
+              const image = new Image();
+              image.src = 'data:image/png;base64,' + base64;
+              await image.decode();
+              const canvas = document.createElement('canvas');
+              canvas.width = image.naturalWidth;
+              canvas.height = image.naturalHeight;
+              canvas.getContext('2d')?.drawImage(image, 0, 0);
+              const pixels = canvas.getContext('2d')?.getImageData(0, 0, canvas.width, canvas.height).data;
+              return {
+                width: image.naturalWidth,
+                height: image.naturalHeight,
+                pixelBytes: pixels?.length ?? 0,
+                nonNeutralGreenPixels: pixels ? Array.from({length: pixels.length / 4}, (_, i) => pixels[i * 4 + 1]).filter(v => v !== 128).length : 0
+              };
+            }, encoded);
+            fs.writeFileSync('reports/texture-decoder/generated-normal-chromium.json', JSON.stringify(result, null, 2));
+            console.log(JSON.stringify(result, null, 2));
+            if (result.width !== 1024 || result.height !== 1024 || result.pixelBytes !== 1024 * 1024 * 4) {
+              throw new Error('Generated gravel normal map did not decode as a full 1024x1024 PNG.');
+            }
+          } finally {
+            await browser.close();
+          }
+          NODE
+
       - name: Upload texture decoder evidence
         if: always()
         uses: actions/upload-artifact@v4
