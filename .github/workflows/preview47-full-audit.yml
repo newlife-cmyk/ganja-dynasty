@@ -73,6 +73,12 @@ jobs:
         id: ci
         run: npm ci --include=dev --no-audit --no-fund
 
+      - name: Audit the complete npm dependency tree
+        if: steps.ci.outcome == 'success'
+        id: npm_audit
+        continue-on-error: true
+        run: npm audit --audit-level=low
+
       - name: Run the project's own context and skill validators
         if: steps.ci.outcome == 'success'
         id: skills
@@ -172,6 +178,7 @@ jobs:
           failed=0
           [[ "${{ steps.install.outcome }}" == "success" ]] || failed=1
           [[ "${{ steps.ci.outcome }}" == "success" ]] || failed=1
+          [[ "${{ steps.npm_audit.outcome }}" == "success" ]] || failed=1
           [[ "${{ steps.typescript.outcome }}" == "success" ]] || failed=1
           [[ "${{ steps.vitest.outcome }}" == "success" ]] || failed=1
           [[ "${{ steps.netlify.outcome }}" == "success" ]] || failed=1
