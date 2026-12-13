@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "taskId": "lime-industrial-maintenance-resilience",
-  "goal": "Preview.42 — étendre la résilience de maintenance aux quatre machines de la chaux : procédures distinctes et diagnostiquées pour concasseur/four/slaker/broyeur ; pièces spécialisées physiques finies (brique réfractaire, joint de porte, joint/pale slaker, axe/courroie broyeur), outil dédié et kit de consignation/EPI réutilisable ; compétences de métier, temps de mise en sécurité et durées de réparation tick-based ; approvisionnement A* via dispatcher avec délégation communautaire minimale ; consommation atomique des pièces, usure/retour des outils, résolution après retour, reprise du work order et migration additive non-réapprovisionnante.",
+  "goal": "Preview.43 — ajouter des diagnostics industriels fiables et des projections HUD fondés sur les mesures persistées, puis nettoyer les rapports de previews redondants après consolidation Git. Ne pas modifier SAVE_VERSION=14 ni supprimer les renderers actifs.",
   "selectedCanonicalSkills": [
     "project-onboarding",
     "authoritative-gameplay-backend",
@@ -91,12 +91,13 @@
     "localisation_et_accessibilite"
   ],
   "selectionRationale": {
-    "authoritative_state": "PhysicalWorkstation, PhysicalWorkOrder, ItemEntity, ContainerEntity, ItemReservation, events/receipts and PhysicalLimeIndustryState are the only source of truth. Renderer and HUD are read-only projections.",
-    "machine_lifecycle": "Station condition wears only while an actual work order runs. Deterministic thresholds set degraded/failed; machine incidents are append-only, persisted and linked to the affected work order.",
-    "pause_and_transactions": "An interrupted work order switches to paused without releasing or recreating input, tool or output-capacity reservations. Its remaining ticks and accumulated pause duration are persisted and validated.",
-    "maintenance_and_navigation": "Chaque panne ciblée référence une procédure persistée par machine : catalogue exact de pièces ItemEntity, stock fini, outil spécifique, kit consignation/EPI, compétence et niveau requis, délai sécurité et durée. Le dispatcher transporte le même ItemEntity du magasin au banc ; le mécanicien transporte et réserve les pièces/outils/EPI dans son panier, consomme les pièces en transaction, use et retourne les réutilisables. A* piéton reste l'autorité. La délégation de propriété communautaire est limitée au magasin spécialisé et au banc de réparation.",
-    "persistence_and_replay": "Jobs multi-pièces rétrocompatibles avec les anciens champs scalaires preview.41, IDs et réservations distincts pour chaque pièce, outil et kit sécurité, compteurs de sécurité/réparation et identifiant de procédure sauvegardés. Tests JSON round-trip, rejouabilité par tick, consommation atomique, retour des outils, absence de réapprovisionnement automatique et refus si la compétence manque. SAVE_VERSION=14 et physicalWorld.schemaVersion=1 restent inchangés.",
-    "exclusions": "Les profils combat, quêtes/dialogue, caméra, audio, migration renderer, marché, diagnostics avancés par sous-système, pannes surcharge/fuite/buffer et mécaniciens multiples restent exclus : seules les procédures dédiées des quatre machines de la ligne de chaux et leur projection HUD/3D sont modifiées ici. Le renderer Three/R3F/Rapier reste la production; PlayCanvas reste opt-in."
+    "authoritative_backend": "Les diagnostics sont des projections déterministes en lecture seule du PhysicalWorldState et de ses événements ; aucune règle de production ni aucun stock n’est déplacé par le HUD.",
+    "physical_industry": "Les quatre postes de chaux possèdent des buffers, capacités et réservations physiques, commandes et événements persistés ; le slaker consomme de l’eau réelle partagée.",
+    "automation_and_navigation": "Le diagnostic expose les états des work orders et transports déjà réservés sans contourner le dispatcher ni A*.",
+    "persistence": "Tous les résultats sont recalculés depuis le snapshot v14 ; aucune nouvelle donnée persistée ni migration de sauvegarde n’est ajoutée.",
+    "ui_and_performance": "Le HUD consomme un tableau pré-calculé et stable, sans scan coûteux du monde par frame au-delà du snapshot existant.",
+    "quality": "Chaque seuil doit être testé sur états de fixtures mesurables, y compris capacité réservée et sauvegarde/relecture JSON.",
+    "exclusions": "Pas de nouveau capteur thermique, de compteur d’utilisation, de réparation ou d’intervention multi-mécaniciens dans cette tranche ; les roulements/courroies séparés restent non instrumentés tant qu’aucune télémétrie métier dédiée n’existe."
   },
-  "readReceipt": "Preview.42 profile lime-industrial-maintenance-resilience: tous les 18 SKILL.md canoniques et tous les 22 modules source avec références/exemples demeurent chargés depuis preview.41 et ont été revérifiés pour le delta multi-pièces/logistique/compétences/UI/3D. Backend autoritaire, transactions ItemEntity, stock fini, délégation de transfert, dispatcher, A*, sauvegarde additive, projections HUD/3D, QA/release appliqués."
+  "readReceipt": "Profil lime-industrial-maintenance-resilience résolu : 18 skills canoniques et 22 modules source (SKILL.md, références et exemples). Lecture des contrats backend/objets/automatisation/matrice universelle, du modèle des recettes, des états des machines et du pipeline Netlify. La preview.43 livre des diagnostics calculés depuis le monde autoritaire, read-only, sans nouvelle donnée persistée ni capteur fictif; le nettoyage ne supprime aucun module de gameplay encore consommé."
 }

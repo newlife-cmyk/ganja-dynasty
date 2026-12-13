@@ -43,7 +43,7 @@ Toute modification de la silhouette, tête, visage, bouche, yeux, botanique, rig
 ## Vérifications utiles
 
 - `npm run check:mouth` (Vitest requis)
-- `node tools/verify-026-rebuild.mjs` (syntaxe et assertions incluses, pas rendu)
+- `node tools/verify-project-regressions.mjs` (syntaxe et assertions incluses, pas rendu)
 - `npm test -- src/tests/budFace.test.ts src/tests/budRig.test.ts src/tests/budMouth.test.ts` (dépendances requises)
 - inspection navigateur/capture réelle pour tout changement visuel.
 

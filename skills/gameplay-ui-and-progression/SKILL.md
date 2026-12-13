@@ -43,7 +43,7 @@ Toute modification de quête, dialogue, interaction joueur, inventaire, recette 
 ## Vérifications utiles
 
 - `npm test -- src/tests/inventory.test.ts src/tests/progression.test.ts src/tests/trade.test.ts` (Vitest requis)
-- `node tools/verify-026-rebuild.mjs`
+- `node tools/verify-project-regressions.mjs`
 - `npm run build` (dépendances requises)
 
 ## Références

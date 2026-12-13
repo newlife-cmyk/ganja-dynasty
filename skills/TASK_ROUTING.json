@@ -273,7 +273,7 @@
       ]
     },
     "lime-industrial-maintenance-resilience": {
-      "description": "Preview.42 — machine-specific physical maintenance for the Basse-Rive lime line: finite spares, specialized tools, skill gates, lockout/PPE, tick-based procedures, authoritative hauling/reservations and save/replay-safe return to production.",
+      "description": "Preview.43 — diagnostics industriels en lecture seule basés sur les mesures réelles des quatre machines de chaux : usure, buffers et capacités réservées, eau du slaker, incidents, maintenance et historique thermique des lots cuits. HUD de diagnostic sans mutation métier ni capteurs fictifs.",
       "canonicalSkills": [
         "project-onboarding",
         "authoritative-gameplay-backend",

@@ -16,6 +16,7 @@ import { HEMP_LIME_BINDER_ID, HEMP_LIME_BINDER_PALLET_ID, HEMP_LIME_CURED_BLOCK_
 import { PHYSICAL_QUICKLIME_ID, PHYSICAL_LIME_QUARRY_OUTPUT_ID, PHYSICAL_LIME_QUARRY_TOOLS_ID, PHYSICAL_LIME_KILN_RECIPE_ID, PHYSICAL_LIME_KILN_OUTPUT_ID, PHYSICAL_LIME_KILN_INPUT_ID, PHYSICAL_LIME_WATER_REPLENISH_TARGET_ML, PHYSICAL_LIME_WATER_SOURCE_RESERVE_ML, PHYSICAL_LIMESTONE_RAW_ID, PHYSICAL_LIME_FUEL_QUARANTINE_ID, PHYSICAL_LIME_FUEL_DRYER_ID, PHYSICAL_LIME_FUEL_REJECT_ID, PHYSICAL_LIME_CRUSHER_ID, PHYSICAL_LIME_KILN_ID, PHYSICAL_LIME_SLACKER_ID, PHYSICAL_LIME_GRINDER_ID, PHYSICAL_LIME_MAINTENANCE_STORES_ID } from '../simulation/physicalLimeIndustry';
 import { HEMP_DECORTICATION_DUST_ID, HEMP_STALK_DECORTICATOR_OUTPUT_ID } from '../simulation/physicalHempIndustry';
 import { PHYSICAL_COMPOST_WATER_ITEM_ID } from '../simulation/physicalOrganicCompost';
+import { getPhysicalLimeMachineDiagnostics, type PhysicalLimeBufferMeasurement } from '../simulation/physicalLimeDiagnostics';
 
 const marketStatusLabels: Record<string, string> = {
  achete: 'achat effectué', rupture: 'rupture de stock', budget: 'budget insuffisant',
@@ -115,6 +116,8 @@ function ConstructionWorkerBoard({ world }: { world: PhysicalWorldState }) {
 }
 
 function LimestoneQuarryBoard({ world }: { world: PhysicalWorldState }) {
+ const diagnostics = useMemo(() => getPhysicalLimeMachineDiagnostics(world), [world]);
+ const diagnosticByMachine = useMemo(() => new Map(diagnostics.map(entry => [entry.workstationId, entry])), [diagnostics]);
  const quarry = world.limeIndustry?.quarry;
  if (!quarry) return null;
  const jobs = Object.values(world.limeIndustry?.workerJobs ?? {}).sort((a,b)=>b.updatedTick-a.updatedTick || a.id.localeCompare(b.id));
@@ -186,7 +189,11 @@ function LimestoneQuarryBoard({ world }: { world: PhysicalWorldState }) {
     if (!machine) return null;
     const incident = Object.values(world.limeIndustry?.equipmentIncidents ?? {}).find(value => value.workstationId === spec.id && value.status === 'active');
     const maintenance = Object.values(world.limeIndustry?.maintenanceJobs ?? {}).find(value => value.workstationId === spec.id && value.phase !== 'completed');
-    return <article key={spec.id} data-stage={machine.operationalStatus ?? 'ready'}><b>{spec.name} · {machine.condition.toFixed(1)}%</b><span>{machineStatusLabels[machine.operationalStatus ?? 'ready'] ?? machine.operationalStatus}</span>{incident && <small>Incident {incident.reason} · tick {incident.occurredTick}</small>}{maintenance && <small>{maintenance.residentId.replaceAll('-',' ')} · {maintenanceProcedureLabels[maintenance.procedureId ?? ''] ?? maintenance.procedureId ?? 'réparation'} · {maintenancePhaseLabels[maintenance.phase] ?? maintenance.phase}{maintenance.phase === 'repairing' && (maintenance.safetyTicksRemaining ?? 0) > 0 ? ` · consignation / refroidissement ${maintenance.safetyTicksRemaining} tick(s)` : ''}{maintenance.requiredSkill ? ` · compétence ${maintenance.requiredSkill} ${maintenance.requiredSkillLevel ?? 1}/5` : ''}{maintenance.blockedReason ? ` · ${maintenance.blockedReason}` : ''}</small>}</article>;
+    const diagnostic = diagnosticByMachine.get(spec.id);
+    const bufferLabel = (label: string, measurement: PhysicalLimeBufferMeasurement | null) => measurement
+      ? `${label} ${measurement.fillPercent.toFixed(0)} % (${measurement.usedIncludingReservations.slots}/${measurement.capacity.slots} emplacements)`
+      : `${label} indisponible`;
+    return <article key={spec.id} data-stage={machine.operationalStatus ?? 'ready'}><b>{spec.name} · {machine.condition.toFixed(1)}%</b><span>{machineStatusLabels[machine.operationalStatus ?? 'ready'] ?? machine.operationalStatus}</span>{incident && <small>Incident {incident.reason} · tick {incident.occurredTick}</small>}{maintenance && <small>{maintenance.residentId.replaceAll('-',' ')} · {maintenanceProcedureLabels[maintenance.procedureId ?? ''] ?? maintenance.procedureId ?? 'réparation'} · {maintenancePhaseLabels[maintenance.phase] ?? maintenance.phase}{maintenance.phase === 'repairing' && (maintenance.safetyTicksRemaining ?? 0) > 0 ? ` · consignation / refroidissement ${maintenance.safetyTicksRemaining} tick(s)` : ''}{maintenance.requiredSkill ? ` · compétence ${maintenance.requiredSkill} ${maintenance.requiredSkillLevel ?? 1}/5` : ''}{maintenance.blockedReason ? ` · ${maintenance.blockedReason}` : ''}</small>}{diagnostic && <><small>{bufferLabel('Entrée', diagnostic.input)} · {bufferLabel('sortie', diagnostic.output)}</small>{diagnostic.thermalSample && <small>Dernier lot : {diagnostic.thermalSample.temperatureC.toFixed(0)} °C · {diagnostic.thermalSample.residenceTicks} ticks · conversion {diagnostic.thermalSample.conversionPercent.toFixed(0)} % (tick {diagnostic.thermalSample.tick})</small>}{diagnostic.waterSupply && <small>Eau disponible : {diagnostic.waterSupply.availableForNextBatchMl} / {diagnostic.waterSupply.requiredPerBatchMl} ml · {diagnostic.waterSupply.slakerInputReservedMl} ml réservés à l'entrée · réserve protégée {diagnostic.waterSupply.protectedForOtherProcessesMl} ml</small>}{diagnostic.findings.map((finding, index) => <small key={`${finding.code}-${index}`} className="lime-diagnostic-finding" data-severity={finding.severity}>{finding.message}</small>)}<small className="lime-diagnostic-uninstrumented">Non instrumenté : {diagnostic.uninstrumentedSubsystems.join(' · ')}</small></>}</article>;
    })}
    <article><b>{rawCount}</b><span>Pierre brute au dépôt</span></article>
    <article><b>{quicklimeCount}</b><span>Chaux vive au four</span></article>

@@ -30,7 +30,7 @@
 ### Runtime historique
 `main.tsx` appelle `preloadGameSession()` avant le montage de React. Les deux zones et les composants lazy, les assets Three/Drei et les assets DOM sont préparés avant le canvas. Le préchargeur historique couvre les textures et le GLB répertoriés dans `worldAssetManifest.ts`, le logo et les polices; il échauffe les shaders avec `compileAsync` puis attend plusieurs images.
 
-### Laboratoire PlayCanvas preview.14
+### Laboratoire PlayCanvas (prototype expérimental)
 Le runtime charge 36 PNG PBR (12 surfaces × albedo/normal/roughness) + 4 containers GLB avant `app.start()`. DynamicSkyEffect génère l'IBL; CameraFrame utilise AGX/TAA/SSAO/bloom selon profil; 45 événements `frameend` d'échauffement précèdent `ready`. Les diagnostics distinguent DPR réel/cible et backend WebGPU/WebGL2. Le plafond DPR est appliqué après `AppBase.init`; ratio réel mesuré depuis le backbuffer. Le cache reste mémoire de page; aucun cache offline/service worker n'est inclus.
 
 ## Navigation

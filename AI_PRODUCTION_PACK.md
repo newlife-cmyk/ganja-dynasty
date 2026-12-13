@@ -1,6 +1,6 @@
 # Ganja Dynasty — AI Production Pack
 
-**Pack:** `1.0` · **Socle de code :** `0.12.3-preview.15` · **Branche Git attendue :** `feature/playcanvas-engine-migration-preview14`
+**Pack:** `1.0` · **Socle de code :** version déclarée dans `package.json` · **Branche Git :** branche active retournée par `git branch --show-current`
 
 Ce pack équipe une ou plusieurs IA de développement pour faire évoluer Ganja Dynasty en RPG 3D open-world navigateur, jeu de survie, de vie villageoise, de gestion de colonie et de simulation économique systémique autour du chanvre, des fibres, des graines, de l'alimentation, du CBD réglementé et des technologies végétales.
 
@@ -26,7 +26,7 @@ Ce pack équipe une ou plusieurs IA de développement pour faire évoluer Ganja 
 | `docs/architecture/world-automation-and-job-runtime.md` | Automatisation PNJ, bâtiments, ateliers, transports et commerce. |
 | `docs/architecture/world-item-automation-matrix.md` | Matrice complète des déclencheurs, IDs, cycles, automatisations, erreurs, événements et tests pour chaque système du monde. |
 | `docs/architecture/content-catalog-and-recipe-contracts.md` | Schémas vérifiables des items, sources/usages, recettes, bâtiments, jobs, interactions et quêtes. |
-| `src/simulation/physicalWorldCore.ts` + `physicalWorldCommands.ts` | Noyau pur isolé : transfert, drop, consume, install, réservations et work orders atomiques avec buffers de sortie réservés ; 50 + 142 assertions. Non branché au runtime. |
+| `src/simulation/physicalWorldCore.ts` + `physicalWorldCommands.ts` | Noyau de commandes/transactions branché à une verticale runtime de Basse-Rive et à des filières physiques complémentaires; le backend universel n’est pas encore terminé. Les systèmes non migrés gardent leurs contrats legacy jusqu’à raccordement testé. |
 | `skills/` | Skills canoniques sous forme de procédures opérationnelles ; les skills backend/objets sont obligatoires pour les mécaniques interactives. |
 | `ai/AGENT_WORKFLOW.md` / `ai/MEMORY_PROTOCOL.md` | Coordination de plusieurs agents, intégration et continuité mémoire. |
 | `ai/plugins/` | Contrat de plugins/outils IA et registre des intégrations. |

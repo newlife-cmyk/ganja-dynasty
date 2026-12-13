@@ -70,7 +70,7 @@ Ne pas déclarer une optimisation gagnante avec une simple inspection du code. C
 - `node tools/verify-playcanvas-migration.mjs`
 - `node tools/verify-visual-animation-budget.cjs`
 - `node tools/verify-adaptive-graphics.cjs`
-- `node tools/verify-026-rebuild.mjs` (transpilation syntaxique, pas build)
+- `node tools/verify-project-regressions.mjs` (transpilation syntaxique, pas build)
 - `node tools/verify-road-geometry.mjs`
 - `node tools/verify-logistics-layout.mjs`
 - `node tools/verify-world-dressing.mjs`

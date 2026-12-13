@@ -56,3 +56,10 @@ Toujours différencier assertions statiques, validation asset, tests unitaires, 
 - Les documents `docs/game-design/` décrivent la cible; vérifier chaque fonctionnalité dans le code avant de l'annoncer active.
 - Pour plusieurs agents, appliquer `ai/AGENT_WORKFLOW.md`; un orchestrateur intègre les changements et un seul propriétaire édite les fichiers partagés.
 - Les outils externes/plugins sont facultatifs; suivre `ai/plugins/PLUGIN_REGISTRY.md`. Aucun service absent ne doit devenir dépendance essentielle du jeu.
+
+## Mémoire et historique de release
+- `MEMORY.md` contient uniquement l'état courant et les invariants actifs; ne pas y empiler les journaux des anciennes previews.
+- `NEXT_TASK.md` décrit la tranche suivante et ses limites.
+- `GIT_HISTORY.md` est le seul journal texte consolidé des commits; `.git` reste la source de vérité complète.
+- Ne pas ajouter de nouveau `BUILD_REPORT-*`, `RELEASE_NOTES-*` ou changelog par preview. Mettre à jour `CHECKS.md`, `PROJECT_AUDIT.md`, `MEMORY.md` et `NEXT_TASK.md`, puis régénérer `GIT_HISTORY.md` à la release.
+- Garder les documents d'architecture, ADR, design/recherche et skills historiques encore référencés; retirer les artefacts de release redondants plutôt que supprimer du code gameplay encore consommé.

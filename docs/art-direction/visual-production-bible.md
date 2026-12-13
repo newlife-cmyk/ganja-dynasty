@@ -1,6 +1,6 @@
 # Bible de production visuelle — Ganja Dynasty
 
-**Version de référence :** preview.14 — PlayCanvas 2.24.4 en laboratoire isolé.
+**Référence moteur :** PlayCanvas 2.24.4 en laboratoire isolé; le renderer de production reste Three.js/R3F.
 **Intention :** monde médiéval rural crédible, chaleureux et dense, avec une identité chanvre/CBD/fibres/graines/matériaux propre à Ganja Dynasty.
 
 Ce document définit un langage visuel et un pipeline vérifiable. Il ne prétend pas que les assets actuels atteignent déjà la fidélité de Medieval Dynasty ou Bellwright.
@@ -92,7 +92,7 @@ Profils de départ, à mesurer sur scène identique :
 5. **Atmosphère :** cycle jour/nuit, nuages, météo, eau, sons spatiaux, VFX saisonniers.
 6. **Production :** filière fibres/graines/huile/papier/matériaux/CBD avec états visuels connectés aux lots métier et à la conformité territoriale.
 
-## 10. Limites explicites de la preview.14
+## 10. Limites explicites du prototype PlayCanvas
 
 - PlayCanvas est un candidat de moteur, pas encore le runtime de production.
 - La scène `PlayCanvasWorldRuntime` est un laboratoire de rendu et de matériaux, pas encore la carte gameplay réelle.

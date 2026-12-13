@@ -1,8 +1,8 @@
 # Physical industrial equipment maintenance and work-order recovery
 
-## Scope — preview.42
+## Scope — maintenance physique et diagnostic industriel
 
-The Basse-Rive limestone line has four physical machines with deterministic wear: crusher, hydraulic-lime kiln, slaker and binder grinder. Wear advances only on authoritative simulation ticks while a machine has a running physical work order. Preview.42 extends the full maintenance loop to all four machines with machine-specific physical spare parts, tools, skills, lockout/PPE and durations. The HUD and renderer remain read-only projections.
+The Basse-Rive limestone line has four physical machines with deterministic wear: crusher, hydraulic-lime kiln, slaker and binder grinder. Wear advances only on authoritative simulation ticks while a machine has a running physical work order. The full maintenance loop covers all four machines with machine-specific physical spare parts, tools, skills, lockout/PPE and durations. The HUD and renderer remain read-only projections.
 
 ## Machine condition and incidents
 
@@ -35,17 +35,23 @@ Mireille then carries all required parts, the procedure tool and lockout/PPE kit
 
 After reaching the machine, the actor enters `maintenance`, waits the procedure's safety ticks, then advances the repair countdown. At completion, each reserved spare is consumed through the ordinary physical item command on a candidate state; if any consumption fails, the transaction returns the original state rather than leaving a partial repair. The reusable procedure tool receives the configured durability loss. The mechanic physically returns the tool and PPE kit to the rack before the station is restored to at least 85 condition and marked `ready`.
 
-Only after the reusable kit has been returned are the incident and maintenance job completed. The same paused work orders resume with the same input/tool/output reservations and original item identities; `dueTick` shifts by the exact downtime. The crusher retains the preview.41 repair contract using the same scalar aliases, while `sparePartItemIds` and `sparePartReservationIds` extend jobs to multi-part procedures without breaking earlier saves.
+Only after the reusable kit has been returned are the incident and maintenance job completed. The same paused work orders resume with the same input/tool/output reservations and original item identities; `dueTick` shifts by the exact downtime. The crusher keeps its original repair contract and scalar compatibility aliases, while `sparePartItemIds` and `sparePartReservationIds` extend jobs to multi-part procedures without breaking earlier saves.
 
 ## Atomicity, persistence and replay
 
 Maintenance jobs persist worker identity, physical basket, incident/station/procedure IDs, all spare/tool/safety IDs and reservations, skill requirement, safety/repair countdowns, A* path and progress, timestamps, version and bounded blocked reason. Transfer, reservation and consumption use the existing domain commands and receipts. Same-tick advancement is idempotent.
 
-The preview.42 regression runs kiln, slaker and grinder all the way through physical stock delivery, reservation, basket transport, save/load during safety and repair, per-tick countdown, part consumption, tool wear/return, PPE return and incident resolution. It also verifies the underqualified-worker refusal, stock exhaustion persistence and no magical replenishment. The previous preview.41 crusher failure/pause/resume regression remains in place.
+The specialized maintenance regression runs kiln, slaker and grinder all the way through physical stock delivery, reservation, basket transport, save/load during safety and repair, per-tick countdown, part consumption, tool wear/return, PPE return and incident resolution. It also verifies the underqualified-worker refusal, stock exhaustion persistence and no magical replenishment. The crusher failure/pause/resume regression remains in place.
 
 ## Presentation
 
 `LimestoneQuarryBoard` lists each machine's condition/status, active incident and mechanic phase; when a job exists it also reports the dedicated procedure, proficiency requirement, blocked reason and lockout countdown. The HUD reports remaining specialist stock. `PhysicalLimeIndustryProps` projects the maintenance store as a physical crate and adds procedure/phase/safety information to machine `userData`. Neither component mutates simulation state.
+
+## Read-only industrial diagnostics
+
+`getPhysicalLimeMachineDiagnostics` builds a deterministic projection from the current physical-world snapshot. It reports each machine condition/status, actual input/output buffer load, output-production reservations, hauling reservations, incidents, paused work orders and blocked maintenance jobs. Slaker water availability is calculated from the real water ItemEntities after item reservations and the protected shared-process reserve, then compared with the live recipe quantity. Kiln thermal history is read from the profile on the latest actually completed quicklime lot and compared with the downstream recipe requirement.
+
+This is not live telemetry. Instantaneous kiln temperature, heat duration/draft, slaker leakage/pressure, bearing vibration and belt tension/alignment remain explicitly uninstrumented until gameplay simulation persists real measurements. The HUD must not invent sensor values or mutate the physical world. Regression: `npm run check:physical-lime-diagnostics` (49 assertions).
 
 ## Migration and tests
 
@@ -55,8 +61,8 @@ Run:
 
 - `npm run check:physical-lime-machine-maintenance` — preview.41 crusher/resume contract (74 assertions).
 - `npm run check:physical-industrial-maintenance-procedures` — kiln/slaker/grinder procedures (190 assertions).
-- `npm run check:lime-preview42` — focused lime/maintenance QA gates.
+- `npm run check:physical-lime-diagnostics` — read-only industrial diagnostics and real measurements (49 assertions).
 
 ## Remaining scope
 
-Preview.42 does not yet add sub-system diagnostics, overload/water-leak/buffer-blockage causes, preventive scheduling or multiple concurrent mechanics/priority queues. Those are follow-up tasks. The full Vitest suite, Vite production bundle, Netlify build and browser/WebGL session require dependencies/runtime not currently present and are not claimed as passed.
+True live measurements for leaks, pressure, vibration, belt alignment, and instantaneous kiln operation still need dedicated simulation state. Preventive inspections, multiple concurrent mechanics and priority queues also remain follow-up tasks. The full Vitest suite, Vite production bundle, Netlify build and browser/WebGL session require dependencies/runtime not currently present and are not claimed as passed.

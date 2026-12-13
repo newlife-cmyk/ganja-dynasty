@@ -12,3 +12,5 @@ Thumbs.db
 playwright-report/
 test-results/
 *.har
+# Generated local test/build audit outputs (never ship stale per-run reports)
+reports/

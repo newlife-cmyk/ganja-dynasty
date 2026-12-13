@@ -2,7 +2,7 @@
 
 ## Scope
 
-Preview.39 adds a persistent quality gate for hemp-decortication dust offered to the Basse-Rive hydraulic-lime kiln. The quarantine system does not repair, relabel, dry, compost, or destroy an item. It records a recommended next action and physically isolates a nonconforming lot.
+The lime fuel quality workflow adds a persistent quality gate for hemp-decortication dust offered to the Basse-Rive hydraulic-lime kiln. The quarantine system does not repair, relabel, dry, compost, or destroy an item. It records a recommended next action and physically isolates a nonconforming lot.
 
 ## Quality contract
 
@@ -45,7 +45,7 @@ Run:
 
 ```bash
 npm run check:physical-lime-fuel-quarantine
-npm run check:026-rebuild
+npm run check:project-regressions
 npm run check:skills
 ```
 
