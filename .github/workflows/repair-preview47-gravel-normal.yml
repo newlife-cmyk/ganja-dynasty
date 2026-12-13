@@ -1,0 +1,98 @@
+name: Repair preview.47 gravel normal map
+
+on:
+  push:
+    branches: [fix/preview47-full-project-audit]
+    paths:
+      - .github/workflows/repair-preview47-gravel-normal.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: preview47-gravel-normal-repair
+  cancel-in-progress: false
+
+jobs:
+  regenerate-and-validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/preview47-full-project-audit
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+          cache: pip
+          cache-dependency-path: requirements-assets.txt
+
+      - name: Install asset generation dependencies
+        run: |
+          python -m pip install --disable-pip-version-check -r requirements-assets.txt
+          python -m pip check
+
+      - name: Regenerate the corrupt map from the intact gravel albedo
+        run: |
+          python tools/generate-gravel-normal.py \
+            --source public/textures/village/roads/gravel-color.png \
+            --output public/textures/village/roads/gravel-normal.png \
+            --strength 18 \
+            --blur-radius 7
+
+      - name: Verify format, dimensions, channel range and reproducibility
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha_before="$(sha256sum public/textures/village/roads/gravel-normal.png | cut -d' ' -f1)"
+          python tools/generate-gravel-normal.py \
+            --source public/textures/village/roads/gravel-color.png \
+            --output /tmp/gravel-normal-repeat.png \
+            --strength 18 \
+            --blur-radius 7
+          sha_repeat="$(sha256sum /tmp/gravel-normal-repeat.png | cut -d' ' -f1)"
+          test "$sha_before" = "$sha_repeat"
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          import numpy as np
+
+          path = Path("public/textures/village/roads/gravel-normal.png")
+          with Image.open(path) as image:
+              image.verify()
+          with Image.open(path) as image:
+              assert image.format == "PNG"
+              assert image.mode == "RGB"
+              assert image.size == (1024, 1024)
+              pixels = np.asarray(image, dtype=np.uint8)
+              assert pixels.shape == (1024, 1024, 3)
+              assert float(pixels[:, :, 2].mean()) > 200.0
+              assert float(pixels[:, :, 0].std()) > 1.0
+              assert float(pixels[:, :, 1].std()) > 1.0
+              print({
+                  "status": "PASS",
+                  "path": str(path),
+                  "bytes": path.stat().st_size,
+                  "size": image.size,
+                  "mode": image.mode,
+                  "mean_blue": float(pixels[:, :, 2].mean()),
+                  "red_stddev": float(pixels[:, :, 0].std()),
+                  "green_stddev": float(pixels[:, :, 1].std()),
+              })
+          PY
+
+      - name: Commit deterministic texture recovery
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tools/generate-gravel-normal.py public/textures/village/roads/gravel-normal.png
+          if git diff --cached --quiet; then
+            echo "Regenerated normal map is already committed."
+          else
+            git commit -m "fix(assets): replace truncated gravel normal map"
+            git push origin HEAD:fix/preview47-full-project-audit
+          fi
