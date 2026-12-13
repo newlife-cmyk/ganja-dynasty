@@ -36,6 +36,15 @@ jobs:
         shell: bash
         run: python tools/inspect-texture-pngs.py
 
+      - name: Generate a complete tiled gravel normal map candidate
+        shell: bash
+        run: |
+          python tools/generate-gravel-normal.py \
+            --source public/textures/village/roads/gravel-color.png \
+            --output reports/texture-decoder/gravel-normal-generated.png \
+            --strength 18 \
+            --blur-radius 7
+
       - name: Install ephemeral Chromium test tooling
         run: |
           npm install --prefix /tmp/ganja-texture-qa --no-save --no-audit --no-fund playwright
