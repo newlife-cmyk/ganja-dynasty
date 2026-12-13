@@ -1,17 +1,17 @@
 # Historique Git consolidé — Ganja Dynasty
 
-> Snapshot généré le 2026-12-13T04:43:32.316Z. Branche active : `feature/playcanvas-engine-migration-preview44`.
+> Snapshot généré le 2026-12-13T05:19:59.570Z. Branche active : `feature/playcanvas-engine-migration-preview45`.
 > Tous les commits accessibles par les références Git au moment de cette génération sont listés ci-dessous, dans l’ordre chronologique, avec leur SHA complet, parent(s), auteur, date, décorations et statistiques de fichiers.
 > `.git` demeure la source de vérité pour le graphe complet, les objets, les diffs et les reflogs. Ce fichier est un export texte consultable; le commit qui enregistre une mise à jour de ce fichier ne peut pas contenir son propre SHA dans son contenu, et apparaîtra dans la génération suivante.
 
 ## Références Git (2)
 
 ```text
-c29d54bdac9bfad28be2d439ce820d9ed56cd2db refs/heads/feature/playcanvas-engine-migration-preview44
+524b1961928542ba2cd61db5a60e4ffa9c9f4a04 refs/heads/feature/playcanvas-engine-migration-preview45
 e224f6c618fb39ec6ac471c70e2b3d8e37aa93b6 refs/heads/main
 ```
 
-## Commits (50, chronologiques)
+## Commits (53, chronologiques)
 
 ### cf80fe8 — feat: preload playable session and establish project memory
 
@@ -2654,7 +2654,6 @@ e224f6c618fb39ec6ac471c70e2b3d8e37aa93b6 refs/heads/main
 - Date : 2026-12-13T04:43:28Z
 - Auteur : Ganja Dynasty Maintainer <maintainer@localhost>
 - Parent(s) : 98328fa40990d46752ad5fc37a9de2a78d1b9ce1
-- Références : HEAD -> feature/playcanvas-engine-migration-preview44
 
 ```text
  ARCHITECTURE.md                                    |   4 +-
@@ -2679,5 +2678,65 @@ e224f6c618fb39ec6ac471c70e2b3d8e37aa93b6 refs/heads/main
  tools/verify-project-regressions.mjs               |  18 +-
  tools/verify-repository-hygiene.mjs                |   4 +-
  21 files changed, 704 insertions(+), 162 deletions(-)
+```
+
+### 74f955f — docs: record preview44 instrumentation commit
+
+- SHA : `74f955f49ad38f39e871975e2cd8970875ac07ce`
+- Date : 2026-12-13T04:43:33Z
+- Auteur : Ganja Dynasty Maintainer <maintainer@localhost>
+- Parent(s) : c29d54bdac9bfad28be2d439ce820d9ed56cd2db
+
+```text
+ GIT_HISTORY.md | 52 ++++++++++++++++++++++++++++++++++++++++++++++++----
+ 1 file changed, 48 insertions(+), 4 deletions(-)
+```
+
+### d632968 — feat: add autonomous industrial preventive maintenance
+
+- SHA : `d63296888ed660a6e27764d3438052d2953c8426`
+- Date : 2026-12-13T05:19:48Z
+- Auteur : Ganja Dynasty Maintainer <maintainer@localhost>
+- Parent(s) : 74f955f49ad38f39e871975e2cd8970875ac07ce
+
+```text
+ ARCHITECTURE.md                                    |   4 +-
+ CHECKS.md                                          |  42 ++--
+ MEMORY.md                                          |  17 +-
+ NEXT_TASK.md                                       |  33 ++-
+ PROJECT_AUDIT.md                                   |  58 ++---
+ README.md                                          |   6 +-
+ .../physical-industrial-maintenance-resilience.md  |  15 +-
+ .../physical-industrial-preventive-maintenance.md  |  40 +++
+ index.html                                         |   2 +-
+ package.json                                       |   7 +-
+ skills/ACTIVE_TASK.json                            |  45 ++--
+ skills/TASK_ROUTING.json                           |  34 +++
+ src/simulation/physicalIndustrialMaintenance.ts    | 273 ++++++++++++++++++---
+ src/simulation/physicalLimeDiagnostics.ts          |  17 ++
+ src/simulation/physicalWorldAutomation.ts          |   3 +
+ src/simulation/physicalWorldCommands.ts            |   4 +
+ src/simulation/physicalWorldCore.ts                |   7 +-
+ src/version.ts                                     |   2 +-
+ tools/verify-netlify-pipeline.mjs                  |   2 +-
+ ...-physical-industrial-preventive-maintenance.mjs | 236 ++++++++++++++++++
+ tools/verify-physical-lime-machine-maintenance.mjs |  52 ++--
+ tools/verify-project-regressions.mjs               |  15 +-
+ tools/verify-repository-hygiene.mjs                |   4 +-
+ tools/verify-version-contract.mjs                  |   4 +-
+ 24 files changed, 770 insertions(+), 152 deletions(-)
+```
+
+### 524b196 — docs: record preview45 task receipt
+
+- SHA : `524b1961928542ba2cd61db5a60e4ffa9c9f4a04`
+- Date : 2026-12-13T05:19:59Z
+- Auteur : Ganja Dynasty Maintainer <maintainer@localhost>
+- Parent(s) : d63296888ed660a6e27764d3438052d2953c8426
+- Références : HEAD -> feature/playcanvas-engine-migration-preview45
+
+```text
+ skills/ACTIVE_TASK.json | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
 ```
 
