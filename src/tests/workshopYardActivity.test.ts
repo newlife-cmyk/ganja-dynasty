@@ -26,9 +26,9 @@ describe('workshop yard activity projection', () => {
     expect(activities['br-weaving-workshop']).toMatchObject({
       status: 'active', assignedWorkers: 2, activeWorkers: 2, stage: 'hauling_in',
     });
-    expect(activities['br-rope-workshop'].status).toBe('waiting');
-    expect(activities['br-bakery-workshop'].status).toBe('waiting');
-    expect(activities['br-lime-workshop'].status).toBe('waiting');
+    expect(activities['br-rope-workshop']).toMatchObject({status:'unassigned',assignedWorkers:0,activeWorkers:0});
+    expect(activities['br-bakery-workshop']).toMatchObject({status:'unassigned',assignedWorkers:0,activeWorkers:0});
+    expect(activities['br-lime-workshop']).toMatchObject({status:'unassigned',assignedWorkers:0,activeWorkers:0});
   });
 
   it('does not count workers from another village or unrelated professions', () => {
