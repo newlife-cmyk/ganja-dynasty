@@ -1,0 +1,152 @@
+name: Preview.47 full project audit
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - fix/preview47-full-project-audit
+    paths:
+      - .github/workflows/preview47-full-audit.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: preview47-full-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout dedicated audit branch
+        uses: actions/checkout@v4
+        with:
+          ref: fix/preview47-full-project-audit
+          fetch-depth: 0
+
+      - name: Set up exact Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.16.0
+
+      - name: Record initial Git and environment state
+        shell: bash
+        run: |
+          mkdir -p reports/audit-evidence
+          {
+            echo "UTC: $(date -u +%FT%TZ)"
+            echo "Branch: $(git branch --show-current)"
+            echo "HEAD: $(git rev-parse HEAD)"
+            echo "Node: $(node --version)"
+            echo "npm: $(npm --version)"
+            echo "Tracked files: $(git ls-files | wc -l)"
+            echo "Working tree:"
+            git status --short
+            echo "Recent commits:"
+            git log -8 --oneline --decorate
+            echo "Tags:"
+            git tag --list
+          } > reports/audit-evidence/initial-git-and-environment.txt
+          node --version
+          npm --version
+
+      - name: Install dependencies and generate the authentic lockfile
+        id: install
+        run: npm install --include=dev --no-audit --no-fund
+
+      - name: Commit npm-generated package lock on the audit branch
+        if: always()
+        shell: bash
+        run: |
+          if [[ -f package-lock.json ]]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            if ! git diff --cached --quiet; then
+              git commit -m "build: add npm-generated preview.47 dependency lock"
+              git push origin HEAD:fix/preview47-full-project-audit
+            fi
+          fi
+
+      - name: Reproduce installation with npm ci
+        if: steps.install.outcome == 'success'
+        id: ci
+        run: npm ci --include=dev --no-audit --no-fund
+
+      - name: Run the project's own context and skill validators
+        if: steps.ci.outcome == 'success'
+        id: skills
+        shell: bash
+        run: |
+          mkdir -p reports/audit-evidence
+          set +e
+          npm run context > reports/audit-evidence/context.log 2>&1
+          context_status=$?
+          npm run check:skills > reports/audit-evidence/skills.log 2>&1
+          skills_status=$?
+          npm run check:simulation-types > reports/audit-evidence/simulation-types.log 2>&1
+          simulation_status=$?
+          printf 'context=%s\nskills=%s\nsimulation_types=%s\n' "$context_status" "$skills_status" "$simulation_status" > reports/audit-evidence/static-check-status.txt
+          cat reports/audit-evidence/static-check-status.txt
+          exit 0
+
+      - name: Run full TypeScript project build
+        if: steps.ci.outcome == 'success'
+        id: typescript
+        continue-on-error: true
+        run: npx tsc -b --pretty false
+
+      - name: Run full Vitest suite
+        if: steps.ci.outcome == 'success'
+        id: vitest
+        continue-on-error: true
+        run: npm test -- --reporter=verbose
+
+      - name: Run actual Netlify build and smoke validation
+        if: steps.ci.outcome == 'success'
+        id: netlify
+        continue-on-error: true
+        run: npm run build:netlify
+
+      - name: Record final source and build artifacts
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p reports/audit-evidence
+          {
+            echo "HEAD: $(git rev-parse HEAD)"
+            echo "Branch: $(git branch --show-current)"
+            echo "Working tree:"
+            git status --short
+            echo "package-lock:"
+            if [[ -f package-lock.json ]]; then
+              node -e "const p=require('./package-lock.json'); console.log(JSON.stringify({lockfileVersion:p.lockfileVersion,name:p.name,version:p.version},null,2))"
+            else
+              echo "ABSENT"
+            fi
+            echo "dist:"
+            if [[ -d dist ]]; then find dist -maxdepth 2 -type f | sort | head -300; else echo "ABSENT"; fi
+          } > reports/audit-evidence/final-state.txt
+
+      - name: Upload complete audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ganja-dynasty-preview47-initial-audit-evidence
+          path: reports/audit-evidence/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Enforce required diagnostic gates
+        if: always()
+        shell: bash
+        run: |
+          failed=0
+          [[ "${{ steps.install.outcome }}" == "success" ]] || failed=1
+          [[ "${{ steps.ci.outcome }}" == "success" ]] || failed=1
+          [[ "${{ steps.typescript.outcome }}" == "success" ]] || failed=1
+          [[ "${{ steps.vitest.outcome }}" == "success" ]] || failed=1
+          [[ "${{ steps.netlify.outcome }}" == "success" ]] || failed=1
+          exit "$failed"
