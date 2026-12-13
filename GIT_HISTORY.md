@@ -1,17 +1,17 @@
 # Historique Git consolidé — Ganja Dynasty
 
-> Snapshot généré le 2026-12-13T04:15:45.648Z. Branche active : `feature/playcanvas-engine-migration-preview43`.
+> Snapshot généré le 2026-12-13T04:43:32.316Z. Branche active : `feature/playcanvas-engine-migration-preview44`.
 > Tous les commits accessibles par les références Git au moment de cette génération sont listés ci-dessous, dans l’ordre chronologique, avec leur SHA complet, parent(s), auteur, date, décorations et statistiques de fichiers.
 > `.git` demeure la source de vérité pour le graphe complet, les objets, les diffs et les reflogs. Ce fichier est un export texte consultable; le commit qui enregistre une mise à jour de ce fichier ne peut pas contenir son propre SHA dans son contenu, et apparaîtra dans la génération suivante.
 
 ## Références Git (2)
 
 ```text
-f3525bb2aad85cf073d25635b41375c4964456b9 refs/heads/feature/playcanvas-engine-migration-preview43
+c29d54bdac9bfad28be2d439ce820d9ed56cd2db refs/heads/feature/playcanvas-engine-migration-preview44
 e224f6c618fb39ec6ac471c70e2b3d8e37aa93b6 refs/heads/main
 ```
 
-## Commits (48, chronologiques)
+## Commits (50, chronologiques)
 
 ### cf80fe8 — feat: preload playable session and establish project memory
 
@@ -2630,10 +2630,54 @@ e224f6c618fb39ec6ac471c70e2b3d8e37aa93b6 refs/heads/main
 - Date : 2026-12-13T04:14:57Z
 - Auteur : Ganja Dynasty Maintainer <maintainer@localhost>
 - Parent(s) : ef2e804b0f31b91c8b3df4031f570d727d65f581
-- Références : HEAD -> feature/playcanvas-engine-migration-preview43
 
 ```text
  GIT_HISTORY.md | 20 ++++++++++++++++----
  1 file changed, 16 insertions(+), 4 deletions(-)
+```
+
+### 98328fa — docs: capture latest preview43 Git graph
+
+- SHA : `98328fa40990d46752ad5fc37a9de2a78d1b9ce1`
+- Date : 2026-12-13T04:15:46Z
+- Auteur : Ganja Dynasty Maintainer <maintainer@localhost>
+- Parent(s) : f3525bb2aad85cf073d25635b41375c4964456b9
+
+```text
+ GIT_HISTORY.md | 20 ++++++++++++++++----
+ 1 file changed, 16 insertions(+), 4 deletions(-)
+```
+
+### c29d54b — feat: add persisted lime industrial instrumentation
+
+- SHA : `c29d54bdac9bfad28be2d439ce820d9ed56cd2db`
+- Date : 2026-12-13T04:43:28Z
+- Auteur : Ganja Dynasty Maintainer <maintainer@localhost>
+- Parent(s) : 98328fa40990d46752ad5fc37a9de2a78d1b9ce1
+- Références : HEAD -> feature/playcanvas-engine-migration-preview44
+
+```text
+ ARCHITECTURE.md                                    |   4 +-
+ CHECKS.md                                          |  39 ++--
+ MEMORY.md                                          |  44 ++--
+ NEXT_TASK.md                                       |  45 ++---
+ PROJECT_AUDIT.md                                   |  51 ++---
+ README.md                                          |   8 +-
+ docs/architecture/physical-lime-instrumentation.md |  27 +++
+ package.json                                       |   7 +-
+ skills/ACTIVE_TASK.json                            |  66 ++----
+ skills/TASK_ROUTING.json                           |  28 +++
+ src/simulation/physicalIndustrialMaintenance.ts    |   2 +
+ src/simulation/physicalLimeDiagnostics.ts          |  32 ++-
+ src/simulation/physicalLimeInstrumentation.ts      | 222 +++++++++++++++++++++
+ src/simulation/physicalWorldAutomation.ts          |   7 +-
+ src/simulation/physicalWorldCore.ts                | 104 ++++++++++
+ src/ui/HUD.tsx                                     |   2 +-
+ src/version.ts                                     |   2 +-
+ tools/verify-netlify-pipeline.mjs                  |   2 +-
+ tools/verify-physical-lime-instrumentation.mjs     | 152 ++++++++++++++
+ tools/verify-project-regressions.mjs               |  18 +-
+ tools/verify-repository-hygiene.mjs                |   4 +-
+ 21 files changed, 704 insertions(+), 162 deletions(-)
 ```
 
