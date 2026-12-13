@@ -1,17 +1,17 @@
 # Historique Git consolidé — Ganja Dynasty
 
-> Snapshot généré le 2026-12-13T04:09:48.349Z. Branche active : `feature/playcanvas-engine-migration-preview43`.
+> Snapshot généré le 2026-12-13T04:13:51.408Z. Branche active : `feature/playcanvas-engine-migration-preview43`.
 > Tous les commits accessibles par les références Git au moment de cette génération sont listés ci-dessous, dans l’ordre chronologique, avec leur SHA complet, parent(s), auteur, date, décorations et statistiques de fichiers.
 > `.git` demeure la source de vérité pour le graphe complet, les objets, les diffs et les reflogs. Ce fichier est un export texte consultable; le commit qui enregistre une mise à jour de ce fichier ne peut pas contenir son propre SHA dans son contenu, et apparaîtra dans la génération suivante.
 
 ## Références Git (2)
 
 ```text
-40bafbb47c72438da28ca1a901066c587ea3c577 refs/heads/feature/playcanvas-engine-migration-preview43
+ec6b652d9297b2737f719d02e816808b89fd7e2f refs/heads/feature/playcanvas-engine-migration-preview43
 e224f6c618fb39ec6ac471c70e2b3d8e37aa93b6 refs/heads/main
 ```
 
-## Commits (45, chronologiques)
+## Commits (46, chronologiques)
 
 ### cf80fe8 — feat: preload playable session and establish project memory
 
@@ -2381,7 +2381,6 @@ e224f6c618fb39ec6ac471c70e2b3d8e37aa93b6 refs/heads/main
 - Date : 2026-12-13T03:51:14Z
 - Auteur : Ganja Dynasty Maintainer <maintainer@localhost>
 - Parent(s) : a359344d220e5dd0c42f8b293b3b7c8c84185213
-- Références : HEAD -> feature/playcanvas-engine-migration-preview43
 
 ```text
  ...preview.42-industrial-maintenance-procedures.md | 60 ++++++----------------
@@ -2391,3 +2390,226 @@ e224f6c618fb39ec6ac471c70e2b3d8e37aa93b6 refs/heads/main
  ...preview.42-industrial-maintenance-procedures.md | 43 +++++++---------
  5 files changed, 43 insertions(+), 74 deletions(-)
 ```
+
+### ec6b652 — feat: add industrial diagnostics and streamline Netlify release
+
+- SHA : `ec6b652d9297b2737f719d02e816808b89fd7e2f`
+- Date : 2026-12-13T04:13:48Z
+- Auteur : Ganja Dynasty Maintainer <maintainer@localhost>
+- Parent(s) : 40bafbb47c72438da28ca1a901066c587ea3c577
+- Références : HEAD -> feature/playcanvas-engine-migration-preview43
+
+```text
+ .gitignore                                         |    2 +
+ AGENTS.md                                          |    7 +
+ AI_PRODUCTION_PACK.md                              |    4 +-
+ ARCHITECTURE.md                                    |  166 +-
+ BUILD_REPORT-AI-PRODUCTION-PACK.md                 |   37 -
+ BUILD_REPORT-BACKEND-REARCHITECTURE.md             |   81 -
+ BUILD_REPORT-MECHANICS-REDESIGN.md                 |   68 -
+ BUILD_REPORT-PHYSICAL-AUTOMATION.md                |   64 -
+ BUILD_REPORT-PHYSICAL-HAULING-SCHEDULER.md         |   56 -
+ BUILD_REPORT-PHYSICAL-NPC-COURIER.md               |   80 -
+ BUILD_REPORT-PHYSICAL-WORKSTATION-SUPPLY.md        |   37 -
+ ...T-v0.12.3-preview.14-playcanvas-renderer-lab.md |   89 -
+ ....3-preview.15-physical-industrial-coproducts.md |   58 -
+ ...REPORT-v0.12.3-preview.16-HEMP-SEED-INDUSTRY.md |   65 -
+ ...-v0.12.3-preview.24-household-goods-commerce.md |   69 -
+ ....12.3-preview.25-physical-compost-management.md |   55 -
+ ...RT-v0.12.3-preview.26-physical-compost-water.md |   78 -
+ ...0.12.3-preview.27-autonomous-compost-workers.md |   58 -
+ ...ORT-v0.12.3-preview.28-hemp-stalk-processing.md |   66 -
+ ...REPORT-v0.12.3-preview.29-hemp-fibre-grading.md |   66 -
+ ...ORT-v0.12.3-preview.30-hemp-spinning-cordage.md |   56 -
+ ...ORT-v0.12.3-preview.31-hemp-paper-production.md |   62 -
+ ...RT-v0.12.3-preview.32-hemp-lime-construction.md |   38 -
+ ...12.3-preview.33-physical-hemp-wall-placement.md |   51 -
+ ...-v0.12.3-preview.34-autonomous-hemp-builders.md |   50 -
+ ...preview.35-limestone-hydraulic-lime-industry.md |   66 -
+ ...view.36-biogenic-fuel-and-lime-water-workers.md |   93 -
+ ...PORT-v0.12.3-preview.37-harvest-to-kiln-fuel.md |   60 -
+ ....12.3-preview.38-full-lime-chain-integration.md |   71 -
+ ...-v0.12.3-preview.39-biogenic-fuel-quarantine.md |   73 -
+ ...iew.40-physical-biogenic-fuel-reconditioning.md |   41 -
+ ...preview.41-industrial-maintenance-resilience.md |   63 -
+ ...preview.42-industrial-maintenance-procedures.md |   25 -
+ CHANGELOG.md                                       |  204 --
+ CHECKS.md                                          |  450 +---
+ GIT_HISTORY.md                                     | 2393 ++++++++++++++++++++
+ MEMORY.md                                          |  409 +---
+ NEXT_TASK.md                                       |   77 +-
+ PRESERVED_SYSTEMS.md                               |  124 +-
+ PROJECT_AUDIT.md                                   |  135 +-
+ README.md                                          |  104 +-
+ RELEASE_NOTES-PHYSICAL-HAULING-SCHEDULER.md        |   20 -
+ RELEASE_NOTES-PHYSICAL-WORKSTATION-SUPPLY.md       |    8 -
+ RELEASE_NOTES-v0.12.3-preview.14.md                |   22 -
+ ...OTES-v0.12.3-preview.15-backend-architecture.md |   33 -
+ RELEASE_NOTES-v0.12.3-preview.15.md                |  255 ---
+ ..._NOTES-v0.12.3-preview.16-HEMP-SEED-INDUSTRY.md |   27 -
+ ...TES-v0.12.3-preview.23-resident-meal-seating.md |   24 -
+ ...-v0.12.3-preview.24-household-goods-commerce.md |   38 -
+ ....12.3-preview.25-physical-compost-management.md |   34 -
+ ...ES-v0.12.3-preview.26-physical-compost-water.md |   36 -
+ ...0.12.3-preview.27-autonomous-compost-workers.md |   25 -
+ ...TES-v0.12.3-preview.28-hemp-stalk-processing.md |   23 -
+ ..._NOTES-v0.12.3-preview.29-hemp-fibre-grading.md |   22 -
+ ...TES-v0.12.3-preview.30-hemp-spinning-cordage.md |   26 -
+ ...TES-v0.12.3-preview.31-hemp-paper-production.md |   26 -
+ ...ES-v0.12.3-preview.32-hemp-lime-construction.md |   19 -
+ ...12.3-preview.33-physical-hemp-wall-placement.md |   36 -
+ ...-v0.12.3-preview.34-autonomous-hemp-builders.md |   30 -
+ ...preview.35-limestone-hydraulic-lime-industry.md |   26 -
+ ...view.36-biogenic-fuel-and-lime-water-workers.md |   37 -
+ ...OTES-v0.12.3-preview.37-harvest-to-kiln-fuel.md |   30 -
+ ....12.3-preview.38-full-lime-chain-integration.md |   17 -
+ ...-v0.12.3-preview.39-biogenic-fuel-quarantine.md |   31 -
+ ...iew.40-physical-biogenic-fuel-reconditioning.md |   12 -
+ ...preview.41-industrial-maintenance-resilience.md |   23 -
+ ...preview.42-industrial-maintenance-procedures.md |   25 -
+ docs/architecture/current-system-map.md            |    2 +-
+ .../physical-industrial-maintenance-resilience.md  |   18 +-
+ .../physical-lime-fuel-quality-quarantine.md       |    4 +-
+ docs/archive/build-reports/BUILD_REPORT-v0.11.0.md |   47 -
+ docs/archive/build-reports/BUILD_REPORT-v0.12.0.md |  105 -
+ .../BUILD_REPORT-v0.12.1-preview.1.md              |  117 -
+ .../BUILD_REPORT-v0.12.2-preview.1.md              |   91 -
+ .../BUILD_REPORT-v0.12.2-preview.2.md              |   95 -
+ .../BUILD_REPORT-v0.12.2-preview.4.md              |   98 -
+ .../BUILD_REPORT-v0.12.3-preview.1.md              |  120 -
+ ...-v0.12.3-preview.10-performance-optimization.md |   55 -
+ ...0.12.3-preview.11-preload-and-project-memory.md |   78 -
+ ...ORT-v0.12.3-preview.12-settlement-physics-ui.md |   53 -
+ .../BUILD_REPORT-v0.12.3-preview.2.md              |  115 -
+ .../BUILD_REPORT-v0.12.3-preview.3.md              |   21 -
+ .../BUILD_REPORT-v0.12.3-preview.5-devtools.md     |   45 -
+ .../BUILD_REPORT-v0.12.3-preview.5.md              |   37 -
+ .../BUILD_REPORT-v0.12.3-preview.6-navigation.md   |   65 -
+ ...EPORT-v0.12.3-preview.7-autonomous-workforce.md |   37 -
+ ...D_REPORT-v0.12.3-preview.8-netlify-bootstrap.md |   22 -
+ ...UILD_REPORT-v0.12.3-preview.9-typescript-fix.md |   11 -
+ docs/archive/legacy-notes/AI_HANDOFF-preview12.md  |   23 -
+ docs/archive/legacy-notes/DEVLOG.md                |  736 ------
+ .../archive/legacy-notes/DOCUMENTATION_REFACTOR.md |   88 -
+ docs/archive/legacy-notes/HOTFIX_NETLIFY.md        |   17 -
+ .../legacy-notes/HOTFIX_NETLIFY_PREVIEW4.md        |   13 -
+ .../legacy-notes/HOTFIX_RUNTIME_PREVIEW5.md        |   46 -
+ docs/archive/legacy-notes/HOTFIX_RUNTIME_WEBGL.md  |   10 -
+ docs/archive/legacy-notes/MASTERPROMPT.md          |  196 --
+ docs/archive/legacy-notes/REBUILD_ROADMAP.md       |   17 -
+ docs/archive/legacy-notes/memory.md                |  681 ------
+ docs/archive/memory/MEMORY-legacy.md               |  681 ------
+ docs/archive/operations/DEVLOG.md                  |  736 ------
+ docs/archive/operations/DOCUMENTATION_REFACTOR.md  |   88 -
+ docs/archive/operations/HOTFIX_NETLIFY.md          |   17 -
+ docs/archive/operations/HOTFIX_NETLIFY_PREVIEW4.md |   13 -
+ docs/archive/operations/HOTFIX_RUNTIME_PREVIEW5.md |   46 -
+ docs/archive/operations/HOTFIX_RUNTIME_WEBGL.md    |   10 -
+ docs/archive/operations/REBUILD_ROADMAP.md         |   17 -
+ docs/archive/operations/roadmap-v0.11.00.0.md      |   62 -
+ .../archive/release-notes/RELEASE_NOTES-v0.11.0.md |   23 -
+ .../archive/release-notes/RELEASE_NOTES-v0.12.0.md |   40 -
+ .../RELEASE_NOTES-v0.12.1-preview.1.md             |   32 -
+ .../RELEASE_NOTES-v0.12.2-preview.1.md             |   28 -
+ .../RELEASE_NOTES-v0.12.2-preview.2.md             |   24 -
+ .../RELEASE_NOTES-v0.12.2-preview.4.md             |   28 -
+ .../RELEASE_NOTES-v0.12.3-preview.1.md             |   30 -
+ .../RELEASE_NOTES-v0.12.3-preview.10.md            |   21 -
+ .../RELEASE_NOTES-v0.12.3-preview.11.md            |   20 -
+ .../RELEASE_NOTES-v0.12.3-preview.12.md            |   21 -
+ .../RELEASE_NOTES-v0.12.3-preview.2.md             |   30 -
+ .../RELEASE_NOTES-v0.12.3-preview.3.md             |   12 -
+ .../RELEASE_NOTES-v0.12.3-preview.5.md             |   22 -
+ .../RELEASE_NOTES-v0.12.3-preview.6.md             |   19 -
+ .../RELEASE_NOTES-v0.12.3-preview.7.md             |   17 -
+ .../RELEASE_NOTES-v0.12.3-preview.8.md             |   17 -
+ .../RELEASE_NOTES-v0.12.3-preview.9.md             |    6 -
+ .../verification/verification-docs-v0.10.40.0.md   |   43 -
+ .../verification/verification-v0.10.27.1.md        |   38 -
+ .../verification/verification-v0.10.29.0.md        |   61 -
+ .../verification/verification-v0.10.30.0.md        |   44 -
+ .../verification/verification-v0.10.31.0.md        |   45 -
+ .../verification/verification-v0.10.35.0.md        |   70 -
+ .../verification/verification-v0.10.36.0.md        |   75 -
+ .../verification/verification-v0.10.37.0.md        |   32 -
+ .../verification/verification-v0.10.38.0.md        |   23 -
+ .../verification/verification-v0.10.39.0.md        |   31 -
+ .../verification/verification-v0.10.40.0.md        |   50 -
+ .../verification/verification-v0.10.41.0.md        |   54 -
+ .../verification/verification-v0.10.42.0.md        |   37 -
+ .../verification/verification-v0.10.43.0.md        |   32 -
+ .../verification/verification-v0.10.44.0.md        |   51 -
+ .../verification/verification-v0.10.45.0.md        |   40 -
+ .../verification/verification-v0.10.47.0.md        |   31 -
+ .../verification/verification-v0.10.48.0.md        |   34 -
+ .../verification/verification-v0.10.49.0.md        |   59 -
+ .../verification/verification-v0.10.50.0.md        |   72 -
+ .../verification/verification-v0.10.51.0.md        |   68 -
+ .../verification/verification-v0.10.52.0.md        |  115 -
+ .../verification/verification-v0.10.53.0.md        |  136 --
+ .../verification/verification-v0.10.55.0.md        |   79 -
+ .../verification/verification-v0.10.56.0.md        |  107 -
+ .../verification/verification-v0.10.57.0.md        |  120 -
+ .../verification/verification-v0.10.59.0.md        |  163 --
+ .../verification/verification-v0.10.61.0.md        |   88 -
+ docs/art-direction/visual-production-bible.md      |    4 +-
+ netlify.toml                                       |   18 +-
+ package.json                                       |   18 +-
+ ...D_REPORT-v0.12.3-preview.17-HEMP-MARKET-FOOD.md |   79 -
+ ...T-v0.12.3-preview.18-PHYSICAL-HOUSEHOLD-FOOD.md |   52 -
+ ...v0.12.3-preview.19-PHYSICAL-HOUSEHOLD-PANTRY.md |   89 -
+ ...T-v0.12.3-preview.20-PHYSICAL-RESIDENT-MEALS.md |   50 -
+ ...-v0.12.3-preview.21-PHYSICAL-ORGANIC-COMPOST.md |   72 -
+ ....3-preview.22-PAID-HOUSEHOLD-MARKET-SHOPPING.md |   74 -
+ ...SE_NOTES-v0.12.3-preview.17-HEMP-MARKET-FOOD.md |   21 -
+ ...S-v0.12.3-preview.18-PHYSICAL-HOUSEHOLD-FOOD.md |   25 -
+ ...v0.12.3-preview.19-PHYSICAL-HOUSEHOLD-PANTRY.md |   24 -
+ ...S-v0.12.3-preview.20-PHYSICAL-RESIDENT-MEALS.md |   30 -
+ ...-v0.12.3-preview.21-PHYSICAL-ORGANIC-COMPOST.md |   26 -
+ ....3-preview.22-PAID-HOUSEHOLD-MARKET-SHOPPING.md |   22 -
+ reports/audit-village-economy-120d-v0.10.52.0.json |  142 --
+ reports/audit-village-economy-120d-v0.10.53.0.json |  179 --
+ reports/audit-village-economy-120d-v0.10.54.0.json |  179 --
+ reports/audit-village-economy-120d-v0.10.55.0.json |  179 --
+ reports/audit-village-economy-120d-v0.10.56.0.json |  205 --
+ reports/audit-village-economy-120d-v0.10.57.0.json |  621 -----
+ reports/audit-village-economy-120d-v0.10.58.0.json |  621 -----
+ reports/audit-village-economy-120d-v0.10.59.0.json |  624 -----
+ reports/audit-village-economy-120d-v0.10.60.0.json |  624 -----
+ reports/audit-village-economy-120d-v0.10.61.0.json |  626 -----
+ reports/audit-village-economy-365d-v0.10.52.0.json |  142 --
+ reports/audit-village-economy-365d-v0.10.55.0.json |  179 --
+ reports/audit-village-economy-365d-v0.10.56.0.json |  205 --
+ reports/audit-village-economy-365d-v0.10.57.0.json |  621 -----
+ reports/audit-village-economy-365d-v0.10.58.0.json |  622 -----
+ reports/audit-village-economy-365d-v0.10.59.0.json |  624 -----
+ reports/audit-village-economy-365d-v0.10.60.0.json |  624 -----
+ reports/audit-village-economy-365d-v0.10.61.0.json |  626 -----
+ reports/preview16-implementation-commit.txt        |    3 -
+ reports/village-resilience-120d-v0.10.54.0.json    |  120 -
+ reports/village-resilience-120d-v0.10.55.0.json    |  120 -
+ reports/village-resilience-120d-v0.10.56.0.json    |  120 -
+ reports/village-resilience-120d-v0.10.57.0.json    |  120 -
+ reports/workshop-incidents-v0.10.55.0.json         |  216 --
+ reports/workshop-incidents-v0.10.56.0.json         |  216 --
+ reports/workshop-incidents-v0.10.57.0.json         |  216 --
+ scripts/netlify-build.mjs                          |   52 +-
+ skills/ACTIVE_TASK.json                            |   17 +-
+ skills/TASK_ROUTING.json                           |    2 +-
+ skills/bud-character-art/SKILL.md                  |    2 +-
+ skills/gameplay-ui-and-progression/SKILL.md        |    2 +-
+ skills/world-rendering-and-performance/SKILL.md    |    2 +-
+ src/simulation/physicalLimeDiagnostics.ts          |  295 +++
+ src/ui/HUD.tsx                                     |    9 +-
+ src/ui/styles.css                                  |    2 +-
+ src/version.ts                                     |    2 +-
+ tools/update-git-history.mjs                       |   51 +
+ tools/verify-026-rebuild.mjs                       |  366 ---
+ tools/verify-netlify-pipeline.mjs                  |   43 +
+ tools/verify-physical-lime-diagnostics.mjs         |  157 ++
+ tools/verify-project-regressions.mjs               |  366 +++
+ tools/verify-repository-hygiene.mjs                |   32 +
+ tools/verify-version-contract.mjs                  |    2 +-
+ 210 files changed, 3666 insertions(+), 20791 deletions(-)
+```
+
