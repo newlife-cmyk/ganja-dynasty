@@ -425,6 +425,52 @@
         "release_qa_et_telemetrie",
         "securite_privacy_et_supply_chain"
       ]
+    },
+    "preview47-full-project-audit": {
+      "description": "Audit technique complet de la preview.47 : build Netlify/Node/npm, TypeScript strict, React HUD, PlayCanvas en preview opt-in, renderer Three/R3F par défaut, tests Vitest, navigation/workshops/economie, validation assets Python, sécurité des dépendances et rapports/mémoire. Ne couvre pas une refonte gameplay ni une migration du moteur principal.",
+      "canonicalSkills": [
+        "project-onboarding",
+        "authoritative-gameplay-backend",
+        "quality-engineering-and-release",
+        "asset-pipeline",
+        "playcanvas-engine-migration",
+        "world-rendering-and-performance",
+        "threejs-webgl-art-direction",
+        "gameplay-ui-and-progression",
+        "world-authoring-and-telemetry",
+        "persistence-and-transactions",
+        "npc-ai-and-navigation",
+        "bud-character-art",
+        "simulation-economy",
+        "global-trade-network",
+        "autonomous-physical-logistics",
+        "physical-world-items-and-interactions",
+        "world-item-automation-and-simulation",
+        "adaptive-world-simulation",
+        "open-world-streaming-and-lod"
+      ],
+      "sourceModules": [
+        "architecture_jeu",
+        "tests_et_debug",
+        "performance_profiling",
+        "world_tools_et_telemetrie",
+        "sauvegarde",
+        "animation_et_feedback",
+        "simulation_offre_demande",
+        "consommation_et_besoins",
+        "chaines_de_production",
+        "prix_et_marches",
+        "logistique_et_caravanes",
+        "simulation_stocks_et_entrepots",
+        "commerce_et_agents_marchands",
+        "git_et_versioning",
+        "ci_cd",
+        "documentation",
+        "audio_et_ui",
+        "pipeline_assets_3d",
+        "release_qa_et_telemetrie",
+        "securite_privacy_et_supply_chain"
+      ]
     }
   }
 }
