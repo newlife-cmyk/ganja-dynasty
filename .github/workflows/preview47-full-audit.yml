@@ -5,8 +5,6 @@ on:
   push:
     branches:
       - fix/preview47-full-project-audit
-    paths:
-      - .github/workflows/preview47-full-audit.yml
 
 permissions:
   contents: write
