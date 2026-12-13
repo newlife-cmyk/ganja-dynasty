@@ -456,6 +456,9 @@ export async function createPlayCanvasWorld(
 
   const options = new pc.AppOptions();
   options.graphicsDevice = device;
+  // AppBase creates no BatchManager unless the constructor is supplied in AppOptions.
+  // The regional scene relies on spatial groups to keep static meshes batched per 128 m cell.
+  options.batchManager = pc.BatchManager;
   options.componentSystems = [pc.RenderComponentSystem, pc.CameraComponentSystem, pc.LightComponentSystem];
   options.resourceHandlers = [pc.TextureHandler, pc.ContainerHandler];
 
