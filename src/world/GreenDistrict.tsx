@@ -34,7 +34,7 @@ import {
 } from '../simulation/physicalHempIndustry';
 import { HEMP_LIME_BINDER_PALLET_ID, HEMP_LIME_HURD_CLEANER_ID, HEMP_LIME_MIXER_ID, HEMP_LIME_PRESS_ID, HEMP_LIME_CURING_ID, HEMP_LIME_WATER_RESERVOIR_ID, HEMP_LIME_SITE_STAGING_ID, HEMP_LIME_WALL_SITE_ID, HEMP_LIME_WET_BLOCK_ID, HEMP_LIME_CURED_BLOCK_ID } from '../simulation/physicalHempConstruction';
 import { HEMP_LIME_CONSTRUCTION_LAYOUT } from '../simulation/physicalHempConstructionLayout';
-import { PHYSICAL_LIME_QUARRY_PICKAXE_ID, PHYSICAL_LIME_QUARRY_TOOLS_ID, PHYSICAL_LIME_QUARRY_OUTPUT_ID, PHYSICAL_LIME_CRUSHER_ID, PHYSICAL_LIME_KILN_ID, PHYSICAL_LIME_SLACKER_ID, PHYSICAL_LIME_GRINDER_ID, PHYSICAL_LIME_FUEL_QUARANTINE_ID, PHYSICAL_LIME_FUEL_DRYER_ID, PHYSICAL_LIME_FUEL_REJECT_ID } from '../simulation/physicalLimeIndustry';
+import { PHYSICAL_LIME_QUARRY_PICKAXE_ID, PHYSICAL_LIME_QUARRY_TOOLS_ID, PHYSICAL_LIME_QUARRY_OUTPUT_ID, PHYSICAL_LIME_CRUSHER_ID, PHYSICAL_LIME_KILN_ID, PHYSICAL_LIME_SLACKER_ID, PHYSICAL_LIME_GRINDER_ID, PHYSICAL_LIME_FUEL_QUARANTINE_ID, PHYSICAL_LIME_FUEL_DRYER_ID, PHYSICAL_LIME_FUEL_REJECT_ID, PHYSICAL_LIME_MAINTENANCE_STORES_ID } from '../simulation/physicalLimeIndustry';
 import { PHYSICAL_LIME_INDUSTRY_LAYOUT } from '../simulation/physicalLimeIndustryLayout';
 import { BASSE_RIVE_HEMP_MARKET_CONTAINER_ID, BASSE_RIVE_HEMP_MARKET_POSITION } from '../simulation/physicalHempCommerce';
 import { BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_CONTAINER_ID, BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_POSITION } from '../simulation/physicalHouseholdGoods';
@@ -1191,6 +1191,7 @@ function PhysicalLimeIndustryProps({ world }: { world: ReturnType<typeof useGame
   const quarry = world.limeIndustry?.quarry;
   const tools = world.containers[PHYSICAL_LIME_QUARRY_TOOLS_ID];
   const rawOutput = world.containers[PHYSICAL_LIME_QUARRY_OUTPUT_ID];
+  const maintenanceStores = world.containers[PHYSICAL_LIME_MAINTENANCE_STORES_ID];
   const stationSpecs = [
     { id: PHYSICAL_LIME_CRUSHER_ID, kind: 'crusher', label: 'Concasseur et calibreur de calcaire' },
     { id: PHYSICAL_LIME_KILN_ID, kind: 'kiln', label: 'Four à chaux hydraulique' },
@@ -1230,6 +1231,14 @@ function PhysicalLimeIndustryProps({ world }: { world: ReturnType<typeof useGame
       <mesh castShadow receiveShadow position={[0,.12,0]}><boxGeometry args={[.92,.20,.72]} /><meshStandardMaterial color="#705d4c" roughness={.96} /></mesh>
       {itemStack(rawOutput.id, 0, '#98958a')}
     </group>}
+    {maintenanceStores?.position && <group position={[maintenanceStores.position.x, WORLD_SURFACE_Y, maintenanceStores.position.z]}
+      userData={{ containerId: PHYSICAL_LIME_MAINTENANCE_STORES_ID, affordances: ['inspect', 'pickup'],
+        label: 'Magasin de maintenance industrielle · briques réfractaires, joints, pales, axes et courroies · stock initial fini' }}>
+      <mesh castShadow receiveShadow position={[0,.24,0]}><boxGeometry args={[1.12,.48,.82]} /><meshStandardMaterial color="#76583d" roughness={.96} /></mesh>
+      <mesh castShadow receiveShadow position={[0,.50,0]} rotation={[0,0,-.025]}><boxGeometry args={[1.18,.10,.88]} /><meshStandardMaterial color="#896b49" roughness={.94} /></mesh>
+      {[-.40,-.13,.14,.41].map(x => <mesh key={x} position={[x,.25,.416]}><boxGeometry args={[.025,.30,.018]} /><meshStandardMaterial color="#4f4234" roughness={1} /></mesh>)}
+      {itemStack(PHYSICAL_LIME_MAINTENANCE_STORES_ID, -.08, '#9c8b70')}
+    </group>}
     {stationSpecs.map(spec => {
       const station = world.workstations[spec.id];
       const stationLayout = layout.stations.find(entry => entry.id === spec.id);
@@ -1241,7 +1250,7 @@ function PhysicalLimeIndustryProps({ world }: { world: ReturnType<typeof useGame
       const maintenance = Object.values(world.limeIndustry?.maintenanceJobs ?? {}).find(value => value.workstationId === spec.id && value.phase !== 'completed');
       const machineStatus = station.operationalStatus ?? 'ready';
       const statusTint = machineStatus === 'failed' ? '#bd5547' : machineStatus === 'maintenance' ? '#d5a04d' : machineStatus === 'degraded' ? '#c48d45' : '#6e9b70';
-      const machineLabel = `${spec.label} · ${machineStatus} · ${station.condition.toFixed(1)}%${incident ? ` · ${incident.reason}` : ''}${maintenance ? ` · ${maintenance.phase}` : ''}`;
+      const machineLabel = `${spec.label} · ${machineStatus} · ${station.condition.toFixed(1)}%${incident ? ` · ${incident.reason}` : ''}${maintenance ? ` · ${maintenance.procedureId ?? 'maintenance'} · ${maintenance.phase}${(maintenance.safetyTicksRemaining ?? 0) > 0 ? ` · consignation ${maintenance.safetyTicksRemaining} tick(s)` : ''}` : ''}`;
       return <group key={spec.id} position={[stationLayout.position[0], WORLD_SURFACE_Y, stationLayout.position[1]]}
         userData={{ entityId: spec.id, affordances: ['inspect', 'operate'], label: machineLabel, status: machineStatus, condition: station.condition, incidentId: incident?.id, maintenanceJobId: maintenance?.id }}>
         {spec.kind === 'crusher' ? <group>

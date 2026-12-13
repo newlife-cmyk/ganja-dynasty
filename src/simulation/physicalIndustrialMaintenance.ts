@@ -25,6 +25,9 @@ import {
   PHYSICAL_LIME_GRINDER_ID,
   PHYSICAL_LIME_KILN_ID,
   PHYSICAL_LIME_SLACKER_ID,
+  PHYSICAL_LIME_MAINTENANCE_PARTS,
+  PHYSICAL_LIME_MAINTENANCE_STORES_ID,
+  PHYSICAL_LIME_MAINTENANCE_TOOLS,
 } from './physicalLimeIndustry';
 
 const LIME_EQUIPMENT = new Set([
@@ -46,6 +49,66 @@ const FAILED_CONDITION = 12;
 const REPAIR_CONDITION = 85;
 const REPAIR_TICKS = 3;
 const MAINTENANCE_SPEED = 3.4;
+
+interface IndustrialMaintenanceProcedure {
+  id: string;
+  workstationId: string;
+  partDefinitionIds: readonly string[];
+  toolItemId: string;
+  requiredSkill: string;
+  requiredSkillLevel: number;
+  safetyDelayTicks: number;
+  repairDurationTicks: number;
+  toolWear: number;
+}
+
+/** Distinct lockout, repair and quality-control procedures for each lime machine. */
+export const PHYSICAL_INDUSTRIAL_MAINTENANCE_PROCEDURES: Readonly<Record<string, IndustrialMaintenanceProcedure>> = {
+  [PHYSICAL_LIME_CRUSHER_ID]: {
+    id: 'crusher-bearing-and-frame-patch', workstationId: PHYSICAL_LIME_CRUSHER_ID,
+    partDefinitionIds: ['ferraille'], toolItemId: REPAIR_WRENCH_ITEM_ID,
+    requiredSkill: 'mechanical', requiredSkillLevel: 1, safetyDelayTicks: 1, repairDurationTicks: 3, toolWear: 5,
+  },
+  [PHYSICAL_LIME_KILN_ID]: {
+    id: 'kiln-refractory-and-door-seal', workstationId: PHYSICAL_LIME_KILN_ID,
+    partDefinitionIds: ['brique_refractaire_four', 'joint_porte_four_chaux'],
+    toolItemId: PHYSICAL_LIME_MAINTENANCE_TOOLS.kiln.itemId,
+    requiredSkill: 'refractory', requiredSkillLevel: 2, safetyDelayTicks: 3, repairDurationTicks: 5, toolWear: 4,
+  },
+  [PHYSICAL_LIME_SLACKER_ID]: {
+    id: 'slaker-seal-and-agitator', workstationId: PHYSICAL_LIME_SLACKER_ID,
+    partDefinitionIds: ['joint_etancheite_slaker', 'pale_agitateur_slaker'],
+    toolItemId: PHYSICAL_LIME_MAINTENANCE_TOOLS.slaker.itemId,
+    requiredSkill: 'hydraulic', requiredSkillLevel: 2, safetyDelayTicks: 2, repairDurationTicks: 4, toolWear: 4,
+  },
+  [PHYSICAL_LIME_GRINDER_ID]: {
+    id: 'grinder-spindle-and-drive-belt', workstationId: PHYSICAL_LIME_GRINDER_ID,
+    partDefinitionIds: ['axe_broyeur_chaux', 'courroie_broyeur_chaux'],
+    toolItemId: PHYSICAL_LIME_MAINTENANCE_TOOLS.grinder.itemId,
+    requiredSkill: 'precision', requiredSkillLevel: 2, safetyDelayTicks: 1, repairDurationTicks: 4, toolWear: 4,
+  },
+};
+
+const MAINTENANCE_SAFETY_ITEM_ID = PHYSICAL_LIME_MAINTENANCE_TOOLS.safety.itemId;
+const MAINTENANCE_TOOLS_RACK_ID = REPAIR_BENCH_TOOLS_ID;
+
+function procedureFor(workstationId: string): IndustrialMaintenanceProcedure | undefined {
+  return PHYSICAL_INDUSTRIAL_MAINTENANCE_PROCEDURES[workstationId];
+}
+
+function maintenancePartIds(job: PhysicalIndustrialMaintenanceJob): readonly string[] {
+  return job.sparePartItemIds ?? [job.sparePartItemId];
+}
+
+function maintenancePartReservationIds(job: PhysicalIndustrialMaintenanceJob): readonly string[] {
+  return job.sparePartReservationIds ?? [job.sparePartReservationId];
+}
+
+function areMaintenancePartsConsumed(state: PhysicalWorldState, job: PhysicalIndustrialMaintenanceJob): boolean {
+  return maintenancePartIds(job).every(id => state.items[id]?.location.kind === 'consumed'
+    && state.items[id].location.reason === `industrial-maintenance:${job.workstationId}`);
+}
+
 const WORLD_SURFACE_Y = -0.08;
 
 function appendIndustrialEvent(
@@ -265,50 +328,90 @@ export function advancePhysicalIndustrialEquipment(source: PhysicalWorldState): 
 }
 
 export function buildIndustrialMaintenanceSupplyPlan(state: PhysicalWorldState): PhysicalHaulRequest[] {
-  const activeIncidents = Object.values(state.limeIndustry?.equipmentIncidents ?? {}).filter(incident => incident.status === 'active');
-  if (!activeIncidents.length) return [];
+  const incident = Object.values(state.limeIndustry?.equipmentIncidents ?? {}).filter(value => value.status === 'active')
+    .sort((a, b) => a.occurredTick - b.occurredTick || a.id.localeCompare(b.id))[0];
+  if (!incident) return [];
+  const procedure = procedureFor(incident.workstationId);
   const repairInput = state.containers[REPAIR_BENCH_INPUT_ID];
-  const scrap = state.items[SCRAP_WORLD_ITEM_ID];
-  if (!repairInput || repairInput.itemIds.some(id => state.items[id]?.definitionId === 'ferraille'
-      && state.items[id].quantity - getReservedItemQuantity(state, id) > 0)) return [];
-  if (!scrap || scrap.definitionId !== 'ferraille' || scrap.location.kind !== 'world'
-      || scrap.quantity - getReservedItemQuantity(state, scrap.id) < 1) return [];
-  const activeHaul = Object.values(state.haulingJobs ?? {}).some(job => job.itemId === scrap.id
-    && ['to-source', 'to-destination', 'blocked'].includes(job.phase));
-  if (activeHaul) return [];
-  return [{ id: `industrial-maintenance-supply:${scrap.id}:${scrap.version}:${repairInput.version}`,
-    itemId: scrap.id, quantity: 1, destinationContainerId: REPAIR_BENCH_INPUT_ID,
-    dispatcherActorId: BASSE_RIVE_LOGISTICS_DISPATCHER_ID, priority: 96, createdTick: state.worldTick,
-    sourceApproach: [scrap.interactionPosition?.x ?? scrap.location.position.x, scrap.interactionPosition?.z ?? scrap.location.position.z] }];
+  if (!procedure || !repairInput) return [];
+  const requests: PhysicalHaulRequest[] = [];
+  const usedAtBench = new Set<string>();
+  for (const definitionId of procedure.partDefinitionIds) {
+    const atBench = repairInput.itemIds.map(id => state.items[id]).find(item => item?.definitionId === definitionId
+      && item.quantity - getReservedItemQuantity(state, item.id) >= 1 && !usedAtBench.has(item.id));
+    if (atBench) { usedAtBench.add(atBench.id); continue; }
+    const item = definitionId === 'ferraille'
+      ? state.items[SCRAP_WORLD_ITEM_ID]
+      : Object.values(PHYSICAL_LIME_MAINTENANCE_PARTS).map(entry => state.items[entry.itemId])
+        .find(candidate => candidate?.definitionId === definitionId);
+    if (!item || item.definitionId !== definitionId || item.quantity - getReservedItemQuantity(state, item.id) < 1) continue;
+    const sourceContainerId = item.location.kind === 'container' ? item.location.containerId : undefined;
+    const sourceAvailable = item.location.kind === 'world'
+      ? definitionId === 'ferraille'
+      : item.location.kind === 'container' && sourceContainerId === PHYSICAL_LIME_MAINTENANCE_STORES_ID;
+    if (!sourceAvailable) continue;
+    const activeHaul = Object.values(state.haulingJobs ?? {}).some(job => job.itemId === item.id
+      && ['to-source', 'to-destination', 'blocked'].includes(job.phase));
+    if (activeHaul) continue;
+    const source = sourceContainerId ? state.containers[sourceContainerId] : undefined;
+    const approach = item.location.kind === 'world' ? item.interactionPosition ?? item.location.position
+      : source?.interactionPosition ?? source?.position;
+    requests.push({
+      id: `industrial-maintenance-supply:${incident.id}:${item.id}:${item.version}:${repairInput.version}`,
+      itemId: item.id, quantity: 1, ...(sourceContainerId ? { sourceContainerId } : {}),
+      destinationContainerId: REPAIR_BENCH_INPUT_ID, dispatcherActorId: BASSE_RIVE_LOGISTICS_DISPATCHER_ID,
+      priority: 98, createdTick: state.worldTick,
+      ...(approach ? { sourceApproach: [approach.x, approach.z] as const } : {}),
+    });
+  }
+  return requests;
 }
 
 function beginMaintenanceJob(source: PhysicalWorldState, incident: PhysicalIndustrialEquipmentIncident): PhysicalWorldState {
+  const procedure = procedureFor(incident.workstationId);
   const actor = source.actors[BASSE_RIVE_COURIER_ACTOR_ID];
   const bag = source.containers[BASSE_RIVE_COURIER_BASKET_ID];
-  const part = source.containers[REPAIR_BENCH_INPUT_ID]?.itemIds.map(id => source.items[id])
-    .find(item => item?.definitionId === 'ferraille' && item.quantity - getReservedItemQuantity(source, item.id) >= 1);
-  const tool = source.items[REPAIR_WRENCH_ITEM_ID];
-  const toolRack = source.containers[REPAIR_BENCH_TOOLS_ID];
-  if (!actor || !bag || !part || !tool || tool.location.kind !== 'container' || tool.location.containerId !== REPAIR_BENCH_TOOLS_ID
-      || tool.condition < 10 || getReservedItemQuantity(source, tool.id) > 0 || !toolRack?.itemIds.includes(tool.id)) return source;
+  const repairInput = source.containers[REPAIR_BENCH_INPUT_ID];
+  const toolRack = source.containers[MAINTENANCE_TOOLS_RACK_ID];
+  if (!procedure || !actor || !bag || !repairInput || !toolRack
+      || (actor.skills?.[procedure.requiredSkill] ?? 0) < procedure.requiredSkillLevel) return source;
+  const partIds: string[] = [];
+  for (const definitionId of procedure.partDefinitionIds) {
+    const part = repairInput.itemIds.map(id => source.items[id]).find(item => item?.definitionId === definitionId
+      && item.quantity - getReservedItemQuantity(source, item.id) >= 1 && !partIds.includes(item.id));
+    if (!part) return source;
+    partIds.push(part.id);
+  }
+  const tool = source.items[procedure.toolItemId];
+  const safety = source.items[MAINTENANCE_SAFETY_ITEM_ID];
+  if (!tool || tool.location.kind !== 'container' || tool.location.containerId !== MAINTENANCE_TOOLS_RACK_ID
+      || tool.condition < 10 || getReservedItemQuantity(source, tool.id) > 0 || !toolRack.itemIds.includes(tool.id)
+      || !safety || safety.location.kind !== 'container' || safety.location.containerId !== MAINTENANCE_TOOLS_RACK_ID
+      || safety.condition < 10 || getReservedItemQuantity(source, safety.id) > 0 || !toolRack.itemIds.includes(safety.id)) return source;
   const activeCourierJob = Object.values(source.haulingJobs ?? {}).some(job => job.workerActorId === actor.id
     && ['to-source', 'to-destination', 'blocked'].includes(job.phase));
   const activeMaintenance = Object.values(source.limeIndustry?.maintenanceJobs ?? {}).some(job =>
     ['to-supplies', 'acquiring-kit', 'to-machine', 'repairing', 'returning-tools', 'blocked'].includes(job.phase));
-  if (activeCourierJob || activeMaintenance) return source;
-  const benchAccess = source.containers[REPAIR_BENCH_INPUT_ID]?.interactionPosition;
+  const machineHasRunningOrder = Object.values(source.workOrders ?? {}).some(order => order.workstationId === incident.workstationId && order.status === 'running');
+  if (activeCourierJob || activeMaintenance || machineHasRunningOrder) return source;
+  const benchAccess = repairInput.interactionPosition ?? repairInput.position;
   if (!benchAccess) return source;
   const path = routeTo(source, actor.position, benchAccess);
   if (!path || path.length < 2) return source;
   const jobId = `industrial-maintenance:${incident.id}`;
+  const partReservationIds = partIds.map((_id, index) => `industrial-maintenance:${incident.id}:part:${index}`);
   const job: PhysicalIndustrialMaintenanceJob = {
     id: jobId, incidentId: incident.id, workstationId: incident.workstationId,
     residentId: BASSE_RIVE_COURIER_ACTOR_ID.slice('resident:'.length), actorId: actor.id,
-    workerContainerId: bag.id, sparePartItemId: part.id, toolItemId: tool.id,
-    sparePartReservationId: `industrial-maintenance:${incident.id}:part`,
+    workerContainerId: bag.id, sparePartItemId: partIds[0], sparePartItemIds: partIds,
+    toolItemId: tool.id, sparePartReservationId: partReservationIds[0], sparePartReservationIds: partReservationIds,
     toolReservationId: `industrial-maintenance:${incident.id}:tool`,
+    safetyEquipmentItemId: safety.id, safetyReservationId: `industrial-maintenance:${incident.id}:safety`,
+    procedureId: procedure.id, requiredSkill: procedure.requiredSkill, requiredSkillLevel: procedure.requiredSkillLevel,
+    safetyTicksRemaining: procedure.safetyDelayTicks, safetyDelayTicks: procedure.safetyDelayTicks,
+    repairDurationTicks: procedure.repairDurationTicks, toolWear: procedure.toolWear,
     phase: 'to-supplies', path, pathIndex: path.length > 1 ? 1 : path.length,
-    speedMetresPerTick: MAINTENANCE_SPEED, repairTicksRemaining: REPAIR_TICKS,
+    speedMetresPerTick: MAINTENANCE_SPEED, repairTicksRemaining: procedure.repairDurationTicks,
     kitAcquired: false, createdTick: source.worldTick, updatedTick: source.worldTick, version: 0,
   };
   const state = writeMaintenanceJob(source, job);
@@ -350,7 +453,7 @@ function reserveMaintenanceItem(source: PhysicalWorldState, job: PhysicalIndustr
 }
 
 function acquireMaintenanceKit(source: PhysicalWorldState, job: PhysicalIndustrialMaintenanceJob,
-  context: PhysicalWorldDomainContext): { state: PhysicalWorldState; sparePartItemId: string; toolItemId: string } | null {
+  context: PhysicalWorldDomainContext): { state: PhysicalWorldState; sparePartItemIds: string[]; toolItemId: string; safetyEquipmentItemId?: string } | null {
   let state = source;
   const carry = (itemId: string, commandId: string): { itemId: string; state: PhysicalWorldState } | null => {
     const item = state.items[itemId];
@@ -362,16 +465,32 @@ function acquireMaintenanceKit(source: PhysicalWorldState, job: PhysicalIndustri
     state = transfer.state;
     return { itemId: transfer.movedItemId, state };
   };
-  const part = carry(job.sparePartItemId, `industrial-maintenance-pickup-part:${job.id}`);
-  if (!part) return null;
+  const partIds = maintenancePartIds(job);
+  const reservationIds = maintenancePartReservationIds(job);
+  const carriedParts: string[] = [];
+  for (let index = 0; index < partIds.length; index += 1) {
+    const part = carry(partIds[index], `industrial-maintenance-pickup-part:${job.id}:${index}`);
+    if (!part) return null;
+    const reserved = reserveMaintenanceItem(state, job, part.itemId, reservationIds[index], context);
+    if (!reserved) return null;
+    state = reserved;
+    carriedParts.push(part.itemId);
+  }
   const tool = carry(job.toolItemId, `industrial-maintenance-pickup-tool:${job.id}`);
   if (!tool) return null;
-  const partReserved = reserveMaintenanceItem(state, job, part.itemId, job.sparePartReservationId, context);
-  if (!partReserved) return null;
-  state = partReserved;
   const toolReserved = reserveMaintenanceItem(state, job, tool.itemId, job.toolReservationId, context);
   if (!toolReserved) return null;
-  return { state: toolReserved, sparePartItemId: part.itemId, toolItemId: tool.itemId };
+  state = toolReserved;
+  let safetyEquipmentItemId: string | undefined;
+  if (job.safetyEquipmentItemId && job.safetyReservationId) {
+    const safety = carry(job.safetyEquipmentItemId, `industrial-maintenance-pickup-safety:${job.id}`);
+    if (!safety) return null;
+    const safetyReserved = reserveMaintenanceItem(state, job, safety.itemId, job.safetyReservationId, context);
+    if (!safetyReserved) return null;
+    state = safetyReserved;
+    safetyEquipmentItemId = safety.itemId;
+  }
+  return { state, sparePartItemIds: carriedParts, toolItemId: tool.itemId, ...(safetyEquipmentItemId ? { safetyEquipmentItemId } : {}) };
 }
 
 function stationAccess(source: PhysicalWorldState, workstationId: string): WorldVector3 | undefined {
@@ -405,62 +524,84 @@ function resumeWorkOrders(source: PhysicalWorldState, incident: PhysicalIndustri
 
 function completeRepairWork(source: PhysicalWorldState, job: PhysicalIndustrialMaintenanceJob,
   context: PhysicalWorldDomainContext): PhysicalWorldState {
-  let state = source;
-  const partReservation = state.reservations?.[job.sparePartReservationId];
-  if (!partReservation) return state;
-  const consumed = executePhysicalWorldDomainCommand(state, { type: 'consume-item',
-    commandId: `industrial-maintenance-consume-part:${job.id}`, actorId: job.actorId,
-    itemId: job.sparePartItemId, sourceContainerId: job.workerContainerId, quantity: 1,
-    reason: `industrial-maintenance:${job.workstationId}`, reservationId: job.sparePartReservationId,
-    expectedWorldVersion: state.worldVersion,
-  }, context);
-  if (!consumed.ok) return state;
-  state = consumed.state;
-  const tool = state.items[job.toolItemId];
-  if (!tool || tool.location.kind !== 'container' || tool.location.containerId !== job.workerContainerId) return state;
-  state = { ...state, worldVersion: state.worldVersion + 1, items: { ...state.items,
-    [tool.id]: { ...tool, condition: Math.max(1, tool.condition - 5), version: tool.version + 1 },
+  let candidate = source;
+  const partIds = maintenancePartIds(job);
+  const reservationIds = maintenancePartReservationIds(job);
+  if (partIds.length !== reservationIds.length) return source;
+  for (let index = 0; index < partIds.length; index += 1) {
+    const partReservation = candidate.reservations?.[reservationIds[index]];
+    if (!partReservation) return source;
+    const consumed = executePhysicalWorldDomainCommand(candidate, { type: 'consume-item',
+      commandId: `industrial-maintenance-consume-part:${job.id}:${index}`, actorId: job.actorId,
+      itemId: partIds[index], sourceContainerId: job.workerContainerId, quantity: 1,
+      reason: `industrial-maintenance:${job.workstationId}`, reservationId: reservationIds[index],
+      expectedWorldVersion: candidate.worldVersion,
+    }, context);
+    if (!consumed.ok) return source;
+    candidate = consumed.state;
+  }
+  const tool = candidate.items[job.toolItemId];
+  const safety = job.safetyEquipmentItemId ? candidate.items[job.safetyEquipmentItemId] : undefined;
+  if (!tool || tool.location.kind !== 'container' || tool.location.containerId !== job.workerContainerId
+      || (job.safetyEquipmentItemId && (!safety || safety.location.kind !== 'container' || safety.location.containerId !== job.workerContainerId))) return source;
+  candidate = { ...candidate, worldVersion: candidate.worldVersion + 1, items: { ...candidate.items,
+    [tool.id]: { ...tool, condition: Math.max(1, tool.condition - (job.toolWear ?? 5)), version: tool.version + 1 },
   } };
-  const access = state.containers[REPAIR_BENCH_INPUT_ID]?.interactionPosition
-    ?? state.containers[REPAIR_BENCH_TOOLS_ID]?.interactionPosition ?? state.containers[REPAIR_BENCH_TOOLS_ID]?.position;
-  const actor = state.actors[job.actorId];
-  const path = actor && access ? repairPath(state, job, actor.position, access, 'returning-tools') : null;
+  // The rack sits behind the repair bench; return to its clear front access point,
+  // which is close enough for the authoritative transfer command.
+  const access = candidate.containers[REPAIR_BENCH_INPUT_ID]?.interactionPosition
+    ?? candidate.containers[REPAIR_BENCH_INPUT_ID]?.position;
+  const actor = candidate.actors[job.actorId];
+  const path = actor && access ? repairPath(candidate, job, actor.position, access, 'returning-tools') : null;
   if (!path) {
     const blocked = { ...job, kitAcquired: true, phase: 'blocked' as const, path: [], pathIndex: 0,
-      repairTicksRemaining: 0, blockedReason: 'Aucun chemin sûr pour remettre la clé mécanique au râtelier.',
-      updatedTick: state.worldTick, version: job.version + 1 };
-    return writeMaintenanceJob(state, blocked);
+      repairTicksRemaining: 0, safetyTicksRemaining: 0,
+      blockedReason: 'Aucun chemin sûr pour rapporter les outils et le kit de consignation au râtelier.',
+      updatedTick: candidate.worldTick, version: job.version + 1 };
+    return writeMaintenanceJob(candidate, blocked);
   }
-  return writeMaintenanceJob(state, { ...path, repairTicksRemaining: 0, kitAcquired: true });
+  return writeMaintenanceJob(candidate, { ...path, repairTicksRemaining: 0, safetyTicksRemaining: 0, kitAcquired: true });
 }
 
 function returnMaintenanceTool(source: PhysicalWorldState, job: PhysicalIndustrialMaintenanceJob,
   context: PhysicalWorldDomainContext): PhysicalWorldState {
-  const transfer = transferPhysicalItem(source, job.actorId, job.toolItemId, REPAIR_BENCH_TOOLS_ID,
-    `industrial-maintenance-return-tool:${job.id}`, context, job.toolReservationId);
-  if (!transfer) return source;
-  let state = transfer.state;
-  const station = state.workstations?.[job.workstationId];
-  const incident = state.limeIndustry?.equipmentIncidents?.[job.incidentId];
-  if (!station || !incident || incident.status !== 'active') return state;
+  let candidate = source;
+  const returnItem = (itemId: string, reservationId: string, commandId: string): boolean => {
+    const item = candidate.items[itemId];
+    if (!item) return false;
+    if (item.location.kind === 'container' && item.location.containerId === MAINTENANCE_TOOLS_RACK_ID
+        && !candidate.reservations?.[reservationId]) return true;
+    const transfer = transferPhysicalItem(candidate, job.actorId, itemId, MAINTENANCE_TOOLS_RACK_ID, commandId, context, reservationId);
+    if (!transfer) return false;
+    candidate = transfer.state;
+    return true;
+  };
+  if (!returnItem(job.toolItemId, job.toolReservationId, `industrial-maintenance-return-tool:${job.id}`)) return source;
+  if (job.safetyEquipmentItemId && job.safetyReservationId
+      && !returnItem(job.safetyEquipmentItemId, job.safetyReservationId, `industrial-maintenance-return-safety:${job.id}`)) return source;
+  if (!areMaintenancePartsConsumed(candidate, job)) return source;
+  const station = candidate.workstations?.[job.workstationId];
+  const incident = candidate.limeIndustry?.equipmentIncidents?.[job.incidentId];
+  if (!station || !incident || incident.status !== 'active') return source;
   const improvedCondition = Math.min(100, Math.max(REPAIR_CONDITION, station.condition + 72));
-  state = { ...state, worldVersion: state.worldVersion + 1, workstations: { ...state.workstations,
-    [station.id]: { ...station, condition: improvedCondition, operationalStatus: 'ready', lastMaintenanceTick: state.worldTick, version: station.version + 1 },
+  candidate = { ...candidate, worldVersion: candidate.worldVersion + 1, workstations: { ...candidate.workstations,
+    [station.id]: { ...station, condition: improvedCondition, operationalStatus: 'ready', lastMaintenanceTick: candidate.worldTick, version: station.version + 1 },
   } };
-  state = resumeWorkOrders(state, incident);
-  const resolvedIncident = { ...incident, status: 'resolved' as const, resolvedTick: state.worldTick, version: incident.version + 1 };
-  state = { ...state, worldVersion: state.worldVersion + 1, limeIndustry: { ...state.limeIndustry!,
-    equipmentIncidents: { ...state.limeIndustry!.equipmentIncidents, [incident.id]: resolvedIncident },
+  candidate = resumeWorkOrders(candidate, incident);
+  const resolvedIncident = { ...incident, status: 'resolved' as const, resolvedTick: candidate.worldTick, version: incident.version + 1 };
+  candidate = { ...candidate, worldVersion: candidate.worldVersion + 1, limeIndustry: { ...candidate.limeIndustry!,
+    equipmentIncidents: { ...candidate.limeIndustry!.equipmentIncidents, [incident.id]: resolvedIncident },
   } };
   const completed = { ...job, phase: 'completed' as const, path: [], pathIndex: 0, kitAcquired: false,
-    updatedTick: state.worldTick, version: job.version + 1, blockedReason: undefined };
-  state = writeMaintenanceJob(state, completed);
-  return appendIndustrialEvent(state, 'IndustrialMaintenanceCompleted', `industrial-maintenance-completed:${job.id}`,
+    updatedTick: candidate.worldTick, version: job.version + 1, blockedReason: undefined };
+  candidate = writeMaintenanceJob(candidate, completed);
+  return appendIndustrialEvent(candidate, 'IndustrialMaintenanceCompleted', `industrial-maintenance-completed:${job.id}`,
     job.actorId, { workstationId: job.workstationId, incidentId: job.incidentId, maintenanceJobId: job.id,
-      conditionAfter: state.workstations?.[job.workstationId]?.condition, entityIds: [job.id, job.incidentId, job.toolItemId, job.sparePartItemId] });
+      conditionAfter: candidate.workstations?.[job.workstationId]?.condition,
+      entityIds: [job.id, job.incidentId, ...maintenancePartIds(job), job.toolItemId, ...(job.safetyEquipmentItemId ? [job.safetyEquipmentItemId] : [])] });
 }
 
-/** Starts a physical maintenance assignment only when the real spare and reusable wrench are stocked. */
+/** Starts a physical maintenance assignment only when procedure-specific spares, tool, safety kit and proficiency are available. */
 export function startPhysicalIndustrialMaintenance(source: PhysicalWorldState): PhysicalWorldState {
   const incidents = Object.values(source.limeIndustry?.equipmentIncidents ?? {}).filter(incident => incident.status === 'active')
     .sort((a, b) => a.occurredTick - b.occurredTick || a.id.localeCompare(b.id));
@@ -484,10 +625,10 @@ export function advancePhysicalIndustrialMaintenance(source: PhysicalWorldState,
     let job = state.limeIndustry?.maintenanceJobs?.[initial.id];
     if (!job || job.updatedTick >= state.worldTick) continue;
     if (job.phase === 'blocked') {
-      const returning = job.kitAcquired === true && state.items[job.sparePartItemId]?.location.kind === 'consumed';
+      const returning = job.kitAcquired === true && areMaintenancePartsConsumed(state, job);
       const end = job.kitAcquired
         ? returning ? state.containers[REPAIR_BENCH_INPUT_ID]?.interactionPosition
-            ?? state.containers[REPAIR_BENCH_TOOLS_ID].interactionPosition ?? state.containers[REPAIR_BENCH_TOOLS_ID].position!
+            ?? state.containers[MAINTENANCE_TOOLS_RACK_ID]?.position!
           : stationAccess(state, job.workstationId)
         : state.containers[REPAIR_BENCH_INPUT_ID]?.interactionPosition ?? state.containers[REPAIR_BENCH_INPUT_ID]?.position;
       const phase: PhysicalIndustrialMaintenanceJob['phase'] = job.kitAcquired ? (returning ? 'returning-tools' : 'to-machine') : 'to-supplies';
@@ -510,8 +651,9 @@ export function advancePhysicalIndustrialMaintenance(source: PhysicalWorldState,
       }
       const acquiredState = { ...acquired.state, worldVersion: acquired.state.worldVersion + 1, limeIndustry: { ...acquired.state.limeIndustry!,
         maintenanceJobs: { ...acquired.state.limeIndustry!.maintenanceJobs, [job.id]: { ...job,
-          sparePartItemId: acquired.sparePartItemId, toolItemId: acquired.toolItemId, kitAcquired: true,
-          updatedTick: acquired.state.worldTick, version: job.version + 1 } } } };
+          sparePartItemId: acquired.sparePartItemIds[0], sparePartItemIds: acquired.sparePartItemIds,
+          toolItemId: acquired.toolItemId, safetyEquipmentItemId: acquired.safetyEquipmentItemId,
+          kitAcquired: true, updatedTick: acquired.state.worldTick, version: job.version + 1 } } } };
       const acquiredJob = acquiredState.limeIndustry!.maintenanceJobs![job.id];
       const actor = acquiredState.actors[job.actorId];
       const access = stationAccess(acquiredState, job.workstationId);
@@ -540,8 +682,10 @@ export function advancePhysicalIndustrialMaintenance(source: PhysicalWorldState,
           continue;
         }
         const acquiredState = { ...acquired.state, worldVersion: acquired.state.worldVersion + 1, limeIndustry: { ...acquired.state.limeIndustry!,
-          maintenanceJobs: { ...acquired.state.limeIndustry!.maintenanceJobs, [job.id]: { ...job, sparePartItemId: acquired.sparePartItemId,
-            toolItemId: acquired.toolItemId, kitAcquired: true, updatedTick: acquired.state.worldTick, version: job.version + 1 } } } };
+          maintenanceJobs: { ...acquired.state.limeIndustry!.maintenanceJobs, [job.id]: { ...job,
+            sparePartItemId: acquired.sparePartItemIds[0], sparePartItemIds: acquired.sparePartItemIds,
+            toolItemId: acquired.toolItemId, safetyEquipmentItemId: acquired.safetyEquipmentItemId,
+            kitAcquired: true, updatedTick: acquired.state.worldTick, version: job.version + 1 } } } };
         const acquiredJob = acquiredState.limeIndustry!.maintenanceJobs![job.id];
         const actor = acquiredState.actors[job.actorId];
         const access = stationAccess(acquiredState, job.workstationId);
@@ -559,7 +703,8 @@ export function advancePhysicalIndustrialMaintenance(source: PhysicalWorldState,
         state = { ...state, worldVersion: state.worldVersion + 1, workstations: { ...state.workstations,
           [job.workstationId]: { ...state.workstations![job.workstationId], operationalStatus: 'maintenance', version: state.workstations![job.workstationId].version + 1 },
         } };
-        const repairing = { ...job, phase: 'repairing' as const, repairTicksRemaining: REPAIR_TICKS,
+        const repairing = { ...job, phase: 'repairing' as const,
+          repairTicksRemaining: job.repairDurationTicks ?? REPAIR_TICKS, safetyTicksRemaining: job.safetyDelayTicks ?? 0,
           updatedTick: state.worldTick, version: job.version + 1 };
         state = writeMaintenanceJob(state, repairing);
         state = appendIndustrialEvent(state, 'IndustrialMaintenanceStarted', `industrial-maintenance-on-site:${job.id}`,
@@ -569,6 +714,12 @@ export function advancePhysicalIndustrialMaintenance(source: PhysicalWorldState,
         state = returnMaintenanceTool(state, job, context);
       }
     } else if (job.phase === 'repairing') {
+      if ((job.safetyTicksRemaining ?? 0) > 0) {
+        const next = { ...job, safetyTicksRemaining: Math.max(0, (job.safetyTicksRemaining ?? 0) - 1),
+          updatedTick: state.worldTick, version: job.version + 1 };
+        state = writeMaintenanceJob(state, next);
+        continue;
+      }
       const remaining = Math.max(0, job.repairTicksRemaining - 1);
       const next = { ...job, repairTicksRemaining: remaining, updatedTick: state.worldTick, version: job.version + 1 };
       state = writeMaintenanceJob(state, next);

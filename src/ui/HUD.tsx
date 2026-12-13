@@ -13,7 +13,7 @@ import { BASSE_RIVE_HOUSEHOLD_GOODS_MARKET_ID, BASSE_RIVE_HOUSEHOLD_GOODS_MARKET
 import { getPhysicalHouseholdGoodsCategory, quotePhysicalHouseholdGoods } from '../simulation/physicalHouseholdGoodsPricing';
 import { matchesPhysicalRecipeInput, type PhysicalWorldState } from '../simulation/physicalWorldCore';
 import { HEMP_LIME_BINDER_ID, HEMP_LIME_BINDER_PALLET_ID, HEMP_LIME_CURED_BLOCK_ID, HEMP_LIME_SITE_STAGING_ID, HEMP_LIME_WALL_SITE_ID, HEMP_LIME_WATER_RESERVOIR_ID } from '../simulation/physicalHempConstruction';
-import { PHYSICAL_QUICKLIME_ID, PHYSICAL_LIME_QUARRY_OUTPUT_ID, PHYSICAL_LIME_QUARRY_TOOLS_ID, PHYSICAL_LIME_KILN_RECIPE_ID, PHYSICAL_LIME_KILN_OUTPUT_ID, PHYSICAL_LIME_KILN_INPUT_ID, PHYSICAL_LIME_WATER_REPLENISH_TARGET_ML, PHYSICAL_LIME_WATER_SOURCE_RESERVE_ML, PHYSICAL_LIMESTONE_RAW_ID, PHYSICAL_LIME_FUEL_QUARANTINE_ID, PHYSICAL_LIME_FUEL_DRYER_ID, PHYSICAL_LIME_FUEL_REJECT_ID, PHYSICAL_LIME_CRUSHER_ID, PHYSICAL_LIME_KILN_ID, PHYSICAL_LIME_SLACKER_ID, PHYSICAL_LIME_GRINDER_ID } from '../simulation/physicalLimeIndustry';
+import { PHYSICAL_QUICKLIME_ID, PHYSICAL_LIME_QUARRY_OUTPUT_ID, PHYSICAL_LIME_QUARRY_TOOLS_ID, PHYSICAL_LIME_KILN_RECIPE_ID, PHYSICAL_LIME_KILN_OUTPUT_ID, PHYSICAL_LIME_KILN_INPUT_ID, PHYSICAL_LIME_WATER_REPLENISH_TARGET_ML, PHYSICAL_LIME_WATER_SOURCE_RESERVE_ML, PHYSICAL_LIMESTONE_RAW_ID, PHYSICAL_LIME_FUEL_QUARANTINE_ID, PHYSICAL_LIME_FUEL_DRYER_ID, PHYSICAL_LIME_FUEL_REJECT_ID, PHYSICAL_LIME_CRUSHER_ID, PHYSICAL_LIME_KILN_ID, PHYSICAL_LIME_SLACKER_ID, PHYSICAL_LIME_GRINDER_ID, PHYSICAL_LIME_MAINTENANCE_STORES_ID } from '../simulation/physicalLimeIndustry';
 import { HEMP_DECORTICATION_DUST_ID, HEMP_STALK_DECORTICATOR_OUTPUT_ID } from '../simulation/physicalHempIndustry';
 import { PHYSICAL_COMPOST_WATER_ITEM_ID } from '../simulation/physicalOrganicCompost';
 
@@ -138,6 +138,9 @@ function LimestoneQuarryBoard({ world }: { world: PhysicalWorldState }) {
  const quarantine = world.containers[PHYSICAL_LIME_FUEL_QUARANTINE_ID];
  const fuelDryer = world.containers[PHYSICAL_LIME_FUEL_DRYER_ID];
  const fuelReject = world.containers[PHYSICAL_LIME_FUEL_REJECT_ID];
+ const maintenanceStores = world.containers[PHYSICAL_LIME_MAINTENANCE_STORES_ID];
+ const maintenancePartsInStock = (maintenanceStores?.itemIds ?? []).filter(id => world.items[id]?.location.kind === 'container'
+  && world.items[id]?.location.containerId === PHYSICAL_LIME_MAINTENANCE_STORES_ID).length;
  const quarantineRecords = Object.values(world.limeIndustry?.fuelQuarantineRecords ?? {}).sort((a,b)=>b.updatedTick-a.updatedTick || a.id.localeCompare(b.id));
  const quarantinedCount = quarantine?.itemIds.filter(id => world.items[id]?.location.kind === 'container' && world.items[id]?.location.containerId === PHYSICAL_LIME_FUEL_QUARANTINE_ID).length ?? 0;
  const quarantineInTransit = quarantineRecords.filter(record => ['reserved','in-transit','treating','to-kiln'].includes(record.status)).length;
@@ -157,7 +160,8 @@ function LimestoneQuarryBoard({ world }: { world: PhysicalWorldState }) {
   { id: PHYSICAL_LIME_GRINDER_ID, name: 'Broyeur' },
  ];
  const machineStatusLabels: Record<string,string> = { ready:'opérationnel', degraded:'usure avancée', failed:'en panne', maintenance:'en maintenance' };
- const maintenancePhaseLabels: Record<string,string> = { 'to-supplies':'approvisionnement du banc', 'acquiring-kit':'récupère les pièces et outils', 'to-machine':'rejoint la machine', repairing:'réparation en cours', 'returning-tools':'retour de la clé mécanique', blocked:'intervention bloquée', completed:'intervention terminée' };
+ const maintenancePhaseLabels: Record<string,string> = { 'to-supplies':'approvisionnement du banc', 'acquiring-kit':'récupère les pièces, l’outil et les EPI', 'to-machine':'rejoint la machine', repairing:'mise en sécurité / réparation', 'returning-tools':'retourne l’outil et les EPI', blocked:'intervention bloquée', completed:'intervention terminée' };
+ const maintenanceProcedureLabels: Record<string,string> = { 'crusher-bearing-and-frame-patch':'reprise du bâti et des paliers', 'kiln-refractory-and-door-seal':'briques réfractaires + joint de porte', 'slaker-seal-and-agitator':'joint hydraulique + pale agitateur', 'grinder-spindle-and-drive-belt':'axe + courroie de transmission' };
  const activeMaintenance = Object.values(world.limeIndustry?.maintenanceJobs ?? {}).filter(job => job.phase !== 'completed').sort((a,b)=>b.updatedTick-a.updatedTick);
  const activeIncidents = Object.values(world.limeIndustry?.equipmentIncidents ?? {}).filter(incident => incident.status === 'active');
  const labels: Record<string,string> = { 'to-tools':'va chercher la pioche', 'to-face':'rejoint le front de taille', mining:'extrait la pierre', 'return-tools':'rapporte la pioche', blocked:'travail bloqué' };
@@ -182,7 +186,7 @@ function LimestoneQuarryBoard({ world }: { world: PhysicalWorldState }) {
     if (!machine) return null;
     const incident = Object.values(world.limeIndustry?.equipmentIncidents ?? {}).find(value => value.workstationId === spec.id && value.status === 'active');
     const maintenance = Object.values(world.limeIndustry?.maintenanceJobs ?? {}).find(value => value.workstationId === spec.id && value.phase !== 'completed');
-    return <article key={spec.id} data-stage={machine.operationalStatus ?? 'ready'}><b>{spec.name} · {machine.condition.toFixed(1)}%</b><span>{machineStatusLabels[machine.operationalStatus ?? 'ready'] ?? machine.operationalStatus}</span>{incident && <small>Incident {incident.reason} · tick {incident.occurredTick}</small>}{maintenance && <small>{maintenance.residentId.replaceAll('-',' ')} · {maintenancePhaseLabels[maintenance.phase] ?? maintenance.phase}{maintenance.blockedReason ? ` · ${maintenance.blockedReason}` : ''}</small>}</article>;
+    return <article key={spec.id} data-stage={machine.operationalStatus ?? 'ready'}><b>{spec.name} · {machine.condition.toFixed(1)}%</b><span>{machineStatusLabels[machine.operationalStatus ?? 'ready'] ?? machine.operationalStatus}</span>{incident && <small>Incident {incident.reason} · tick {incident.occurredTick}</small>}{maintenance && <small>{maintenance.residentId.replaceAll('-',' ')} · {maintenanceProcedureLabels[maintenance.procedureId ?? ''] ?? maintenance.procedureId ?? 'réparation'} · {maintenancePhaseLabels[maintenance.phase] ?? maintenance.phase}{maintenance.phase === 'repairing' && (maintenance.safetyTicksRemaining ?? 0) > 0 ? ` · consignation / refroidissement ${maintenance.safetyTicksRemaining} tick(s)` : ''}{maintenance.requiredSkill ? ` · compétence ${maintenance.requiredSkill} ${maintenance.requiredSkillLevel ?? 1}/5` : ''}{maintenance.blockedReason ? ` · ${maintenance.blockedReason}` : ''}</small>}</article>;
    })}
    <article><b>{rawCount}</b><span>Pierre brute au dépôt</span></article>
    <article><b>{quicklimeCount}</b><span>Chaux vive au four</span></article>
@@ -191,6 +195,7 @@ function LimestoneQuarryBoard({ world }: { world: PhysicalWorldState }) {
    <article><b>{fuelAtKiln} + {fuelAtDecorticator}</b><span>Lots de combustible admissible · four + teillage</span></article>
    <article><b>{quarantinedCount} isolé(s) · {quarantineInTransit} en course</b><span>Combustibles hors spécification · quarantaine physique</span></article>
    <article><b>{fuelDryingCount} séchage(s) · {fuelReadyCount} à re-mesurer · {fuelReleasedCount} libéré(s)</b><span>Séchoir {fuelDryer?.itemIds.length ?? 0} lot(s) · rebut {fuelReject?.itemIds.length ?? 0}</span></article>
+   <article><b>{maintenancePartsInStock}</b><span>Pièces de maintenance spécialisées au magasin · stock fini</span></article>
    <article><b>{Math.round(co2)} g</b><span>CO₂ de calcination comptabilisé</span></article>
   </div>
   {quarantineRecords.length > 0 && <div className="workshop-orders" aria-label="Lots de combustible en quarantaine">{quarantineRecords.slice(0,4).map(record=><article className="workshop-order" key={record.id} data-stage={record.status}><b>{quarantineLabels[record.reason] ?? record.reason}</b><span>{quarantineActionLabels[record.recommendedAction] ?? record.recommendedAction} · {quarantineStatusLabels[record.status] ?? record.status}</span><small>Item {record.itemId} · origine {record.sourceContainerId}</small>{record.blockedReason && <small>{record.blockedReason}</small>}</article>)}</div>}

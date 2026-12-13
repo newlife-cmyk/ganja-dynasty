@@ -1,45 +1,62 @@
 # Physical industrial equipment maintenance and work-order recovery
 
-## Scope — preview.41
+## Scope — preview.42
 
-The Basse-Rive limestone line has four physical machines with deterministic wear: crusher, hydraulic-lime kiln, slaker and binder grinder. Wear is advanced only by the authoritative simulation tick while the machine has at least one running physical work order. The renderer and HUD are read-only projections.
+The Basse-Rive limestone line has four physical machines with deterministic wear: crusher, hydraulic-lime kiln, slaker and binder grinder. Wear advances only on authoritative simulation ticks while a machine has a running physical work order. Preview.42 extends the full maintenance loop to all four machines with machine-specific physical spare parts, tools, skills, lockout/PPE and durations. The HUD and renderer remain read-only projections.
 
 ## Machine condition and incidents
 
-`PHYSICAL_INDUSTRIAL_WEAR_PER_RUNNING_TICK` stores a per-machine wear rate. A station becomes `degraded` when condition crosses 55 and `failed` when it crosses 12. Degradation emits `IndustrialEquipmentDegraded`. A hard failure writes a persistent `PhysicalIndustrialEquipmentIncident`, sets the station to failed, emits `IndustrialEquipmentFailed`, and pauses every running work order at that machine.
+`PHYSICAL_INDUSTRIAL_WEAR_PER_RUNNING_TICK` stores an independent wear rate for each machine. A station becomes `degraded` when condition crosses 55 and `failed` when it crosses 12. Degradation emits `IndustrialEquipmentDegraded`. A hard failure writes a persistent `PhysicalIndustrialEquipmentIncident`, sets the station to failed, emits `IndustrialEquipmentFailed`, and pauses every running work order at that machine.
 
-`limeIndustry.lastEquipmentWearTick` makes wear idempotent for a given world tick. A repeated call in the same tick returns the same state; it cannot apply the wear or create another incident twice.
+`limeIndustry.lastEquipmentWearTick` makes wear idempotent for a given world tick. A repeated call in the same tick cannot apply wear or create another incident twice.
 
-## Paused work orders and reservations
+## Machine-specific service procedures
 
-A failed station pauses its running work orders. The pause record keeps the original input/tool/output reservations, `remainingTicks`, `pausedAtTick`, `pauseReason` and accumulated `pausedTicks`. Paused work orders retain reservation ownership and continue to occupy output capacity. On repair, the same work order is resumed and `dueTick` is shifted by exactly the duration of the outage. No input is re-created and no reservation is reallocated.
+`PHYSICAL_INDUSTRIAL_MAINTENANCE_PROCEDURES` defines the required input definitions, reusable tool, proficiency, safety delay, repair duration and tool wear for each machine:
 
-Recipe start/completion and automatic workshop supply skip stations in `failed` or `maintenance` state. A degraded machine can continue the current work order until the hard failure threshold.
+| Machine | Procedure | Required spares | Tool | Skill | Safety ticks | Repair ticks | Tool wear |
+|---|---|---|---|---|---:|---:|---:|
+| Crusher | `crusher-bearing-and-frame-patch` | One ferraille salvage item | Existing mechanical wrench | `mechanical` 1/5 | 1 | 3 | 5 |
+| Kiln | `kiln-refractory-and-door-seal` | Refractory brick + kiln-door gasket | Refractory mallet | `refractory` 2/5 | 3 | 5 | 4 |
+| Slaker | `slaker-seal-and-agitator` | Slaker seal + agitator paddle | Hydraulic spanner | `hydraulic` 2/5 | 2 | 4 | 4 |
+| Grinder | `grinder-spindle-and-drive-belt` | Grinder spindle + drive belt | Belt-tension wrench | `precision` 2/5 | 1 | 4 | 4 |
 
-## Physical maintenance job
+All procedures additionally require the same reusable lockout/PPE kit. Mireille has the corresponding authored proficiencies; an underqualified worker cannot create a job or reserve stock. The safety delay is a persisted simulation countdown before repair work begins, not a decorative HUD timer.
 
-`PhysicalIndustrialMaintenanceJob` persists the worker identity, physical basket, incident/station IDs, spare/tool IDs, separate reservation IDs, A* path and progress, repair ticks, phase, timestamps, version and bounded blocked reason. The current authored maintenance worker is Mireille (`BASSE_RIVE_COURIER_ACTOR_ID`).
+## Physical stock, logistics and ownership
 
-The mechanic uses the ordinary logistics dispatcher to bring an actual `ferraille` spare to the repair bench. Mireille physically carries that spare and the existing reusable mechanical wrench from the repair rack in her basket to the failed machine. Both objects are separately reserved by the maintenance job. The mechanic consumes one spare through the ordinary physical item command, wears the same wrench by five condition points and returns that wrench to its rack before the incident can be resolved.
+`basse-rive-lime-maintenance-stores` is a positioned chest with finite capacity, a clear A* access point and a visible 3D crate projection. It starts with exactly one ItemEntity per specialist spare (six in total). The four reusable maintenance tools/PPE objects are seeded once into the existing repair rack. `maintenancePartsSeeded` prevents later infrastructure hydration from recreating any lost or consumed item; there is no automatic restocking.
 
-A missing spare, unavailable wrench, invalid route, or blocked courier leaves the station unavailable and the work order paused. The workflow does not conjure a replacement part or automatically resume production before the repair and tool-return step is complete.
+The authoritative supply planner requests the exact part definitions needed for the oldest active incident. The normal dispatcher assigns a resident, reserves source and destination capacity, and transports the same ItemEntity from the maintenance store to the repair-bench input. Community ownership is delegated only for items in this dedicated store and the matching repair-bench input; unrelated village containers are not opened to the mechanic.
 
-## Atomicity and replay
+Mireille then carries all required parts, the procedure tool and lockout/PPE kit in her own physical basket. Every spare, the tool and the safety kit has its own reservation. A failed route, unavailable item, insufficient stock or missing proficiency leaves the machine unavailable and the incident active.
 
-Wear, path progress and repair ticks are keyed to logical world ticks. Maintenance item acquisition uses stable command/receipt IDs and resumes from items already carried or reservations already acquired. Spare consumption has an idempotent command receipt. The maintenance job is completed only after the wrench transfer succeeds; the incident is then resolved, the station condition is restored to at least 85, and the same work orders are resumed.
+## Repair transaction and order recovery
 
-The current regression saves and reloads while the work order is paused and while the mechanic is repairing. It asserts same-tick replay idempotency, exact reservation retention, one spare consumed, one wrench returned with reduced condition, one completion/resume event, exact downtime extension and one recipe output after replay.
+After reaching the machine, the actor enters `maintenance`, waits the procedure's safety ticks, then advances the repair countdown. At completion, each reserved spare is consumed through the ordinary physical item command on a candidate state; if any consumption fails, the transaction returns the original state rather than leaving a partial repair. The reusable procedure tool receives the configured durability loss. The mechanic physically returns the tool and PPE kit to the rack before the station is restored to at least 85 condition and marked `ready`.
+
+Only after the reusable kit has been returned are the incident and maintenance job completed. The same paused work orders resume with the same input/tool/output reservations and original item identities; `dueTick` shifts by the exact downtime. The crusher retains the preview.41 repair contract using the same scalar aliases, while `sparePartItemIds` and `sparePartReservationIds` extend jobs to multi-part procedures without breaking earlier saves.
+
+## Atomicity, persistence and replay
+
+Maintenance jobs persist worker identity, physical basket, incident/station/procedure IDs, all spare/tool/safety IDs and reservations, skill requirement, safety/repair countdowns, A* path and progress, timestamps, version and bounded blocked reason. Transfer, reservation and consumption use the existing domain commands and receipts. Same-tick advancement is idempotent.
+
+The preview.42 regression runs kiln, slaker and grinder all the way through physical stock delivery, reservation, basket transport, save/load during safety and repair, per-tick countdown, part consumption, tool wear/return, PPE return and incident resolution. It also verifies the underqualified-worker refusal, stock exhaustion persistence and no magical replenishment. The previous preview.41 crusher failure/pause/resume regression remains in place.
 
 ## Presentation
 
-`LimestoneQuarryBoard` lists each machine's condition/status, active incident and worker's maintenance phase. `PhysicalLimeIndustryProps` exposes the same information in `userData` and visual status indicators. Neither component mutates simulation state.
+`LimestoneQuarryBoard` lists each machine's condition/status, active incident and mechanic phase; when a job exists it also reports the dedicated procedure, proficiency requirement, blocked reason and lockout countdown. The HUD reports remaining specialist stock. `PhysicalLimeIndustryProps` projects the maintenance store as a physical crate and adds procedure/phase/safety information to machine `userData`. Neither component mutates simulation state.
 
 ## Migration and tests
 
-The new incident/maintenance state is optional and additive under existing `PhysicalLimeIndustryState`. Existing workstations hydrate their operational status from condition. `SAVE_VERSION=14` and `physicalWorld.schemaVersion=1` remain unchanged.
+The specialist inventory, skills and procedure fields are additive under the existing `PhysicalLimeIndustryState` / `PhysicalIndustrialMaintenanceJob`. Older scalar spare fields remain supported. One-time authored starter contents are guarded by `maintenancePartsSeeded`; a consumed/lost part is not recreated. `SAVE_VERSION=14` and `physicalWorld.schemaVersion=1` remain unchanged.
 
-Run `npm run check:physical-lime-machine-maintenance`. The preview.41 test covers all four wear-rate definitions and the complete failure/repair/resume vertical on the crusher, including a no-spare case (74 assertions).
+Run:
 
-## Limits
+- `npm run check:physical-lime-machine-maintenance` — preview.41 crusher/resume contract (74 assertions).
+- `npm run check:physical-industrial-maintenance-procedures` — kiln/slaker/grinder procedures (190 assertions).
+- `npm run check:lime-preview42` — focused lime/maintenance QA gates.
 
-The complete repair cycle is demonstrated on the crusher. The four lime machines have wear rates, status gates and HUD/world status, but station-specific service recipes, failure modes, spare-part catalogues and repair validation for kiln/slaker/grinder remain for a later tranche. Only the authored salvage ferraille and existing mechanical wrench are currently used as the maintenance kit. Multiple simultaneous repairs are serialized through one mechanic.
+## Remaining scope
+
+Preview.42 does not yet add sub-system diagnostics, overload/water-leak/buffer-blockage causes, preventive scheduling or multiple concurrent mechanics/priority queues. Those are follow-up tasks. The full Vitest suite, Vite production bundle, Netlify build and browser/WebGL session require dependencies/runtime not currently present and are not claimed as passed.

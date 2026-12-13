@@ -8,7 +8,7 @@ import { HEMP_PAPER_WATER_RESERVOIR_ID, HEMP_STALK_RETTING_ID, HEMP_STALK_RETTIN
 import { HEMP_FRESH_STALK_DEFINITION_ID, PHYSICAL_HEMP_FARM_OWNER } from './physicalAgriculture';
 import { HEMP_LIME_BINDER_PALLET_ID, HEMP_LIME_CONSTRUCTION_HAUL_DESTINATION_IDS, HEMP_LIME_SITE_STAGING_ID, HEMP_LIME_WALL_SITE_ID, HEMP_LIME_WATER_RESERVOIR_ID } from './physicalHempConstruction';
 import { PHYSICAL_COMPOST_EQUIPMENT_CONTAINER_ID } from './physicalOrganicCompost';
-import { PHYSICAL_LIME_HAUL_DESTINATION_IDS, PHYSICAL_LIME_QUARRY_OUTPUT_ID, PHYSICAL_LIME_QUARRY_OWNER, PHYSICAL_LIME_QUARRY_TOOLS_ID, PHYSICAL_LIME_CRUSHER_ID, PHYSICAL_LIME_CRUSHER_INPUT_ID, PHYSICAL_LIME_SLACKER_ID, PHYSICAL_LIME_SLACKER_INPUT_ID, PHYSICAL_LIME_YARD_OWNER } from './physicalLimeIndustry';
+import { PHYSICAL_LIME_HAUL_DESTINATION_IDS, PHYSICAL_LIME_QUARRY_OUTPUT_ID, PHYSICAL_LIME_QUARRY_OWNER, PHYSICAL_LIME_QUARRY_TOOLS_ID, PHYSICAL_LIME_MAINTENANCE_STORES_ID, PHYSICAL_LIME_CRUSHER_ID, PHYSICAL_LIME_CRUSHER_INPUT_ID, PHYSICAL_LIME_SLACKER_ID, PHYSICAL_LIME_SLACKER_INPUT_ID, PHYSICAL_LIME_YARD_OWNER } from './physicalLimeIndustry';
 import type { PhysicalWorldDomainContext } from './physicalWorldCommands';
 import type { ItemEntity, PhysicalActor, PhysicalInstallSocket, PhysicalWorkstation, WorldVector3 } from './physicalWorldCore';
 
@@ -88,6 +88,10 @@ export function createBasseRivePhysicalCommandContext(): PhysicalWorldDomainCont
       || (actor.id.startsWith('resident:') && source?.id === HEMP_LIME_WATER_RESERVOIR_ID && isHempLimeCommunityOwner(item.ownerId))
       || (actor.id.startsWith('resident:') && source?.id === HEMP_LIME_BINDER_PALLET_ID && isHempLimeCommunityOwner(item.ownerId))
       || (actor.id.startsWith('resident:') && source?.id === HEMP_LIME_SITE_STAGING_ID && isHempLimeCommunityOwner(item.ownerId))
+      || (actor.id.startsWith('resident:') && source?.id === PHYSICAL_LIME_MAINTENANCE_STORES_ID
+        && item.ownerId === PHYSICAL_LIME_YARD_OWNER)
+      || (actor.id.startsWith('resident:') && source?.id === REPAIR_BENCH_INPUT_ID
+        && isHempLimeCommunityOwner(item.ownerId))
       || (actor.id.startsWith('resident:') && (source?.id === PHYSICAL_LIME_QUARRY_OUTPUT_ID || source?.id === PHYSICAL_LIME_QUARRY_TOOLS_ID)
         && (item.ownerId === PHYSICAL_LIME_QUARRY_OWNER || item.ownerId === 'community:basse-rive-lime-yard'))
       || (actor.id.startsWith('resident:') && source?.access.policy === 'owner' && source.access.ownerId === actor.id

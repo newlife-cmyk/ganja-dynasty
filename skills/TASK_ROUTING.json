@@ -273,7 +273,7 @@
       ]
     },
     "lime-industrial-maintenance-resilience": {
-      "description": "Preview.41 — deterministic wear/failure, pause-with-reservations, resident A* industrial maintenance using physical spare parts/tools, and save/replay-safe work-order resumption for the Basse-Rive lime machines.",
+      "description": "Preview.42 — machine-specific physical maintenance for the Basse-Rive lime line: finite spares, specialized tools, skill gates, lockout/PPE, tick-based procedures, authoritative hauling/reservations and save/replay-safe return to production.",
       "canonicalSkills": [
         "project-onboarding",
         "authoritative-gameplay-backend",

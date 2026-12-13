@@ -1,3 +1,12 @@
+## 0.12.3-preview.42 — procédures industrielles spécialisées
+
+- Étend la maintenance complète au four, au slaker et au broyeur : brique réfractaire, joint de porte, joint/pale hydraulique, axe/courroie comme vrais ItemEntity du magasin fini.
+- Ajoute un outil adapté à chaque procédure et le kit réutilisable de consignation/EPI ; compétences métier, délais de sécurité et durées de réparation tick-based.
+- Le dispatcher transporte les pièces vers le banc par A*, Mireille les réserve et les porte dans son panier ; consommation atomique, usure/retour de l’outil et retour du kit avant résolution de l’incident.
+- Ajoute le magasin physique en 3D, son niveau de stock dans le HUD et les détails de procédure/compétence/consignation sur les incidents.
+- La migration de stock est provisionnée une seule fois : aucun réassort automatique après consommation/perte. `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` inchangés.
+- Régressions : concasseur 74 assertions ; procédures four/slaker/broyeur 190 ; contrat version 5/5 ; rebuild ciblé 2 210 assertions et transpilation de 182 fichiers TS/TSX ; TypeScript strict simulation PASS.
+
 ## 0.12.3-preview.41 — résilience des machines industrielles
 
 - Ajoute usure par tick et états ready/degraded/failed/maintenance pour concasseur, four, slaker et broyeur.

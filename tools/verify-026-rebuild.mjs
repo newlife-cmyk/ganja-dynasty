@@ -37,7 +37,7 @@ function load(relative) { return require(path.join(root, relative)); }
 const pkg = JSON.parse(read('package.json'));
 check(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(pkg.version), 'the project build has an explicit semantic version');
 check(pkg.scripts['check:026-rebuild'] === 'node tools/verify-026-rebuild.mjs', 'the targeted reconstruction check is available as an npm script');
-check(pkg.version === '0.12.3-preview.41', 'preview.41 is the current physical industrial maintenance resilience release');
+check(pkg.version === '0.12.3-preview.42', 'preview.42 is the current machine-specific industrial maintenance procedures release');
 const wallCommandSource = read('src/simulation/physicalWorldCommands.ts');
 const wallStoreSource = read('src/core/store.ts');
 const wallHudSource = read('src/ui/HUD.tsx');
@@ -97,6 +97,14 @@ check(industrialMaintenance.includes('advancePhysicalIndustrialEquipment') && in
 check(limeCore.includes('equipmentIncidents') && limeCore.includes('maintenanceJobs') && limeCore.includes("'paused'"), 'industrial incidents, mechanic jobs and paused work orders are persisted and validated');
 check(limeAutomation.includes('advancePhysicalIndustrialEquipment') && limeAutomation.includes('advancePhysicalIndustrialMaintenance'), 'industrial wear and repair advance only on authoritative automation ticks');
 check(industrialMaintenanceTest.includes('same physical wrench') && industrialMaintenanceTest.includes('same two stone reservations') && industrialMaintenanceTest.includes('save/load preserves mechanic'), 'maintenance regression verifies real parts/tools, held production inputs and save/resume');
+const specialistMaintenance = read('src/simulation/physicalIndustrialMaintenance.ts');
+const specialistMaintenanceTest = read('tools/verify-physical-industrial-maintenance-procedures.mjs');
+const physicalSpatial = read('src/simulation/physicalWorldSpatial.ts');
+check(specialistMaintenance.includes('kiln-refractory-and-door-seal') && specialistMaintenance.includes('slaker-seal-and-agitator') && specialistMaintenance.includes('grinder-spindle-and-drive-belt'), 'kiln, slaker and grinder each have a distinct repair procedure');
+check(specialistMaintenance.includes('safetyTicksRemaining') && specialistMaintenance.includes('repairDurationTicks') && specialistMaintenance.includes('requiredSkillLevel'), 'machine repair plans enforce persisted skill, safety and duration requirements');
+check(specialistMaintenanceTest.includes('observedSafetyTicks') && specialistMaintenanceTest.includes('observedRepairTicks') && specialistMaintenanceTest.includes('one-time seed marker'), 'specialist procedures are tested for every countdown tick and finite inventory persistence');
+check(pkg.scripts['check:physical-industrial-maintenance-procedures'] === 'node tools/verify-physical-industrial-maintenance-procedures.mjs' && pkg.scripts['check:all'].includes('npm run check:physical-industrial-maintenance-procedures'), 'the specialist maintenance regression is mandatory in the full QA suite');
+check(physicalSpatial.includes('PHYSICAL_LIME_MAINTENANCE_STORES_ID') && physicalSpatial.includes('source?.id === REPAIR_BENCH_INPUT_ID'), 'the dispatcher delegates only the specialist maintenance stock and repair bench transfer path');
 check(limeHud.includes('machineSpecs') && limeHud.includes('maintenancePhaseLabels') && limeHud.includes('activeIncidents'), 'the quarry HUD exposes machine condition, active failures and mechanic progress');
 check(limeRender.includes('machineLabel') && limeRender.includes('statusTint') && limeRender.includes('maintenanceJobId'), 'the physical world projects machine condition and incident state without mutating the backend');
 const fullLimeIntegration = read('tools/verify-physical-lime-full-chain-integration.mjs');

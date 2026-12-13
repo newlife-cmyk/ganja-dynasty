@@ -673,6 +673,8 @@ export interface PhysicalActor {
   id: string;
   position: WorldVector3;
   interactionRangeMetres: number;
+  /** Persisted gameplay proficiencies used by autonomous job eligibility (0–5). */
+  skills?: Readonly<Record<string, number>>;
   /** Last authoritative horizontal movement heading, radians. */
   heading?: number;
 }
@@ -1321,6 +1323,18 @@ export interface PhysicalIndustrialMaintenanceJob {
   toolItemId: string;
   sparePartReservationId: string;
   toolReservationId: string;
+  /** Multi-part repairs retain scalar aliases above for preview.41 save compatibility. */
+  sparePartItemIds?: readonly string[];
+  sparePartReservationIds?: readonly string[];
+  safetyEquipmentItemId?: string;
+  safetyReservationId?: string;
+  procedureId?: string;
+  requiredSkill?: string;
+  requiredSkillLevel?: number;
+  safetyTicksRemaining?: number;
+  safetyDelayTicks?: number;
+  repairDurationTicks?: number;
+  toolWear?: number;
   phase: PhysicalIndustrialMaintenancePhase;
   path: readonly WorldVector3[];
   pathIndex: number;
@@ -1341,6 +1355,8 @@ export interface PhysicalLimeIndustryState {
   maintenanceJobs?: Readonly<Record<string, PhysicalIndustrialMaintenanceJob>>;
   /** Prevents equipment wear from being applied twice when an automation tick is replayed. */
   lastEquipmentWearTick?: number;
+  /** One-time finite authored maintenance inventory migration; never replenished on reload. */
+  maintenancePartsSeeded?: boolean;
   /** Persistent one-record-per-haul audit trail for off-spec hemp fuel lots. */
   fuelQuarantineRecords?: Readonly<Record<string, PhysicalLimeFuelQuarantineRecord>>;
   /** Persistent drying/re-measurement/disposition workflow keyed by quarantine record ID. */
@@ -1649,6 +1665,8 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     if (!validVector3(actor.position)) errors.push(`invalid actor position: ${actorId}`);
     if (!Number.isFinite(actor.interactionRangeMetres) || actor.interactionRangeMetres < 0) errors.push(`invalid actor range: ${actorId}`);
     if (actor.heading !== undefined && !Number.isFinite(actor.heading)) errors.push(`invalid actor heading: ${actorId}`);
+    if (actor.skills !== undefined && Object.entries(actor.skills).some(([skill, level]) => !validId(skill)
+        || !Number.isFinite(level) || level < 0 || level > 5)) errors.push(`invalid actor skills: ${actorId}`);
   }
 
   for (const [itemId, item] of Object.entries(state.items)) {
@@ -2527,12 +2545,30 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
       const incident = state.limeIndustry.equipmentIncidents?.[job.incidentId];
       const station = state.workstations?.[job.workstationId];
       const workerBag = state.containers[job.workerContainerId];
-      const part = state.items[job.sparePartItemId]; const tool = state.items[job.toolItemId];
+      const partIds = job.sparePartItemIds ?? [job.sparePartItemId];
+      const partReservationIds = job.sparePartReservationIds ?? [job.sparePartReservationId];
+      const parts = partIds.map(id => state.items[id]);
+      const tool = state.items[job.toolItemId];
+      const safety = job.safetyEquipmentItemId ? state.items[job.safetyEquipmentItemId] : undefined;
       const active = job.kitAcquired === true && ['to-machine', 'repairing', 'returning-tools', 'blocked'].includes(job.phase);
+      const malformedKit = !Array.isArray(partIds) || !partIds.length || new Set(partIds).size !== partIds.length
+        || !Array.isArray(partReservationIds) || partReservationIds.length !== partIds.length
+        || partIds[0] !== job.sparePartItemId || partReservationIds[0] !== job.sparePartReservationId
+        || parts.some(part => !part);
       if (!validId(jobId) || job.id !== jobId || !incident || !station || !state.actors[job.actorId]
-          || !workerBag || !part || !tool || incident.workstationId !== job.workstationId
+          || !workerBag || malformedKit || !tool || (job.safetyEquipmentItemId !== undefined && !safety)
+          || incident.workstationId !== job.workstationId
           || !['to-supplies', 'acquiring-kit', 'to-machine', 'repairing', 'returning-tools', 'blocked', 'completed'].includes(job.phase)
           || !validId(job.residentId) || !validId(job.sparePartReservationId) || !validId(job.toolReservationId)
+          || partReservationIds.some(id => !validId(id))
+          || (job.safetyReservationId !== undefined && !validId(job.safetyReservationId))
+          || (job.procedureId !== undefined && !validId(job.procedureId))
+          || (job.requiredSkill !== undefined && !validId(job.requiredSkill))
+          || (job.requiredSkillLevel !== undefined && (!Number.isFinite(job.requiredSkillLevel) || job.requiredSkillLevel < 0 || job.requiredSkillLevel > 5))
+          || (job.safetyTicksRemaining !== undefined && (!Number.isSafeInteger(job.safetyTicksRemaining) || job.safetyTicksRemaining < 0))
+          || (job.safetyDelayTicks !== undefined && (!Number.isSafeInteger(job.safetyDelayTicks) || job.safetyDelayTicks < 0))
+          || (job.repairDurationTicks !== undefined && (!Number.isSafeInteger(job.repairDurationTicks) || job.repairDurationTicks < 1))
+          || (job.toolWear !== undefined && (!Number.isFinite(job.toolWear) || job.toolWear < 0))
           || !Number.isSafeInteger(job.pathIndex) || job.pathIndex < 0 || job.pathIndex > job.path.length
           || !Number.isFinite(job.speedMetresPerTick) || job.speedMetresPerTick <= 0
           || !Number.isSafeInteger(job.repairTicksRemaining) || job.repairTicksRemaining < 0
@@ -2544,34 +2580,59 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
           || (job.blockedReason !== undefined && (typeof job.blockedReason !== 'string' || job.blockedReason.length > 512))) {
         errors.push(`invalid industrial maintenance job: ${jobId}`);
       }
+      const toolsRackId = 'basse-rive-repair-bench-tools';
+      const partsConsumed = parts.every(part => part?.location.kind === 'consumed'
+        && part.location.reason === `industrial-maintenance:${job.workstationId}`);
       if (active) {
-        const partReservation = state.reservations?.[job.sparePartReservationId];
-        const toolReservation = state.reservations?.[job.toolReservationId];
-        const partConsumed = part.location.kind === 'consumed' && part.location.reason === `industrial-maintenance:${job.workstationId}`;
-        if (!partConsumed && (part.location.kind !== 'container' || part.location.containerId !== job.workerContainerId
-            || !partReservation || partReservation.itemId !== job.sparePartItemId || partReservation.quantity !== 1
-            || partReservation.actorId !== job.actorId || partReservation.jobId !== job.id)) {
-          errors.push(`industrial maintenance spare part is not reserved in the worker bag: ${jobId}`);
+        for (let index = 0; index < partIds.length; index += 1) {
+          const part = parts[index];
+          const reservation = state.reservations?.[partReservationIds[index]];
+          const consumedPart = part?.location.kind === 'consumed' && part.location.reason === `industrial-maintenance:${job.workstationId}`;
+          if (!consumedPart && (part?.location.kind !== 'container' || part.location.containerId !== job.workerContainerId
+              || !reservation || reservation.itemId !== partIds[index] || reservation.quantity !== 1
+              || reservation.actorId !== job.actorId || reservation.jobId !== job.id)) {
+            errors.push(`industrial maintenance spare part is not reserved in the worker bag: ${jobId}/${index}`);
+          }
+          if (consumedPart && reservation) errors.push(`consumed industrial maintenance spare part retains a reservation: ${jobId}/${index}`);
         }
-        if (partConsumed && partReservation) errors.push(`consumed industrial maintenance spare part retains a reservation: ${jobId}`);
-        const toolReturned = tool.location.kind === 'container' && tool.location.containerId === 'basse-rive-repair-bench-tools';
+        const toolReservation = state.reservations?.[job.toolReservationId];
+        const toolReturned = tool?.location.kind === 'container' && tool.location.containerId === toolsRackId;
         const returnCommitInProgress = job.phase === 'returning-tools' && toolReturned && !toolReservation;
         if (!returnCommitInProgress && (!toolReservation || toolReservation.itemId !== job.toolItemId || toolReservation.quantity !== 1
             || toolReservation.actorId !== job.actorId || toolReservation.jobId !== job.id
-            || tool.location.kind !== 'container' || tool.location.containerId !== job.workerContainerId)) {
+            || tool?.location.kind !== 'container' || tool.location.containerId !== job.workerContainerId)) {
           errors.push(`industrial maintenance tool is not reserved in the worker bag: ${jobId}`);
         }
+        if (job.safetyEquipmentItemId && job.safetyReservationId) {
+          const safetyReservation = state.reservations?.[job.safetyReservationId];
+          const safetyReturned = safety?.location.kind === 'container' && safety.location.containerId === toolsRackId;
+          const safetyReturnCommit = job.phase === 'returning-tools' && safetyReturned && !safetyReservation;
+          if (!safetyReturnCommit && (!safetyReservation || safetyReservation.itemId !== job.safetyEquipmentItemId
+              || safetyReservation.quantity !== 1 || safetyReservation.actorId !== job.actorId || safetyReservation.jobId !== job.id
+              || safety?.location.kind !== 'container' || safety.location.containerId !== job.workerContainerId)) {
+            errors.push(`industrial maintenance safety kit is not reserved in the worker bag: ${jobId}`);
+          }
+        }
       }
-      if (job.phase === 'to-supplies' && (job.kitAcquired || part.location.kind !== 'container' || part.location.containerId !== 'basse-rive-repair-bench-input'
-          || tool.location.kind !== 'container' || tool.location.containerId !== 'basse-rive-repair-bench-tools')) errors.push(`maintenance kit source locations mismatch: ${jobId}`);
+      if (job.phase === 'to-supplies') {
+        if (job.kitAcquired || parts.some(part => part?.location.kind !== 'container' || part.location.containerId !== 'basse-rive-repair-bench-input')
+            || tool?.location.kind !== 'container' || tool.location.containerId !== toolsRackId
+            || (safety && (safety.location.kind !== 'container' || safety.location.containerId !== toolsRackId))) {
+          errors.push(`maintenance kit source locations mismatch: ${jobId}`);
+        }
+      }
       if (job.phase === 'acquiring-kit' && job.kitAcquired) errors.push(`maintenance kit acquisition phase is already marked acquired: ${jobId}`);
-      if (job.kitAcquired === false && job.phase === 'blocked'
-          && !(['basse-rive-repair-bench-input', job.workerContainerId].includes(part.location.kind === 'container' ? part.location.containerId : '')
-            && ['basse-rive-repair-bench-tools', job.workerContainerId].includes(tool.location.kind === 'container' ? tool.location.containerId : ''))) {
-        errors.push(`blocked maintenance kit is not recoverable from bench or worker bag: ${jobId}`);
+      if (job.kitAcquired === false && job.phase === 'blocked') {
+        const partsRecoverable = parts.every(part => part?.location.kind === 'container'
+          && ['basse-rive-repair-bench-input', job.workerContainerId].includes(part.location.containerId));
+        const toolRecoverable = tool?.location.kind === 'container' && [toolsRackId, job.workerContainerId].includes(tool.location.containerId);
+        const safetyRecoverable = !safety || (safety.location.kind === 'container' && [toolsRackId, job.workerContainerId].includes(safety.location.containerId));
+        if (!partsRecoverable || !toolRecoverable || !safetyRecoverable) errors.push(`blocked maintenance kit is not recoverable from bench or worker bag: ${jobId}`);
       }
-      if (job.phase === 'completed' && (state.reservations?.[job.sparePartReservationId] || state.reservations?.[job.toolReservationId]
-          || part.location.kind !== 'consumed' || tool.location.kind !== 'container' || tool.location.containerId !== 'basse-rive-repair-bench-tools')) {
+      if (job.phase === 'completed' && (partReservationIds.some(id => state.reservations?.[id])
+          || state.reservations?.[job.toolReservationId] || (job.safetyReservationId && state.reservations?.[job.safetyReservationId])
+          || !partsConsumed || tool?.location.kind !== 'container' || tool.location.containerId !== toolsRackId
+          || (safety && (safety.location.kind !== 'container' || safety.location.containerId !== toolsRackId)))) {
         errors.push(`completed maintenance has not returned or consumed its physical kit: ${jobId}`);
       }
     }

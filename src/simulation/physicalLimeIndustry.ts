@@ -50,6 +50,22 @@ export const PHYSICAL_LIME_KILN_ID = 'basse-rive-hydraulic-lime-kiln';
 export const PHYSICAL_LIME_SLACKER_ID = 'basse-rive-lime-slaker';
 export const PHYSICAL_LIME_GRINDER_ID = 'basse-rive-lime-grinder';
 
+export const PHYSICAL_LIME_MAINTENANCE_STORES_ID = 'basse-rive-lime-maintenance-stores';
+export const PHYSICAL_LIME_MAINTENANCE_PARTS = {
+  kilnRefractoryBrick: { itemId: 'basse-rive-lime-kiln-refractory-brick-01', definitionId: 'brique_refractaire_four' },
+  kilnDoorGasket: { itemId: 'basse-rive-lime-kiln-door-gasket-01', definitionId: 'joint_porte_four_chaux' },
+  slakerSeal: { itemId: 'basse-rive-lime-slaker-seal-01', definitionId: 'joint_etancheite_slaker' },
+  slakerPaddle: { itemId: 'basse-rive-lime-slaker-paddle-01', definitionId: 'pale_agitateur_slaker' },
+  grinderSpindle: { itemId: 'basse-rive-lime-grinder-spindle-01', definitionId: 'axe_broyeur_chaux' },
+  grinderBelt: { itemId: 'basse-rive-lime-grinder-belt-01', definitionId: 'courroie_broyeur_chaux' },
+} as const;
+export const PHYSICAL_LIME_MAINTENANCE_TOOLS = {
+  kiln: { itemId: 'basse-rive-repair-refractory-mallet', definitionId: 'maillet_refractaire' },
+  slaker: { itemId: 'basse-rive-repair-hydraulic-spanner', definitionId: 'cle_hydraulique' },
+  grinder: { itemId: 'basse-rive-repair-belt-tensioner', definitionId: 'cle_tension_courroie' },
+  safety: { itemId: 'basse-rive-repair-lockout-ppe-kit', definitionId: 'kit_consignation_epi' },
+} as const;
+
 export const PHYSICAL_LIME_CRUSHER_INPUT_ID = `${PHYSICAL_LIME_CRUSHER_ID}-input`;
 export const PHYSICAL_LIME_CRUSHER_OUTPUT_ID = `${PHYSICAL_LIME_CRUSHER_ID}-output`;
 export const PHYSICAL_LIME_KILN_INPUT_ID = `${PHYSICAL_LIME_KILN_ID}-input`;
@@ -126,6 +142,16 @@ const definitions: readonly ItemDefinition[] = [
   { id: PHYSICAL_LIME_GRINDING_FINES_ID, maxStack: 1, unitMassKg: .02456, unitVolumeLitres: .025, tags: ['material', 'mineral', 'byproduct', 'lime-fines'] },
   { id: PHYSICAL_LIME_QUARRY_PICKAXE_ID, maxStack: 1, unitMassKg: 2.4, unitVolumeLitres: 1.8, tags: ['tool', 'tool:quarry', 'tool:mining', 'household-good'] },
   { id: PHYSICAL_COMPOST_WATER_VESSEL_ID, maxStack: 1, unitMassKg: 0.45, unitVolumeLitres: 1.2, tags: ['tool', 'tool:water-container', 'water-container', 'household-good'] },
+  { id: 'brique_refractaire_four', maxStack: 1, unitMassKg: 0.85, unitVolumeLitres: 0.42, tags: ['material', 'component', 'repair-input', 'maintenance-part', 'refractory'] },
+  { id: 'joint_porte_four_chaux', maxStack: 1, unitMassKg: 0.22, unitVolumeLitres: 0.18, tags: ['material', 'component', 'repair-input', 'maintenance-part', 'kiln-seal'] },
+  { id: 'joint_etancheite_slaker', maxStack: 1, unitMassKg: 0.18, unitVolumeLitres: 0.12, tags: ['material', 'component', 'repair-input', 'maintenance-part', 'hydraulic-seal'] },
+  { id: 'pale_agitateur_slaker', maxStack: 1, unitMassKg: 0.62, unitVolumeLitres: 0.38, tags: ['material', 'component', 'repair-input', 'maintenance-part', 'agitator-paddle'] },
+  { id: 'axe_broyeur_chaux', maxStack: 1, unitMassKg: 0.92, unitVolumeLitres: 0.46, tags: ['material', 'component', 'repair-input', 'maintenance-part', 'grinder-spindle'] },
+  { id: 'courroie_broyeur_chaux', maxStack: 1, unitMassKg: 0.28, unitVolumeLitres: 0.24, tags: ['material', 'component', 'repair-input', 'maintenance-part', 'drive-belt'] },
+  { id: 'maillet_refractaire', maxStack: 1, unitMassKg: 0.92, unitVolumeLitres: 0.66, tags: ['tool', 'maintenance-tool', 'tool:refractory'] },
+  { id: 'cle_hydraulique', maxStack: 1, unitMassKg: 0.78, unitVolumeLitres: 0.54, tags: ['tool', 'maintenance-tool', 'tool:hydraulic'] },
+  { id: 'cle_tension_courroie', maxStack: 1, unitMassKg: 0.72, unitVolumeLitres: 0.58, tags: ['tool', 'maintenance-tool', 'tool:precision'] },
+  { id: 'kit_consignation_epi', maxStack: 1, unitMassKg: 0.86, unitVolumeLitres: 1.05, tags: ['tool', 'maintenance-safety', 'tool:lockout-ppe'] },
 ];
 
 const recipes: readonly PhysicalRecipeDefinition[] = [
@@ -235,6 +261,8 @@ export function ensurePhysicalLimeIndustryInfrastructure(source: PhysicalWorldSt
   const definitionsMap: Record<string, ItemDefinition> = { ...source.definitions };
   for (const definition of definitions) definitionsMap[definition.id] ??= definition;
   const containers: Record<string, ContainerEntity> = { ...source.containers };
+  const storesLayout = layout.maintenanceStores;
+  containers[PHYSICAL_LIME_MAINTENANCE_STORES_ID] ??= buffer(PHYSICAL_LIME_MAINTENANCE_STORES_ID, 'chest', storesLayout.position, storesLayout.interactionPosition, 24, 18, 16, ['material', 'component', 'maintenance-part']);
   containers[PHYSICAL_LIME_QUARRY_TOOLS_ID] ??= buffer(PHYSICAL_LIME_QUARRY_TOOLS_ID, 'generic', layout.toolRack.position, layout.toolRack.interactionPosition, 12, 8, 6, ['tool:quarry', 'tool:mining', 'tool:water-container']);
   if (!containers[PHYSICAL_LIME_QUARRY_TOOLS_ID].allowedTags?.includes('tool:water-container')) {
     const rack = containers[PHYSICAL_LIME_QUARRY_TOOLS_ID];
@@ -263,6 +291,38 @@ export function ensurePhysicalLimeIndustryInfrastructure(source: PhysicalWorldSt
   containers[PHYSICAL_LIME_FUEL_REJECT_ID] ??= buffer(PHYSICAL_LIME_FUEL_REJECT_ID, 'generic', rejectLayout.position, rejectLayout.interactionPosition, 18, 18, 32, ['hemp', 'byproduct', 'quarantine']);
 
   const items: Record<string, ItemEntity> = { ...source.items };
+  const toolsRackId = 'basse-rive-repair-bench-tools';
+  const priorMaintenancePartsSeeded = priorLime?.maintenancePartsSeeded === true;
+  if (!priorMaintenancePartsSeeded) {
+    const toolsRack = containers[toolsRackId];
+    if (toolsRack) {
+      const seededTools = [
+        { ...PHYSICAL_LIME_MAINTENANCE_TOOLS.kiln, provenance: ['starter-tool:industrial-maintenance', 'procedure:kiln-refractory'] },
+        { ...PHYSICAL_LIME_MAINTENANCE_TOOLS.slaker, provenance: ['starter-tool:industrial-maintenance', 'procedure:slaker-hydraulic'] },
+        { ...PHYSICAL_LIME_MAINTENANCE_TOOLS.grinder, provenance: ['starter-tool:industrial-maintenance', 'procedure:grinder-drive'] },
+        { ...PHYSICAL_LIME_MAINTENANCE_TOOLS.safety, provenance: ['starter-tool:industrial-maintenance', 'safety:lockout-tagout-ppe'] },
+      ];
+      let rack = toolsRack;
+      for (const entry of seededTools) {
+        if (items[entry.itemId]) continue;
+        items[entry.itemId] = { id: entry.itemId, definitionId: entry.definitionId, quantity: 1,
+          location: { kind: 'container', containerId: toolsRackId }, condition: 100,
+          provenance: [...entry.provenance, 'migration:preview42-maintenance-kit'], version: 0 };
+        rack = { ...rack, itemIds: [...rack.itemIds, entry.itemId], version: rack.version + 1 };
+      }
+      containers[toolsRackId] = rack;
+    }
+    let stores = containers[PHYSICAL_LIME_MAINTENANCE_STORES_ID];
+    const entries = Object.values(PHYSICAL_LIME_MAINTENANCE_PARTS);
+    for (const entry of entries) {
+      if (items[entry.itemId]) continue;
+      items[entry.itemId] = { id: entry.itemId, definitionId: entry.definitionId, quantity: 1,
+        location: { kind: 'container', containerId: PHYSICAL_LIME_MAINTENANCE_STORES_ID }, condition: 100,
+        ownerId: PHYSICAL_LIME_YARD_OWNER, provenance: ['starter-stock:finite-industrial-maintenance', 'migration:preview42-maintenance-parts'], version: 0 };
+      stores = { ...stores, itemIds: [...stores.itemIds, entry.itemId], version: stores.version + 1 };
+    }
+    containers[PHYSICAL_LIME_MAINTENANCE_STORES_ID] = stores;
+  }
   if (firstCreation) {
     items['basse-rive-lime-quarry-starter-pick'] = {
       id: 'basse-rive-lime-quarry-starter-pick', definitionId: PHYSICAL_LIME_QUARRY_PICKAXE_ID, quantity: 1,
@@ -284,6 +344,9 @@ export function ensurePhysicalLimeIndustryInfrastructure(source: PhysicalWorldSt
   }
   const workstations: Record<string, import('./physicalWorldCore').PhysicalWorkstation> = { ...(source.workstations ?? {}) };
   const actors: Record<string, import('./physicalWorldCore').PhysicalActor> = { ...source.actors };
+  const mechanicActorId = 'resident:mireille-mendiante';
+  const mechanicActor = actors[mechanicActorId];
+  if (mechanicActor) actors[mechanicActorId] = { ...mechanicActor, skills: { mechanical: 1, refractory: 2, hydraulic: 2, precision: 2, lockout: 2, ...(mechanicActor.skills ?? {}) } };
   const recipeMap: Record<string, PhysicalRecipeDefinition> = { ...(source.recipes ?? {}) };
   for (const recipe of recipes) recipeMap[recipe.id] ??= recipe;
   for (const spec of stationSpecs) {
@@ -314,12 +377,16 @@ export function ensurePhysicalLimeIndustryInfrastructure(source: PhysicalWorldSt
   const nextLime = { ...(priorLime ?? { quarry, workerJobs: {}, starterToolSeeded: true }),
     waterWorkerJobs: priorLime?.waterWorkerJobs ?? {}, fuelQuarantineRecords: priorLime?.fuelQuarantineRecords ?? {},
     fuelTreatmentJobs: priorLime?.fuelTreatmentJobs ?? {}, equipmentIncidents: priorLime?.equipmentIncidents ?? {},
-    maintenanceJobs: priorLime?.maintenanceJobs ?? {}, waterVesselSeeded: true };
+    maintenanceJobs: priorLime?.maintenanceJobs ?? {}, waterVesselSeeded: true, maintenancePartsSeeded: true };
   const changed = firstCreation || definitions.some(definition => !source.definitions[definition.id])
     || !source.containers[PHYSICAL_LIME_QUARRY_TOOLS_ID] || !source.containers[PHYSICAL_LIME_QUARRY_OUTPUT_ID]
     || stationSpecs.some(spec => !source.workstations?.[spec.id] || !source.containers[spec.inputId] || !source.containers[spec.outputId])
     || !source.containers[HEMP_LIME_BINDER_PALLET_ID] || !source.containers[PHYSICAL_LIME_FUEL_QUARANTINE_ID]
     || !source.containers[PHYSICAL_LIME_FUEL_DRYER_ID] || !source.containers[PHYSICAL_LIME_FUEL_REJECT_ID]
+    || !source.containers[PHYSICAL_LIME_MAINTENANCE_STORES_ID] || !priorMaintenancePartsSeeded
+    || Object.values(PHYSICAL_LIME_MAINTENANCE_TOOLS).some(entry => !source.items[entry.itemId])
+    || Object.values(PHYSICAL_LIME_MAINTENANCE_PARTS).some(entry => !source.items[entry.itemId])
+    || ['mechanical', 'refractory', 'hydraulic', 'precision', 'lockout'].some(skill => source.actors['resident:mireille-mendiante']?.skills?.[skill] === undefined)
     || priorLime?.fuelTreatmentJobs === undefined || priorLime?.equipmentIncidents === undefined || priorLime?.maintenanceJobs === undefined
     || priorLime?.fuelQuarantineRecords === undefined || !priorWaterVesselSeeded
     || !containers[PHYSICAL_LIME_QUARRY_TOOLS_ID].allowedTags?.includes('tool:water-container')
