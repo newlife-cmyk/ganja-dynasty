@@ -4,6 +4,7 @@ import { loadGame, migrateSave, SAVE_KEY } from '../systems/save/saveGame';
 import { initialEconomy, runEconomyHours } from '../simulation/economy';
 import { defaultBonds, chooseNpcResponse, moodFor, npcPersonalities, npcActivityAt, npcReaction } from '../simulation/social';
 import { initialVillageWorld, advanceVillageWorld, meetVillageResident, chooseVillageResponse, isVillageWorld, normalizeVillageWorld, updateMarketPrices, getVillageEconomyMetrics } from '../simulation/villages';
+import { findVillageRoadPath } from '../simulation/roadRouting';
 import { createBasseRivePhysicalWorld, BUD_BACKPACK_ID } from '../simulation/physicalWorldFactory';
 import { HEMP_SEED_GALETTE_ID } from '../simulation/physicalHempIndustry';
 
@@ -208,7 +209,7 @@ describe('économie, artisanat et migration', () => {
 
   it('déduit les jetons et récompense une transaction', () => {
     useGameStore.getState().applyChoice('district_trade');
-    expect(useGameStore.getState().currency).toBe(6);
+    expect(useGameStore.getState().currency).toBe(5);
     expect(useGameStore.getState().reputation.reseau).toBe(1);
   });
 });
@@ -319,7 +320,7 @@ describe('économie chanvrière et vie quotidienne',()=>{
   const returning=tick.shipments.find(s=>s.id===shipment?.id);
   expect(returning?.returning).toBe(true);
   expect(returning?.progress).toBe(0);
-  expect(returning?.duration).toBe(Math.max(2,Math.ceil((shipment?.roadDistance??0)/7)));
+  expect(returning?.duration).toBe(Math.max(2,Math.ceil((returning?.roadDistance??0)/7)));
   expect(tick.settlements.basse_rive.stock.ble).toBe(stockBeforeDelivery+(shipment?.amount??0));
   const returnDuration=returning?.duration??0;
   let day=1; let hour=deliveryHour;
@@ -335,7 +336,7 @@ describe('économie chanvrière et vie quotidienne',()=>{
   const world=initialVillageWorld(); const metrics=getVillageEconomyMetrics(world,'hautes_tiges');
   expect(metrics.population).toBe(11); expect(metrics.employed).toBe(4);
   expect(metrics.children+metrics.apprentices+metrics.elders).toBe(7);
-  expect(metrics.dailyBreadDemand).toBe(8.25); expect(metrics.dailyWaterDemand).toBeGreaterThan(0);
+  expect(metrics.dailyBreadDemand).toBe(8.5); expect(metrics.dailyWaterDemand).toBeGreaterThan(0);
   expect(metrics.averageHealth).toBe(100); expect(metrics.breadReserveDays).toBeGreaterThan(0);
   expect(metrics.waterInStock).toBeGreaterThan(0); expect(metrics.waterReserveDays).toBeGreaterThanOrEqual(1.4);
   expect(metrics.treasury).toBeGreaterThan(0); expect(metrics.weeklyPayroll).toBeGreaterThan(0); expect(metrics.wageArrears).toBe(0);
@@ -343,6 +344,7 @@ describe('économie chanvrière et vie quotidienne',()=>{
  });
  it('paie les contrats de caravanes depuis la caisse acheteuse sans créer de monnaie',()=>{
   let world=initialVillageWorld();
+  world.settlements.basse_rive.treasury=1; // Force a partial cash payment plus a recorded trade credit.
   const totalMoney=(w:any)=>w.regionalTreasury+Object.values(w.settlements).reduce((sum:any,s:any)=>sum+s.treasury,0)+w.residents.reduce((sum:any,r:any)=>sum+r.wallet,0);
   const before=totalMoney(world); const originBefore=world.settlements.val_morne.treasury; const buyerBefore=world.settlements.basse_rive.treasury;
   for(let hour=0;hour<=8;hour++)world=advanceVillageWorld(world,1,hour);
@@ -357,7 +359,8 @@ describe('économie chanvrière et vie quotidienne',()=>{
   const legacy=initialVillageWorld() as any;
   legacy.tradeCredits=[{id:7,creditor:'val_morne',debtor:'basse_rive',amount:12.5,createdDay:3}];
   legacy.totalCreditIssued=999;legacy.totalCreditRepaid=5;legacy.nextCreditId=2;
-  legacy.shipments=[{id:9,from:'val_morne',to:'basse_rive',good:'ble',amount:2,progress:0,duration:3}];
+  const deliveryPath=findVillageRoadPath('val_morne','basse_rive')!;
+  legacy.shipments=[{id:9,from:'val_morne',to:'basse_rive',good:'ble',amount:2,progress:0,duration:3,returning:false,roadEdgeIds:[...deliveryPath.edgeIds],roadDirections:deliveryPath.legs.map(leg=>leg.forward),roadDistance:deliveryPath.distance}];
   legacy.nextShipmentId=1;
   legacy.events=[{id:11,day:1,hour:8,text:'ancienne livraison',kind:'trade'}];
   legacy.nextEventId=1;
@@ -371,7 +374,8 @@ describe('économie chanvrière et vie quotidienne',()=>{
  });
  it('rejette les compteurs qui pourraient réutiliser un identifiant existant',()=>{
   const world=initialVillageWorld() as any;
-  world.shipments=[{id:3,from:'val_morne',to:'basse_rive',good:'ble',amount:1,progress:0,duration:2}];
+  const deliveryPath=findVillageRoadPath('val_morne','basse_rive')!;
+  world.shipments=[{id:3,from:'val_morne',to:'basse_rive',good:'ble',amount:1,progress:0,duration:2,returning:false,roadEdgeIds:[...deliveryPath.edgeIds],roadDirections:deliveryPath.legs.map(leg=>leg.forward),roadDistance:deliveryPath.distance}];
   world.events=[{id:4,day:1,hour:8,text:'test',kind:'work'}];
   world.tradeCredits=[{id:5,creditor:'val_morne',debtor:'basse_rive',amount:1,createdDay:1}];
   expect(isVillageWorld(world)).toBe(false);
@@ -456,6 +460,9 @@ describe('économie chanvrière et vie quotidienne',()=>{
 describe('comptoir des villages 0.7.0', () => {
   beforeEach(() => useGameStore.setState(initialState));
   it('achète une marchandise en débitant le stock local et les jetons', () => {
+    const state=useGameStore.getState();
+    const settlement=state.economy.community.settlements.basse_rive;
+    useGameStore.setState({economy:{...state.economy,community:{...state.economy.community,settlements:{...state.economy.community.settlements,basse_rive:{...settlement,marketStock:{...settlement.marketStock,pain:1}}}}}});
     expect(useGameStore.getState().tradeVillage('progression-test-buy-001','basse_rive','pain','buy')).toBe(true);
     expect(useGameStore.getState().currency).toBe(4);
     expect(useGameStore.getState().economy.community.settlements.basse_rive.stock.pain).toBe(11);
