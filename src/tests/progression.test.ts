@@ -322,6 +322,8 @@ describe('économie chanvrière et vie quotidienne',()=>{
   expect(returning?.progress).toBe(0);
   expect(returning?.duration).toBe(Math.max(2,Math.ceil((returning?.roadDistance??0)/7)));
   expect(tick.settlements.basse_rive.stock.ble).toBe(stockBeforeDelivery+(shipment?.amount??0));
+  // Delivery events are rolling telemetry; assert at the delivery tick before later hourly events age them out.
+  expect(tick.events.filter(event=>event.text.includes('Livraison à Basse-Rive : 8 ble')).length).toBe(1);
   const returnDuration=returning?.duration??0;
   let day=1; let hour=deliveryHour;
   for(let step=0;step<returnDuration;step++){
@@ -329,7 +331,6 @@ describe('économie chanvrière et vie quotidienne',()=>{
    tick=advanceVillageWorld(tick,day,hour);
   }
   expect(tick.shipments.some(s=>s.id===shipment?.id)).toBe(false);
-  expect(tick.events.filter(event=>event.text.includes('Livraison à Basse-Rive : 8 ble')).length).toBe(1);
   expect(isVillageWorld(tick)).toBe(true);
  });
  it('expose des indicateurs de réserve et de population exacts',()=>{
@@ -459,13 +460,15 @@ describe('économie chanvrière et vie quotidienne',()=>{
 
 describe('comptoir des villages 0.7.0', () => {
   beforeEach(() => useGameStore.setState(initialState));
-  it('achète une marchandise en débitant le stock local et les jetons', () => {
+  it('achète une marchandise depuis l’étal sans décrémenter le stock communal réservé', () => {
     const state=useGameStore.getState();
     const settlement=state.economy.community.settlements.basse_rive;
+    const communalBreadBefore=settlement.stock.pain;
     useGameStore.setState({economy:{...state.economy,community:{...state.economy.community,settlements:{...state.economy.community.settlements,basse_rive:{...settlement,marketStock:{...settlement.marketStock,pain:1}}}}}});
     expect(useGameStore.getState().tradeVillage('progression-test-buy-001','basse_rive','pain','buy')).toBe(true);
     expect(useGameStore.getState().currency).toBe(4);
-    expect(useGameStore.getState().economy.community.settlements.basse_rive.stock.pain).toBe(11);
+    expect(useGameStore.getState().economy.community.settlements.basse_rive.marketStock.pain).toBe(0);
+    expect(useGameStore.getState().economy.community.settlements.basse_rive.stock.pain).toBe(communalBreadBefore);
     expect(useGameStore.getState().inventory).toContainEqual({id:'pain',count:1});
   });
   it('revend une marchandise et crédite le stock du village', () => {
