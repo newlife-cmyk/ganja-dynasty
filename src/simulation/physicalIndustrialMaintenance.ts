@@ -10,6 +10,7 @@ import {
 } from './physicalWorldCore';
 import { executePhysicalWorldDomainCommand, type PhysicalWorldDomainContext } from './physicalWorldCommands';
 import { findPedestrianPath } from './localPedestrianNavigation';
+import { resetPhysicalLimeMachineInstrumentationAfterMaintenance } from './physicalLimeInstrumentation';
 import type { PhysicalHaulRequest } from './physicalHaulingScheduler';
 import {
   BASSE_RIVE_COURIER_ACTOR_ID,
@@ -587,6 +588,7 @@ function returnMaintenanceTool(source: PhysicalWorldState, job: PhysicalIndustri
   candidate = { ...candidate, worldVersion: candidate.worldVersion + 1, workstations: { ...candidate.workstations,
     [station.id]: { ...station, condition: improvedCondition, operationalStatus: 'ready', lastMaintenanceTick: candidate.worldTick, version: station.version + 1 },
   } };
+  candidate = resetPhysicalLimeMachineInstrumentationAfterMaintenance(candidate, station.id, improvedCondition);
   candidate = resumeWorkOrders(candidate, incident);
   const resolvedIncident = { ...incident, status: 'resolved' as const, resolvedTick: candidate.worldTick, version: incident.version + 1 };
   candidate = { ...candidate, worldVersion: candidate.worldVersion + 1, limeIndustry: { ...candidate.limeIndustry!,

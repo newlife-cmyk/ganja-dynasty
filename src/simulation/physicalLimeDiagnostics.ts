@@ -7,6 +7,7 @@ import {
   type ContainerLoad,
   type PhysicalWorldEvent,
   type PhysicalWorldState,
+  type PhysicalLimeMachineInstrumentation,
   type PhysicalWorkstation,
 } from './physicalWorldCore';
 import {
@@ -45,7 +46,9 @@ export type PhysicalLimeDiagnosticCode =
   | 'buffer-measurement-invalid'
   | 'slaker-water-shortage'
   | 'kiln-thermal-out-of-range'
-  | 'kiln-thermal-history-unavailable';
+  | 'kiln-thermal-history-unavailable'
+  | 'grinder-bearing-degraded'
+  | 'grinder-belt-slack';
 
 export interface PhysicalLimeDiagnosticFinding {
   code: PhysicalLimeDiagnosticCode;
@@ -71,6 +74,7 @@ export interface PhysicalLimeThermalSample {
   temperatureC: number;
   residenceTicks: number;
   conversionPercent: number;
+  activeCycleDurationTicks?: number;
   withinRecipeRange: boolean;
 }
 
@@ -99,6 +103,7 @@ export interface PhysicalLimeMachineDiagnostic {
   activeMaintenanceJobId?: string;
   thermalSample?: PhysicalLimeThermalSample;
   waterSupply?: PhysicalLimeWaterSupplyMeasurement;
+  instrumentation?: PhysicalLimeMachineInstrumentation;
   /** Known subsystem readings that the current simulation does not yet persist. */
   uninstrumentedSubsystems: readonly string[];
   findings: readonly PhysicalLimeDiagnosticFinding[];
@@ -112,11 +117,11 @@ const MACHINE_SPECS = [
   { id: PHYSICAL_LIME_CRUSHER_ID, name: 'Concasseur', inputId: PHYSICAL_LIME_CRUSHER_INPUT_ID,
     outputId: PHYSICAL_LIME_CRUSHER_OUTPUT_ID, uninstrumented: ['intensité moteur', 'température des paliers'] },
   { id: PHYSICAL_LIME_KILN_ID, name: 'Four à chaux', inputId: PHYSICAL_LIME_KILN_INPUT_ID,
-    outputId: PHYSICAL_LIME_KILN_OUTPUT_ID, uninstrumented: ['température instantanée', 'heures de chauffe', 'tirage du foyer'] },
+    outputId: PHYSICAL_LIME_KILN_OUTPUT_ID, uninstrumented: ['température instantanée', 'tirage du foyer'] },
   { id: PHYSICAL_LIME_SLACKER_ID, name: 'Extincteur', inputId: PHYSICAL_LIME_SLACKER_INPUT_ID,
     outputId: PHYSICAL_LIME_SLACKER_OUTPUT_ID, uninstrumented: ['débit de fuite hydraulique', 'pression de circuit'] },
   { id: PHYSICAL_LIME_GRINDER_ID, name: 'Broyeur', inputId: PHYSICAL_LIME_GRINDER_INPUT_ID,
-    outputId: PHYSICAL_LIME_GRINDER_OUTPUT_ID, uninstrumented: ['vibration du roulement', 'tension et alignement de courroie'] },
+    outputId: PHYSICAL_LIME_GRINDER_OUTPUT_ID, uninstrumented: ['capteur vibratoire direct', 'capteur direct de tension/alignement'] },
 ] as const;
 
 function maximumFillPercent(used: ContainerLoad, capacity: ContainerLoad): number {
@@ -148,7 +153,7 @@ function measureBuffer(state: PhysicalWorldState, containerId: string, includePr
   };
 }
 
-function findLatestKilnThermalSample(state: PhysicalWorldState): PhysicalLimeThermalSample | undefined {
+function findLatestKilnThermalSample(state: PhysicalWorldState, instrumentation?: PhysicalLimeMachineInstrumentation): PhysicalLimeThermalSample | undefined {
   const slakingRecipe = state.recipes?.[PHYSICAL_LIME_SLAKING_RECIPE_ID];
   const quicklimeInput = slakingRecipe?.inputs.find(input => input.limeMineralRequirement?.stage === 'quicklime');
   const requirement = quicklimeInput?.limeMineralRequirement;
@@ -169,6 +174,7 @@ function findLatestKilnThermalSample(state: PhysicalWorldState): PhysicalLimeThe
       return {
         itemId, tick: event.worldTick, temperatureC: profile.kilnTemperatureC,
         residenceTicks: profile.kilnResidenceTicks, conversionPercent: profile.calcinationConversionPercent,
+        ...(instrumentation?.kiln?.lastQuicklimeItemId === itemId ? { activeCycleDurationTicks: instrumentation.kiln.activeCycleDurationTicks } : {}),
         withinRecipeRange,
       };
     }
@@ -265,16 +271,29 @@ export function getPhysicalLimeMachineDiagnostics(state: PhysicalWorldState): re
     addBufferFindings(findings, input, 'entrée');
     addBufferFindings(findings, output, 'sortie');
 
+    const instrumentation = state.limeIndustry?.instrumentation?.machines[spec.id];
     let thermalSample: PhysicalLimeThermalSample | undefined;
     let waterSupply: PhysicalLimeWaterSupplyMeasurement | undefined;
     if (spec.id === PHYSICAL_LIME_KILN_ID) {
-      thermalSample = findLatestKilnThermalSample(state);
+      thermalSample = findLatestKilnThermalSample(state, instrumentation);
       if (!thermalSample) findings.push({ code: 'kiln-thermal-history-unavailable', severity: 'info',
-        message: 'Aucun lot calciné mesuré dans l’historique disponible ; la température instantanée et les heures de chauffe ne sont pas instrumentées.',
+        message: 'Aucun lot calciné achevé dans l’historique disponible ; la température instantanée et le tirage du foyer ne sont pas instrumentés.',
         sourceIds: [PHYSICAL_LIME_KILN_ID] });
       else if (!thermalSample.withinRecipeRange) findings.push({ code: 'kiln-thermal-out-of-range', severity: 'warning',
         message: `Dernier lot hors plage recette : ${thermalSample.temperatureC.toFixed(0)} °C, conversion ${thermalSample.conversionPercent.toFixed(0)} %.`,
         sourceIds: [thermalSample.itemId, PHYSICAL_LIME_KILN_ID] });
+    }
+    if (spec.id === PHYSICAL_LIME_GRINDER_ID && instrumentation?.grinder) {
+      if (instrumentation.grinder.bearingConditionPercent < 65) findings.push({
+        code: 'grinder-bearing-degraded', severity: 'warning',
+        message: `Usure estimée du roulement : ${instrumentation.grinder.bearingConditionPercent.toFixed(1)} % de condition (modèle de jeu, pas une mesure vibratoire directe).`,
+        sourceIds: [PHYSICAL_LIME_GRINDER_ID],
+      });
+      if (instrumentation.grinder.beltTensionPercent < 80) findings.push({
+        code: 'grinder-belt-slack', severity: 'warning',
+        message: `Tension estimée de courroie : ${instrumentation.grinder.beltTensionPercent.toFixed(1)} % (modèle de jeu, pas un capteur direct).`,
+        sourceIds: [PHYSICAL_LIME_GRINDER_ID],
+      });
     }
     if (spec.id === PHYSICAL_LIME_SLACKER_ID) {
       waterSupply = measureSlakerWater(state);
@@ -289,6 +308,7 @@ export function getPhysicalLimeMachineDiagnostics(state: PhysicalWorldState): re
       ...(activeIncident ? { activeIncidentId: activeIncident.id } : {}),
       ...(maintenance ? { activeMaintenanceJobId: maintenance.id } : {}),
       ...(thermalSample ? { thermalSample } : {}), ...(waterSupply ? { waterSupply } : {}),
+      ...(instrumentation ? { instrumentation } : {}),
       uninstrumentedSubsystems: spec.uninstrumented, findings,
     } satisfies PhysicalLimeMachineDiagnostic];
   });

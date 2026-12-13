@@ -12,7 +12,7 @@ const archiveDirs = readdirSync(resolve(root, 'docs/archive'), { withFileTypes: 
 let assertions = 0;
 const check = (condition, message) => { assert.ok(condition, message); assertions += 1; };
 
-check(pkg.version === '0.12.3-preview.43', 'package release matches the current cleaned preview');
+check(pkg.version === '0.12.3-preview.44', 'package release matches the current cleaned preview');
 check(existsSync(resolve(root, 'GIT_HISTORY.md')) && gitHistory.includes('Commits (') && gitHistory.includes('SHA :'),
   'the consolidated Git history exists and records commit identities');
 check(!existsSync(resolve(root, 'CHANGELOG.md')), 'the duplicate per-release changelog is removed');
@@ -22,7 +22,7 @@ check(archiveDirs.every((name) => ['architecture', 'design', 'legacy-skills', 'r
   'only referenced architecture, design, skills and research archives remain');
 check(archiveDirs.includes('legacy-skills'), 'legacy skills referenced by canonical skills are preserved');
 check(!/preview\.(?:12|14|41|42)\b/.test(memory), 'current memory does not contain superseded release state');
-check(nextTask.includes('0.12.3-preview.43') && nextTask.includes('Priorités suivantes'),
+check(nextTask.includes('0.12.3-preview.44') && nextTask.includes('Priorités suivantes'),
   'next-task document contains only the current base and forward work');
 check(readFileSync(resolve(root, 'README.md'), 'utf8').includes('GIT_HISTORY.md'),
   'README points to the consolidated Git history');

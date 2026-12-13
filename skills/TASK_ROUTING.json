@@ -318,6 +318,34 @@
         "pipeline_assets_3d",
         "localisation_et_accessibilite"
       ]
+    },
+    "lime-industrial-instrumentation": {
+      "description": "Preview.44 — instrumentation physique déterministe des procédés de chaux : durée réelle des cycles et profils thermiques de lots du four, consommation/débit moyen d’eau issu des transactions réelles du slaker, usure dédiée roulement/courroie du broyeur et projection HUD explicitement modélisée. Pas de jauge de pression fictive, pas de modification des stocks ni des commandes métier.",
+      "canonicalSkills": [
+        "project-onboarding",
+        "authoritative-gameplay-backend",
+        "physical-world-items-and-interactions",
+        "world-item-automation-and-simulation",
+        "persistence-and-transactions",
+        "quality-engineering-and-release",
+        "adaptive-world-simulation",
+        "gameplay-ui-and-progression",
+        "world-authoring-and-telemetry"
+      ],
+      "sourceModules": [
+        "architecture_jeu",
+        "data_driven_design",
+        "tests_et_debug",
+        "persistance_monde",
+        "chaines_de_production",
+        "simulation_stocks_et_entrepots",
+        "job_system_et_priorites",
+        "git_et_versioning",
+        "documentation",
+        "release_qa_et_telemetrie",
+        "securite_privacy_et_supply_chain",
+        "audio_et_ui"
+      ]
     }
   }
 }

@@ -1,14 +1,14 @@
 # GANJA DYNASTY
 
-**Version courante :** `0.12.3-preview.43`
-**Branche de développement :** `feature/playcanvas-engine-migration-preview43`
+**Version courante :** `0.12.3-preview.44`
+**Branche de développement :** `feature/playcanvas-engine-migration-preview44`
 **Sauvegardes :** `SAVE_VERSION=14` · `physicalWorld.schemaVersion=1`
 
 Ganja Dynasty est un RPG médiéval en monde ouvert, avec construction de village, survie, agriculture, transformation du chanvre, économie locale, ateliers, logistique et simulation de communauté. Les systèmes de simulation et de métier sont indépendants du framerate et du renderer.
 
 ## Changement de cette version
 
-La preview.43 ajoute un tableau de diagnostic industriel en lecture seule pour les quatre machines de la filière calcaire. Il mesure les buffers en incluant les réservations de production et de transport, estime l'eau réellement disponible pour le prochain batch du slaker après réservations et réserve partagée, expose l'état des incidents et ordres de maintenance, et lit le profil thermique du dernier lot de chaux vive produit. Les capteurs absents (température instantanée, pression, vibration, tension de courroie, etc.) sont explicitement indiqués comme non instrumentés : aucune mesure n'est inventée.
+La preview.44 ajoute une instrumentation persistée des cycles industriels : le four rattache la durée active du cycle et le profil thermique au véritable lot de chaux vive produit, le slaker calcule son débit à partir de l'eau réellement consommée et du temps de cycle, et le broyeur suit un modèle d'usure indépendant pour le roulement et la courroie. Le HUD distingue les valeurs du procédé, les estimations du modèle d'usure et les capteurs directs encore absents. La preview.43 avait introduit le tableau read-only des quatre machines, leurs buffers, réservations et besoins en eau.
 
 La même version met au propre le dépôt : les anciens rapports et notes de release redondants sont retirés du répertoire courant, l'historique Git est consolidé dans [`GIT_HISTORY.md`](GIT_HISTORY.md), et le pipeline Netlify est contrôlé avant compilation. Les commits restent disponibles dans `.git`.
 
@@ -49,3 +49,5 @@ Ne pas ouvrir `index.html` avec `file://` : l'application utilise des modules ES
 - [`docs/research/browser-open-world-engine-review-2026-12.md`](docs/research/browser-open-world-engine-review-2026-12.md) — étude des moteurs 3D web.
 - [`AI_PRODUCTION_PACK.md`](AI_PRODUCTION_PACK.md) — vision, prompts et outils pour les agents de développement.
 - [`skills/README.md`](skills/README.md) — registre des compétences.
+
+Instrumentation industrielle : [contrat de télémétrie physique](docs/architecture/physical-lime-instrumentation.md).

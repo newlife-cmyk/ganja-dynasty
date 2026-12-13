@@ -1347,6 +1347,53 @@ export interface PhysicalIndustrialMaintenanceJob {
   blockedReason?: string;
 }
 
+export interface PhysicalLimeCompletedCycleTelemetry {
+  workOrderId: string;
+  recipeId: string;
+  startedTick: number;
+  completedTick: number;
+  activeDurationTicks: number;
+}
+
+/** Persistent, simulation-owned industrial measurements. HUD values are projections of this record. */
+export interface PhysicalLimeMachineInstrumentation {
+  totalOperatingTicks: number;
+  currentWorkOrderId?: string;
+  currentCycleElapsedTicks: number;
+  lastCompletedCycle?: PhysicalLimeCompletedCycleTelemetry;
+  kiln?: {
+    lastQuicklimeItemId: string;
+    profileTemperatureC: number;
+    residenceTicks: number;
+    activeCycleDurationTicks: number;
+    conversionPercent: number;
+  };
+  slaker?: {
+    completedBatches: number;
+    cumulativeWaterMl: number;
+    cumulativeActiveDurationTicks: number;
+    lastBatchWaterMl: number;
+    lastBatchDurationTicks: number;
+    lastBatchFlowMlPerTick: number;
+    averageFlowMlPerTick: number;
+  };
+  grinder?: {
+    bearingConditionPercent: number;
+    beltTensionPercent: number;
+    /** Deterministic wear-model estimate, not a claim of a physical accelerometer. */
+    vibrationRmsMmPerSecond: number;
+    /** Deterministic wear-model estimate, not a claim of a laser alignment sensor. */
+    alignmentOffsetMm: number;
+  };
+}
+
+export interface PhysicalLimeInstrumentationState {
+  trackingStartedTick: number;
+  /** Idempotence marker: one telemetry update per logical world tick. */
+  lastProcessedTick: number;
+  machines: Readonly<Record<string, PhysicalLimeMachineInstrumentation>>;
+}
+
 export interface PhysicalLimeIndustryState {
   quarry: PhysicalLimestoneQuarryState;
   workerJobs: Readonly<Record<string, PhysicalLimeQuarryWorkerJob>>;
@@ -1355,6 +1402,8 @@ export interface PhysicalLimeIndustryState {
   maintenanceJobs?: Readonly<Record<string, PhysicalIndustrialMaintenanceJob>>;
   /** Prevents equipment wear from being applied twice when an automation tick is replayed. */
   lastEquipmentWearTick?: number;
+  /** Additive deterministic process telemetry; omitted by pre-instrumentation v14 saves. */
+  instrumentation?: PhysicalLimeInstrumentationState;
   /** One-time finite authored maintenance inventory migration; never replenished on reload. */
   maintenancePartsSeeded?: boolean;
   /** Persistent one-record-per-haul audit trail for off-spec hemp fuel lots. */
@@ -2529,6 +2578,61 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
         && (!Number.isSafeInteger(state.limeIndustry.lastEquipmentWearTick) || state.limeIndustry.lastEquipmentWearTick < 0
           || state.limeIndustry.lastEquipmentWearTick > state.worldTick)) {
       errors.push('invalid industrial equipment wear tick marker');
+    }
+    const instrumentation = state.limeIndustry.instrumentation;
+    if (instrumentation !== undefined) {
+      if (!Number.isSafeInteger(instrumentation.trackingStartedTick) || instrumentation.trackingStartedTick < 0
+          || instrumentation.trackingStartedTick > state.worldTick
+          || !Number.isSafeInteger(instrumentation.lastProcessedTick) || instrumentation.lastProcessedTick < instrumentation.trackingStartedTick
+          || instrumentation.lastProcessedTick > state.worldTick || !instrumentation.machines
+          || typeof instrumentation.machines !== 'object' || Array.isArray(instrumentation.machines)) {
+        errors.push('invalid lime industrial instrumentation envelope');
+      } else {
+        for (const [workstationId, measurement] of Object.entries(instrumentation.machines)) {
+          const currentOrder = measurement.currentWorkOrderId ? state.workOrders?.[measurement.currentWorkOrderId] : undefined;
+          if (!validId(workstationId) || !state.workstations?.[workstationId]
+              || !Number.isSafeInteger(measurement.totalOperatingTicks) || measurement.totalOperatingTicks < 0
+              || !Number.isSafeInteger(measurement.currentCycleElapsedTicks) || measurement.currentCycleElapsedTicks < 0
+              || (measurement.currentWorkOrderId !== undefined && (!validId(measurement.currentWorkOrderId)
+                || currentOrder?.workstationId !== workstationId
+                || !currentOrder || !['running', 'paused'].includes(currentOrder.status)))) {
+            errors.push(`invalid lime machine instrumentation: ${workstationId}`);
+          }
+          const cycle = measurement.lastCompletedCycle;
+          if (cycle && (!validId(cycle.workOrderId) || !validId(cycle.recipeId) || !state.workOrders?.[cycle.workOrderId]
+              || !Number.isSafeInteger(cycle.startedTick) || cycle.startedTick < 0 || cycle.startedTick > state.worldTick
+              || !Number.isSafeInteger(cycle.completedTick) || cycle.completedTick < cycle.startedTick || cycle.completedTick > state.worldTick
+              || !Number.isSafeInteger(cycle.activeDurationTicks) || cycle.activeDurationTicks < 0
+              || cycle.activeDurationTicks > cycle.completedTick - cycle.startedTick)) {
+            errors.push(`invalid lime machine completed-cycle telemetry: ${workstationId}`);
+          }
+          const kiln = measurement.kiln;
+          if (kiln && (!state.items[kiln.lastQuicklimeItemId]
+              || state.items[kiln.lastQuicklimeItemId].limeMineralProfile?.stage !== 'quicklime'
+              || !finiteNonNegative(kiln.profileTemperatureC) || kiln.profileTemperatureC > 2_000
+              || !Number.isSafeInteger(kiln.residenceTicks) || kiln.residenceTicks < 0
+              || !Number.isSafeInteger(kiln.activeCycleDurationTicks) || kiln.activeCycleDurationTicks < 0
+              || !Number.isFinite(kiln.conversionPercent) || kiln.conversionPercent < 0 || kiln.conversionPercent > 100)) {
+            errors.push(`invalid lime kiln telemetry: ${workstationId}`);
+          }
+          const slaker = measurement.slaker;
+          if (slaker && (!Number.isSafeInteger(slaker.completedBatches) || slaker.completedBatches < 1
+              || !finiteNonNegative(slaker.cumulativeWaterMl) || slaker.cumulativeWaterMl <= 0
+              || !Number.isSafeInteger(slaker.cumulativeActiveDurationTicks) || slaker.cumulativeActiveDurationTicks < 1
+              || !finiteNonNegative(slaker.lastBatchWaterMl) || slaker.lastBatchWaterMl <= 0
+              || !Number.isSafeInteger(slaker.lastBatchDurationTicks) || slaker.lastBatchDurationTicks < 1
+              || !finiteNonNegative(slaker.lastBatchFlowMlPerTick) || slaker.lastBatchFlowMlPerTick <= 0
+              || !finiteNonNegative(slaker.averageFlowMlPerTick) || slaker.averageFlowMlPerTick <= 0)) {
+            errors.push(`invalid lime slaker telemetry: ${workstationId}`);
+          }
+          const grinder = measurement.grinder;
+          if (grinder && (![grinder.bearingConditionPercent, grinder.beltTensionPercent].every(value => Number.isFinite(value) && value >= 0 && value <= 100)
+              || !finiteNonNegative(grinder.vibrationRmsMmPerSecond) || grinder.vibrationRmsMmPerSecond > 20
+              || !finiteNonNegative(grinder.alignmentOffsetMm) || grinder.alignmentOffsetMm > 20)) {
+            errors.push(`invalid lime grinder telemetry: ${workstationId}`);
+          }
+        }
+      }
     }
     for (const [incidentId, incident] of Object.entries(state.limeIndustry.equipmentIncidents ?? {})) {
       if (!validId(incidentId) || incident.id !== incidentId || !state.workstations?.[incident.workstationId]

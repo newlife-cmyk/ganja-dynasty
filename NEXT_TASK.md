@@ -2,32 +2,31 @@
 
 ## Base actuelle
 
-- Version : `0.12.3-preview.43`.
-- Branche : `feature/playcanvas-engine-migration-preview43`.
-- Sauvegarde : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`; aucune migration nécessaire pour les diagnostics preview.43.
-- Renderer production : Three.js/R3F/Drei/Rapier; PlayCanvas reste expérimental et opt-in.
-- Mémoire technique : [`MEMORY.md`](MEMORY.md). Historique Git consolidé : [`GIT_HISTORY.md`](GIT_HISTORY.md).
+- Version : `0.12.3-preview.44`.
+- Branche cible : `feature/playcanvas-engine-migration-preview44` (renommage/commit final dans Git).
+- Sauvegarde : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`; instrumentation additive, facultative et rétrocompatible.
+- Renderer production : Three.js/R3F/Drei/Rapier ; PlayCanvas demeure expérimental et opt-in.
+- Mémoire : [`MEMORY.md`](MEMORY.md). Historique Git consolidé : [`GIT_HISTORY.md`](GIT_HISTORY.md).
 
-## Livré en preview.43
+## Tranche preview.44
 
-- Diagnostic en lecture seule des quatre machines industrielles de chaux.
-- Mesure des buffers réels avec réservations de production et de transport, capacité et niveaux d'alerte.
-- Disponibilité de l'eau du slaker calculée à partir des ItemEntity, réservations, réserve protégée et quantité recette.
-- État de condition, incidents, ordres en pause, interventions bloquées et profil thermique du dernier lot de chaux vive réellement produit.
-- Affichage HUD des mesures et signalement explicite des mesures non instrumentées.
-- Tests du module : 49 assertions; tests spécialisés de maintenance préexistants toujours conservés.
-- Nettoyage des rapports/notes de versions redondants; historique consolidé dans `GIT_HISTORY.md`.
-- Pipeline Netlify renforcé : version lue dynamiquement, Node/npm alignés, preflight, caches d'assets, revalidation HTML, fallback SPA et vérification `dist/index.html`.
+- Cycle instrumentation exécutée dans le tick logique, une seule fois par tick.
+- Four : profil thermique du vrai lot de chaux vive, temps de résidence et durée active du work order pauses exclues. Pas de prétention de capteur thermique instantané.
+- Slaker : quantité d’eau effectivement consommée et débit calculé par cycle et en moyenne, issu des ItemEntity et de l’événement métier `RecipeCompleted`.
+- Broyeur : condition séparée roulement/courroie, estimations vibration/désalignement dérivées d’un modèle d’usure, réinitialisé par la maintenance physique spécialisée.
+- HUD : compteurs de fonctionnement, cycle courant, dernier cycle, profil lot, débit calculé et estimations explicitement marquées comme modélisées.
+- Test dédié `check:physical-lime-instrumentation`; invariants et compatibilité SAVE_VERSION=14 sans migration.
+- Documentation technique dédiée dans `docs/architecture/physical-lime-instrumentation.md`; registre skills actif limité au domaine réellement touché.
 
 ## Priorités suivantes
 
-1. Instrumenter les sous-systèmes par de vraies données métier : température et durée de chauffe du four, débit et pression du circuit du slaker, vibration/état du roulement et alignement/tension de courroie du broyeur. Chaque mesure doit provenir d'une simulation persistée et être validée par des tests; en attendant, garder les étiquettes « non instrumenté ».
-2. Développer une file de maintenance multi-mécaniciens : recrutement, compétences, disponibilité/horaires, priorité selon criticité, jobs persistés, réservation exclusive des outils/pièces/EPI, transport A* et reprise idempotente.
-3. Ajouter inspections et maintenance préventive déterministes basées sur usure et durée d'usage réelles; aucune création automatique de pièces ou d'outils.
-4. Tester la compétition de ressources entre eau, combustible, matières, buffers et consommateurs prioritaires sur une simulation longue avec sauvegarde/reprise.
-5. Continuer le développement du monde et des filières seulement après avoir validé les flux déjà connectés; ne pas sacrifier les systèmes actifs pour réduire artificiellement le nombre de fichiers.
-6. Restaurer un lockfile officiel avec un registre npm accessible, exécuter `npm ci`, les tests Vitest, `npm run build:netlify`, puis un contrôle navigateur/WebGL/Netlify réel.
+1. Développer l’inspection et la maintenance préventive autonome à partir des compteurs d’usage, condition de machine, usure roulement/courroie, criticité et disponibilité réelle des pièces/outils/EPI. Les jobs restent réservés et transportés par les systèmes physiques existants.
+2. Étudier la dynamique thermique du four (montée, palier, refroidissement, combustible réellement consommé) avant d’ajouter une température instantanée ; le modèle doit générer une courbe déterministe persistée ou reconstructible à partir des événements.
+3. Modéliser le circuit hydraulique du slaker (pompe, débit entrant, pertes/fuites et pression) uniquement après l’introduction de composants et transactions hydrauliques réels ; aucune pression ou fuite synthétique.
+4. Étendre au concasseur une télémétrie d’usage et de surcharge basée sur les commandes, entrées et sorties réelles.
+5. Tester la compétition de ressources entre eau, combustible, matières, buffers et consommateurs prioritaires sur une simulation longue avec sauvegarde/reprise.
+6. Obtenir un registre npm accessible, créer un lockfile officiel via le gestionnaire du projet, exécuter `npm ci`, tous les tests Vitest, `npm run build:netlify`, puis un contrôle navigateur/WebGL/Netlify réel.
 
 ## Profil de skills
 
-Commencer par `lime-industrial-maintenance-resilience`. Charger le socle backend autoritaire, items physiques, automatisation, transactions/persistance et qualité, puis les domaines logistique/A*, emploi et UI réellement touchés. Enregistrer la sélection/lecture dans `skills/ACTIVE_TASK.json` et exécuter `npm run check:skills`. Pas de skills combat/audio/caméra si les systèmes concernés ne sont pas modifiés.
+Commencer par `lime-industrial-instrumentation` pour cette tranche et résoudre un profil dédié pour chaque nouveau sous-système. Charger le backend autoritaire, objets physiques, automatisation, transactions/persistance et qualité. Enregistrer le reçu dans `skills/ACTIVE_TASK.json`; exécuter `npm run check:skills`. Ne pas charger des domaines non touchés.

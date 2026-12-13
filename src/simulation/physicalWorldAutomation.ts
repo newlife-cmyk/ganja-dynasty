@@ -10,6 +10,7 @@ import { advancePhysicalOrganicCompostBatches, registerPhysicalCompostBatchesFro
 import { advancePhysicalOrganicCompostWorkers } from './physicalOrganicCompostWorkers';
 import { advancePhysicalLimeFuelTreatments, advancePhysicalLimeWaterWorkers, advancePhysicalLimestoneQuarryWorkers, buildPhysicalLimeBinderDeliveryPlan, buildPhysicalLimeFuelQuarantinePlan, buildPhysicalLimeFuelTreatmentPlan, registerPhysicalLimeFuelTreatmentAssignments, syncPhysicalLimeFuelQuarantineRecords } from './physicalLimeIndustry';
 import { advancePhysicalIndustrialEquipment, advancePhysicalIndustrialMaintenance, buildIndustrialMaintenanceSupplyPlan, startPhysicalIndustrialMaintenance } from './physicalIndustrialMaintenance';
+import { advancePhysicalLimeInstrumentation, recordPhysicalLimeWorkOrderCompletion } from './physicalLimeInstrumentation';
 import { advancePhysicalHouseholdFood, buildPhysicalHouseholdFoodPlan } from './physicalHouseholdFood';
 import { advancePhysicalHouseholdGoods, buildPhysicalHouseholdGoodsPlan } from './physicalHouseholdGoods';
 
@@ -144,6 +145,7 @@ export function advancePhysicalWorldWithAutomation(
   options: PhysicalAutomationOptions = {},
 ): PhysicalAutomationTickResult {
   let state = advancePhysicalWorldTick(source, 1);
+  state = advancePhysicalLimeInstrumentation(state);
   state = advancePhysicalIndustrialEquipment(state);
   if (state === source) {
     return { state: source, advanced: false, completedJobIds: [], completedHaulJobIds: [], movedHaulJobIds: [], pickedUpItemIds: [], failures: [], assignedHaulJobIds: [], deferredHaulRequestIds: [], startedWorkOrderIds: [], supplyShortages: [], householdFoodShortages: [], householdGoodsShortages: [], deliveredHouseholdGoodsItemIds: [], consumedFoodItemIds: [], spoiledFoodItemIds: [], missedMealResidentIds: [], assignedCompostWorkerJobIds: [], completedCompostWorkerJobIds: [], blockedCompostWorkerJobIds: [], assignedConstructionWorkerJobIds: [], completedConstructionWorkerJobIds: [], blockedConstructionWorkerJobIds: [], assignedLimeQuarryWorkerJobIds: [], completedLimeQuarryWorkerJobIds: [], blockedLimeQuarryWorkerJobIds: [], assignedLimeWaterWorkerJobIds: [], completedLimeWaterWorkerJobIds: [], blockedLimeWaterWorkerJobIds: [] };
@@ -256,7 +258,10 @@ export function advancePhysicalWorldWithAutomation(
     }
     const eventStart = state.events.length;
     state = result.state;
-    state = registerPhysicalCompostBatchesFromEvents(state, state.events.slice(eventStart));
+    const completionEvents = state.events.slice(eventStart);
+    const recipeCompletedEvent = completionEvents.find(event => event.type === 'RecipeCompleted' && event.jobId === job.id);
+    state = recordPhysicalLimeWorkOrderCompletion(state, job, recipeCompletedEvent);
+    state = registerPhysicalCompostBatchesFromEvents(state, completionEvents);
     completedJobIds.push(job.id);
   }
   state = advancePhysicalLimeFuelTreatments(state);
