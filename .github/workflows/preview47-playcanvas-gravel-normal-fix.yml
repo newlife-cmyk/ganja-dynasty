@@ -218,7 +218,7 @@ jobs:
             args: [
               '--no-sandbox',
               '--enable-webgl',
-              '--enable-unsafe-webgpu',
+              '--disable-features=WebGPU',
               '--use-gl=angle',
               '--use-angle=swiftshader',
               '--enable-unsafe-swiftshader',
@@ -262,7 +262,8 @@ jobs:
                 height: canvas?.height ?? 0,
                 clientWidth: canvas?.clientWidth ?? 0,
                 clientHeight: canvas?.clientHeight ?? 0,
-                quality: [...document.querySelectorAll('.pc-preview__quality button')].find(b => b.classList.contains('is-active'))?.textContent?.trim() ?? null
+                quality: [...document.querySelectorAll('.pc-preview__quality button')].find(b => b.classList.contains('is-active'))?.textContent?.trim() ?? null,
+                backend: [...document.querySelectorAll('.pc-preview__detail')].find(row => row.querySelector('span')?.textContent?.trim() === 'API')?.querySelector('b')?.textContent?.trim() ?? null
               };
             });
 
@@ -273,6 +274,7 @@ jobs:
 
             if (state.phase !== 'ready') throw new Error(`PlayCanvas preview did not reach ready state: ${state.message ?? readinessError ?? 'unknown state'}`);
             if (state.width <= 0 || state.height <= 0) throw new Error('PlayCanvas canvas has a zero drawing buffer.');
+            if (state.backend !== 'WEBGL 2') throw new Error(`Expected WebGL 2 fallback backend, got ${state.backend ?? 'unknown'}`);
             if (events.pageErrors.length > 0) throw new Error(`Uncaught PlayCanvas exceptions: ${events.pageErrors.join('\n')}`);
             if (events.responseErrors.some(item => item.status >= 500)) throw new Error('PlayCanvas route returned a server HTTP 5xx.');
             console.log('PlayCanvas opt-in preview: PASS');
