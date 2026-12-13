@@ -108,6 +108,12 @@ jobs:
         continue-on-error: true
         run: npm run build:netlify
 
+      - name: Run the complete project quality matrix
+        if: steps.ci.outcome == 'success'
+        id: check_all
+        continue-on-error: true
+        run: npm run check:all
+
       - name: Record final source and build artifacts
         if: always()
         shell: bash
@@ -147,4 +153,5 @@ jobs:
           [[ "${{ steps.typescript.outcome }}" == "success" ]] || failed=1
           [[ "${{ steps.vitest.outcome }}" == "success" ]] || failed=1
           [[ "${{ steps.netlify.outcome }}" == "success" ]] || failed=1
+          [[ "${{ steps.check_all.outcome }}" == "success" ]] || failed=1
           exit "$failed"
