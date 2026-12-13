@@ -1,18 +1,19 @@
 # Historique Git consolidé — Ganja Dynasty
 
-> Snapshot généré le 2026-12-13T11:01:49.021Z. Branche active : `feature/playcanvas-engine-migration-preview46`.
+> Snapshot généré le 2026-12-13T15:47:06.432Z. Branche active : `feature/playcanvas-engine-migration-preview47-netlify-build-repair`.
 > Tous les commits accessibles par les références Git au moment de cette génération sont listés ci-dessous, dans l’ordre chronologique, avec leur SHA complet, parent(s), auteur, date, décorations et statistiques de fichiers.
 > `.git` demeure la source de vérité pour le graphe complet, les objets, les diffs et les reflogs. Ce fichier est un export texte consultable; le commit qui enregistre une mise à jour de ce fichier ne peut pas contenir son propre SHA dans son contenu, et apparaîtra dans la génération suivante.
 
-## Références Git (3)
+## Références Git (4)
 
 ```text
 f99d321af735a84b4351b98eb060d7e4f15d0df9 refs/heads/feature/playcanvas-engine-migration-preview45
-fcda5583da7a278b3fa7be86969c74b590d933d3 refs/heads/feature/playcanvas-engine-migration-preview46
+dd2541b0f758755eb5ec536c5c6bb20e9be7d39b refs/heads/feature/playcanvas-engine-migration-preview46
+f44651bb39b695d7949fc6a7309e8b3d2b4a1112 refs/heads/feature/playcanvas-engine-migration-preview47-netlify-build-repair
 e224f6c618fb39ec6ac471c70e2b3d8e37aa93b6 refs/heads/main
 ```
 
-## Commits (55, chronologiques)
+## Commits (57, chronologiques)
 
 ### cf80fe8 — feat: preload playable session and establish project memory
 
@@ -2759,7 +2760,6 @@ e224f6c618fb39ec6ac471c70e2b3d8e37aa93b6 refs/heads/main
 - Date : 2026-12-13T11:01:45Z
 - Auteur : Ganja Dynasty Maintainer <maintainer@localhost>
 - Parent(s) : f99d321af735a84b4351b98eb060d7e4f15d0df9
-- Références : HEAD -> feature/playcanvas-engine-migration-preview46
 
 ```text
  ARCHITECTURE.md                                    |   6 +-
@@ -2813,5 +2813,48 @@ e224f6c618fb39ec6ac471c70e2b3d8e37aa93b6 refs/heads/main
  tools/verify-source-imports.mjs                    |  72 +++
  tools/verify-startup-preload.mjs                   |   3 +-
  50 files changed, 1569 insertions(+), 297 deletions(-)
+```
+
+### dd2541b — docs: refresh consolidated git history for preview46
+
+- SHA : `dd2541b0f758755eb5ec536c5c6bb20e9be7d39b`
+- Date : 2026-12-13T11:01:50Z
+- Auteur : Ganja Dynasty Maintainer <maintainer@localhost>
+- Parent(s) : fcda5583da7a278b3fa7be86969c74b590d933d3
+- Références : feature/playcanvas-engine-migration-preview46
+
+```text
+ GIT_HISTORY.md | 85 ++++++++++++++++++++++++++++++++++++++++++++++++++++++----
+ 1 file changed, 80 insertions(+), 5 deletions(-)
+```
+
+### f44651b — fix: harden Netlify dependency install and build verification
+
+- SHA : `f44651bb39b695d7949fc6a7309e8b3d2b4a1112`
+- Date : 2026-12-13T15:47:02Z
+- Auteur : Ganja Dynasty Maintainer <maintainer@localhost>
+- Parent(s) : dd2541b0f758755eb5ec536c5c6bb20e9be7d39b
+- Références : HEAD -> feature/playcanvas-engine-migration-preview47-netlify-build-repair
+
+```text
+ .npmrc                                |  10 ++
+ CHECKS.md                             |  26 ++-
+ MEMORY.md                             |  23 ++-
+ NEXT_TASK.md                          |  34 ++--
+ PROJECT_AUDIT.md                      |  25 ++-
+ README.md                             |  51 +++---
+ index.html                            |   2 +-
+ netlify.toml                          |   6 +-
+ package.json                          |  38 ++---
+ scripts/netlify-build.mjs             | 305 ++++++++++++++++++++++++++++------
+ scripts/netlify-lockfile.mjs          |  84 ++++++++++
+ scripts/smoke-vite-preview.mjs        |  49 ++++++
+ skills/ACTIVE_TASK.json               |  46 +----
+ skills/TASK_ROUTING.json              |  16 ++
+ src/version.ts                        |   2 +-
+ tools/test-netlify-build-wrapper.mjs  | 232 ++++++++++++++++++++++++++
+ tools/verify-netlify-pipeline.mjs     |  50 +++++-
+ tools/verify-package-dependencies.mjs |   4 +-
+ 18 files changed, 834 insertions(+), 169 deletions(-)
 ```
 
