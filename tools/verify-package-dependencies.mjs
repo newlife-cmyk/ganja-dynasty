@@ -71,8 +71,8 @@ for (const file of rootConfigFiles) {
 assert.equal(missing.size, 0, `Undeclared imported packages:\n${[...missing].map(([name, files]) => `- ${name}: ${[...new Set(files)].join(', ')}`).join('\n')}`);
 assert.equal(packageJson.dependencies?.['@vitejs/plugin-react'], undefined,
   '@vitejs/plugin-react must be a build-only devDependency, not duplicated in production dependencies');
-assert.match(packageJson.devDependencies?.['@vitejs/plugin-react'] ?? '', /^\^5\./,
+assert.match(packageJson.devDependencies?.['@vitejs/plugin-react'] ?? '', /^5\./,
   'Vite 7 must use the compatible @vitejs/plugin-react 5 line');
-assert.match(packageJson.devDependencies?.vite ?? '', /^\^7\./,
+assert.match(packageJson.devDependencies?.vite ?? '', /^7\./,
   'the checked React plugin major must match the Vite 7 build line');
 console.log(`Package dependency audit: ${inspectedFiles} files, ${importCount} external imports, no undeclared packages; Vite 7 / React plugin 5 aligned.`);

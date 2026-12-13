@@ -1,27 +1,14 @@
 {
   "schemaVersion": 1,
-  "taskId": "lime-kiln-thermal-process",
-  "goal": "Preview.46 — checkup complet du dépôt et de Netlify, correction du manifeste, cycles d’imports, transactions et héritage matière de la chaîne chaux, simulation thermique déterministe et nettoyage strict des modules de simulation. SAVE_VERSION=14 préservée. Le bundle Vite complet reste non certifié faute d’accès au registre npm.",
+  "taskId": "netlify-build-reliability",
+  "goal": "Preview.47 — corriger et fiabiliser le build Netlify avant toute nouvelle production gameplay. Verrouiller Node/npm et toutes les versions directes ; forcer les devDependencies ; générer un vrai package-lock par npm et le valider ; réparer une installation incomplète avec délai borné ; exécuter TypeScript + Vite puis un smoke test du vrai serveur preview. Ne pas inventer de lockfile et ne pas déclarer de compilation réussie sans installation réelle.",
   "selectedCanonicalSkills": [
     "project-onboarding",
-    "authoritative-gameplay-backend",
-    "physical-world-items-and-interactions",
-    "world-item-automation-and-simulation",
-    "persistence-and-transactions",
     "quality-engineering-and-release",
-    "simulation-economy",
-    "world-authoring-and-telemetry",
-    "hemp-value-chain"
+    "asset-pipeline"
   ],
   "selectedSourceModules": [
-    "architecture_jeu",
-    "data_driven_design",
     "tests_et_debug",
-    "persistance_monde",
-    "chaines_de_production",
-    "simulation_stocks_et_entrepots",
-    "job_system_et_priorites",
-    "transport_ressources",
     "git_et_versioning",
     "ci_cd",
     "documentation",
@@ -30,24 +17,11 @@
   ],
   "loadedCanonicalSkills": [
     "project-onboarding",
-    "authoritative-gameplay-backend",
-    "physical-world-items-and-interactions",
-    "world-item-automation-and-simulation",
-    "persistence-and-transactions",
     "quality-engineering-and-release",
-    "simulation-economy",
-    "world-authoring-and-telemetry",
-    "hemp-value-chain"
+    "asset-pipeline"
   ],
   "loadedSourceModules": [
-    "architecture_jeu",
-    "data_driven_design",
     "tests_et_debug",
-    "persistance_monde",
-    "chaines_de_production",
-    "simulation_stocks_et_entrepots",
-    "job_system_et_priorites",
-    "transport_ressources",
     "git_et_versioning",
     "ci_cd",
     "documentation",
@@ -55,12 +29,10 @@
     "securite_privacy_et_supply_chain"
   ],
   "selectionRationale": {
-    "authoritative_backend": "Le cycle thermique est déterministe et exécuté depuis la simulation autoritaire; le HUD ne fait que projeter les mesures.",
-    "physical_items": "Le calcaire, les poussières de teillage, la chaux vive, l’eau, la chaux éteinte, le liant et les fines restent les ItemEntity existants; masse et profils sont hérités.",
-    "persistence": "Les champs thermiques sont additifs à limeIndustry; les anciennes sauvegardes v14 sans kilnThermal restent valides, SAVE_VERSION et physicalWorld.schemaVersion ne changent pas.",
-    "transactions": "La consommation du combustible, les sorties, les émissions et le work order sont engagés dans la même transaction RecipeCompleted; un cycle thermique n’est clôturé qu’avec son événement métier.",
-    "quality": "Tests de recette de bout en bout, énergie et profils, bilan matière, idempotence par tick, lot chaud bloqué, refroidissement, reprise d’une ancienne sauvegarde et diagnostics read-only.",
-    "delivery": "Le manifeste Netlify déclare le plugin React réellement importé et les types Node; le wrapper vérifie les dépendances avant le build. L’accès au registre npm reste nécessaire pour produire un lockfile et certifier un bundle local."
+    "install": "Netlify installe les dépendances avant la commande de build. La racine est explicite, Node/npm sont alignés et npm include=dev force les outils de compilation même si l’environnement omet les devDependencies.",
+    "lockfile": "Les versions directes sont exactes. Le build exige un package-lock npm v3 réel, vérifié contre les sections dependencies/devDependencies du manifeste. En absence de lock ou de paquets, une installation bornée est tentée sur Netlify.",
+    "build": "Le wrapper exécute tsc -b puis vite build, vérifie dist/index.html et lance vite preview pour contrôler les assets JS/CSS et une route SPA imbriquée.",
+    "honesty": "Le registre DNS est inaccessible dans cette session. Le contrat et le wrapper sont testables, mais le vrai npm install, npm ci, build Vite et démarrage navigateur restent non certifiés jusqu’à succès sur Netlify ou environnement avec accès npm."
   },
-  "readReceipt": "Profil lime-kiln-thermal-process résolu et chargé : 9 skills canoniques / 13 modules source. Base preview.45, branche de travail preview46. Contrôles statiques et intégrations métier exécutés individuellement ; 549 imports relatifs résolus, 184 imports externes déclarés, TypeScript simulation strict avec noUnused PASS. Défauts corrigés : plugin React Vite absent, contrats version anciens, cycle d’import thermique, clôture non atomique des work orders, masse nominale aval, colliders de route obsolètes, géométries portées instanciées par PNJ et 16 symboles inutilisés. Registre npm indisponible (`EAI_AGAIN`), donc lockfile, Vitest, build Vite et runtime WebGL non certifiés. SAVE_VERSION=14 et physicalWorld.schemaVersion=1 conservés."
+  "readReceipt": "Profil netlify-build-reliability chargé : 3 skills canoniques et 6 modules source avec leurs références et exemples. La documentation officielle Netlify sur NPM_FLAGS, NPM_VERSION, NODE_VERSION et la sélection de package manager a été consultée. Le vrai registre npm échoue EAI_AGAIN ; aucun package-lock artificiel ne sera livré."
 }

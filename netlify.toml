@@ -1,6 +1,7 @@
 "$schema" = "https://open-api.netlify.com/netlify.schema.json"
 
 [build]
+  base = "."
   command = "npm run build:netlify"
   publish = "dist"
 
@@ -8,7 +9,10 @@
   # Pin both tools to the versions used by the repository's local toolchain.
   NODE_VERSION = "22.16.0"
   NPM_VERSION = "10.9.2"
-  NPM_FLAGS = "--no-audit --no-fund --include=dev"
+  NPM_FLAGS = "--package-lock=true --include=dev --no-audit --no-fund --fetch-retries=2 --fetch-timeout=120000 --fetch-retry-mintimeout=1000 --fetch-retry-maxtimeout=10000"
+  NPM_CONFIG_INCLUDE = "dev"
+  NPM_CONFIG_PACKAGE_LOCK = "true"
+  NODE_OPTIONS = "--max-old-space-size=4096"
 
 # Vite emits content-hashed files here; immutable caching is safe for these names.
 [[headers]]

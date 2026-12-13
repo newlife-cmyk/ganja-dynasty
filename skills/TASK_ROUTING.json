@@ -409,6 +409,22 @@
         "release_qa_et_telemetrie",
         "securite_privacy_et_supply_chain"
       ]
+    },
+    "netlify-build-reliability": {
+      "description": "Preview.47 — fiabilisation du déploiement Netlify : base directory racine, Node/npm et dépendances directes épinglés, devDependencies forcées, lockfile npm v3 réellement généré et comparé au manifeste, réparation bornée d’une installation incomplète, build TypeScript/Vite, validation dist et smoke test du vrai serveur preview sur bundles et routes SPA.",
+      "canonicalSkills": [
+        "project-onboarding",
+        "quality-engineering-and-release",
+        "asset-pipeline"
+      ],
+      "sourceModules": [
+        "tests_et_debug",
+        "git_et_versioning",
+        "ci_cd",
+        "documentation",
+        "release_qa_et_telemetrie",
+        "securite_privacy_et_supply_chain"
+      ]
     }
   }
 }

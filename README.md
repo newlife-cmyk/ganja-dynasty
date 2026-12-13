@@ -1,55 +1,64 @@
 # GANJA DYNASTY
 
-**Version courante :** `0.12.3-preview.46`
-**Branche de développement :** `feature/playcanvas-engine-migration-preview46`
+**Version courante :** `0.12.3-preview.47`
+**Branche de développement :** `feature/playcanvas-engine-migration-preview47-netlify-build-repair`
 **Sauvegardes :** `SAVE_VERSION=14` · `physicalWorld.schemaVersion=1`
 
 Ganja Dynasty est un RPG médiéval en monde ouvert, avec construction de village, survie, agriculture, transformation du chanvre, économie locale, ateliers, logistique et simulation de communauté. Les systèmes de simulation et de métier sont indépendants du framerate et du renderer.
 
 ## Changement de cette version
 
-La preview.46 ajoute une simulation thermique déterministe au four à chaux : énergie issue des ItemEntity de combustible réellement réservées, humidité/matière sèche, montée en température, calcination, palier, refroidissement et verrou de transfert du quicklime encore chaud. Le lot final conserve une masse et un profil minéral calculés ; l'extinction et le broyage propagent ensuite les masses et profils réels, ce qui ferme le bilan matière au lieu d'imposer les masses nominales du catalogue. Le HUD expose le cycle et les lots en refroidissement. Les tests de chaîne vérifient la sauvegarde additive, l'idempotence, les émissions et les transformations aval.
+La preview.47 est une tranche consacrée à la fiabilité Netlify : base de build explicitement fixée à la racine du dépôt, Node/npm alignés, dépendances directes épinglées, installation des `devDependencies` forcée, lockfile npm v3 exigé et validé contre le manifeste, réparation bornée d'une installation incomplète, compilation TypeScript/Vite, validation de `dist/index.html` puis smoke test du serveur `vite preview` sur les bundles et une route SPA imbriquée.
 
-L'audit de release a également corrigé les dépendances de configuration Vite (plugin React 5 sur Vite 7, types Node), aligné les vérifications de version sur le manifeste courant et ajouté un audit statique des imports externes pour détecter les paquets non déclarés. La configuration Netlify épingle Node/npm et conserve les dépendances de build. L'installation reproductible et le build Vite complet restent à certifier dès que le registre npm sera accessible : aucun lockfile n'est fabriqué à la main. Le checkup a aussi renforcé la validation des imports relatifs et activé la détection des symboles inutilisés dans les modules de simulation.
+Le vrai `package-lock.json` ne peut pas être généré dans cette session : le DNS du registre npm échoue (`EAI_AGAIN`). Aucun lockfile artificiel n'est inclus. Sur Netlify, l'installation npm s'exécute avant la commande de build ; le wrapper vérifie ensuite le résultat et réessaie une installation complète avec `--include=dev` si nécessaire.
 
-L'historique de tous les commits reste consolidé dans [`GIT_HISTORY.md`](GIT_HISTORY.md), sans empilement de rapports de release par version.
+L'historique Git consolidé reste dans [`GIT_HISTORY.md`](GIT_HISTORY.md), sans rapports redondants par preview. `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` restent inchangés.
 
-## Démarrage
+## Démarrage local
 
 ```bash
-npm install
+npm install --include=dev
 npm run dev
 ```
 
-Ne pas ouvrir `index.html` directement avec `file://` : l'application utilise des modules ES, des assets et Vite. Le dépôt ne contient pas encore de `package-lock.json` officiel. Après accès au registre npm, exécuter `npm install`, vérifier et committer le lockfile généré, puis `npm ci`, `npm test` et `npm run build:netlify`. Ne pas déclarer le build certifié tant que TypeScript, Vite, les tests Vitest et le démarrage navigateur n'ont pas réussi.
+Pour la première installation et génération du lockfile :
+
+```bash
+npm install --include=dev --package-lock=true --no-audit --no-fund
+npm run build:netlify
+```
+
+Après avoir committé le `package-lock.json`, les installations suivantes deviennent reproductibles :
+
+```bash
+npm ci --include=dev
+npm run build:netlify
+```
+
+Le build Netlify exécute `tsc -b && vite build`, exige `dist/index.html` puis lance le vrai serveur Vite preview pour contrôler la page, les bundles JS/CSS et une route SPA imbriquée. Ne pas ouvrir `index.html` directement avec `file://`.
+
+**Après une première installation réussie :** récupérer et committer le `package-lock.json` généré par npm dans le dépôt ; les déploiements suivants utiliseront alors le lockfile et `npm ci`.
+
+**Certification actuelle :** les contrats statiques et le wrapper sont testés ; le build Vite réel, les tests Vitest et le démarrage navigateur ne sont pas certifiés tant qu'une installation npm complète ne peut pas être exécutée. Ne pas assimiler un contrat de configuration à un build réussi.
 
 ## Rendu et simulation
 
 - **Renderer production :** Three.js / React Three Fiber / Drei avec Rapier.
 - **Renderer expérimental :** PlayCanvas isolé derrière `?renderer=playcanvas-preview`; aucune bascule par défaut avant validation complète des plateformes, performances et fonctionnalités.
-- **Simulation :** TypeScript pur et Zustand; les commandes et transactions métier ne doivent pas être prises en charge par React ou les callbacks de rendu.
+- **Simulation :** TypeScript pur et Zustand ; les commandes et transactions métier restent autoritaires. Le HUD et le renderer sont read-only.
 - **Navigation :** le graphe routier et A* restent la référence et le fallback.
-- **Sauvegarde :** `SAVE_VERSION=14` est préservé; les évolutions doivent rester additives et rétrocompatibles.
+- **Sauvegarde :** `SAVE_VERSION=14` est préservée ; toute évolution de données doit rester additive et rétrocompatible.
 
 ## Reprise de développement
 
 1. Lire [`MEMORY.md`](MEMORY.md), [`NEXT_TASK.md`](NEXT_TASK.md) et [`AGENTS.md`](AGENTS.md).
 2. Exécuter `npm run context`, `git status --short --branch` et `git log -5 --oneline`.
 3. Résoudre le profil de travail via `skills/TASK_ROUTING.json`, charger tous les skills et modules requis, puis exécuter `npm run check:skills`.
-4. Ne modifier que les contrats, modules et tests concernés; mettre à jour les documents vivants et `GIT_HISTORY.md` lors de la release.
+4. Garder toute nouvelle feature gameplay en attente tant que le pipeline Netlify réel n'a pas passé installation, lockfile, build et smoke test.
 
 ## Documents de référence
 
 - [`ARCHITECTURE.md`](ARCHITECTURE.md) — carte de l'architecture active.
-- [`PROJECT_AUDIT.md`](PROJECT_AUDIT.md) — portée vérifiée, risques et limites de build.
+- [`PROJECT_AUDIT.md`](PROJECT_AUDIT.md) — état du checkup et limites de certification.
 - [`CHECKS.md`](CHECKS.md) — preuves de validation.
 - [`GIT_HISTORY.md`](GIT_HISTORY.md) — journal texte consolidé des commits.
-- [`docs/adr/0004-playcanvas-renderer-migration.md`](docs/adr/0004-playcanvas-renderer-migration.md) — critères de migration du renderer.
-- [`docs/adr/0006-authoritative-physical-world-backend.md`](docs/adr/0006-authoritative-physical-world-backend.md) — backend physique autoritaire.
-- [`docs/architecture/world-item-automation-matrix.md`](docs/architecture/world-item-automation-matrix.md) — flux de matières et automatisations.
-- [`docs/architecture/physical-industrial-maintenance-resilience.md`](docs/architecture/physical-industrial-maintenance-resilience.md) — maintenance des ateliers de chaux.
-- [`docs/research/browser-open-world-engine-review-2026-12.md`](docs/research/browser-open-world-engine-review-2026-12.md) — étude des moteurs 3D web.
-- [`AI_PRODUCTION_PACK.md`](AI_PRODUCTION_PACK.md) — vision, prompts et outils pour les agents de développement.
-- [`skills/README.md`](skills/README.md) — registre des compétences.
-
-Instrumentation industrielle : [contrat de télémétrie physique](docs/architecture/physical-lime-instrumentation.md).

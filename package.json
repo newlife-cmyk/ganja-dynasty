@@ -1,7 +1,7 @@
 {
   "name": "ganja-dynasty",
   "private": true,
-  "version": "0.12.3-preview.46",
+  "version": "0.12.3-preview.47",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
@@ -101,7 +101,7 @@
     "check:physical-lime-fuel-treatment": "node tools/verify-physical-lime-fuel-treatment.mjs",
     "check:physical-lime-machine-maintenance": "node tools/verify-physical-lime-machine-maintenance.mjs",
     "check:physical-industrial-maintenance-procedures": "node tools/verify-physical-industrial-maintenance-procedures.mjs",
-    "check:netlify-pipeline": "node tools/verify-netlify-pipeline.mjs",
+    "check:netlify-pipeline": "node tools/verify-netlify-pipeline.mjs && node tools/test-netlify-build-wrapper.mjs",
     "check:physical-lime-diagnostics": "node tools/verify-physical-lime-diagnostics.mjs",
     "check:repo-hygiene": "node tools/verify-repository-hygiene.mjs",
     "history:update": "node tools/update-git-history.mjs",
@@ -113,26 +113,26 @@
     "check:source-imports": "node tools/verify-source-imports.mjs"
   },
   "dependencies": {
-    "@react-three/drei": "^10.7.6",
-    "@react-three/fiber": "^9.4.0",
-    "@react-three/rapier": "^2.2.0",
-    "@react-three/postprocessing": "^3.0.4",
-    "lucide-react": "^0.468.0",
-    "react": "^19.1.0",
-    "react-dom": "^19.1.0",
-    "three": "^0.186.0",
-    "zustand": "^5.0.8",
+    "@react-three/drei": "10.7.6",
+    "@react-three/fiber": "9.4.0",
+    "@react-three/rapier": "2.2.0",
+    "@react-three/postprocessing": "3.0.4",
+    "lucide-react": "0.468.0",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "three": "0.186.0",
+    "zustand": "5.0.8",
     "playcanvas": "2.24.4"
   },
   "devDependencies": {
-    "@types/node": "^22.16.5",
-    "@types/react": "^19.1.0",
-    "@types/react-dom": "^19.1.0",
-    "@types/three": "^0.186.0",
-    "@vitejs/plugin-react": "^5.2.0",
-    "typescript": "~5.9.2",
-    "vite": "^7.1.0",
-    "vitest": "^3.2.4"
+    "@types/node": "22.16.5",
+    "@types/react": "19.1.0",
+    "@types/react-dom": "19.1.0",
+    "@types/three": "0.186.0",
+    "@vitejs/plugin-react": "5.2.0",
+    "typescript": "5.9.3",
+    "vite": "7.3.8",
+    "vitest": "3.2.7"
   },
   "engines": {
     "node": "^20.19.0 || >=22.12.0"

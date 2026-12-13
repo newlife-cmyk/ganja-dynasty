@@ -4,8 +4,8 @@
 
 ## État du dépôt
 
-- Application : `0.12.3-preview.46`.
-- Branche de travail : `feature/playcanvas-engine-migration-preview46`; commit de release à retrouver dans `GIT_HISTORY.md`.
+- Application : `0.12.3-preview.47`.
+- Branche de travail : `feature/playcanvas-engine-migration-preview47-netlify-build-repair`; commits de release consignés dans `GIT_HISTORY.md`.
 - Sauvegarde : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`; champ instrumentation additif, absent des anciennes parties sans migration ni données rétroactives inventées.
 - Renderer production : Three.js / React Three Fiber / Drei / Rapier. PlayCanvas reste isolé en preview opt-in ; aucune bascule du renderer principal sans satisfaire l’ADR 0004 et les tests réels.
 - Simulation : modules TypeScript sous `src/simulation`; les transactions et commandes métier restent autoritaires. HUD et renderer sont des projections read-only. Tick déterministe indépendant de la fréquence de rendu.
@@ -36,11 +36,15 @@ Agriculture et récolte, filière chanvre graines/huile/beurre/farine, tiges/fib
 - Test dédié `check:physical-industrial-preventive-maintenance` : 76 assertions validées, incluant les quatre politiques, seuils composant du broyeur, disponibilité, tri, fenêtre sûre, réparation physique du four et sauvegarde.
 - Architecture : [`docs/architecture/physical-industrial-preventive-maintenance.md`](docs/architecture/physical-industrial-preventive-maintenance.md).
 
-## Netlify et build
+## Netlify et build — preview.47
 
-- `netlify.toml` utilise Node `22.16.0` et npm `10.9.2`, lance `npm run build:netlify` et publie `dist`.
-- Le préflight vérifie version, fichiers, dépendances installées et contrat SPA/caches ; le wrapper exécute `tsc -b && vite build` et exige `dist/index.html`.
-- Le ZIP de base ne fournit pas de `package-lock.json` ni `node_modules`. La restauration npm précédente a échoué sur `EAI_AGAIN` au registre npm; pas de lockfile artificiel. Le build Netlify complet reste non certifié tant que le registre et une installation reproductible ne sont pas disponibles.
+- `netlify.toml` fixe explicitement `base = "."`, `command = "npm run build:netlify"` et `publish = "dist"`, Node `22.16.0`, npm `10.9.2`, `NPM_FLAGS=--package-lock=true --include=dev` et `NPM_CONFIG_INCLUDE=dev`. `.nvmrc`, `engines` et `packageManager` concordent.
+- Les versions directes runtime et build sont épinglées exactement. Vite `7.3.8`, Vitest `3.2.7` et `@vitejs/plugin-react` `5.2.0` sont maintenus sur la ligne Vite 7 ; React 19, Three 0.186, R3F 9.4 et Rapier 2.2 restent alignés avec les dépendances existantes.
+- `.npmrc` exige les engines, un package-lock npm, `include=dev` et des délais/retries de registre bornés.
+- `scripts/netlify-lockfile.mjs` valide un vrai lockfile v3 contre les sections `dependencies`, `devDependencies`, `optionalDependencies`, les versions directes, le nom et la version de l'application. Aucun lockfile artisanal. Après un premier build réussi, récupérer puis committer le lockfile généré pour verrouiller les dépendances transitives lors des prochains déploiements.
+- `scripts/netlify-build.mjs` vérifie le root, Node/npm, chaque paquet direct et le lockfile ; sur Netlify, il relance `npm ci --include=dev` si un lock valide existe, sinon `npm install --include=dev --package-lock=true`, avec un délai de 180 secondes, exécute `tsc -b && vite build`, exige `dist/index.html`, puis lance `scripts/smoke-vite-preview.mjs` sur le vrai serveur Vite preview (page, bundles, route SPA profonde). Rapport JSON/log dans `reports/`.
+- Contrat Netlify : 39 assertions (dont le harness d’intégration synthétique) ; tests du lockfile v3 : accepté si cohérent, rejeté si devDependency incohérente, paquet direct absent ou version d'application périmée.
+- **Limite réelle :** le registre npm répond `EAI_AGAIN registry.npmjs.org` et le cache local est vide. Le vrai `package-lock.json` ne peut pas être généré ici ; l'installation de secours expire également sans résolution DNS. Pas de `npm ci`, Vite, Vitest ou lancement WebGL certifié dans cette session. Le wrapper et son parcours de réparation ont été testés avec un harness synthétique ; ce test ne prouve pas une compilation réelle.
 
 
 ## Calcination thermique de la chaux — preview.46
@@ -52,11 +56,6 @@ Agriculture et récolte, filière chanvre graines/huile/beurre/farine, tiges/fib
 - Le HUD expose cycle actif et refroidissement ; le diagnostic reste read-only. Les mesures du modèle ne sont pas des capteurs industriels ni des conseils d'exploitation réels.
 - Contrat : [`docs/architecture/physical-lime-kiln-thermal-process.md`](docs/architecture/physical-lime-kiln-thermal-process.md). Vérification intégrée : `npm run check:physical-lime-kiln-thermal-process`.
 
-## Build Netlify — état preview.46
-
-- Le plugin `@vitejs/plugin-react` est déclaré une seule fois en `devDependencies`, v5 pour rester compatible Vite 7 ; `@types/node` est aussi déclaré. `npm run check:dependencies` scanne imports statiques src/scripts/tools et configs pour repérer les paquets non déclarés.
-- `.nvmrc`, `netlify.toml`, engines et packageManager alignent Node 22.16.0 et npm 10.9.2 ; Netlify force l'inclusion des devDependencies nécessaires à la compilation.
-- Le vrai build Vite reste non certifié tant que le registre npm échoue `EAI_AGAIN`, qu'un lockfile officiel n'est pas créé et que `npm ci`, `tsc -b`, `vite build`, Vitest et un démarrage navigateur n'ont pas réussi. Ne jamais fabriquer un lockfile à la main.
 
 ## Règles de reprise
 
@@ -72,4 +71,4 @@ Avant chaque tranche : lire `NEXT_TASK.md` et `AGENTS.md`, vérifier Git, résou
 - Nettoyage PNJ : géométries et matériaux des objets portés partagés à l’échelle des avatars. Contrat d’import cycle thermique corrigé ; fermeture du work order thermique intégrée dans la transaction `RecipeCompleted`, et masses/profils réels hérités par l’extinction et le broyage.
 - Corrections typées supplémentaires : constructeur DynamicSkyEffect sans type auto-référencé, ciel initialisé par variable locale non nulle, HUD robuste aux sous-objets optionnels, rayon de roue explicitement `number` et montants de `Object.entries` convertis avant comparaison. Le dernier journal complet de TSC n'affiche plus les diagnostics indépendants détectés avant ces fixes ni de diagnostic noUnused.
 - Audit de release et preuves détaillés dans `PROJECT_AUDIT.md` et `CHECKS.md`.
-- Limite actuelle : aucun `package-lock.json` ou `node_modules`; registre npm inaccessible (`EAI_AGAIN`). `build:netlify` préflight, TSC/Vite complet, Vitest et navigateur WebGL restent non certifiés. Ne jamais présenter le contrat Netlify (21 assertions) comme une compilation réussie.
+- Limite actuelle : aucun `package-lock.json` ou `node_modules`; registre npm inaccessible (`EAI_AGAIN`). `build:netlify` préflight, TSC/Vite complet, Vitest et navigateur WebGL restent non certifiés. Ne jamais présenter le contrat Netlify historique de preview.46 (21 assertions) ni le nouveau contrat preview.47 (39 assertions) comme une compilation réussie.

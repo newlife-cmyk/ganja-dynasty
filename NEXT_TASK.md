@@ -2,28 +2,32 @@
 
 ## Base actuelle
 
-- Version livrée en préparation : `0.12.3-preview.46`.
-- Branche : `feature/playcanvas-engine-migration-preview46`.
-- Commit de base preview.45 : `f99d321`. Le HEAD exact de preview.46 sera inscrit dans le journal consolidé [`GIT_HISTORY.md`](GIT_HISTORY.md) après commit de release.
-- Sauvegarde : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`; les champs thermiques sont additifs et facultatifs.
+- Version de travail : `0.12.3-preview.47`.
+- Branche : `feature/playcanvas-engine-migration-preview47-netlify-build-repair`.
+- Base applicative : preview.46 ; changements de déploiement isolés de tout nouveau système de gameplay.
+- Sauvegarde : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`, inchangées.
 - Renderer de production : Three.js/R3F/Drei/Rapier ; PlayCanvas reste expérimental et opt-in.
 
-## Tranche livrée en préparation — preview.46 : audit build et calcination thermique
+## Preview.47 — fiabilisation Netlify
 
-La chaîne de chaux inclut maintenant un modèle de calcination thermique déterministe : réservations réelles du calcaire et du combustible, humidité et matière sèche issues des profils ItemEntity, énergie utile, montée en température, calcination, palier, refroidissement et seuil de démarrage de l'extinction à 80 °C. Le lot quicklime hérite du bilan minéral, de la masse et des émissions calculés ; le slaker refuse de démarrer sur un lot encore trop chaud. Les transformations d’extinction et de broyage propagent les masses et profils réels au lieu d’imposer les masses nominales du catalogue. Les cycles sont persistés de manière additive et traités une seule fois par tick/événement. Ce modèle est une simulation de gameplay calibrée, pas un logiciel de conduite industrielle.
+1. `netlify.toml` fixe `base = "."`, `command = "npm run build:netlify"` et `publish = "dist"` pour empêcher un ancien base directory dans la configuration du site de déplacer le build hors de la racine du dépôt.
+2. Node `22.16.0` et npm `10.9.2` sont alignés entre `.nvmrc`, `engines`, `packageManager` et `netlify.toml`.
+3. Toutes les versions directes de `dependencies` et `devDependencies` sont épinglées exactement. Vite `7.3.8`, Vitest `3.2.7` et `@vitejs/plugin-react` `5.2.0` restent sur une combinaison compatible Vite 7.
+4. `NPM_FLAGS=--include=dev` et `NPM_CONFIG_INCLUDE=dev` empêchent l'omission des outils de build. `.npmrc` exige un lockfile, l'engine Node supporté et les sauvegardes de dépendances exactes.
+5. Le wrapper contrôle les fichiers, Node/npm, tous les paquets directs installés et le lockfile npm v3 contre le manifeste. Sur Netlify, il lance une installation bornée à 180 secondes avec `--include=dev` et `--package-lock=true` si le lockfile ou des paquets manquent.
+6. Le build est considéré valide seulement après lockfile npm v3 cohérent, `tsc -b`, `vite build`, présence de `dist/index.html`, puis smoke test du vrai serveur `vite preview` sur la page, les assets JS/CSS et une route SPA profonde. Le wrapper utilise `npm ci` si le lockfile est valide et tente `npm install` s’il manque ou est périmé.
 
-Le contrôle de packaging a corrigé un import de build manquant (`@vitejs/plugin-react` déclaré en devDependency sur la ligne compatible Vite 7), les types Node, les scripts qui figeaient d’anciennes versions et les imports morts. Un audit des dépendances externes (184 imports) et un audit AST des imports relatifs (549 chemins) passent. Le contrôle TypeScript simulation active `noUnusedLocals` et `noUnusedParameters` ; 22 éléments morts ont été retirés au total. Le laboratoire PlayCanvas ne précharge plus les neuf maps PBR inutilisées (budget ramené de 40 à 31 ressources, validateur 43/43). `SAVE_VERSION=14` demeure inchangé.
+## Limite de certification — registre npm indisponible
 
-Le checkup couvre les chaînes économie, navigation, PNJ, agriculture, compost, chanvre, chaux, ménages et assets. Défauts corrigés : cycle d’import du modèle thermique, clôture non atomique de work orders, masses héritées nominales dans les transformations aval, contrat collider routier obsolète, allocations géométriques par PNJ, six diagnostics noUnused de runtime et végétation, préchargement de neuf textures PBR PlayCanvas inutilisées. Détails dans `PROJECT_AUDIT.md` et `CHECKS.md`. Le build Vite n’est pas encore certifié : le registre npm répond `EAI_AGAIN`, le lockfile et `node_modules` manquent ; aucune compilation ou session WebGL ne doit être revendiquée.
+Le DNS du registre `registry.npmjs.org` échoue (`EAI_AGAIN`) dans l'environnement de travail et le cache npm local ne contient pas les dépendances du projet. Il est donc impossible ici de générer un lockfile réel, de faire `npm ci`, d'exécuter Vitest/TypeScript/Vite ou de lancer un runtime WebGL. Aucun `package-lock.json` factice n'est livré. Le contrat et le wrapper sont testés, mais la release ne doit pas être présentée comme un build Netlify réussi avant une installation réelle et un build/smoke test verts.
 
-## Prochaine tranche — preview.47
+## Prochaine tranche après certification
 
-1. Slaker hydraulique réel : circuit eau/pompe, débit disponible, pression et pertes uniquement avec composants, stocks, mesures et transactions persistés ; aucun faux capteur.
-2. Récupération de chaleur du four : utiliser l’énergie résiduelle mesurée/calculée du cycle pour préchauffer un lot ou sécher la biomasse, avec réservation et bilan d’énergie sans double consommation.
-3. Instrumentation du concasseur : surcharge et débit basés sur les véritables commandes, buffers et ItemEntity.
-4. Simulation longue multi-machines avec concurrence sur eau, biomasse, calcaire, buffers et transport, puis sauvegarde/reprise.
-5. Finaliser le build reproductible : avec accès au registre npm, générer et committer le lockfile officiel, exécuter `npm ci`, `npm test`, `npm run build:netlify`, puis valider le démarrage dans un navigateur sur WebGL2.
+1. Depuis Netlify ou une machine avec accès au registre, lire le log de la phase `Installing dependencies` et obtenir un `package-lock.json` npm v3 généré par `npm install`, puis le committer afin que les déploiements suivants puissent utiliser `npm ci`.
+2. Exécuter `npm ci`, `npm test`, `npm run build:netlify`; récupérer les éventuelles erreurs TypeScript/Vite restantes.
+3. Déployer une preview et ouvrir le jeu dans Chrome/Firefox avec WebGL2 ; vérifier console, assets, sauvegarde, HUD, navigation et chargement de Basse-Rive.
+4. Une fois le pipeline fiable, reprendre la tranche hydraulique/chaleur du slaker/four, instrumentation du concasseur et concurrence multi-machines.
 
 ## Skills
 
-Pour la tranche thermique, utiliser `lime-kiln-thermal-process` dans `skills/TASK_ROUTING.json`. Le contrôle de skills doit charger le profil et vérifier les modules canoniques/source sélectionnés via `npm run check:skills`. Pour la prochaine tranche, choisir un profil ciblé au domaine hydraulique, thermique ou instrumentation, sans charger des compétences non concernées.
+Pour cette tranche, utiliser le profil `netlify-build-reliability` dans `skills/TASK_ROUTING.json`. Vérifier `npm run check:skills` et garder le journal texte unique dans `GIT_HISTORY.md`.

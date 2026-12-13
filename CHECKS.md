@@ -1,4 +1,4 @@
-# Contrôles de qualité — preview.46
+# Contrôles de qualité — preview.47 (socle gameplay preview.46)
 
 ## Build et cohérence
 
@@ -52,7 +52,7 @@
 | Habillage sol | PASS · 2 852 touffes, 1 041 arbustes, 350 pierres |
 | Résidents / emploi | PASS · 752 navigation ; 110 recrutement et salaires |
 | Main-d'œuvre autonome | PASS · 78 |
-| Économie des mendiants | PASS · 38 |
+| Économie des mendiants | PASS · 39 |
 | Vêtements seconde main | PASS · 30 |
 | Économie ateliers | PASS · 47 |
 | Production alimentaire | PASS · 15 jours, 1 665 repas, aucune pénurie |
@@ -132,3 +132,25 @@
 ## Conditions de certification finale
 
 Avec accès au registre npm : `npm install` pour générer un lockfile officiel, vérifier le diff, `npm ci`, `npm test`, `npm run build:netlify`, vérifier `dist/index.html`, puis ouvrir le bundle dans Chrome/Firefox sur WebGL2 et vérifier le parcours de démarrage jusqu'au chargement de Basse-Rive.
+
+
+## Preview.47 — build Netlify
+
+| Contrôle | Résultat | Portée |
+|---|---:|---|
+| `node --check` scripts Netlify/lockfile/smoke | PASS | Syntaxe JavaScript valide, sans compilation TypeScript du jeu |
+| `check:netlify-pipeline` | PASS · 39 assertions | Root, Node/npm, package-lock, devDependencies, timeout, fallback, sortie et smoke test |
+| Fixtures lockfile npm v3 | PASS · 4 cas | Lock valide accepté ; mismatch devDependency, paquet direct manquant et preview périmée rejetés |
+| `check:dependencies` | PASS | 289 fichiers, 186 imports externes, aucun paquet non déclaré |
+| `check:source-imports` | PASS | 287 fichiers/configs, 551 imports relatifs résolus avec casse exacte |
+| `check:version` | PASS · 6/6 | package, runtime, bootstrap, HUD, benchmark, titre HTML |
+| `check:skills` | PASS | 39 skills canoniques, pack source 60/60, profil Netlify actif |
+| `check:docs` | PASS | 472 liens locaux valides |
+| `check:repo-hygiene` | PASS · 10 assertions | Contrat Git/README/NEXT_TASK |
+| Harness synthétique de réparation | PASS | Automatisé dans `tools/test-netlify-build-wrapper.mjs` : installation, lockfile test, faux build et serveur HTTP stub ; valide l'orchestration uniquement, pas Vite réel |
+| `npm ping` / installation réelle | FAIL · `EAI_AGAIN` | DNS du registre npm indisponible (`EAI_AGAIN`) et HTTPS direct vers l'IP du registre refusé ; la tentative build Netlify a déclenché le fallback mais l'installation n'a pas pu terminer ; aucun `package-lock.json` généré |
+| `npm ci`, `npm test`, `tsc -b`, `vite build`, WebGL navigateur | NON EXÉCUTÉS | Dépendances absentes ; certification finale toujours requise sur environnement réseau |
+
+### Interprétation
+
+Le contrat et l'orchestration Netlify sont testés, mais le build du jeu n'est **pas** déclaré réussi. Le déploiement Netlify ne peut être garanti tant qu'une vraie installation npm ne génère pas le lockfile et tant que TypeScript, Vite, Vitest et le smoke test du navigateur n'ont pas passé.
