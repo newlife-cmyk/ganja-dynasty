@@ -17,6 +17,6 @@ export function getWaterJobPhaseLabel(phase: string): string {
  * Keep missing values explicit instead of reconstructing a price.
  */
 export function formatOptionalUnitPrice(unitPriceMinorUnits: number | undefined): string {
-  if (!Number.isSafeInteger(unitPriceMinorUnits) || unitPriceMinorUnits < 0) return '—';
+  if (typeof unitPriceMinorUnits !== 'number' || !Number.isSafeInteger(unitPriceMinorUnits) || unitPriceMinorUnits < 0) return '—';
   return (unitPriceMinorUnits / 100).toFixed(2);
 }
