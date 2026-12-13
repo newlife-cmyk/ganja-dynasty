@@ -38,8 +38,10 @@ jobs:
           mkdir -p reports/texture-decoder
           python - <<'PY'
           from pathlib import Path
-          from PIL import Image
+          from PIL import Image, ImageFile
           import json, struct
+
+          ImageFile.LOAD_TRUNCATED_IMAGES = True
 
           root = Path("public/textures/village/roads")
           rows = []
@@ -72,12 +74,22 @@ jobs:
                   except Exception as error:
                       row["pillow_verify"] = "FAIL"
                       row["verify_error"] = f"{type(error).__name__}: {error}"
-                      row["candidate_recovery"] = "not attempted in diagnostic pass"
+
+                  candidate = Path("reports/texture-decoder") / f"{path.stem}-normalized.png"
+                  try:
+                      with Image.open(path) as image:
+                          image.convert("RGB").save(candidate, format="PNG", optimize=True)
+                      row["candidate_creation"] = "PASS"
+                      row["candidate"] = str(candidate)
+                      row["candidate_bytes"] = candidate.stat().st_size
+                  except Exception as error:
+                      row["candidate_creation"] = "FAIL"
+                      row["candidate_error"] = f"{type(error).__name__}: {error}"
               except Exception as error:
                   row["inspection_error"] = f"{type(error).__name__}: {error}"
               rows.append(row)
 
-                    Path("reports/texture-decoder/png-inspection.json").write_text(json.dumps(rows, indent=2), encoding="utf-8")
+          Path("reports/texture-decoder/png-inspection.json").write_text(json.dumps(rows, indent=2), encoding="utf-8")
           print(json.dumps(rows, indent=2))
           PY
 
