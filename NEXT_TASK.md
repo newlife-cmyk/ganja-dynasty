@@ -3,7 +3,7 @@
 ## État courant
 
 - Version : `0.12.3-preview.42`
-- Branche : `feature/playcanvas-engine-migration-preview14`
+- Branche : `feature/playcanvas-engine-migration-preview42`
 - Base : HEAD Git de la release preview.42.
 - Sauvegardes : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` — migrations additives uniquement.
 - Renderer production : Three.js/R3F/Rapier. PlayCanvas reste opt-in/laboratoire. Ne pas annoncer un build navigateur sans dépendances et session navigateur réels.

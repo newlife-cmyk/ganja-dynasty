@@ -1,12 +1,12 @@
-# Audit projet — architecture backend et état courant preview.41
+# Audit projet — architecture backend et état courant preview.42
 
-## État actuel — preview.41
+## État actuel — preview.42
 
-La v41 ajoute la résilience industrielle à la ligne de chaux : usure des quatre machines, états ready/degraded/failed/maintenance, incidents persistés, pause des ordres avec réservations conservées et première maintenance physique complète sur le concasseur (74 assertions). La reconstruction v40 du séchage correctif/quarantaine est préservée.
+La v42 étend la maintenance physique spécialisée au four, au slaker et au broyeur. Les pièces de rechange sont des ItemEntity réelles du magasin fini ; chaque procédure utilise son outil, les compétences requises et un cycle de consignation/EPI. Le dispatcher les livre par A*, Mireille réserve et transporte les pièces, les consomme atomiquement puis restitue outil et kit. La résilience des quatre machines et la réparation du concasseur introduites en v41 restent préservées.
 
-La base release courante est `0.12.3-preview.41` sur `feature/playcanvas-engine-migration-preview14`, descendant du HEAD v40. La filière champ → combustible → carrière → four → liant reste intégrée (81 assertions), la quarantaine v39 (95 assertions), le traitement v40 (60 assertions). `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` ; PlayCanvas reste une route de laboratoire, renderer de production Three.js/R3F.
+La base release courante est `0.12.3-preview.42`, sur la branche de travail dédiée à cette reprise. Le stock de maintenance est provisionné une seule fois ; aucune migration ne recrée les pièces consommées ou perdues. `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` restent inchangés. PlayCanvas demeure une route de laboratoire ; le renderer de production reste Three.js/R3F.
 
-Vitest complet, build Vite et navigateur/WebGL ne sont pas certifiés ici faute des dépendances applicatives. Voir `BUILD_REPORT-v0.12.3-preview.41-industrial-maintenance-resilience.md`.
+Les tests dédiés de maintenance passent (74 assertions concasseur, 190 procédures spécialisées), ainsi que la reconstruction ciblée et TypeScript strict simulation. Vitest complet, build Vite et navigateur/WebGL ne sont pas certifiés dans cet environnement faute de dépendances applicatives. Voir `BUILD_REPORT-v0.12.3-preview.42-industrial-maintenance-procedures.md`.
 
 ## Portée et base
 
