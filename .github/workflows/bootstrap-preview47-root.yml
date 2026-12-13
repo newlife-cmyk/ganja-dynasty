@@ -1,0 +1,250 @@
+name: Bootstrap Ganja Dynasty preview.47 at root
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: preview47-root-bootstrap
+  cancel-in-progress: false
+
+jobs:
+  bootstrap-and-diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout main with complete history
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Determine whether the archive installation is still needed
+        id: state
+        shell: bash
+        run: |
+          if [[ -f ganja-dynasty-v0.12.3-preview.47.zip && -f ganja-dynasty-v0.12.3-preview.47-git.zip ]]; then
+            echo "install=true" >> "$GITHUB_OUTPUT"
+            echo "Both requested archives are present."
+          elif [[ -f package.json ]]; then
+            echo "install=false" >> "$GITHUB_OUTPUT"
+            echo "Project root already exists; no archive operation is needed."
+          else
+            echo "Neither both archives nor a root package.json are present." >&2
+            exit 1
+          fi
+
+      - name: Fetch preserved project branch
+        if: steps.state.outputs.install == 'true'
+        run: git fetch origin feature/playcanvas-engine-migration-preview47-netlify-build-repair
+
+      - name: Compare both archives and the existing project branch
+        if: steps.state.outputs.install == 'true'
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile
+          import hashlib, json, stat, subprocess
+
+          archive_paths = [
+              Path("ganja-dynasty-v0.12.3-preview.47.zip"),
+              Path("ganja-dynasty-v0.12.3-preview.47-git.zip"),
+          ]
+
+          def file_map(path):
+              with ZipFile(path) as zf:
+                  files = []
+                  for info in zf.infolist():
+                      if info.is_dir():
+                          continue
+                      parts = PurePosixPath(info.filename).parts
+                      if PurePosixPath(info.filename).is_absolute() or ".." in parts:
+                          raise SystemExit(f"Unsafe archive path in {path.name}: {info.filename}")
+                      mode = (info.external_attr >> 16) & 0xFFFF
+                      if stat.S_ISLNK(mode):
+                          raise SystemExit(f"Symlink entries are not accepted: {info.filename}")
+                      if ".git" in parts or "node_modules" in parts:
+                          continue
+                      files.append((info.filename, parts))
+                  if not files:
+                      raise SystemExit(f"No project files in {path.name}")
+                  first = files[0][1][0]
+                  common_root = first if all(len(parts) > 1 and parts[0] == first for _, parts in files) else None
+                  result = {}
+                  for name, parts in files:
+                      rel = parts[1:] if common_root else parts
+                      if not rel:
+                          continue
+                      key = PurePosixPath(*rel).as_posix()
+                      if key in result:
+                          raise SystemExit(f"Duplicate normalized path {key} in {path.name}")
+                      data = zf.read(name)
+                      git_blob = b"blob " + str(len(data)).encode("ascii") + bytes([0]) + data
+                      result[key] = (hashlib.sha1(git_blob).hexdigest(), data)
+                  return result
+
+          plain = file_map(archive_paths[0])
+          with_git = file_map(archive_paths[1])
+          plain_hashes = {p: item[0] for p, item in plain.items()}
+          git_hashes = {p: item[0] for p, item in with_git.items()}
+
+          archive_diff = {
+              "only_plain": sorted(set(plain_hashes) - set(git_hashes)),
+              "only_git": sorted(set(git_hashes) - set(plain_hashes)),
+              "different": sorted(p for p in set(plain_hashes) & set(git_hashes) if plain_hashes[p] != git_hashes[p]),
+          }
+
+          ref = "origin/feature/playcanvas-engine-migration-preview47-netlify-build-repair"
+          output = subprocess.check_output(["git", "ls-tree", "-r", "--full-tree", ref])
+          branch_hashes = {}
+          for line in output.splitlines():
+              meta, sep, name = line.partition(b"\t")
+              if not sep:
+                  continue
+              fields = meta.decode("ascii").split()
+              if len(fields) == 3 and fields[1] == "blob":
+                  branch_hashes[name.decode("utf-8", "surrogateescape")] = fields[2]
+
+          branch_diff = {
+              "only_branch": sorted(set(branch_hashes) - set(git_hashes)),
+              "only_archive": sorted(set(git_hashes) - set(branch_hashes)),
+              "different": sorted(p for p in set(branch_hashes) & set(git_hashes) if branch_hashes[p] != git_hashes[p]),
+          }
+          report = {
+              "archive_files": {"plain": len(plain_hashes), "git": len(git_hashes)},
+              "branch_files": len(branch_hashes),
+              "archive_diff": archive_diff,
+              "branch_diff": branch_diff,
+          }
+          Path("archive-compare-report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+
+          if any(archive_diff.values()) or any(branch_diff.values()):
+              raise SystemExit("Archive mismatch: installation aborted; see archive-compare-report.json.")
+
+          package = json.loads(with_git["package.json"][1])
+          if package.get("version") != "0.12.3-preview.47":
+              raise SystemExit(f"Unexpected project version: {package.get('version')!r}")
+
+          report["status"] = "PASS"
+          report["version"] = package["version"]
+          report["selected_source"] = archive_paths[1].name
+          report["outer_git"] = "preserved; archive .git data excluded from extraction"
+          Path("archive-compare-report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+          print(json.dumps(report, indent=2))
+          PY
+
+      - name: Preserve the original project Git history as a merge parent
+        if: steps.state.outputs.install == 'true'
+        run: git merge --allow-unrelated-histories --strategy=ours --no-commit origin/feature/playcanvas-engine-migration-preview47-netlify-build-repair
+
+      - name: Extract the -git archive into the repository root
+        if: steps.state.outputs.install == 'true'
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile
+          import shutil, stat
+
+          archive = Path("ganja-dynasty-v0.12.3-preview.47-git.zip")
+          stage = Path(".preview47-root-stage")
+          if stage.exists():
+              shutil.rmtree(stage)
+          stage.mkdir()
+
+          with ZipFile(archive) as zf:
+              entries = [i for i in zf.infolist() if not i.is_dir()]
+              paths = [PurePosixPath(i.filename).parts for i in entries]
+              first = paths[0][0]
+              common_root = first if all(len(parts) > 1 and parts[0] == first for parts in paths) else None
+              for info, parts in zip(entries, paths):
+                  p = PurePosixPath(info.filename)
+                  if p.is_absolute() or ".." in p.parts:
+                      raise SystemExit(f"Unsafe archive path: {info.filename}")
+                  mode = (info.external_attr >> 16) & 0xFFFF
+                  if stat.S_ISLNK(mode):
+                      raise SystemExit(f"Symlink entries are not accepted: {info.filename}")
+                  relative = parts[1:] if common_root else parts
+                  if not relative or ".git" in relative or "node_modules" in relative:
+                      continue
+                  target = stage.joinpath(*relative)
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  with zf.open(info) as source, target.open("wb") as destination:
+                      shutil.copyfileobj(source, destination)
+
+          for source in stage.iterdir():
+              destination = Path(source.name)
+              if source.is_dir():
+                  shutil.copytree(source, destination, dirs_exist_ok=True)
+              else:
+                  shutil.copy2(source, destination)
+          shutil.rmtree(stage)
+
+          for name in (
+              "ganja-dynasty-v0.12.3-preview.47.zip",
+              "ganja-dynasty-v0.12.3-preview.47-git.zip",
+          ):
+              Path(name).unlink()
+
+          if not Path("package.json").is_file():
+              raise SystemExit("package.json missing after extraction.")
+          print("Preview.47 files extracted; the outer .git was not touched.")
+          PY
+
+      - name: Commit the source root and ZIP removal
+        if: steps.state.outputs.install == 'true'
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "build: install preview.47 project at repository root"
+          git push origin HEAD:main
+
+      - name: Set up Node.js
+        if: steps.state.outputs.install == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.16.0
+
+      - name: Install project dependencies and generate the real lockfile
+        if: steps.state.outputs.install == 'true'
+        run: npm install --include=dev --no-audit --no-fund
+
+      - name: Run the real Netlify build
+        if: steps.state.outputs.install == 'true'
+        continue-on-error: true
+        id: netlify-build
+        run: npm run build:netlify
+
+      - name: Commit npm-generated lockfile when available
+        if: always() && steps.state.outputs.install == 'true'
+        shell: bash
+        run: |
+          if [[ -f package-lock.json ]]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            if ! git diff --cached --quiet; then
+              git commit -m "build: add npm-generated dependency lockfile"
+              git push origin HEAD:main
+            fi
+          fi
+
+      - name: Fail when the production build did not pass
+        if: steps.state.outputs.install == 'true' && steps.netlify-build.outcome != 'success'
+        run: exit 1
+
+      - name: Upload archive comparison proof
+        if: always() && steps.state.outputs.install == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview47-archive-comparison
+          path: archive-compare-report.json
+          if-no-files-found: ignore
+          retention-days: 30
