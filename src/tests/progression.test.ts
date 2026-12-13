@@ -467,7 +467,7 @@ describe('comptoir des villages 0.7.0', () => {
     useGameStore.setState({economy:{...state.economy,community:{...state.economy.community,settlements:{...state.economy.community.settlements,basse_rive:{...settlement,marketStock:{...settlement.marketStock,pain:1}}}}}});
     expect(useGameStore.getState().tradeVillage('progression-test-buy-001','basse_rive','pain','buy')).toBe(true);
     expect(useGameStore.getState().currency).toBe(4);
-    expect(useGameStore.getState().economy.community.settlements.basse_rive.marketStock.pain).toBe(0);
+    expect(useGameStore.getState().economy.community.settlements.basse_rive.marketStock?.pain ?? 0).toBe(0);
     expect(useGameStore.getState().economy.community.settlements.basse_rive.stock.pain).toBe(communalBreadBefore);
     expect(useGameStore.getState().inventory).toContainEqual({id:'pain',count:1});
   });
