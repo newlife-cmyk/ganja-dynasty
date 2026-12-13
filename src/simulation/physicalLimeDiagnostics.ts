@@ -36,6 +36,7 @@ import {
   PHYSICAL_LIME_SLACKER_OUTPUT_ID,
   PHYSICAL_LIME_SLAKING_RECIPE_ID,
 } from './physicalLimeIndustry';
+import { getPhysicalLimeKilnCoolingStatus } from './physicalLimeKilnThermalProcess';
 
 export type PhysicalLimeDiagnosticSeverity = 'critical' | 'warning' | 'info';
 export type PhysicalLimeDiagnosticCode =
@@ -53,6 +54,8 @@ export type PhysicalLimeDiagnosticCode =
   | 'slaker-water-shortage'
   | 'kiln-thermal-out-of-range'
   | 'kiln-thermal-history-unavailable'
+  | 'kiln-thermal-cycle-active'
+  | 'kiln-product-cooling'
   | 'grinder-bearing-degraded'
   | 'grinder-belt-slack';
 
@@ -109,6 +112,7 @@ export interface PhysicalLimeMachineDiagnostic {
   activeMaintenanceJobId?: string;
   maintenanceReadiness?: PhysicalIndustrialMaintenanceReadiness;
   thermalSample?: PhysicalLimeThermalSample;
+  kilnThermal?: ReturnType<typeof getPhysicalLimeKilnCoolingStatus>;
   waterSupply?: PhysicalLimeWaterSupplyMeasurement;
   instrumentation?: PhysicalLimeMachineInstrumentation;
   /** Known subsystem readings that the current simulation does not yet persist. */
@@ -124,7 +128,7 @@ const MACHINE_SPECS = [
   { id: PHYSICAL_LIME_CRUSHER_ID, name: 'Concasseur', inputId: PHYSICAL_LIME_CRUSHER_INPUT_ID,
     outputId: PHYSICAL_LIME_CRUSHER_OUTPUT_ID, uninstrumented: ['intensité moteur', 'température des paliers'] },
   { id: PHYSICAL_LIME_KILN_ID, name: 'Four à chaux', inputId: PHYSICAL_LIME_KILN_INPUT_ID,
-    outputId: PHYSICAL_LIME_KILN_OUTPUT_ID, uninstrumented: ['température instantanée', 'tirage du foyer'] },
+    outputId: PHYSICAL_LIME_KILN_OUTPUT_ID, uninstrumented: ['tirage du foyer (aucun capteur de pression/dépression)'] },
   { id: PHYSICAL_LIME_SLACKER_ID, name: 'Extincteur', inputId: PHYSICAL_LIME_SLACKER_INPUT_ID,
     outputId: PHYSICAL_LIME_SLACKER_OUTPUT_ID, uninstrumented: ['débit de fuite hydraulique', 'pression de circuit'] },
   { id: PHYSICAL_LIME_GRINDER_ID, name: 'Broyeur', inputId: PHYSICAL_LIME_GRINDER_INPUT_ID,
@@ -289,9 +293,17 @@ export function getPhysicalLimeMachineDiagnostics(state: PhysicalWorldState): re
 
     const instrumentation = state.limeIndustry?.instrumentation?.machines[spec.id];
     let thermalSample: PhysicalLimeThermalSample | undefined;
+    let kilnThermal: ReturnType<typeof getPhysicalLimeKilnCoolingStatus> | undefined;
     let waterSupply: PhysicalLimeWaterSupplyMeasurement | undefined;
     if (spec.id === PHYSICAL_LIME_KILN_ID) {
+      kilnThermal = getPhysicalLimeKilnCoolingStatus(state);
       thermalSample = findLatestKilnThermalSample(state, instrumentation);
+      if (kilnThermal.activeCycle) findings.push({ code: 'kiln-thermal-cycle-active', severity: 'info',
+        message: `Cycle ${kilnThermal.activeCycle.phase} : ${kilnThermal.activeCycle.currentTemperatureC.toFixed(0)} °C / cible ${kilnThermal.activeCycle.targetTemperatureC.toFixed(0)} °C, pic ${kilnThermal.activeCycle.peakTemperatureC.toFixed(0)} °C ; énergie utile ${kilnThermal.activeCycle.usefulFuelEnergyMj.toFixed(3)} / ${kilnThermal.activeCycle.requiredProcessEnergyMj.toFixed(3)} MJ.`,
+        sourceIds: [PHYSICAL_LIME_KILN_ID, kilnThermal.activeCycle.workOrderId] });
+      if (kilnThermal.coolingLots.length) findings.push({ code: 'kiln-product-cooling', severity: 'warning',
+        message: `${kilnThermal.coolingLots.length} lot(s) refroidissent ; température maximale ${Math.max(...kilnThermal.coolingLots.map(lot => lot.currentTemperatureC)).toFixed(0)} °C, transfert autorisé sous ${kilnThermal.coolingLots[0].safeTransferTemperatureC} °C.`,
+        sourceIds: [PHYSICAL_LIME_KILN_ID, ...kilnThermal.coolingLots.map(lot => lot.itemId)] });
       if (!thermalSample) findings.push({ code: 'kiln-thermal-history-unavailable', severity: 'info',
         message: 'Aucun lot calciné achevé dans l’historique disponible ; la température instantanée et le tirage du foyer ne sont pas instrumentés.',
         sourceIds: [PHYSICAL_LIME_KILN_ID] });
@@ -324,7 +336,7 @@ export function getPhysicalLimeMachineDiagnostics(state: PhysicalWorldState): re
       ...(activeIncident ? { activeIncidentId: activeIncident.id } : {}),
       ...(maintenance ? { activeMaintenanceJobId: maintenance.id } : {}),
       ...(maintenanceReadiness ? { maintenanceReadiness } : {}),
-      ...(thermalSample ? { thermalSample } : {}), ...(waterSupply ? { waterSupply } : {}),
+      ...(thermalSample ? { thermalSample } : {}), ...(kilnThermal ? { kilnThermal } : {}), ...(waterSupply ? { waterSupply } : {}),
       ...(instrumentation ? { instrumentation } : {}),
       uninstrumentedSubsystems: spec.uninstrumented, findings,
     } satisfies PhysicalLimeMachineDiagnostic];

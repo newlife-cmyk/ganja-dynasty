@@ -5,7 +5,6 @@ import {
   type PhysicalWorldEvent,
   type PhysicalWorldState,
   type WorldVector3,
-  advancePhysicalWorldTick,
   getReservedItemQuantity,
 } from './physicalWorldCore';
 import { executePhysicalWorldDomainCommand, type PhysicalWorldDomainContext } from './physicalWorldCommands';
@@ -325,10 +324,6 @@ function appendIndustrialEvent(
   };
 }
 
-function worldPath(points: readonly (readonly [number, number])[], y: number): WorldVector3[] {
-  return points.map(([x, z]) => ({ x, y, z }));
-}
-
 function maintenanceToken(value: string): string {
   let hash = 0xcbf29ce484222325n;
   for (let index = 0; index < value.length; index += 1) {
@@ -338,7 +333,7 @@ function maintenanceToken(value: string): string {
   return hash.toString(36);
 }
 
-function routeTo(state: PhysicalWorldState, start: WorldVector3, end: WorldVector3): WorldVector3[] | null {
+function routeTo(start: WorldVector3, end: WorldVector3): WorldVector3[] | null {
   const path = findPedestrianPath([start.x, start.z], [end.x, end.z], {
     clearance: 0.34, cellSize: 0.5, maxCells: 24_000, searchMargin: 8,
   });
@@ -612,7 +607,7 @@ function beginMaintenanceJob(source: PhysicalWorldState, incident: PhysicalIndus
   if (activeCourierJob || activeMaintenance || machineHasRunningOrder) return source;
   const benchAccess = repairInput.interactionPosition ?? repairInput.position;
   if (!benchAccess) return source;
-  const path = routeTo(source, actor.position, benchAccess);
+  const path = routeTo(actor.position, benchAccess);
   if (!path || path.length < 2) return source;
   const jobId = `industrial-maintenance:${incident.id}`;
   const partReservationIds = partIds.map((_id, index) => `industrial-maintenance:${incident.id}:part:${index}`);
@@ -717,7 +712,7 @@ function stationAccess(source: PhysicalWorldState, workstationId: string): World
 
 function repairPath(source: PhysicalWorldState, job: PhysicalIndustrialMaintenanceJob, start: WorldVector3, end: WorldVector3,
   phase: PhysicalIndustrialMaintenanceJob['phase']): PhysicalIndustrialMaintenanceJob | null {
-  const path = routeTo(source, start, end);
+  const path = routeTo(start, end);
   if (!path || path.length < 2) return null;
   return { ...job, phase, path, pathIndex: 1, updatedTick: source.worldTick, version: job.version + 1, blockedReason: undefined };
 }

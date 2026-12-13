@@ -33,10 +33,6 @@ function stableHash(value: string): string {
   return hash.toString(16).padStart(16, '0');
 }
 
-function pointDistance(a: WorldVector3, b: WorldVector3): number {
-  return Math.hypot(a.x - b.x, a.z - b.z);
-}
-
 function pathBetween(start: WorldVector3, end: WorldVector3): WorldVector3[] | null {
   const result = findPedestrianPath([start.x, start.z], [end.x, end.z], {
     clearance: PATH_CLEARANCE, cellSize: 0.5, maxCells: 24_000, searchMargin: 8,

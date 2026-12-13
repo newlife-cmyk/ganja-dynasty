@@ -24,6 +24,7 @@ try {
   const goods = require(join(sim, 'physicalHouseholdGoods.js'));
   const spatial = require(join(sim, 'physicalWorldSpatial.js'));
   const lime = require(join(sim, 'physicalLimeIndustry.js'));
+  const kilnThermal = require(join(sim, 'physicalLimeKilnThermalProcess.js'));
   const layout = require(join(sim, 'physicalLimeIndustryLayout.js'));
   const hemp = require(join(sim, 'physicalHempIndustry.js'));
   const agriculture = require(join(sim, 'physicalAgriculture.js'));
@@ -62,6 +63,11 @@ try {
     lime.PHYSICAL_LIME_SLAKING_RECIPE_ID, lime.PHYSICAL_LIME_GRINDING_RECIPE_ID].every(id => !!world.recipes[id]),
     'crushing, calcination, slaking and finish grinding recipes are persisted');
   verify(core.validatePhysicalWorldInvariants(world).length === 0, 'fresh lime infrastructure satisfies world invariants');
+  const legacyLimeIndustry = { ...world.limeIndustry };
+  delete legacyLimeIndustry.kilnThermal;
+  const legacySaveWithoutThermalState = { ...world, limeIndustry: legacyLimeIndustry };
+  verify(core.validatePhysicalWorldInvariants(legacySaveWithoutThermalState).length === 0,
+    'version-14 saves from before the thermal extension remain valid without a kilnThermal field');
   const stationLayout = id => layout.PHYSICAL_LIME_INDUSTRY_LAYOUT.stations.find(entry => entry.id === id);
   const decorticatorLayout = hempLayout.getHempSeedStationLayout(hemp.HEMP_STALK_DECORTICATOR_ID);
   const routeChecks = [
@@ -257,7 +263,24 @@ try {
     let result = commands.executeStartWorkOrder(state, { type: 'start-work-order', commandId: `${jobId}:start`, actorId,
       workstationId: stationId, recipeId, jobId, batchCount: 1, expectedWorldVersion: state.worldVersion }, context);
     assert.ok(result.ok, `${recipeId} starts: ${result.ok ? '' : `${result.error.code}: ${result.error.message}`}`);
-    let next = core.advancePhysicalWorldTick(result.state, recipe.durationTicks);
+    let next = result.state;
+    if (stationId === lime.PHYSICAL_LIME_KILN_ID) {
+      for (let tick = 0; tick < recipe.durationTicks; tick += 1) {
+        next = core.advancePhysicalWorldTick(next, 1);
+        next = kilnThermal.advancePhysicalLimeKilnThermalProcess(next);
+        const cycle = next.limeIndustry?.kilnThermal?.activeCycle;
+        verify(!!cycle && cycle.workOrderId === jobId, `thermal simulation tracks kiln work order at tick ${tick + 1}`);
+        verify(cycle.currentTemperatureC >= 20 && cycle.currentTemperatureC <= cycle.targetTemperatureC,
+          `kiln temperature remains within the deterministic energy target at tick ${tick + 1}`);
+        equal(kilnThermal.advancePhysicalLimeKilnThermalProcess(next), next,
+          `thermal tick processing is idempotent at world tick ${next.worldTick}`);
+      }
+      const thermalCycle = next.limeIndustry?.kilnThermal?.activeCycle;
+      verify(thermalCycle?.samples.length >= 4, 'the kiln stores a bounded thermal sample history during the active cycle');
+      verify(thermalCycle?.peakTemperatureC >= 1_000, 'the starter kiln batch reaches the quicklime process temperature');
+    } else {
+      next = core.advancePhysicalWorldTick(next, recipe.durationTicks);
+    }
     result = commands.executeCompleteRecipe(next, { type: 'complete-recipe', commandId: `${jobId}:complete`, actorId,
       workstationId: stationId, recipeId, jobId, batchCount: 1, expectedWorldVersion: next.worldVersion }, context);
     assert.ok(result.ok, `${recipeId} completes: ${result.ok ? '' : `${result.error.code}: ${result.error.message}`}`);
@@ -341,11 +364,18 @@ try {
   const quicklime = world.items[quicklimeId];
   equal(quicklime.limeMineralProfile.kilnTemperatureC, 1_050, 'the quicklime records the gameplay kiln temperature');
   equal(quicklime.limeMineralProfile.kilnResidenceTicks, 18, 'the quicklime records its residence ticks');
-  equal(quicklime.limeMineralProfile.co2ReleasedGrams, lime.PHYSICAL_LIME_KILN_CO2_GRAMS_PER_BATCH, 'the mineral profile records the calcination CO2');
+  close(quicklime.limeMineralProfile.co2ReleasedGrams, world.limeIndustry.kilnThermal.lastCompletedCycle.co2ReleasedGrams, 0.01,
+    'the mineral profile records the calcination CO2 calculated from the actual feed and fuel lots');
   const kilnEvent = world.events.find(event => event.type === 'RecipeCompleted' && event.recipeId === lime.PHYSICAL_LIME_KILN_RECIPE_ID);
   verify(!!kilnEvent?.massBalance?.processEmissions, 'the kiln transaction persists a separate process-emissions ledger');
-  close(kilnEvent.massBalance.processEmissions.calcinationCo2Grams, 253.44, 1e-8, 'the calcination ledger records the mineral CO2 mass');
+  close(kilnEvent.massBalance.processEmissions.calcinationCo2Grams, quicklime.limeMineralProfile.co2ReleasedGrams, 0.001,
+    'the calcination ledger reconciles with the actual quicklime profile');
   close(kilnEvent.massBalance.processEmissions.fuelDerivedLossGrams, 120, 1e-8, 'the combustion ledger records the fuel-derived loss separately');
+  close(kilnEvent.massBalance.deltaKg, (kilnEvent.massBalance.processEmissions.calcinationCo2Grams
+    + kilnEvent.massBalance.processEmissions.fuelDerivedLossGrams) / 1000, 0.001,
+    'the physical kiln transaction reconciles its recorded solid mass delta with calculated process emissions');
+  verify(quicklime.massKgPerUnit < world.definitions[quicklime.definitionId].unitMassKg + 0.01,
+    'the produced quicklime ItemEntity carries its recipe-derived mass instead of a fixed catalogue mass');
 
   // The slaker draws one real 78 ml water stack from the existing lime-yard reservoir.
   const waterSource = construction.HEMP_LIME_WATER_RESERVOIR_ID;
@@ -355,10 +385,23 @@ try {
   world = moveItem(world, quicklimeId, lime.PHYSICAL_LIME_SLACKER_INPUT_ID);
   world = moveItem(world, 'lime-industry-water-78ml', lime.PHYSICAL_LIME_SLACKER_INPUT_ID);
   verify(world.items['lime-industry-water-78ml'].quantity === 78, 'the slaking batch carries 78 ml of physical process water');
+  equal(kilnThermal.getPhysicalLimeKilnCoolingBlock(world, [quicklimeId]), quicklimeId,
+    'the quicklime lot remains unavailable to downstream slaking while above its safe transfer temperature');
+  for (let tick = 0; tick < 12 && world.limeIndustry.kilnThermal.coolingLots.length; tick += 1) {
+    world = core.advancePhysicalWorldTick(world, 1);
+    world = kilnThermal.advancePhysicalLimeKilnThermalProcess(world);
+  }
+  equal(kilnThermal.getPhysicalLimeKilnCoolingBlock(world, [quicklimeId]), undefined,
+    'the actual kiln lot becomes transferable only after physical cooling below the safe threshold');
   world = runRecipe(world, lime.PHYSICAL_LIME_SLACKER_ID, lime.PHYSICAL_LIME_SLAKING_RECIPE_ID, 'lime-slaking-test-batch');
   const slakedOutput = world.containers[lime.PHYSICAL_LIME_SLACKER_OUTPUT_ID];
   const slakedId = slakedOutput.itemIds.find(id => world.items[id].definitionId === lime.PHYSICAL_SLACKED_LIME_ID);
   verify(!!slakedId && world.items[slakedId].limeMineralProfile.stage === 'slaked', 'controlled slaking creates a tracked slaked-lime intermediate');
+  equal(world.items[slakedId].limeMineralProfile.co2ReleasedGrams, quicklime.limeMineralProfile.co2ReleasedGrams,
+    'slaking inherits the actual mineral and calcination profile from the quicklime ItemEntity');
+  equal(world.items[slakedId].limeMineralProfile.kilnTemperatureC, quicklime.limeMineralProfile.kilnTemperatureC,
+    'slaking retains the recorded kiln peak temperature for material traceability');
+  const slakedMassKg = world.items[slakedId].massKgPerUnit;
   world = moveItem(world, slakedId, lime.PHYSICAL_LIME_GRINDER_INPUT_ID);
   world = runRecipe(world, lime.PHYSICAL_LIME_GRINDER_ID, lime.PHYSICAL_LIME_GRINDING_RECIPE_ID, 'lime-grinding-test-batch');
   const grinderOutput = world.containers[lime.PHYSICAL_LIME_GRINDER_OUTPUT_ID];
@@ -368,6 +411,12 @@ try {
   equal(grindingFines.length, 1, 'the grinder retains its own physical fines coproduct');
   equal(world.items[binderIds[0]].hempLimeBinderProfile?.binderType, 'hydraulic-lime', 'the finished binder passes the existing hemp-lime mixer binder contract');
   equal(world.items[binderIds[0]].hempLimeBinderProfile?.grade, 'A', 'the finished binder carries its grade profile into the existing production line');
+  const finishedBinder = world.items[binderIds[0]];
+  const grindingFinesItem = world.items[grindingFines[0]];
+  close(finishedBinder.massKgPerUnit + grindingFinesItem.massKgPerUnit, slakedMassKg, 1e-6,
+    'grinding preserves the real input mass across the binder and physical fines coproduct');
+  close(finishedBinder.hempLimeBinderProfile.dryBinderGrams, finishedBinder.massKgPerUnit * 1000, 0.001,
+    'the inherited binder dry-mass profile reconciles with the actual binder ItemEntity mass');
   const delivery = lime.buildPhysicalLimeBinderDeliveryPlan(world);
   verify(delivery.some(request => request.itemId === binderIds[0] && request.sourceContainerId === grinderOutput.id
     && request.destinationContainerId === construction.HEMP_LIME_BINDER_PALLET_ID),

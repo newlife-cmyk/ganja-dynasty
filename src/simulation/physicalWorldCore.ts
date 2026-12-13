@@ -972,6 +972,8 @@ export interface PhysicalRecipeDefinition {
     mode: 'conserved' | 'documented-loss' | 'documented-gain';
     declaredMassKg?: number;
     reason?: string;
+    /** Reconciles an output mass and process-emissions ledger from the real reserved feed/fuel allocations at commit. */
+    dynamicFromRecipeInputs?: 'lime-kiln-thermal' | 'lime-slaking' | 'lime-grinding';
     /** Explicit process-gas ledger (separate from the solid ItemEntity mass balance). */
     processEmissions?: { calcinationCo2Grams: number; fuelDerivedLossGrams: number; note: string };
   };
@@ -1394,6 +1396,84 @@ export interface PhysicalLimeInstrumentationState {
   machines: Readonly<Record<string, PhysicalLimeMachineInstrumentation>>;
 }
 
+export type PhysicalLimeKilnThermalPhase = 'heating' | 'calcining' | 'soaking' | 'paused' | 'cooling' | 'ready';
+export interface PhysicalLimeKilnThermalSample {
+  worldTick: number;
+  elapsedBatchTicks: number;
+  temperatureC: number;
+  phase: PhysicalLimeKilnThermalPhase;
+}
+export interface PhysicalLimeKilnThermalCycle {
+  workOrderId: string;
+  recipeId: string;
+  workstationId: string;
+  startedTick: number;
+  lastProcessedTick: number;
+  batchCount: number;
+  activeElapsedTicks: number;
+  currentBatchIndex: number;
+  currentBatchElapsedTicks: number;
+  currentTemperatureC: number;
+  targetTemperatureC: number;
+  peakTemperatureC: number;
+  grossFuelEnergyMj: number;
+  usefulFuelEnergyMj: number;
+  requiredProcessEnergyMj: number;
+  energyRatio: number;
+  feedMassGrams: number;
+  fuelWetMassGrams: number;
+  fuelDryMatterGrams: number;
+  fuelItemIds: readonly string[];
+  feedItemIds: readonly string[];
+  residenceAbove900Ticks: number;
+  residenceAbove1000Ticks: number;
+  totalResidenceAbove900Ticks: number;
+  totalResidenceAbove1000Ticks: number;
+  completedBatches: number;
+  samples: readonly PhysicalLimeKilnThermalSample[];
+  phase: PhysicalLimeKilnThermalPhase;
+}
+export interface PhysicalLimeKilnCoolingLot {
+  itemId: string;
+  startedTick: number;
+  lastProcessedTick: number;
+  currentTemperatureC: number;
+  peakTemperatureC: number;
+  safeTransferTemperatureC: number;
+}
+export interface PhysicalLimeKilnThermalCompletedCycle {
+  workOrderId: string;
+  recipeId: string;
+  startedTick: number;
+  completedTick: number;
+  batchCount: number;
+  peakTemperatureC: number;
+  residenceAbove900TicksPerBatch: number;
+  residenceAbove1000TicksPerBatch: number;
+  grossFuelEnergyMj: number;
+  usefulFuelEnergyMj: number;
+  requiredProcessEnergyMj: number;
+  fuelWetMassGrams: number;
+  fuelDryMatterGrams: number;
+  co2ReleasedGrams: number;
+  productMassGrams: number;
+  fuelItemIds: readonly string[];
+  feedItemIds: readonly string[];
+  outputItemIds: readonly string[];
+  profile: PhysicalLimeMineralProfile;
+  samples: readonly PhysicalLimeKilnThermalSample[];
+  phase: 'cooling' | 'ready';
+  readyTick?: number;
+}
+export interface PhysicalLimeKilnThermalState {
+  /** Currently reserved kiln job; no fuel is consumed until its RecipeCompleted transaction commits. */
+  activeCycle?: PhysicalLimeKilnThermalCycle;
+  lastCompletedCycle?: PhysicalLimeKilnThermalCompletedCycle;
+  /** Real quicklime lots remain unavailable to slaking until their simulated cooling reaches the safe threshold. */
+  coolingLots?: readonly PhysicalLimeKilnCoolingLot[];
+  lastProcessedTick?: number;
+}
+
 export interface PhysicalLimeIndustryState {
   quarry: PhysicalLimestoneQuarryState;
   workerJobs: Readonly<Record<string, PhysicalLimeQuarryWorkerJob>>;
@@ -1404,6 +1484,8 @@ export interface PhysicalLimeIndustryState {
   lastEquipmentWearTick?: number;
   /** Additive deterministic process telemetry; omitted by pre-instrumentation v14 saves. */
   instrumentation?: PhysicalLimeInstrumentationState;
+  /** Additive deterministic kiln thermal cycles/cooling; older SAVE_VERSION=14 snapshots omit it. */
+  kilnThermal?: PhysicalLimeKilnThermalState;
   /** One-time finite authored maintenance inventory migration; never replenished on reload. */
   maintenancePartsSeeded?: boolean;
   /** Persistent one-record-per-haul audit trail for off-spec hemp fuel lots. */
@@ -1539,6 +1621,8 @@ export type PhysicalWorldErrorCode =
   | 'MISSING_TOOL'
   | 'OUTPUT_CAPACITY_EXCEEDED'
   | 'MASS_BALANCE_FAILED'
+  | 'MATERIAL_STILL_HOT'
+  | 'KILN_THERMAL_MODEL_FAILED'
   | 'WORK_ORDER_NOT_READY'
   | 'RESERVATION_ID_CONFLICT'
   | 'WORK_ORDER_NOT_FOUND'
@@ -1757,7 +1841,7 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
       if (!isValidPhysicalHempLimeBinderProfile(item.hempLimeBinderProfile)) errors.push(`invalid hemp-lime binder profile: ${itemId}`);
       else if (definition) {
         const expectedUnitMassKg = item.hempLimeBinderProfile.dryBinderGrams / (1 - item.hempLimeBinderProfile.moisturePercent / 100) / 1000;
-        if (Math.abs((item.massKgPerUnit ?? definition.unitMassKg) - expectedUnitMassKg) > 1e-6) errors.push(`hemp-lime binder mass does not match dry binder and moisture: ${itemId}`);
+        if (Math.abs((item.massKgPerUnit ?? definition.unitMassKg) - expectedUnitMassKg) > 1e-6) errors.push(`hemp-lime binder mass does not match dry binder and moisture: ${itemId} (item=${item.massKgPerUnit ?? definition.unitMassKg}, profile=${expectedUnitMassKg})`);
       }
     }
     if (item.hempLimeProductProfile !== undefined) {
@@ -2053,13 +2137,36 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
     }
     if (recipe.toolWearPerBatch !== undefined && !finiteNonNegative(recipe.toolWearPerBatch)) errors.push(`invalid recipe tool wear: ${recipeId}`);
     if (recipe.massBalance && !['conserved', 'documented-loss', 'documented-gain'].includes(recipe.massBalance.mode)) errors.push(`invalid recipe mass balance mode: ${recipeId}`);
-    if (recipe.massBalance && recipe.massBalance.mode !== 'conserved' && !finiteNonNegative(recipe.massBalance.declaredMassKg ?? Number.NaN)) errors.push(`invalid recipe mass balance amount: ${recipeId}`);
+    const dynamicKilnBalance = recipe.massBalance?.dynamicFromRecipeInputs === 'lime-kiln-thermal';
+    const dynamicSlakingBalance = recipe.massBalance?.dynamicFromRecipeInputs === 'lime-slaking';
+    const dynamicGrindingBalance = recipe.massBalance?.dynamicFromRecipeInputs === 'lime-grinding';
+    if (recipe.massBalance?.dynamicFromRecipeInputs !== undefined && !dynamicKilnBalance && !dynamicSlakingBalance && !dynamicGrindingBalance) errors.push(`unsupported dynamic recipe mass balance: ${recipeId}`);
+    if (recipe.massBalance && recipe.massBalance.mode !== 'conserved' && !dynamicKilnBalance
+        && !finiteNonNegative(recipe.massBalance.declaredMassKg ?? Number.NaN)) errors.push(`invalid recipe mass balance amount: ${recipeId}`);
+    if (dynamicKilnBalance && (recipe.massBalance?.mode !== 'documented-loss'
+        || !recipe.massBalance.processEmissions
+        || !recipe.inputs.some(input => input.limeMineralRequirement?.stage === 'kiln-feed')
+        || !recipe.inputs.some(input => input.biogenicFuelRequirement?.fuelType === 'hemp-decortication-dust')
+        || !recipe.outputs.some(output => output.limeMineralProfile?.stage === 'quicklime'))) {
+      errors.push(`dynamic kiln mass balance is missing its mineral feed, biomass fuel, quicklime output or emissions ledger: ${recipeId}`);
+    }
+    if (dynamicSlakingBalance && (recipe.massBalance?.mode !== 'conserved'
+        || recipe.outputs.length !== 1 || recipe.outputs[0]?.limeMineralProfile?.stage !== 'slaked'
+        || !recipe.inputs.some(input => input.limeMineralRequirement?.stage === 'quicklime'))) {
+      errors.push(`dynamic slaking balance must inherit a quicklime input into one slaked-lime output: ${recipeId}`);
+    }
+    if (dynamicGrindingBalance && (recipe.massBalance?.mode !== 'conserved'
+        || !recipe.inputs.some(input => input.limeMineralRequirement?.stage === 'slaked')
+        || !recipe.outputs.some(output => output.hempLimeBinderProfile)
+        || recipe.outputs.length < 2)) {
+      errors.push(`dynamic grinding balance must preserve the mass of slaked-lime binder and coproduct outputs: ${recipeId}`);
+    }
     if (recipe.massBalance && recipe.massBalance.mode !== 'conserved' && !(recipe.massBalance.reason ?? '').trim()) errors.push(`documented recipe mass delta needs a reason: ${recipeId}`);
     if (recipe.massBalance?.processEmissions) {
       const emissions = recipe.massBalance.processEmissions;
       if (!finiteNonNegative(emissions.calcinationCo2Grams) || !finiteNonNegative(emissions.fuelDerivedLossGrams)
           || typeof emissions.note !== 'string' || !emissions.note.trim()) errors.push(`invalid recipe process-emissions ledger: ${recipeId}`);
-      if (recipe.massBalance.mode === 'documented-loss'
+      if (recipe.massBalance.mode === 'documented-loss' && !dynamicKilnBalance
           && Math.abs((emissions.calcinationCo2Grams + emissions.fuelDerivedLossGrams) / 1000 - (recipe.massBalance.declaredMassKg ?? 0)) > 0.001) {
         errors.push(`process emissions do not reconcile to documented recipe loss: ${recipeId}`);
       }
@@ -2633,6 +2740,96 @@ export function validatePhysicalWorldInvariants(state: PhysicalWorldState): stri
             errors.push(`invalid lime grinder telemetry: ${workstationId}`);
           }
         }
+      }
+    }
+    const kilnThermal = state.limeIndustry.kilnThermal;
+    if (kilnThermal !== undefined) {
+      if (kilnThermal.lastProcessedTick !== undefined
+          && (!Number.isSafeInteger(kilnThermal.lastProcessedTick) || kilnThermal.lastProcessedTick < 0 || kilnThermal.lastProcessedTick > state.worldTick)) {
+        errors.push('invalid kiln thermal tick marker');
+      }
+      const active = kilnThermal.activeCycle;
+      if (active) {
+        const order = state.workOrders?.[active.workOrderId];
+        // Completion is committed atomically before the thermal receipt is folded into
+        // kilnThermal.lastCompletedCycle. Accept this one-tick transaction boundary only
+        // when the matching RecipeCompleted event is already present in the same state.
+        const completionCommitted = order?.status === 'completed' && state.events.some(event =>
+          event.type === 'RecipeCompleted' && event.jobId === active.workOrderId
+            && event.recipeId === active.recipeId && event.worldTick === state.worldTick);
+        if (!validId(active.workOrderId) || !order || (!['running', 'paused'].includes(order.status) && !completionCommitted)
+            || order.recipeId !== active.recipeId || order.workstationId !== active.workstationId
+            || !state.workstations?.[active.workstationId]?.tags.includes('hydraulic-lime-kiln')
+            || !Number.isSafeInteger(active.startedTick) || active.startedTick < 0 || active.startedTick > state.worldTick
+            || !Number.isSafeInteger(active.lastProcessedTick) || active.lastProcessedTick < active.startedTick || active.lastProcessedTick > state.worldTick
+            || !Number.isSafeInteger(active.batchCount) || active.batchCount < 1 || active.batchCount !== order.batchCount
+            || !Number.isSafeInteger(active.activeElapsedTicks) || active.activeElapsedTicks < 0
+            || active.activeElapsedTicks > order.batchCount * (state.recipes?.[order.recipeId]?.durationTicks ?? 0)
+            || !Number.isSafeInteger(active.currentBatchIndex) || active.currentBatchIndex < 0 || active.currentBatchIndex >= active.batchCount
+            || !Number.isSafeInteger(active.currentBatchElapsedTicks) || active.currentBatchElapsedTicks < 0
+            || ![active.currentTemperatureC, active.targetTemperatureC, active.peakTemperatureC, active.grossFuelEnergyMj,
+              active.usefulFuelEnergyMj, active.requiredProcessEnergyMj, active.energyRatio, active.feedMassGrams,
+              active.fuelWetMassGrams, active.fuelDryMatterGrams].every(Number.isFinite)
+            || active.currentTemperatureC < 0 || active.currentTemperatureC > 2_000
+            || active.targetTemperatureC < 0 || active.targetTemperatureC > 2_000
+            || active.peakTemperatureC < 0 || active.peakTemperatureC > 2_000
+            || active.grossFuelEnergyMj < 0 || active.usefulFuelEnergyMj < 0 || active.requiredProcessEnergyMj <= 0 || active.energyRatio < 0
+            || active.feedMassGrams <= 0 || active.fuelWetMassGrams <= 0 || active.fuelDryMatterGrams <= 0
+            || !Number.isSafeInteger(active.residenceAbove900Ticks) || active.residenceAbove900Ticks < 0
+            || !Number.isSafeInteger(active.residenceAbove1000Ticks) || active.residenceAbove1000Ticks < 0
+            || !Number.isSafeInteger(active.totalResidenceAbove900Ticks) || active.totalResidenceAbove900Ticks < 0
+            || !Number.isSafeInteger(active.totalResidenceAbove1000Ticks) || active.totalResidenceAbove1000Ticks < 0
+            || !Number.isSafeInteger(active.completedBatches) || active.completedBatches < 0 || active.completedBatches > active.batchCount
+            || !Array.isArray(active.samples) || active.samples.length > 64
+            || !active.samples.every(sample => Number.isSafeInteger(sample.worldTick) && sample.worldTick >= active.startedTick && sample.worldTick <= state.worldTick
+              && Number.isSafeInteger(sample.elapsedBatchTicks) && sample.elapsedBatchTicks >= 0
+              && Number.isFinite(sample.temperatureC) && sample.temperatureC >= 0 && sample.temperatureC <= 2_000
+              && ['heating', 'calcining', 'soaking', 'paused'].includes(sample.phase))
+            || !['heating', 'calcining', 'soaking', 'paused'].includes(active.phase)
+            || !active.fuelItemIds.every(id => !!state.items[id]) || !active.feedItemIds.every(id => !!state.items[id])) {
+          errors.push(`invalid active kiln thermal cycle: ${active.workOrderId}`);
+        }
+      }
+      const completedThermal = kilnThermal.lastCompletedCycle;
+      if (completedThermal && (!validId(completedThermal.workOrderId)
+          || state.workOrders?.[completedThermal.workOrderId]?.status !== 'completed'
+          || completedThermal.recipeId !== state.workOrders?.[completedThermal.workOrderId]?.recipeId
+          || !Number.isSafeInteger(completedThermal.startedTick) || completedThermal.startedTick < 0 || completedThermal.startedTick > state.worldTick
+          || !Number.isSafeInteger(completedThermal.completedTick) || completedThermal.completedTick < completedThermal.startedTick || completedThermal.completedTick > state.worldTick
+          || !Number.isSafeInteger(completedThermal.batchCount) || completedThermal.batchCount < 1
+          || ![completedThermal.peakTemperatureC, completedThermal.grossFuelEnergyMj, completedThermal.usefulFuelEnergyMj,
+            completedThermal.requiredProcessEnergyMj, completedThermal.fuelWetMassGrams, completedThermal.fuelDryMatterGrams,
+            completedThermal.co2ReleasedGrams, completedThermal.productMassGrams].every(Number.isFinite)
+          || completedThermal.peakTemperatureC < 0 || completedThermal.peakTemperatureC > 2_000
+          || completedThermal.grossFuelEnergyMj < 0 || completedThermal.usefulFuelEnergyMj < 0 || completedThermal.requiredProcessEnergyMj <= 0
+          || completedThermal.fuelWetMassGrams <= 0 || completedThermal.fuelDryMatterGrams <= 0
+          || completedThermal.co2ReleasedGrams < 0 || completedThermal.productMassGrams <= 0
+          || !isValidPhysicalLimeMineralProfile(completedThermal.profile)
+          || !completedThermal.fuelItemIds.every(id => !!state.items[id]) || !completedThermal.feedItemIds.every(id => !!state.items[id])
+          || !completedThermal.outputItemIds.every(id => !!state.items[id])
+          || !Array.isArray(completedThermal.samples) || completedThermal.samples.length > 64
+          || !['cooling', 'ready'].includes(completedThermal.phase)
+          || (completedThermal.readyTick !== undefined && (!Number.isSafeInteger(completedThermal.readyTick)
+            || completedThermal.readyTick < completedThermal.completedTick || completedThermal.readyTick > state.worldTick)))) {
+        errors.push('invalid completed kiln thermal cycle');
+      }
+      const coolingLots = kilnThermal.coolingLots ?? [];
+      if (!Array.isArray(coolingLots) || new Set(coolingLots.map(lot => lot.itemId)).size !== coolingLots.length) {
+        errors.push('invalid kiln cooling-lot collection');
+      } else for (const lot of coolingLots) {
+        const item = state.items[lot.itemId];
+        if (!validId(lot.itemId) || !item || item.limeMineralProfile?.stage !== 'quicklime'
+            || !Number.isSafeInteger(lot.startedTick) || lot.startedTick < 0 || lot.startedTick > state.worldTick
+            || !Number.isSafeInteger(lot.lastProcessedTick) || lot.lastProcessedTick < lot.startedTick || lot.lastProcessedTick > state.worldTick
+            || ![lot.currentTemperatureC, lot.peakTemperatureC, lot.safeTransferTemperatureC].every(Number.isFinite)
+            || lot.currentTemperatureC < lot.safeTransferTemperatureC || lot.currentTemperatureC > 2_000
+            || lot.peakTemperatureC < lot.currentTemperatureC || lot.peakTemperatureC > 2_000
+            || lot.safeTransferTemperatureC < 0 || lot.safeTransferTemperatureC > 200) {
+          errors.push(`invalid kiln quicklime cooling lot: ${lot.itemId}`);
+        }
+      }
+      if (completedThermal && completedThermal.phase !== (coolingLots.length ? 'cooling' : 'ready')) {
+        errors.push('kiln thermal completed-cycle phase does not match cooling lots');
       }
     }
     for (const [incidentId, incident] of Object.entries(state.limeIndustry.equipmentIncidents ?? {})) {

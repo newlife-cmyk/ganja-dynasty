@@ -139,18 +139,9 @@ type SurfaceMaps = {
   hempPlasterColor: PcTexture;
   hempPlasterNormal: PcTexture;
   hempPlasterRoughness: PcTexture;
-  darkWoodColor: PcTexture;
-  darkWoodNormal: PcTexture;
-  darkWoodRoughness: PcTexture;
-  glassColor: PcTexture;
-  glassNormal: PcTexture;
-  glassRoughness: PcTexture;
   ironColor: PcTexture;
   ironNormal: PcTexture;
   ironRoughness: PcTexture;
-  linenClayColor: PcTexture;
-  linenClayNormal: PcTexture;
-  linenClayRoughness: PcTexture;
   serviceTrackColor: PcTexture;
   serviceTrackNormal: PcTexture;
   serviceTrackRoughness: PcTexture;
@@ -243,9 +234,6 @@ async function loadSurfaceMaps(pc: RuntimePc, app: AppBase, onProgress: (loaded:
     ['timberColor', 'Weathered timber · color', '/textures/village/weathered-wood.png', true],
     ['timberNormal', 'Weathered timber · normal', '/textures/village/weathered-wood-normal.png', false],
     ['timberRoughness', 'Weathered timber · roughness', '/textures/village/weathered-wood-roughness.png', false],
-    ['darkWoodColor', 'Dark wood · color', '/textures/village/dark-wood.png', true],
-    ['darkWoodNormal', 'Dark wood · normal', '/textures/village/dark-wood-normal.png', false],
-    ['darkWoodRoughness', 'Dark wood · roughness', '/textures/village/dark-wood-roughness.png', false],
     ['thatchColor', 'Thatch · color', '/textures/village/thatch.png', true],
     ['thatchNormal', 'Thatch · normal', '/textures/village/thatch-normal.png', false],
     ['thatchRoughness', 'Thatch · roughness', '/textures/village/thatch-roughness.png', false],
@@ -255,12 +243,6 @@ async function loadSurfaceMaps(pc: RuntimePc, app: AppBase, onProgress: (loaded:
     ['ironColor', 'Iron · color', '/textures/village/iron.png', true],
     ['ironNormal', 'Iron · normal', '/textures/village/iron-normal.png', false],
     ['ironRoughness', 'Iron · roughness', '/textures/village/iron-roughness.png', false],
-    ['linenClayColor', 'Linen and clay · color', '/textures/village/linen-clay.png', true],
-    ['linenClayNormal', 'Linen and clay · normal', '/textures/village/linen-clay-normal.png', false],
-    ['linenClayRoughness', 'Linen and clay · roughness', '/textures/village/linen-clay-roughness.png', false],
-    ['glassColor', 'Window glass · color', '/textures/village/glass.png', true],
-    ['glassNormal', 'Window glass · normal', '/textures/village/glass-normal.png', false],
-    ['glassRoughness', 'Window glass · roughness', '/textures/village/glass-roughness.png', false],
   ] as const;
 
   let loaded = 0;
@@ -273,7 +255,7 @@ async function loadSurfaceMaps(pc: RuntimePc, app: AppBase, onProgress: (loaded:
   return Object.fromEntries(values) as SurfaceMaps;
 }
 
-function loadContainer(pc: RuntimePc, app: AppBase, url: string, name: string): Promise<RenderContainer> {
+function loadContainer(app: AppBase, url: string, name: string): Promise<RenderContainer> {
   return new Promise((resolve, reject) => {
     app.assets.loadFromUrlAndFilename(url, name, 'container', (error, asset) => {
       if (error || !asset?.resource) {
@@ -346,7 +328,6 @@ function createSun(pc: RuntimePc, app: AppBase) {
 function addSettlementProps(pc: RuntimePc, app: AppBase, maps: SurfaceMaps, staticBatchGroupId: number) {
   const stone = makeMappedMaterial(pc, '#b7b2a1', maps.stoneColor, maps.stoneNormal, maps.stoneRoughness, [2.4, 2.4]);
   const timber = makeMappedMaterial(pc, '#d4c0a1', maps.timberColor, maps.timberNormal, maps.timberRoughness, [2.2, 1.5]);
-  const darkTimber = makeMappedMaterial(pc, '#9a7954', maps.darkWoodColor, maps.darkWoodNormal, maps.darkWoodRoughness, [2.2, 1.5]);
   const hempcrete = makeMappedMaterial(pc, '#ded0ae', maps.hempPlasterColor, maps.hempPlasterNormal, maps.hempPlasterRoughness, [2.8, 2]);
   const thatch = makeMappedMaterial(pc, '#c6a96d', maps.thatchColor, maps.thatchNormal, maps.thatchRoughness, [2.1, 2]);
   const soil = makeMappedMaterial(pc, '#9b8662', maps.packedEarthColor, maps.packedEarthNormal, maps.packedEarthRoughness, [18, 18]);
@@ -355,8 +336,6 @@ function addSettlementProps(pc: RuntimePc, app: AppBase, maps: SurfaceMaps, stat
   const gravel = makeMappedMaterial(pc, '#b8aa90', maps.gravelColor, maps.gravelNormal, maps.gravelRoughness, [3, 2]);
   const serviceTrack = makeMappedMaterial(pc, '#a08a6b', maps.serviceTrackColor, maps.serviceTrackNormal, maps.serviceTrackRoughness, [3, 16]);
   const iron = makeMappedMaterial(pc, '#77766e', maps.ironColor, maps.ironNormal, maps.ironRoughness, [1.2, 1.2], 0.82);
-  const linenClay = makeMappedMaterial(pc, '#c6b28e', maps.linenClayColor, maps.linenClayNormal, maps.linenClayRoughness, [1.4, 1.4]);
-  const glass = makeMappedMaterial(pc, '#88a4a8', maps.glassColor, maps.glassNormal, maps.glassRoughness, [1, 1]);
   const grass = makeMaterial(pc, '#536d42', 0.035);
   const meadow = makeMaterial(pc, '#647a52', 0.03);
   const darkStone = makeMaterial(pc, '#555a50', 0.04);
@@ -495,9 +474,9 @@ export async function createPlayCanvasWorld(
   app.scene.exposure = 1.0;
   app.scene.fog.type = pc.FOG_NONE; // DynamicSkyEffect provides height-aware aerial haze.
 
-  const totalAssets = 40; // 36 PBR texture maps + 4 GLB containers.
+  const totalAssets = 31; // 27 used PBR texture maps + 4 GLB containers.
   onStatus({ phase: 'device-ready', message: 'Périphérique prêt. Préchargement du quartier et des matériaux PBR…', backend, gpu, quality, pixelRatio: device.maxPixelRatio, loadedAssets: 0, totalAssets });
-  onStatus({ phase: 'loading-world', message: 'Préchargement des 36 cartes PBR et des 4 modèles GLB…', backend, gpu, quality, pixelRatio: device.maxPixelRatio, loadedAssets: 0, totalAssets });
+  onStatus({ phase: 'loading-world', message: 'Préchargement des 27 cartes PBR utilisées et des 4 modèles GLB…', backend, gpu, quality, pixelRatio: device.maxPixelRatio, loadedAssets: 0, totalAssets });
 
   let loadedAssets = 0;
   const reportAsset = () => {
@@ -532,7 +511,7 @@ export async function createPlayCanvasWorld(
       ['/models/engine-preview/medieval-cart.glb', 'medieval-cart.glb'],
     ] as const;
     const modelPromises = modelUrls.map(async ([url, name]) => {
-      const model = await loadContainer(pc, app, url, name);
+      const model = await loadContainer(app, url, name);
       reportAsset();
       return model;
     });
@@ -563,26 +542,27 @@ export async function createPlayCanvasWorld(
     // DynamicSkyEffect supplies the physically based sky gradient, sun/sky
     // balance, IBL atlas and aerial perspective. Keep volumetric cloud raymarch
     // for the ultra profile; low/balanced use the cheaper flat cloud layer.
-    const SkyEffectCtor = (pc as RuntimePc & { DynamicSkyEffect?: new (device: typeof device) => DynamicSkyRuntime }).DynamicSkyEffect;
+    const SkyEffectCtor = (pc as RuntimePc & { DynamicSkyEffect?: new (graphicsDevice: AppBase['graphicsDevice']) => DynamicSkyRuntime }).DynamicSkyEffect;
     if (!SkyEffectCtor) {
       throw new Error('DynamicSkyEffect absent du package PlayCanvas 2.24.4 : impossible de garantir le ciel atmosphérique et l’IBL.');
     }
-    dynamicSky = new SkyEffectCtor(device);
-    dynamicSky.light = qualityLight;
-    dynamicSky.azimuth = 132;
-    dynamicSky.elevation = 28;
-    dynamicSky.sunIntensity = 1.65;
-    dynamicSky.cloudCoverage = 0.43;
-    dynamicSky.cloudHeight = 1850;
-    dynamicSky.cloudThickness = 1250;
-    dynamicSky.cloudQuality = 0.42;
-    dynamicSky.haze = true;
-    dynamicSky.hazeDensity = 0.00022;
-    dynamicSky.hazeHeight = 240;
-    dynamicSky.hazeBaseHeight = 0;
-    dynamicSky.lighting = true;
-    dynamicSky.lightingInterpolation = false;
-    cameraFrame.addEffect(dynamicSky as never);
+    const activeDynamicSky = new SkyEffectCtor(device);
+    dynamicSky = activeDynamicSky;
+    activeDynamicSky.light = qualityLight;
+    activeDynamicSky.azimuth = 132;
+    activeDynamicSky.elevation = 28;
+    activeDynamicSky.sunIntensity = 1.65;
+    activeDynamicSky.cloudCoverage = 0.43;
+    activeDynamicSky.cloudHeight = 1850;
+    activeDynamicSky.cloudThickness = 1250;
+    activeDynamicSky.cloudQuality = 0.42;
+    activeDynamicSky.haze = true;
+    activeDynamicSky.hazeDensity = 0.00022;
+    activeDynamicSky.hazeHeight = 240;
+    activeDynamicSky.hazeBaseHeight = 0;
+    activeDynamicSky.lighting = true;
+    activeDynamicSky.lightingInterpolation = false;
+    cameraFrame.addEffect(activeDynamicSky as never);
 
     const applyQuality = (next: RenderQuality) => {
       quality = next;

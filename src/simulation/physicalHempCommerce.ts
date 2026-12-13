@@ -7,14 +7,14 @@ import { executeTransferItem, type TransferValidationContext } from './physicalW
 import type {
   CommandReceipt, ContainerEntity, PhysicalHempCommerceState, PhysicalHempMarketEntity,
   PhysicalHempMarketListing, PhysicalWorldEvent, PhysicalWorldFailure, PhysicalWorldState,
-  TransferItemResult, WorldVector3, PhysicalHouseholdGoodsCategory,
+  TransferItemResult, WorldVector3,
 } from './physicalWorldCore';
 import {
   HEMP_SEED_BUTTER_ID, HEMP_SEED_CAKE_ID, HEMP_SEED_HEARTS_ID, HEMP_SEED_HULL_FLOUR_ID,
   HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_PROCESSING_FINES_ID, HEMP_SEED_PROTEIN_FLOUR_ID,
   HEMP_SEED_GALETTE_ID,
 } from './physicalHempIndustry';
-import { getPhysicalHouseholdGoodsCategory, quotePhysicalHouseholdGoods } from './physicalHouseholdGoodsPricing';
+import { quotePhysicalHouseholdGoods } from './physicalHouseholdGoodsPricing';
 import { HEMP_LIME_BINDER_ID, HEMP_LIME_CURED_BLOCK_ID } from './physicalHempConstruction';
 
 export const BASSE_RIVE_HEMP_MARKET_ID = 'basse-rive-hemp-market';

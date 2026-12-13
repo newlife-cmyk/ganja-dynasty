@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PlayCanvasWorldHandle, RendererStatus, RenderQuality } from './PlayCanvasWorldRuntime';
 import './playcanvas-preview.css';
+import { GAME_VERSION } from '../../version';
 
 const INITIAL_STATUS: RendererStatus = {
   phase: 'starting',
@@ -62,7 +63,7 @@ export function PlayCanvasMigrationPreview() {
       <header className="pc-preview__topbar">
         <a className="pc-preview__brand" href="/" aria-label="Retour à Ganja Dynasty">
           <span className="pc-preview__sigil">G</span>
-          <span><b>GANJA DYNASTY</b><small>ENGINE MIGRATION LAB · BUILD 0.12.3-PREVIEW.14</small></span>
+          <span><b>GANJA DYNASTY</b><small>ENGINE MIGRATION LAB · BUILD {GAME_VERSION.toUpperCase()}</small></span>
         </a>
         <div className="pc-preview__top-actions">
           <span className={`pc-preview__state pc-preview__state--${status.phase}`}>{status.phase.replace('-', ' ')}</span>
@@ -99,7 +100,7 @@ export function PlayCanvasMigrationPreview() {
           <div className="pc-preview__detail"><span>VRAM TEXTURES</span><b>{status.gpuTextureMemoryMb !== undefined ? `${status.gpuTextureMemoryMb.toFixed(0)} Mo` : '—'}</b></div>
           <div className="pc-preview__detail"><span>RENDU</span><b>IBL · AGX · TAA · SSAO</b></div>
           <div className="pc-preview__detail"><span>OMBRES</span><b>SOLAIRE · CASCADES · ON</b></div>
-          <div className="pc-preview__asset-progress"><div><span>ASSETS GPU</span><b>{status.loadedAssets ?? 0}/{status.totalAssets ?? 40}</b></div><i><em style={{ width: `${Math.min(100, ((status.loadedAssets ?? 0) / Math.max(1, status.totalAssets ?? 40)) * 100)}%` }} /></i></div>
+          <div className="pc-preview__asset-progress"><div><span>ASSETS GPU</span><b>{status.loadedAssets ?? 0}/{status.totalAssets ?? 31}</b></div><i><em style={{ width: `${Math.min(100, ((status.loadedAssets ?? 0) / Math.max(1, status.totalAssets ?? 31)) * 100)}%` }} /></i></div>
           <div className="pc-preview__message" role="status">{status.message}</div>
           <small className="pc-preview__controls">GLISSER : ORBITER · MOLETTE : ZOOM</small>
         </aside>

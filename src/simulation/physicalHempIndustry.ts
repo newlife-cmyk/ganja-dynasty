@@ -5,6 +5,8 @@
  */
 import { classifyPhysicalHempFiberGrade, type ContainerEntity, type ItemDefinition, type PhysicalHempCordageProfile, type PhysicalHempFiberProfile, type PhysicalHempYarnProfile, type PhysicalHempPulpProfile, type PhysicalHempPaperProfile, type PhysicalHempHurdProfile, type PhysicalRecipeDefinition, type PhysicalWorldState, type PhysicalWorkstation, type WorldVector3 } from './physicalWorldCore';
 import { HEMP_PAPER_WATER_RESERVOIR_LAYOUT, HEMP_SEED_PROCESSING_LAYOUT, getHempSeedStationLayout } from './physicalHempIndustryLayout';
+import { HEMP_DECORTICATION_DUST_ID } from './physicalLimeKilnIds';
+export { HEMP_DECORTICATION_DUST_ID } from './physicalLimeKilnIds';
 import {
   HEMP_CLEANED_SEED_DEFINITION_ID,
   HEMP_RAW_SEED_DEFINITION_ID,
@@ -108,7 +110,6 @@ export const HEMP_DRY_STALK_ID = 'tige_chanvre_seche';
 export const HEMP_LONG_BAST_FIBRE_ID = 'fibre_bast_longue_chanvre_physique';
 export const HEMP_TOW_FIBRE_ID = 'etoupe_chanvre_physique';
 export const HEMP_DECORTICATION_HURD_ID = 'chenevotte_teillage_chanvre_physique';
-export const HEMP_DECORTICATION_DUST_ID = 'poussiere_teillage_chanvre_physique';
 export const HEMP_BROKEN_BAST_ID = 'fibre_bast_brisée_chanvre_physique';
 export const HEMP_SCUTCHED_BAST_ID = 'fibre_bast_teillée_chanvre_physique';
 export const HEMP_SCUTCH_TOW_ID = 'etoupe_teillage_chanvre_physique';

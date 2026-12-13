@@ -23,6 +23,7 @@ try {
   const construction = require(join(sim, 'physicalHempConstruction.js'));
   const compost = require(join(sim, 'physicalOrganicCompost.js'));
   const core = require(join(sim, 'physicalWorldCore.js'));
+  const kilnThermal = require(join(sim, 'physicalLimeKilnThermalProcess.js'));
 
   let assertions = 0;
   const verify = (condition, message) => { assert.ok(condition, message); assertions += 1; };
@@ -140,6 +141,29 @@ try {
   equal(thermal.withinRecipeRange, false, 'kiln output is compared with the next recipe’s thermal acceptance contract');
   verify(find(thermalWorld, lime.PHYSICAL_LIME_KILN_ID).findings.some(finding => finding.code === 'kiln-thermal-out-of-range'),
     'measured out-of-range calcination is surfaced');
+  const activeCycle = { workOrderId: 'diagnostic-live-kiln-order', recipeId: lime.PHYSICAL_LIME_KILN_RECIPE_ID,
+    workstationId: lime.PHYSICAL_LIME_KILN_ID, startedTick: 12, lastProcessedTick: 13, batchCount: 1,
+    activeElapsedTicks: 1, currentBatchIndex: 0, currentBatchElapsedTicks: 1, currentTemperatureC: 240,
+    targetTemperatureC: 1_040, peakTemperatureC: 240, grossFuelEnergyMj: 1.5, usefulFuelEnergyMj: 1.2,
+    requiredProcessEnergyMj: 1.1, energyRatio: 1.09, feedMassGrams: 800, fuelWetMassGrams: 120,
+    fuelDryMatterGrams: 105.6, fuelItemIds: [], feedItemIds: [], residenceAbove900Ticks: 0,
+    residenceAbove1000Ticks: 0, totalResidenceAbove900Ticks: 0, totalResidenceAbove1000Ticks: 0,
+    completedBatches: 0, samples: [{ worldTick: 13, elapsedBatchTicks: 1, temperatureC: 240, phase: 'heating' }], phase: 'heating' };
+  const coolingLot = { itemId: kilnOutputId, startedTick: 12, lastProcessedTick: 13, currentTemperatureC: 940,
+    peakTemperatureC: 1_040, safeTransferTemperatureC: 80 };
+  const liveThermalWorld = { ...thermalWorld, worldTick: 13, limeIndustry: { ...base.limeIndustry,
+    kilnThermal: { activeCycle, coolingLots: [coolingLot], lastProcessedTick: 13 } } };
+  const liveKilnDiagnostic = find(liveThermalWorld, lime.PHYSICAL_LIME_KILN_ID);
+  equal(liveKilnDiagnostic.kilnThermal.activeCycle.currentTemperatureC, 240,
+    'diagnostics expose current tick thermal telemetry instead of only the last completed lot');
+  equal(liveKilnDiagnostic.kilnThermal.coolingLots[0].currentTemperatureC, 940,
+    'diagnostics expose the real cooling-lot temperature and transfer interlock');
+  verify(liveKilnDiagnostic.findings.some(finding => finding.code === 'kiln-thermal-cycle-active'),
+    'the active kiln phase and energy requirement are surfaced as a read-only finding');
+  verify(liveKilnDiagnostic.findings.some(finding => finding.code === 'kiln-product-cooling'),
+    'hot output lots are surfaced until they fall below the safe transfer threshold');
+  verify(kilnThermal.getPhysicalLimeKilnCoolingBlock(liveThermalWorld, [kilnOutputId]) === kilnOutputId,
+    'the same thermal cooling data powers the gameplay transfer interlock and diagnostics');
 
   const pausedOrder = { id: 'diagnostic-preview43-paused-order', status: 'paused', workstationId: lime.PHYSICAL_LIME_GRINDER_ID, pauseReason: 'buffer unavailable' };
   const pausedWorld = { ...base, workOrders: { [pausedOrder.id]: pausedOrder } };

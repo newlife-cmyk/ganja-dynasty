@@ -1,6 +1,6 @@
 # Architecture active — Ganja Dynasty
 
-**Application :** `0.12.3-preview.45`
+**Application :** `0.12.3-preview.46`
 **Sauvegarde :** `SAVE_VERSION=14` · `physicalWorld.schemaVersion=1`
 
 ## Couches et autorité
@@ -24,7 +24,7 @@ Les changements d'inventaire, paiements, production, transport, embauche et prog
 
 - Graphe routier et A* piéton conservent le rôle de référence et de fallback.
 - Systèmes actifs : agriculture/chanvre, transformation des graines et tiges, fibres/fil/cordage/papier, compost et eau, foyers/marchés, métiers et routines PNJ, ateliers, transport physique, construction chanvre-chaux et chaîne locale du liant hydraulique.
-- La filière calcaire inclut carrière, concassage, combustible biomasse qualifié, four, extinction, broyage, livraison, incidents et maintenance physique spécialisée. Les diagnostics sont read-only; la preview.44 ajoute une télémétrie additive du cycle four, du débit calculé du slaker et du modèle d’usure broyeur. La preview.45 ajoute les fenêtres de maintenance préventive et la préparation read-only du kit physique ; le broyeur déclenche aussi sur l’usure modélisée du roulement et la tension de courroie. Voir `docs/architecture/physical-lime-instrumentation.md` et `docs/architecture/physical-industrial-preventive-maintenance.md`.
+- La filière calcaire inclut carrière, concassage, combustible biomasse qualifié, calcination thermique, extinction, broyage, livraison, diagnostics et maintenance physique. La télémétrie industrielle suit les cycles, l’eau consommée et l’usure modélisée ; les fenêtres de maintenance préventive attendent la fin d’un lot engagé et réutilisent les stocks/transport/compétences réels. La preview.46 ajoute le calcul thermique déterministe du four, les profils de lots, les émissions, le refroidissement et le verrou de démarrage du slaker, puis propage masses/profils réels dans le slaker et le broyeur. Voir `docs/architecture/physical-lime-kiln-thermal-process.md`, `docs/architecture/physical-lime-instrumentation.md` et `docs/architecture/physical-industrial-preventive-maintenance.md`.
 - Les systèmes partiellement migrés du ledger legacy ne doivent pas être supprimés avant analyse des consommateurs, scripts, tests, UI et données de sauvegarde.
 
 ## Sauvegardes et compatibilité
@@ -33,7 +33,7 @@ Les changements d'inventaire, paiements, production, transport, embauche et prog
 
 ## Build web et Netlify
 
-`netlify.toml` utilise Node 22.16.0 et npm 10.9.2, lance `npm run build:netlify` et publie `dist`. Le script de release valide la configuration, lance `npm run build` (`tsc -b && vite build`) et vérifie `dist/index.html`. Le dépôt actuel n'a pas de `package-lock.json`; tant que le registre npm n'a pas été accessible, l'installation déterministe via `npm ci` et le build complet restent non certifiés.
+`netlify.toml` utilise Node 22.16.0 et npm 10.9.2, lance `npm run build:netlify` et publie `dist`. Le script de release valide la configuration, lance `npm run build` (`tsc -b && vite build`) et vérifie `dist/index.html`. Le plugin React de Vite et les types Node sont déclarés explicitement en devDependencies ; l’audit statique vérifie les paquets externes et un contrôle AST valide chaque import relatif avec sa casse. Les modules de simulation sont vérifiés avec `noUnusedLocals` et `noUnusedParameters`. Le dépôt ne possède pas encore de `package-lock.json` officiel : `npm ci`, les tests Vitest et le build Vite complet restent non certifiés tant que le registre npm est inaccessible.
 
 ## Documentation qui fait foi
 

@@ -5,13 +5,13 @@ import type {
   PhysicalWorldState,
   PhysicalWorkOrder,
 } from './physicalWorldCore';
-import { PHYSICAL_COMPOST_WATER_ITEM_ID } from './physicalOrganicCompost';
 import {
   PHYSICAL_LIME_GRINDER_ID,
   PHYSICAL_LIME_KILN_ID,
   PHYSICAL_LIME_SLACKER_ID,
   PHYSICAL_QUICKLIME_ID,
-} from './physicalLimeIndustry';
+} from './physicalLimeKilnIds';
+import { PHYSICAL_COMPOST_WATER_ITEM_ID } from './physicalWorldItemIds';
 
 const GRINDER_BEARING_WEAR_PER_OPERATING_TICK = 0.7;
 const GRINDER_BELT_TENSION_LOSS_PER_OPERATING_TICK = 0.35;

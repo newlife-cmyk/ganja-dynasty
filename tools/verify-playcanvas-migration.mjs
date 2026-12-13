@@ -39,7 +39,7 @@ ok('PlayCanvas manages WebGPU to WebGL2 fallback on the same canvas', /deviceTyp
 ok('real backend is reported from GraphicsDevice.deviceType', runtime.includes("device.deviceType === pc.DEVICETYPE_WEBGPU ? 'WebGPU' : 'WebGL 2'"));
 ok('AGX tone mapping is applied through CameraFrame', runtime.includes('cameraFrame.rendering.toneMapping = pc.TONEMAP_AGX'));
 ok('dynamic sky is mandatory, not silently optional', runtime.includes('if (!SkyEffectCtor)') && runtime.includes('DynamicSkyEffect absent du package'));
-ok('dynamic sky generates environment lighting and haze', runtime.includes('dynamicSky.lighting = true') && runtime.includes('dynamicSky.haze = true'));
+ok('dynamic sky generates environment lighting and haze', runtime.includes('activeDynamicSky.lighting = true') && runtime.includes('activeDynamicSky.haze = true'));
 ok('DynamicSkyEffect is owned and explicitly destroyed', runtime.includes('dynamicSky?.destroy()'));
 ok('scene fog API is configured through FogParams.type', runtime.includes('app.scene.fog.type = pc.FOG_NONE') && !/app\.scene\.fog\s*=/.test(runtime));
 ok('solar shadow mapping stays enabled in all quality tiers', runtime.includes('qualityLight.castShadows = true'));
@@ -61,10 +61,10 @@ ok('GPU device loss and restore are handled and reported', runtime.includes("dev
 ok('WebGL contexts are released when the preview route is destroyed', runtime.includes("getExtension('WEBGL_lose_context')?.loseContext()"));
 
 const manifest = [...runtime.matchAll(/\['[A-Za-z0-9]+',\s*'[^']+',\s*'(\/textures\/[^']+\.png)'/g)].map((match) => match[1]);
-ok('PBR texture manifest contains 36 entries', manifest.length === 36, `${manifest.length} entries`);
+ok('PBR texture manifest contains 27 referenced entries', manifest.length === 27, `${manifest.length} entries`);
 const textureResults = await Promise.all(manifest.map(async (url) => ({ url, exists: await exists(`public${url}`) })));
 const missingTextures = textureResults.filter((item) => !item.exists).map((item) => item.url);
-ok('all 36 PBR texture files exist', missingTextures.length === 0, missingTextures.length ? missingTextures.join(', ') : '36/36');
+ok('all 27 referenced PBR texture files exist', missingTextures.length === 0, missingTextures.length ? missingTextures.join(', ') : '27/27');
 
 const modelUrls = [
   '/models/hemp-village-cottage.glb',
@@ -76,7 +76,8 @@ const modelResults = await Promise.all(modelUrls.map(async (url) => ({ url, exis
 const missingModels = modelResults.filter((item) => !item.exists).map((item) => item.url);
 ok('all four GLB containers exist', missingModels.length === 0, missingModels.length ? missingModels.join(', ') : '4/4');
 ok('procedural preview GLB provenance and regeneration are documented', await exists('public/models/engine-preview/README.md') && (await read('public/models/engine-preview/README.md')).includes('tools/generate_playcanvas_preview_assets.py'));
-ok('preload budget is 40 standalone assets', runtime.includes('const totalAssets = 40'));
+ok('preload budget is 31 standalone assets', runtime.includes('const totalAssets = 31'));
+ok('unused glass, dark-wood and linen-clay maps are not preloaded', !/\['(?:darkWood|glass|linenClay)[A-Za-z]+',/.test(runtime));
 ok('migration ADR explicitly prevents production cutover before acceptance', adr.includes('non validé en production') && adr.includes('demeure le chemin de jeu par défaut'));
 
 const failed = checks.filter((check) => !check.passed);

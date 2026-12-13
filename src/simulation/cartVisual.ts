@@ -50,7 +50,7 @@ export function cartRootHeight(surfaceY: number): number {
 }
 
 /** Converts linear travel speed to wheel angular speed without moving the wheel pivot. */
-export function cartWheelAngularSpeed(linearSpeed: number, radius = CART_VISUAL.wheelRadius): number {
+export function cartWheelAngularSpeed(linearSpeed: number, radius: number = CART_VISUAL.wheelRadius): number {
   if (!Number.isFinite(linearSpeed) || !Number.isFinite(radius) || radius <= 0) {
     throw new RangeError('Cart speed and wheel radius must be finite; radius must be positive');
   }

@@ -2,26 +2,28 @@
 
 ## Base actuelle
 
-- Version : `0.12.3-preview.45`.
-- Branche de travail : `feature/playcanvas-engine-migration-preview45`.
-- HEAD fonctionnel à figer : voir `git log`; historique détaillé dans [`GIT_HISTORY.md`](GIT_HISTORY.md).
-- Sauvegarde : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`; aucune migration requise pour la tranche.
-- Renderer production : Three.js/R3F/Drei/Rapier ; PlayCanvas demeure expérimental et opt-in.
+- Version livrée en préparation : `0.12.3-preview.46`.
+- Branche : `feature/playcanvas-engine-migration-preview46`.
+- Commit de base preview.45 : `f99d321`. Le HEAD exact de preview.46 sera inscrit dans le journal consolidé [`GIT_HISTORY.md`](GIT_HISTORY.md) après commit de release.
+- Sauvegarde : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`; les champs thermiques sont additifs et facultatifs.
+- Renderer de production : Three.js/R3F/Drei/Rapier ; PlayCanvas reste expérimental et opt-in.
 
-## Tranche terminée — preview.45
+## Tranche livrée en préparation — preview.46 : audit build et calcination thermique
 
-Maintenance préventive autonome de la ligne de chaux : seuils propres au four (76 %), slaker (72 %), concasseur (68 %) et broyeur (66 %), avec en plus un déclenchement sur roulement (78 %) et tension de courroie (88 %) du modèle d’usure persisté. Les diagnostics exposent le composant déclencheur, avec criticité et priorité. Les incidents sont créés une fois par tick logique et persistés dans le journal existant. Un work order déjà engagé termine son lot ; tout nouvel ordre manuel ou automatique est bloqué jusqu'à la réparation. Le planificateur corrige d'abord les pannes, puis traite les recommandations préventives par priorité déterministe. La projection de préparation lit les pièces réellement libres au banc, en magasin ou en transport, les outils/EPI, la compétence du mécanicien et ses engagements. L'acheminement et la réparation réutilisent les ItemEntity, réservations, dispatcher, A* et procédures physiques déjà en place.
+La chaîne de chaux inclut maintenant un modèle de calcination thermique déterministe : réservations réelles du calcaire et du combustible, humidité et matière sèche issues des profils ItemEntity, énergie utile, montée en température, calcination, palier, refroidissement et seuil de démarrage de l'extinction à 80 °C. Le lot quicklime hérite du bilan minéral, de la masse et des émissions calculés ; le slaker refuse de démarrer sur un lot encore trop chaud. Les transformations d’extinction et de broyage propagent les masses et profils réels au lieu d’imposer les masses nominales du catalogue. Les cycles sont persistés de manière additive et traités une seule fois par tick/événement. Ce modèle est une simulation de gameplay calibrée, pas un logiciel de conduite industrielle.
 
-Documentation : [`docs/architecture/physical-industrial-preventive-maintenance.md`](docs/architecture/physical-industrial-preventive-maintenance.md). Régression : `npm run check:physical-industrial-preventive-maintenance` (76 assertions).
+Le contrôle de packaging a corrigé un import de build manquant (`@vitejs/plugin-react` déclaré en devDependency sur la ligne compatible Vite 7), les types Node, les scripts qui figeaient d’anciennes versions et les imports morts. Un audit des dépendances externes (184 imports) et un audit AST des imports relatifs (549 chemins) passent. Le contrôle TypeScript simulation active `noUnusedLocals` et `noUnusedParameters` ; 22 éléments morts ont été retirés au total. Le laboratoire PlayCanvas ne précharge plus les neuf maps PBR inutilisées (budget ramené de 40 à 31 ressources, validateur 43/43). `SAVE_VERSION=14` demeure inchangé.
 
-## Priorités suivantes
+Le checkup couvre les chaînes économie, navigation, PNJ, agriculture, compost, chanvre, chaux, ménages et assets. Défauts corrigés : cycle d’import du modèle thermique, clôture non atomique de work orders, masses héritées nominales dans les transformations aval, contrat collider routier obsolète, allocations géométriques par PNJ, six diagnostics noUnused de runtime et végétation, préchargement de neuf textures PBR PlayCanvas inutilisées. Détails dans `PROJECT_AUDIT.md` et `CHECKS.md`. Le build Vite n’est pas encore certifié : le registre npm répond `EAI_AGAIN`, le lockfile et `node_modules` manquent ; aucune compilation ou session WebGL ne doit être revendiquée.
 
-1. Étudier la dynamique thermique du four (montée, palier, refroidissement, combustible réellement consommé) avant d'ajouter une température instantanée ; le modèle doit produire une courbe déterministe persistée ou reconstructible depuis les événements.
-2. Modéliser le circuit hydraulique du slaker (pompe, débit entrant, pertes/fuites et pression) uniquement après l'introduction de composants et transactions hydrauliques réels ; aucune pression ou fuite synthétique.
-3. Étendre au concasseur une télémétrie d'usage et de surcharge basée sur les commandes, entrées et sorties réelles.
-4. Tester la compétition de ressources entre eau, combustible, matières, buffers et consommateurs prioritaires sur une simulation longue avec sauvegarde/reprise.
-5. Obtenir un registre npm accessible, créer un lockfile officiel via le gestionnaire du projet, exécuter `npm ci`, tous les tests Vitest, `npm run build:netlify`, puis un contrôle navigateur/WebGL/Netlify réel.
+## Prochaine tranche — preview.47
 
-## Profil de skills
+1. Slaker hydraulique réel : circuit eau/pompe, débit disponible, pression et pertes uniquement avec composants, stocks, mesures et transactions persistés ; aucun faux capteur.
+2. Récupération de chaleur du four : utiliser l’énergie résiduelle mesurée/calculée du cycle pour préchauffer un lot ou sécher la biomasse, avec réservation et bilan d’énergie sans double consommation.
+3. Instrumentation du concasseur : surcharge et débit basés sur les véritables commandes, buffers et ItemEntity.
+4. Simulation longue multi-machines avec concurrence sur eau, biomasse, calcaire, buffers et transport, puis sauvegarde/reprise.
+5. Finaliser le build reproductible : avec accès au registre npm, générer et committer le lockfile officiel, exécuter `npm ci`, `npm test`, `npm run build:netlify`, puis valider le démarrage dans un navigateur sur WebGL2.
 
-Pour cette tranche, utiliser `lime-industrial-preventive-maintenance` dans `skills/TASK_ROUTING.json`. Résoudre le profil et charger les skills canoniques ainsi que les modules source requis (avec références/exemples), enregistrer le reçu dans `skills/ACTIVE_TASK.json`, puis exécuter `npm run check:skills`. Ne charger aucun domaine non touché.
+## Skills
+
+Pour la tranche thermique, utiliser `lime-kiln-thermal-process` dans `skills/TASK_ROUTING.json`. Le contrôle de skills doit charger le profil et vérifier les modules canoniques/source sélectionnés via `npm run check:skills`. Pour la prochaine tranche, choisir un profil ciblé au domaine hydraulique, thermique ou instrumentation, sans charger des compétences non concernées.

@@ -36,17 +36,8 @@ import { physicalResidentGoodsBagId } from './physicalHouseholdGoods';
 const WORLD_SURFACE_Y = -0.08;
 const WORKER_SPEED_METRES_PER_TICK = 80;
 const ACTIVE_PHASES = new Set(['to-equipment', 'to-well', 'to-compost', 'return-equipment']);
-const COMMUNITY_EQUIPMENT_OWNER = 'community:compost-yard';
 
 function actorIdFor(residentId: string): string { return `resident:${residentId}`; }
-function stableHash(value: string): string {
-  let hash = 0xcbf29ce484222325n;
-  for (let index = 0; index < value.length; index += 1) {
-    hash ^= BigInt(value.charCodeAt(index));
-    hash = BigInt.asUintN(64, hash * 0x100000001b3n);
-  }
-  return hash.toString(16).padStart(16, '0');
-}
 function pointDistance(a: WorldVector3, b: WorldVector3): number {
   return Math.hypot(a.x - b.x, a.z - b.z);
 }

@@ -78,6 +78,7 @@ const requiredDependencies = [
   'node_modules/typescript/bin/tsc',
   'node_modules/vite/bin/vite.js',
   'node_modules/@vitejs/plugin-react/package.json',
+  'node_modules/@types/node/package.json',
 ];
 const missingDependencies = requiredDependencies.filter((file) => !existsSync(resolve(file)));
 if (missingDependencies.length) {

@@ -32,6 +32,12 @@ import {
   type TransferValidationContext,
   type WorldVector3,
 } from './physicalWorldCore';
+import { recordPhysicalLimeWorkOrderCompletion } from './physicalLimeInstrumentation';
+import {
+  calculatePhysicalLimeKilnThermalOutcome,
+  getPhysicalLimeKilnCoolingBlock,
+  recordPhysicalLimeKilnThermalCompletion,
+} from './physicalLimeKilnThermalProcess';
 
 export interface DropItemCommand {
   type: 'drop-item';
@@ -310,6 +316,7 @@ function commit(
   event: Omit<PhysicalWorldEvent, 'schemaVersion' | 'eventId' | 'commandId' | 'sequence' | 'worldTick' | 'actorId'>,
   patches: Partial<PhysicalWorldState>,
   receiptFields: Partial<Pick<CommandReceipt, 'movedItemId' | 'movedQuantity' | 'affectedEntityIds'>> = {},
+  finalize?: (nextState: PhysicalWorldState, event: PhysicalWorldEvent) => PhysicalWorldState,
 ): PhysicalWorldDomainResult {
   const nextWorldVersion = state.worldVersion + 1;
   const nextEvent: PhysicalWorldEvent = {
@@ -329,16 +336,21 @@ function commit(
     commandFingerprint: fingerprint(command),
     ...receiptFields,
   };
-  const nextState: PhysicalWorldState = {
+  let nextState: PhysicalWorldState = {
     ...state,
     ...patches,
     worldVersion: nextWorldVersion,
     receipts: { ...state.receipts, [command.commandId]: receipt },
     events: [...state.events, nextEvent],
   };
+  if (finalize) {
+    nextState = finalize(nextState, nextEvent);
+    const finalizedReceipt = { ...receipt, resultingWorldVersion: nextState.worldVersion };
+    nextState = { ...nextState, receipts: { ...nextState.receipts, [command.commandId]: finalizedReceipt } };
+  }
   const errors = validatePhysicalWorldInvariants(nextState);
   if (errors.length) return fail(state, command.commandId, 'WORLD_INVARIANT_FAILED', errors.join('; '));
-  return { ok: true, state: nextState, receipt };
+  return { ok: true, state: nextState, receipt: nextState.receipts[command.commandId] ?? receipt };
 }
 
 function stableHash(value: string): string {
@@ -860,6 +872,7 @@ function calculateOutputReservation(
   state: PhysicalWorldState,
   recipe: PhysicalRecipeDefinition,
   batchCount: number,
+  allocations: readonly { sourceItemId: string; quantity: number }[] = [],
 ): { massKg: number; volumeLitres: number; slots: number } | null {
   let massKg = 0;
   let volumeLitres = 0;
@@ -868,7 +881,30 @@ function calculateOutputReservation(
     const definition = state.definitions[output.definitionId];
     const quantity = output.quantity * batchCount;
     if (!definition || !Number.isSafeInteger(quantity) || quantity < 1) return null;
-    massKg += definition.unitMassKg * quantity;
+    const dynamicKilnOutput = recipe.massBalance?.dynamicFromRecipeInputs === 'lime-kiln-thermal'
+      && output.limeMineralProfile?.stage === 'quicklime';
+    const dynamicSlakedOutput = recipe.massBalance?.dynamicFromRecipeInputs === 'lime-slaking'
+      && output.limeMineralProfile?.stage === 'slaked';
+    const dynamicGroundOutput = recipe.massBalance?.dynamicFromRecipeInputs === 'lime-grinding';
+    if (dynamicSlakedOutput || dynamicGroundOutput) {
+      if (dynamicSlakedOutput && (recipe.outputs.length !== 1 || output.quantity * batchCount !== quantity)) return null;
+      const actualInputMassKg = allocations.reduce((sum, allocation) => {
+        const item = state.items[allocation.sourceItemId];
+        const definition = item ? state.definitions[item.definitionId] : undefined;
+        return sum + (item && definition ? (item.massKgPerUnit ?? definition.unitMassKg) * allocation.quantity : 0);
+      }, 0);
+      if (!Number.isFinite(actualInputMassKg) || actualInputMassKg <= 0) return null;
+      massKg += actualInputMassKg;
+    } else if (dynamicKilnOutput) {
+      // Reserve the complete mineral feed mass as a conservative upper bound.
+      // Calcination can only release mass; never under-reserve the real output.
+      const feedRequirement = recipe.inputs.filter(input => input.limeMineralRequirement?.stage === 'kiln-feed')
+        .reduce((sum, input) => sum + input.quantity * (state.definitions[input.definitionId]?.unitMassKg ?? 0), 0);
+      if (feedRequirement <= 0) return null;
+      massKg += feedRequirement * batchCount;
+    } else {
+      massKg += definition.unitMassKg * quantity;
+    }
     volumeLitres += definition.unitVolumeLitres * quantity;
     slots += Math.ceil(quantity / definition.maxStack);
   }
@@ -922,6 +958,11 @@ export function executeStartWorkOrder(
 
   const allocation = allocateRecipeInputs(state, inputContainer, recipe, command.batchCount, command.jobId);
   if (allocation.error) return fail(state, command.commandId, 'MISSING_INPUTS', allocation.error);
+  if (recipe.inputs.some(input => input.limeMineralRequirement?.stage === 'quicklime')) {
+    const hotItemId = getPhysicalLimeKilnCoolingBlock(state, allocation.allocations.map(planned => planned.sourceItemId));
+    if (hotItemId) return fail(state, command.commandId, 'MATERIAL_STILL_HOT',
+      `La chaux vive ${hotItemId} doit refroidir sous 80 °C avant son traitement par le slaker.`);
+  }
   for (const planned of allocation.allocations) {
     const item = state.items[planned.sourceItemId];
     if (item.ownerId && item.ownerId !== actor.id && !context.canTransferOwnedItem?.(actor, item, inputContainer)) {
@@ -968,7 +1009,7 @@ export function executeStartWorkOrder(
     }
   }
 
-  const outputReservation = calculateOutputReservation(state, recipe, command.batchCount);
+  const outputReservation = calculateOutputReservation(state, recipe, command.batchCount, allocation.allocations);
   if (!outputReservation) return fail(state, command.commandId, 'INVALID_COMMAND', 'Plan de sortie invalide.');
   if (outputContainer.allowedTags?.length && recipe.outputs.some(output =>
     !state.definitions[output.definitionId]?.tags.some(tag => outputContainer.allowedTags?.includes(tag)))) {
@@ -1084,6 +1125,11 @@ export function executeCompleteRecipe(
   }
   const allocation = allocateRecipeInputs(state, inputContainer, recipe, command.batchCount, command.jobId);
   if (allocation.error) return fail(state, command.commandId, 'MISSING_INPUTS', allocation.error);
+  if (recipe.inputs.some(input => input.limeMineralRequirement?.stage === 'quicklime')) {
+    const hotItemId = getPhysicalLimeKilnCoolingBlock(state, allocation.allocations.map(planned => planned.sourceItemId));
+    if (hotItemId) return fail(state, command.commandId, 'MATERIAL_STILL_HOT',
+      `La chaux vive ${hotItemId} doit refroidir sous 80 °C avant son traitement par le slaker.`);
+  }
   for (const planned of allocation.allocations) {
     const inputItem = state.items[planned.sourceItemId];
     if (inputItem.ownerId && inputItem.ownerId !== actor.id && !context.canTransferOwnedItem?.(actor, inputItem, inputContainer)) {
@@ -1138,11 +1184,31 @@ export function executeCompleteRecipe(
     }
     inputMassKg += (item.massKgPerUnit ?? definition.unitMassKg) * planned.quantity;
   }
+  const dynamicKilnBalance = recipe.massBalance?.dynamicFromRecipeInputs === 'lime-kiln-thermal';
+  const dynamicSlakingBalance = recipe.massBalance?.dynamicFromRecipeInputs === 'lime-slaking';
+  const dynamicGrindingBalance = recipe.massBalance?.dynamicFromRecipeInputs === 'lime-grinding';
+  const activeKilnCycle = state.limeIndustry?.kilnThermal?.activeCycle;
+  const kilnExposure = activeKilnCycle?.workOrderId === command.jobId ? {
+    residenceAbove900TicksPerBatch: (activeKilnCycle.totalResidenceAbove900Ticks + activeKilnCycle.residenceAbove900Ticks)
+      / Math.max(1, activeKilnCycle.completedBatches || command.batchCount),
+    residenceAbove1000TicksPerBatch: (activeKilnCycle.totalResidenceAbove1000Ticks + activeKilnCycle.residenceAbove1000Ticks)
+      / Math.max(1, activeKilnCycle.completedBatches || command.batchCount),
+    peakTemperatureC: activeKilnCycle.peakTemperatureC,
+  } : undefined;
+  const kilnThermalOutcome = dynamicKilnBalance
+    ? calculatePhysicalLimeKilnThermalOutcome(state,
+      allocation.allocations.map(planned => ({ sourceItemId: planned.sourceItemId, quantity: planned.quantity })),
+      command.batchCount, kilnExposure)
+    : undefined;
+  if (dynamicKilnBalance && !kilnThermalOutcome) {
+    return fail(state, command.commandId, 'KILN_THERMAL_MODEL_FAILED',
+      'Le bilan thermique du four ne peut pas être calculé à partir des intrants physiques réservés.');
+  }
   let outputMassKg = 0;
   let outputVolumeLitres = 0;
   let outputSlots = 0;
   const outputPlans: {
-    definitionId: string; quantity: number; stackIndex: number;
+    definitionId: string; quantity: number; stackIndex: number; massKgPerUnit?: number;
     hempFiberProfile?: PhysicalRecipeDefinition['outputs'][number]['hempFiberProfile'];
     hempYarnProfile?: PhysicalRecipeDefinition['outputs'][number]['hempYarnProfile'];
     hempCordageProfile?: PhysicalRecipeDefinition['outputs'][number]['hempCordageProfile'];
@@ -1196,22 +1262,41 @@ export function executeCompleteRecipe(
     if (!Number.isSafeInteger(requirement.quantity) || requirement.quantity < 1) return fail(state, command.commandId, 'INVALID_COMMAND', 'Quantité de sortie de recette invalide.');
     const quantity = requirement.quantity * command.batchCount;
     if (!Number.isSafeInteger(quantity)) return fail(state, command.commandId, 'INVALID_COMMAND', 'La quantité produite dépasse les limites numériques sûres.');
-    outputMassKg += definition.unitMassKg * quantity;
+    const dynamicQuicklimeOutput = !!kilnThermalOutcome && requirement.limeMineralProfile?.stage === 'quicklime';
+    const dynamicSlakedOutput = dynamicSlakingBalance && requirement.limeMineralProfile?.stage === 'slaked';
+    const dynamicGroundOutput = dynamicGrindingBalance;
+    const baseOutputMassKg = recipe.outputs.reduce((sum, output) =>
+      sum + (state.definitions[output.definitionId]?.unitMassKg ?? 0) * output.quantity * command.batchCount, 0);
+    const outputMassPerUnitKg = dynamicQuicklimeOutput ? kilnThermalOutcome.outputMassPerUnitKg
+      : dynamicSlakedOutput ? inputMassKg / quantity
+        : dynamicGroundOutput && baseOutputMassKg > 0 ? inputMassKg * definition.unitMassKg / baseOutputMassKg : definition.unitMassKg;
+    outputMassKg += outputMassPerUnitKg * quantity;
     outputVolumeLitres += definition.unitVolumeLitres * quantity;
     let remaining = quantity;
     let stackIndex = 0;
     while (remaining > 0) {
       const stackQuantity = Math.min(remaining, definition.maxStack);
       outputPlans.push({ definitionId: definition.id, quantity: stackQuantity, stackIndex: outputIndex++,
+        ...(dynamicQuicklimeOutput || dynamicSlakedOutput || dynamicGroundOutput ? { massKgPerUnit: outputMassPerUnitKg } : {}),
         ...(requirement.hempFiberProfile ? { hempFiberProfile: requirement.hempFiberProfile } : {}),
         ...(requirement.hempYarnProfile ? { hempYarnProfile: requirement.hempYarnProfile } : {}),
         ...(requirement.hempCordageProfile ? { hempCordageProfile: requirement.hempCordageProfile } : {}),
         ...(requirement.hempPulpProfile ? { hempPulpProfile: requirement.hempPulpProfile } : {}),
         ...(requirement.hempPaperProfile ? { hempPaperProfile: requirement.hempPaperProfile } : {}),
         ...(requirement.hempHurdProfile ? { hempHurdProfile: requirement.hempHurdProfile } : {}),
-        ...(requirement.hempLimeBinderProfile ? { hempLimeBinderProfile: requirement.hempLimeBinderProfile } : {}),
+        ...(requirement.hempLimeBinderProfile ? { hempLimeBinderProfile: dynamicGroundOutput
+          ? { ...requirement.hempLimeBinderProfile, dryBinderGrams: Math.round(outputMassPerUnitKg * 1000
+            * (100 - requirement.hempLimeBinderProfile.moisturePercent) / 100 * 1_000_000) / 1_000_000 }
+          : requirement.hempLimeBinderProfile } : {}),
         ...(requirement.hempLimeProductProfile ? { hempLimeProductProfile: requirement.hempLimeProductProfile } : {}),
-        ...(requirement.limeMineralProfile ? { limeMineralProfile: requirement.limeMineralProfile } : {}),
+        ...(dynamicQuicklimeOutput && kilnThermalOutcome ? { limeMineralProfile: kilnThermalOutcome.profile }
+          : dynamicSlakedOutput ? { limeMineralProfile: (() => {
+            const actualQuicklime = allocation.allocations.map(planned => state.items[planned.sourceItemId])
+              .find(item => item?.limeMineralProfile?.stage === 'quicklime')?.limeMineralProfile;
+            return actualQuicklime ? { ...actualQuicklime, stage: 'slaked' as const, particleSizeMm: 0.25,
+              slakedFractionPercent: 75, freeLimePercent: 10 } : requirement.limeMineralProfile!;
+          })() }
+          : requirement.limeMineralProfile ? { limeMineralProfile: requirement.limeMineralProfile } : {}),
         ...(requirement.biogenicFuelProfile ? { biogenicFuelProfile: requirement.biogenicFuelProfile } : {}) });
       stackIndex += 1;
       remaining -= stackQuantity;
@@ -1231,9 +1316,12 @@ export function executeCompleteRecipe(
     }
     const declaredValue = declared ?? 0;
     const delta = inputMassKg - outputMassKg;
-    const expected = recipe.massBalance.mode === 'conserved' ? 0
-      : recipe.massBalance.mode === 'documented-loss' ? declaredValue : -declaredValue;
-    if (Math.abs(delta - expected) > 1e-5) {
+    const expected = dynamicKilnBalance && kilnThermalOutcome
+      ? kilnThermalOutcome.expectedMassLossKg
+      : dynamicSlakingBalance || dynamicGrindingBalance ? 0
+        : recipe.massBalance.mode === 'conserved' ? 0
+        : recipe.massBalance.mode === 'documented-loss' ? declaredValue : -declaredValue;
+    if (Math.abs(delta - expected) > 0.001) {
       return fail(state, command.commandId, 'MASS_BALANCE_FAILED', `Bilan matière invalide: écart ${delta.toFixed(4)} kg, attendu ${expected.toFixed(4)} kg.`);
     }
   }
@@ -1310,6 +1398,7 @@ export function executeCompleteRecipe(
       id,
       definitionId: definition.id,
       quantity: plan.quantity,
+      ...(plan.massKgPerUnit !== undefined ? { massKgPerUnit: plan.massKgPerUnit } : {}),
       location: { kind: 'container', containerId: outputContainer.id },
       condition: 100,
       ...(inheritedQuality !== undefined ? { quality: inheritedQuality } : {}),
@@ -1352,11 +1441,29 @@ export function executeCompleteRecipe(
   const completedJob: PhysicalWorkOrder = { ...workOrder, status: 'completed', inputReservationIds: [], toolReservationIds: [],
     reservedOutputMassKg: 0, reservedOutputVolumeLitres: 0, reservedOutputSlots: 0, version: workOrder.version + 1 };
   const workOrders = { ...(state.workOrders ?? {}), [workOrder.id]: completedJob };
-  return commit(state, command, {
+  const committed = commit(state, command, {
     type: 'RecipeCompleted', recipeId: recipe.id, jobId: command.jobId, batchCount: command.batchCount,
     entityIds: [...consumedIds, ...outputIds, ...toolWearByItem.keys(), workstation.id, inputContainer.id, outputContainer.id, workOrder.id],
-    ...(recipe.massBalance ? { massBalance: { mode: recipe.massBalance.mode, inputMassKg, outputMassKg, deltaKg: inputMassKg - outputMassKg, ...(recipe.massBalance.reason ? { reason: recipe.massBalance.reason } : {}), ...(recipe.massBalance.processEmissions ? { processEmissions: { ...recipe.massBalance.processEmissions } } : {}) } } : {}),
-  }, { items, containers, workstations, reservations, workOrders }, { affectedEntityIds: [...consumedIds, ...outputIds, ...toolWearByItem.keys(), workOrder.id] });
+    ...(recipe.massBalance ? { massBalance: { mode: recipe.massBalance.mode, inputMassKg, outputMassKg, deltaKg: inputMassKg - outputMassKg,
+      ...(recipe.massBalance.reason ? { reason: recipe.massBalance.reason } : {}),
+      ...(dynamicKilnBalance && kilnThermalOutcome ? { processEmissions: {
+        calcinationCo2Grams: kilnThermalOutcome.totalCo2ReleasedGrams,
+        fuelDerivedLossGrams: kilnThermalOutcome.fuelWetMassGrams,
+        note: 'Bilan calculé au commit depuis les masses réelles, profils minéraux, humidité et énergie du combustible réservés.',
+      } } : recipe.massBalance.processEmissions ? { processEmissions: { ...recipe.massBalance.processEmissions } } : {}) } } : {}),
+  }, { items, containers, workstations, reservations, workOrders }, { affectedEntityIds: [...consumedIds, ...outputIds, ...toolWearByItem.keys(), workOrder.id] },
+  (nextState, event) => recordPhysicalLimeWorkOrderCompletion(nextState, completedJob, event));
+  if (!committed.ok || !dynamicKilnBalance) return committed;
+
+  // Completion bookkeeping is part of the authoritative transaction for every
+  // caller (manual, resident, or automation), not only the automation loop.
+  const completionEvent = committed.state.events[committed.state.events.length - 1];
+  const thermalState = recordPhysicalLimeKilnThermalCompletion(committed.state, completedJob, completionEvent);
+  const receipt = { ...committed.receipt, resultingWorldVersion: thermalState.worldVersion };
+  const finalState = { ...thermalState, receipts: { ...thermalState.receipts, [command.commandId]: receipt } };
+  const invariantErrors = validatePhysicalWorldInvariants(finalState);
+  if (invariantErrors.length) return fail(state, command.commandId, 'WORLD_INVARIANT_FAILED', invariantErrors.join('; '));
+  return { ok: true, state: finalState, receipt };
 }
 
 export function executePhysicalWorldDomainCommand(

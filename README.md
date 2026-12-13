@@ -1,16 +1,18 @@
 # GANJA DYNASTY
 
-**Version courante :** `0.12.3-preview.45`
-**Branche de développement :** `feature/playcanvas-engine-migration-preview45`
+**Version courante :** `0.12.3-preview.46`
+**Branche de développement :** `feature/playcanvas-engine-migration-preview46`
 **Sauvegardes :** `SAVE_VERSION=14` · `physicalWorld.schemaVersion=1`
 
 Ganja Dynasty est un RPG médiéval en monde ouvert, avec construction de village, survie, agriculture, transformation du chanvre, économie locale, ateliers, logistique et simulation de communauté. Les systèmes de simulation et de métier sont indépendants du framerate et du renderer.
 
 ## Changement de cette version
 
-La preview.45 ajoute la maintenance préventive autonome des quatre machines industrielles : inspections idempotentes, fenêtres sûres qui laissent finir le work order engagé, blocage des nouveaux ordres, priorités correctives/préventives, seuils composants sur l’usure du roulement et de la courroie du broyeur, préparation des pièces depuis les stocks réels et réparations physiques. La preview.44 avait ajouté une instrumentation persistée des cycles industriels : le four rattache la durée active du cycle et le profil thermique au véritable lot de chaux vive produit, le slaker calcule son débit à partir de l'eau réellement consommée et du temps de cycle, et le broyeur suit un modèle d'usure indépendant pour le roulement et la courroie. Le HUD distingue les valeurs du procédé, les estimations du modèle d'usure et les capteurs directs encore absents. La preview.43 avait introduit le tableau read-only des quatre machines, leurs buffers, réservations et besoins en eau.
+La preview.46 ajoute une simulation thermique déterministe au four à chaux : énergie issue des ItemEntity de combustible réellement réservées, humidité/matière sèche, montée en température, calcination, palier, refroidissement et verrou de transfert du quicklime encore chaud. Le lot final conserve une masse et un profil minéral calculés ; l'extinction et le broyage propagent ensuite les masses et profils réels, ce qui ferme le bilan matière au lieu d'imposer les masses nominales du catalogue. Le HUD expose le cycle et les lots en refroidissement. Les tests de chaîne vérifient la sauvegarde additive, l'idempotence, les émissions et les transformations aval.
 
-La même version met au propre le dépôt : les anciens rapports et notes de release redondants sont retirés du répertoire courant, l'historique Git est consolidé dans [`GIT_HISTORY.md`](GIT_HISTORY.md), et le pipeline Netlify est contrôlé avant compilation. Les commits restent disponibles dans `.git`.
+L'audit de release a également corrigé les dépendances de configuration Vite (plugin React 5 sur Vite 7, types Node), aligné les vérifications de version sur le manifeste courant et ajouté un audit statique des imports externes pour détecter les paquets non déclarés. La configuration Netlify épingle Node/npm et conserve les dépendances de build. L'installation reproductible et le build Vite complet restent à certifier dès que le registre npm sera accessible : aucun lockfile n'est fabriqué à la main. Le checkup a aussi renforcé la validation des imports relatifs et activé la détection des symboles inutilisés dans les modules de simulation.
+
+L'historique de tous les commits reste consolidé dans [`GIT_HISTORY.md`](GIT_HISTORY.md), sans empilement de rapports de release par version.
 
 ## Démarrage
 
@@ -19,7 +21,7 @@ npm install
 npm run dev
 ```
 
-Ne pas ouvrir `index.html` avec `file://` : l'application utilise des modules ES, des assets et Vite. Le dépôt ne contient actuellement pas de `package-lock.json` ; l'installation Netlify doit donc résoudre les dépendances à partir de `package.json`. Ne pas déclarer le build certifié tant que le vrai `npm run build:netlify` n'a pas réussi.
+Ne pas ouvrir `index.html` directement avec `file://` : l'application utilise des modules ES, des assets et Vite. Le dépôt ne contient pas encore de `package-lock.json` officiel. Après accès au registre npm, exécuter `npm install`, vérifier et committer le lockfile généré, puis `npm ci`, `npm test` et `npm run build:netlify`. Ne pas déclarer le build certifié tant que TypeScript, Vite, les tests Vitest et le démarrage navigateur n'ont pas réussi.
 
 ## Rendu et simulation
 

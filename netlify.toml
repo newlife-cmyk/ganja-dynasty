@@ -8,7 +8,7 @@
   # Pin both tools to the versions used by the repository's local toolchain.
   NODE_VERSION = "22.16.0"
   NPM_VERSION = "10.9.2"
-  NPM_FLAGS = "--no-audit --no-fund"
+  NPM_FLAGS = "--no-audit --no-fund --include=dev"
 
 # Vite emits content-hashed files here; immutable caching is safe for these names.
 [[headers]]

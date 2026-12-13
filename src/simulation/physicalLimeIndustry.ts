@@ -24,17 +24,29 @@ import {
 } from './physicalWorldCore';
 import type { PhysicalWorldDomainContext } from './physicalWorldCommands';
 import type { PhysicalHaulRequest } from './physicalHaulingScheduler';
-import { HEMP_DECORTICATION_DUST_ID, HEMP_LOGISTICS_DISPATCHER_ID, HEMP_STALK_DECORTICATOR_OUTPUT_ID } from './physicalHempIndustry';
+import { HEMP_LOGISTICS_DISPATCHER_ID, HEMP_STALK_DECORTICATOR_OUTPUT_ID } from './physicalHempIndustry';
 import { drawPhysicalCompostWater, PHYSICAL_COMPOST_INPUT_ID, PHYSICAL_COMPOST_RECIPE_DECORTICATION_DUST, PHYSICAL_COMPOST_WATER_ITEM_ID, PHYSICAL_COMPOST_WATER_SOURCE_ID, PHYSICAL_COMPOST_WATER_VESSEL_ID, PHYSICAL_COMPOST_WATER_INTERACTION_POSITION } from './physicalOrganicCompost';
 import { HEMP_LIME_BINDER_ID, HEMP_LIME_BINDER_PALLET_ID, HEMP_LIME_WATER_RESERVOIR_ID } from './physicalHempConstruction';
 import { physicalResidentGoodsBagId } from './physicalHouseholdGoods';
 import { findPedestrianPath, isPedestrianSegmentClear } from './localPedestrianNavigation';
 import { PHYSICAL_LIME_INDUSTRY_LAYOUT, type LimeIndustryStationLayout } from './physicalLimeIndustryLayout';
+import {
+  HEMP_DECORTICATION_DUST_ID,
+  PHYSICAL_LIME_KILN_ID,
+  PHYSICAL_LIME_KILN_RECIPE_ID,
+  PHYSICAL_LIME_SLACKER_ID,
+  PHYSICAL_LIME_GRINDER_ID,
+  PHYSICAL_LIMESTONE_KILN_FEED_ID,
+  PHYSICAL_QUICKLIME_ID,
+} from './physicalLimeKilnIds';
+export {
+  PHYSICAL_LIME_KILN_ID, PHYSICAL_LIME_KILN_RECIPE_ID,
+  PHYSICAL_LIME_SLACKER_ID, PHYSICAL_LIME_GRINDER_ID,
+  PHYSICAL_LIMESTONE_KILN_FEED_ID, PHYSICAL_QUICKLIME_ID,
+} from './physicalLimeKilnIds';
 
 export const PHYSICAL_LIMESTONE_RAW_ID = 'pierre_calcaire_brute_physique';
-export const PHYSICAL_LIMESTONE_KILN_FEED_ID = 'pierre_calcaire_calibree_physique';
 export const PHYSICAL_LIMESTONE_CRUSHING_FINES_ID = 'fines_concassage_calcaire_physiques';
-export const PHYSICAL_QUICKLIME_ID = 'chaux_vive_hydraulique_intermediaire_physique';
 export const PHYSICAL_SLACKED_LIME_ID = 'chaux_hydraulique_eteinte_brute_physique';
 export const PHYSICAL_LIME_GRINDING_FINES_ID = 'fines_broyage_chaux_physiques';
 export const PHYSICAL_LIME_QUARRY_PICKAXE_ID = 'pioche_carriere_calcaire_physique';
@@ -46,9 +58,6 @@ export const PHYSICAL_LIME_QUARRY_ID = 'basse-rive-limestone-quarry';
 export const PHYSICAL_LIME_QUARRY_TOOLS_ID = `${PHYSICAL_LIME_QUARRY_ID}-tools`;
 export const PHYSICAL_LIME_QUARRY_OUTPUT_ID = `${PHYSICAL_LIME_QUARRY_ID}-output`;
 export const PHYSICAL_LIME_CRUSHER_ID = 'basse-rive-limestone-crusher';
-export const PHYSICAL_LIME_KILN_ID = 'basse-rive-hydraulic-lime-kiln';
-export const PHYSICAL_LIME_SLACKER_ID = 'basse-rive-lime-slaker';
-export const PHYSICAL_LIME_GRINDER_ID = 'basse-rive-lime-grinder';
 
 export const PHYSICAL_LIME_MAINTENANCE_STORES_ID = 'basse-rive-lime-maintenance-stores';
 export const PHYSICAL_LIME_MAINTENANCE_PARTS = {
@@ -81,7 +90,6 @@ export const PHYSICAL_LIME_FUEL_DRYING_TARGET_MOISTURE_PERCENT = 12;
 export const PHYSICAL_LIME_FUEL_DRYING_RATE_PERCENT_PER_TICK = 2;
 
 export const PHYSICAL_LIME_CRUSHING_RECIPE_ID = 'limestone-crushing-and-sizing';
-export const PHYSICAL_LIME_KILN_RECIPE_ID = 'natural-hydraulic-lime-calcination';
 export const PHYSICAL_LIME_SLAKING_RECIPE_ID = 'hydraulic-lime-controlled-slaking';
 export const PHYSICAL_LIME_GRINDING_RECIPE_ID = 'hydraulic-lime-finish-grinding';
 
@@ -177,12 +185,12 @@ const recipes: readonly PhysicalRecipeDefinition[] = [
     outputs: [{ definitionId: PHYSICAL_QUICKLIME_ID, quantity: 1, limeMineralProfile: quicklimeProfile }],
     durationTicks: 18,
     massBalance: {
-      mode: 'documented-loss', declaredMassKg: .37344,
-      reason: 'kiln calcination: 253.44 g mineral CO2 plus 120 g biomass-derived flue loss; ambient oxygen is outside this solid-mass gameplay boundary',
+      mode: 'documented-loss', declaredMassKg: .37344, dynamicFromRecipeInputs: 'lime-kiln-thermal',
+      reason: 'kiln calcination: the actual limestone composition, moisture, hemp-dust dry matter and fuel energy determine calcination CO2 and combustion loss at recipe commit; ambient oxygen is outside this solid-mass gameplay boundary',
       processEmissions: {
         calcinationCo2Grams: PHYSICAL_LIME_KILN_CO2_GRAMS_PER_BATCH,
         fuelDerivedLossGrams: 120,
-        note: 'Separate process ledger: carbonate calcination CO2 and hemp-dust combustion loss. The recipe inputs are real limestone and four real 30 g hemp-decortication-dust units.',
+        note: 'Nominal starter-batch calibration only; the authoritative ledger is computed from the reserved feed and fuel ItemEntity profiles at recipe commit.',
       },
     }, outputQualityMode: 'minimum-input',
   },
@@ -196,7 +204,7 @@ const recipes: readonly PhysicalRecipeDefinition[] = [
       { definitionId: PHYSICAL_COMPOST_WATER_ITEM_ID, quantity: 78 },
     ],
     outputs: [{ definitionId: PHYSICAL_SLACKED_LIME_ID, quantity: 1, limeMineralProfile: slakedLimeProfile }],
-    durationTicks: 3, massBalance: { mode: 'conserved' }, outputQualityMode: 'weighted-average',
+    durationTicks: 3, massBalance: { mode: 'conserved', dynamicFromRecipeInputs: 'lime-slaking' }, outputQualityMode: 'weighted-average',
   },
   {
     id: PHYSICAL_LIME_GRINDING_RECIPE_ID, stationTags: ['hydraulic-lime-grinding'],
@@ -206,7 +214,7 @@ const recipes: readonly PhysicalRecipeDefinition[] = [
     outputs: [
       { definitionId: HEMP_LIME_BINDER_ID, quantity: 1, hempLimeBinderProfile: binderProfile },
       { definitionId: PHYSICAL_LIME_GRINDING_FINES_ID, quantity: 1 },
-    ], durationTicks: 5, massBalance: { mode: 'conserved' }, outputQualityMode: 'minimum-input',
+    ], durationTicks: 5, massBalance: { mode: 'conserved', dynamicFromRecipeInputs: 'lime-grinding' }, outputQualityMode: 'minimum-input',
   },
 ];
 

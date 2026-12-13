@@ -17,7 +17,7 @@ const nodeVersion = read('.nvmrc').trim();
 const netlifyNodeVersion = netlify.match(/NODE_VERSION\s*=\s*"([^"]+)"/)?.[1];
 const netlifyNpmVersion = netlify.match(/NPM_VERSION\s*=\s*"([^"]+)"/)?.[1];
 
-check(pkg.version === '0.12.3-preview.45', 'package.json declares the preview.45 release');
+check(/^0\.12\.3-preview\.\d+$/.test(pkg.version), 'package.json declares a valid 0.12.3 preview release');
 check(nodeVersion === netlifyNodeVersion, '.nvmrc and Netlify use the same exact Node.js version');
 const requiredNode = pkg.engines?.node?.match(/>=([0-9.]+)/)?.[1]?.split('.').map(Number) ?? [];
 const pinnedNode = nodeVersion.split('.').map(Number);
@@ -25,7 +25,11 @@ const acceptsPinnedNode = requiredNode.length === 3 && pinnedNode.length === 3
   && (pinnedNode[0] > requiredNode[0] || (pinnedNode[0] === requiredNode[0]
     && (pinnedNode[1] > requiredNode[1] || (pinnedNode[1] === requiredNode[1] && pinnedNode[2] >= requiredNode[2]))));
 check(acceptsPinnedNode, 'package.json engines accepts the pinned Node.js version');
-check(netlifyNpmVersion === '10.9.2', 'Netlify pins the npm toolchain used by this project');
+check(netlifyNpmVersion === '10.9.2' && pkg.packageManager === 'npm@10.9.2', 'Netlify and packageManager pin the npm toolchain');
+check(/NPM_FLAGS\s*=\s*"[^"]*--include=dev/.test(netlify), 'Netlify always installs devDependencies required by the TypeScript/Vite build');
+check(Boolean(pkg.devDependencies?.['@vitejs/plugin-react']), 'the Vite configuration React plugin is declared as a build dependency');
+check(Boolean(pkg.devDependencies?.['@types/node']), 'Node.js types used by the Vite config are declared as a build dependency');
+check(wrapper.includes('node_modules/@vitejs/plugin-react/package.json') && wrapper.includes('node_modules/@types/node/package.json'), 'the Netlify preflight checks all config-time build dependencies');
 check(netlify.includes('command = "npm run build:netlify"') && netlify.includes('publish = "dist"'), 'Netlify builds with the checked wrapper and publishes Vite dist');
 check(netlify.includes('for = "/assets/*"') && netlify.includes('immutable'), 'content-hashed Vite assets receive immutable edge caching');
 check(netlify.includes('for = "/index.html"') && netlify.includes('must-revalidate'), 'the HTML entry revalidates on deploy');

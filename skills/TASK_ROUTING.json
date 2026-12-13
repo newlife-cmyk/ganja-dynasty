@@ -380,6 +380,35 @@
         "release_qa_et_telemetrie",
         "securite_privacy_et_supply_chain"
       ]
+    },
+    "lime-kiln-thermal-process": {
+      "description": "Preview.46 — modélisation déterministe de la chauffe, du palier de calcination, du refroidissement, de la consommation réelle de combustible et de la qualité du lot de chaux vive ; intégration aux transactions physiques et sauvegardes v14.",
+      "canonicalSkills": [
+        "project-onboarding",
+        "authoritative-gameplay-backend",
+        "physical-world-items-and-interactions",
+        "world-item-automation-and-simulation",
+        "persistence-and-transactions",
+        "quality-engineering-and-release",
+        "simulation-economy",
+        "world-authoring-and-telemetry",
+        "hemp-value-chain"
+      ],
+      "sourceModules": [
+        "architecture_jeu",
+        "data_driven_design",
+        "tests_et_debug",
+        "persistance_monde",
+        "chaines_de_production",
+        "simulation_stocks_et_entrepots",
+        "job_system_et_priorites",
+        "transport_ressources",
+        "git_et_versioning",
+        "ci_cd",
+        "documentation",
+        "release_qa_et_telemetrie",
+        "securite_privacy_et_supply_chain"
+      ]
     }
   }
 }

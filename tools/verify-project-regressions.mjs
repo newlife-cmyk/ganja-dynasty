@@ -37,7 +37,8 @@ function load(relative) { return require(path.join(root, relative)); }
 const pkg = JSON.parse(read('package.json'));
 check(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(pkg.version), 'the project build has an explicit semantic version');
 check(pkg.scripts['check:project-regressions'] === 'node tools/verify-project-regressions.mjs', 'the targeted reconstruction check is available as an npm script');
-check(pkg.version === '0.12.3-preview.45', 'preview.45 is the current release with autonomous preventive industrial maintenance');
+check(/^0\.12\.3-preview\.\d+$/.test(pkg.version), 'the current application version is a valid 0.12.3 preview');
+check(read('src/version.ts').includes(`GAME_VERSION = '${pkg.version}'`), 'the runtime version constant follows the package release');
 const limeInstrumentation = read('src/simulation/physicalLimeInstrumentation.ts');
 const limeDiagnostics = read('src/simulation/physicalLimeDiagnostics.ts');
 const limeInstrumentationTest = read('tools/verify-physical-lime-instrumentation.mjs');

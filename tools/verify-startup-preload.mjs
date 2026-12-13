@@ -18,7 +18,8 @@ const app = read('src/ui/App.tsx');
 const screen = read('src/ui/AssetLoadingScreen.tsx');
 const adaptive = read('src/systems/rendering/AdaptiveGraphicsController.tsx');
 
-check(version === '0.12.3-preview.31', 'package release version is the preview.31 release');
+check(/^0\.12\.3-preview\.\d+$/.test(version), 'package release version is a valid 0.12.3 preview');
+check(read('src/version.ts').includes(`GAME_VERSION = '${version}'`), 'startup uses the shared current application version');
 check(threePreload.includes('useTexture.preload([...group])') && threePreload.includes('useGLTF.preload(model)'), 'all Three assets use the exact Drei loader caches');
 check(threePreload.includes('THREE.DefaultLoadingManager') && threePreload.includes('manager.onLoad'), 'the start gate waits for Three resource-manager completion');
 check(threePreload.includes('45_000') && threePreload.includes('failedUrls'), 'slow or failed resources are surfaced instead of silently passing readiness');

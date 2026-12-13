@@ -11,9 +11,9 @@ import { getReservedItemQuantity, type ContainerEntity, type PhysicalHouseholdFo
   type PhysicalResidentMealJourney, type PhysicalHouseholdShoppingTrip, type PhysicalWorldEvent, type PhysicalWorldState, type WorldVector3 } from './physicalWorldCore';
 import type { PhysicalWorldDomainContext } from './physicalWorldCommands';
 import type { PhysicalHaulRequest } from './physicalHaulingScheduler';
-import { HEMP_SEED_GALETTE_ID, HEMP_SEED_KITCHEN_OUTPUT_ID, HEMP_LOGISTICS_DISPATCHER_ID } from './physicalHempIndustry';
+import { HEMP_SEED_GALETTE_ID, HEMP_LOGISTICS_DISPATCHER_ID } from './physicalHempIndustry';
 import {
-  BASSE_RIVE_HEMP_MARKET_CONTAINER_ID, BASSE_RIVE_HEMP_MARKET_ID, BASSE_RIVE_HEMP_MARKET_INTERACTION,
+  BASSE_RIVE_HEMP_MARKET_ID, BASSE_RIVE_HEMP_MARKET_INTERACTION,
   ensurePhysicalHempCommerceInfrastructure, getPhysicalHempMarketListings, buyPhysicalHempListing,
 } from './physicalHempCommerce';
 import { findPedestrianPath } from './localPedestrianNavigation';
@@ -592,7 +592,6 @@ function appendSystemFoodEvent(
 }
 
 function appendFoodConsumedEvent(
-  source: PhysicalWorldState,
   result: Extract<PhysicalWorldDomainResult, { ok: true }>,
   residentId: string,
   householdId: string,
@@ -887,7 +886,7 @@ function advanceExistingResidentMealJourneys(
         continue;
       }
       const consumedItemId = result.receipt.movedItemId ?? item.id;
-      state = appendFoodConsumedEvent(result.state, result, residentId, need.householdId, consumedItemId, 1, journey.trayContainerId);
+      state = appendFoodConsumedEvent(result, residentId, need.householdId, consumedItemId, 1, journey.trayContainerId);
       const definition = state.definitions[item.definitionId];
       const nutrition = Math.max(1, Math.min(70, definition?.nutrition ?? 24));
       const latestNeed = state.householdFood!.residents[residentId];
@@ -922,7 +921,6 @@ function advanceExistingResidentMealJourneys(
 /** Advances real resident meal journeys. Only a resident who reaches the communal table can consume the reserved item. */
 function scheduleResidentMeals(
   source: PhysicalWorldState,
-  context: PhysicalWorldDomainContext,
 ): { state: PhysicalWorldState; missedMealResidentIds: string[] } {
   let state = source;
   const missedMealResidentIds: string[] = [];
@@ -1031,7 +1029,7 @@ export function advancePhysicalHouseholdFood(
   for (const event of state.events) if (event.type === 'FoodConsumed' && event.itemId && !beforeConsumed.has(event.eventId)) consumedItemIds.push(event.itemId);
 
   if (worldHourOfDay !== undefined && PHYSICAL_FOOD_MEAL_HOURS.has(worldHourOfDay)) {
-    const scheduled = scheduleResidentMeals(state, context);
+    const scheduled = scheduleResidentMeals(state);
     state = scheduled.state;
     missedMealResidentIds.push(...scheduled.missedMealResidentIds);
   }

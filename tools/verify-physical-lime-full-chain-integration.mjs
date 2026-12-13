@@ -43,6 +43,7 @@ try {
   const construction = require(join(output, 'physicalHempConstruction.js'));
   const compost = require(join(output, 'physicalOrganicCompost.js'));
   const automation = require(join(output, 'physicalWorldAutomation.js'));
+  const instrumentation = require(join(output, 'physicalLimeInstrumentation.js'));
   const supply = require(join(output, 'physicalWorkstationSupply.js'));
 
   const context = spatial.createBasseRivePhysicalCommandContext();
@@ -308,6 +309,14 @@ try {
   verify(atomicGuardTested, 'atomic missing-input and wet-fuel guards were both exercised against real production lots');
   verify(kilnStartObserved && kilnSaveResumeChecked, 'kiln completed after a JSON save/resume from its running state');
   verify(slakerSaveResumeChecked, 'slaker completed after a JSON save/resume from its running state');
+  const kilnInstrumentation = world.limeIndustry.instrumentation?.machines?.[lime.PHYSICAL_LIME_KILN_ID];
+  verify(!kilnInstrumentation?.currentWorkOrderId && kilnInstrumentation?.lastCompletedCycle?.workOrderId === kilnJobId,
+    'kiln completion clears its active telemetry and commits the completed cycle atomically with the recipe');
+  const slakerCompletedOrder = findCompleted(lime.PHYSICAL_LIME_SLAKING_RECIPE_ID);
+  const slakerInstrumentation = world.limeIndustry.instrumentation?.machines?.[lime.PHYSICAL_LIME_SLACKER_ID];
+  verify(!slakerInstrumentation?.currentWorkOrderId
+    && slakerInstrumentation?.lastCompletedCycle?.workOrderId === slakerCompletedOrder?.id,
+  'slaker completion clears its active telemetry and commits the completed cycle atomically with the recipe');
   verify(!!binderId, 'a locally-produced hydraulic-lime binder reaches the real binder pallet');
   if (!binderId) {
     const diagnostic = {

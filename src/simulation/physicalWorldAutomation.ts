@@ -11,6 +11,7 @@ import { advancePhysicalOrganicCompostWorkers } from './physicalOrganicCompostWo
 import { advancePhysicalLimeFuelTreatments, advancePhysicalLimeWaterWorkers, advancePhysicalLimestoneQuarryWorkers, buildPhysicalLimeBinderDeliveryPlan, buildPhysicalLimeFuelQuarantinePlan, buildPhysicalLimeFuelTreatmentPlan, registerPhysicalLimeFuelTreatmentAssignments, syncPhysicalLimeFuelQuarantineRecords } from './physicalLimeIndustry';
 import { advancePhysicalIndustrialEquipment, advancePhysicalIndustrialMaintenance, buildIndustrialMaintenanceSupplyPlan, startPhysicalIndustrialMaintenance } from './physicalIndustrialMaintenance';
 import { advancePhysicalLimeInstrumentation, recordPhysicalLimeWorkOrderCompletion } from './physicalLimeInstrumentation';
+import { advancePhysicalLimeKilnThermalProcess } from './physicalLimeKilnThermalProcess';
 import { advancePhysicalHouseholdFood, buildPhysicalHouseholdFoodPlan } from './physicalHouseholdFood';
 import { advancePhysicalHouseholdGoods, buildPhysicalHouseholdGoodsPlan } from './physicalHouseholdGoods';
 
@@ -149,6 +150,7 @@ export function advancePhysicalWorldWithAutomation(
 ): PhysicalAutomationTickResult {
   let state = advancePhysicalWorldTick(source, 1);
   state = advancePhysicalLimeInstrumentation(state);
+  state = advancePhysicalLimeKilnThermalProcess(state);
   state = advancePhysicalIndustrialEquipment(state);
   if (state === source) {
     return { state: source, advanced: false, completedJobIds: [], completedHaulJobIds: [], movedHaulJobIds: [], pickedUpItemIds: [], failures: [], assignedHaulJobIds: [], deferredHaulRequestIds: [], startedWorkOrderIds: [], supplyShortages: [], householdFoodShortages: [], householdGoodsShortages: [], deliveredHouseholdGoodsItemIds: [], consumedFoodItemIds: [], spoiledFoodItemIds: [], missedMealResidentIds: [], assignedCompostWorkerJobIds: [], completedCompostWorkerJobIds: [], blockedCompostWorkerJobIds: [], assignedConstructionWorkerJobIds: [], completedConstructionWorkerJobIds: [], blockedConstructionWorkerJobIds: [], assignedLimeQuarryWorkerJobIds: [], completedLimeQuarryWorkerJobIds: [], blockedLimeQuarryWorkerJobIds: [], assignedLimeWaterWorkerJobIds: [], completedLimeWaterWorkerJobIds: [], blockedLimeWaterWorkerJobIds: [] };

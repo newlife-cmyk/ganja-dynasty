@@ -1,41 +1,49 @@
-# Audit de projet — preview.45
+# Audit complet du projet — preview.46
 
-## Résumé
+## Résumé exécutif
 
-La base applicative est `0.12.3-preview.45`. Cette tranche ajoute la maintenance préventive autonome des quatre machines industrielles de la filière chaux. Les fenêtres de service reposent sur la condition agrégée de chaque machine ; le broyeur dispose en plus de seuils dédiés au roulement (78 %) et à la tension de courroie (88 %), calculés par le modèle d’usure persisté. Une recommandation n’interrompt jamais un work order engagé, mais bloque les nouveaux ordres manuels et automatiques. Le dispatch physique, les réservations, les compétences, les outils, la consignation/EPI et les réparations existantes sont réutilisés.
+Base auditée : `0.12.3-preview.46`, branche `feature/playcanvas-engine-migration-preview46` (base preview.45 : `f99d321`). La tranche ajoute la calcination thermique déterministe du four à chaux et corrige plusieurs incohérences de compilation, d'intégration et de documentation découvertes par les vérifications croisées.
 
-`SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` sont inchangés. Aucun stock, item, capteur ou mesure instantanée fictif n’est ajouté. Le renderer de production reste Three.js/R3F/Drei/Rapier ; PlayCanvas demeure une preview opt-in.
+**Conclusion release :** les contrats statiques, les types stricts de la simulation, les intégrations métier, les données, les assets GLB et les tests déterministes ciblés passent. Le build Web complet n'est pas certifié : l'archive ne contient ni `node_modules`, ni `package-lock.json`, et le registre npm renvoie `EAI_AGAIN`. Le lancement navigateur/WebGL et les tests Vitest nécessitent les dépendances installées. Il ne faut pas présenter cette preview comme un bundle Netlify déjà construit.
+
+## Défauts réellement trouvés et corrigés
+
+1. **Dépendances de build.** `vite.config.ts` importe `@vitejs/plugin-react`, mais le plugin n'était pas déclaré correctement dans le manifeste. Il est maintenant déclaré une seule fois en `devDependencies` (`^5.2.0`), aligné avec Vite 7. `@types/node` est déclaré pour le projet de configuration. Le contrat Netlify force l'installation des `devDependencies` avec `NPM_FLAGS=--include=dev`.
+2. **Validation de version obsolète.** Plusieurs contrôles de préchargement, d'hygiène et de régression figeaient les numéros de previews 31 ou 45. Ils comparent désormais les sources à la version courante au lieu de bloquer le prochain incrément.
+3. **Cycles d'import dans la filière chaux.** Les identifiants de machines et d'items partagés ont été déplacés dans des modules feuilles (`physicalLimeKilnIds.ts`, `physicalWorldItemIds.ts`). Le module thermique ne dépend plus des catalogues qui revenaient le charger par le monde et l'automation.
+4. **Transaction de fin de recette.** Le cycle d'instrumentation pouvait conserver le `currentWorkOrderId` après que la transaction de recette avait marqué le work order `completed`. Le validateur rejetait alors l'état et interrompait les étapes suivantes. L'enregistrement du cycle est désormais exécuté comme finaliseur de la même transaction métier avant validation des invariants ; l'appel ultérieur reste idempotent.
+5. **Bilan matière incomplet.** L'extinction et le broyage utilisaient des masses nominales alors que le lot de chaux vive avait une masse calculée variable. Les transformations propagent maintenant la masse et le profil minéral réels des ItemEntity ; le bilan et les émissions sont testés de bout en bout.
+6. **Contrats de tests anciens.** Le contrôle routier attendait exactement 12 colliders d'une ancienne scène alors que le monde actif en contient 109. Le test vérifie désormais la couverture attendue et la présence des machines actives, sans réduire le niveau de contrôle géométrique.
+7. **Nettoyage de code.** Suppression de 16 imports, fonctions, constantes, variables et paramètres inutilisés dans les modules de commerce chanvre, construction, nourriture, biens ménagers, maintenance, calcul thermique et compost. Les tests de modules affectés ont été relancés.
+8. **Optimisation PNJ.** Les géométries et matériaux des objets portés (galette et bloc chanvre-chaux) sont partagés au lieu d'être recréés pour chaque avatar. Un import inutilisé de bâtiments a aussi été retiré de `GreenDistrict`. Six symboles supplémentaires détectés par le diagnostic global `noUnused` ont été corrigés dans le runtime PlayCanvas et `GreenDistrict`, soit 22 éléments morts supprimés au total.
+9. **Optimisation du préchargement PlayCanvas.** Neuf maps PBR non utilisées par les matériaux du laboratoire (verre, bois sombre, lin/argile) ne sont plus chargées. Le manifest passe de 36 à 27 textures actives, et le budget de 40 à 31 ressources GPU en comptant quatre GLB ; les fichiers source restent dans le projet pour le renderer historique et de futurs usages. Le validateur passe 43/43.
+10. **Sécurité de typage du runtime.** Le constructeur `DynamicSkyEffect` n'auto-référençait plus son propre type ; son paramètre utilise désormais `AppBase['graphicsDevice']`. L'instance locale du ciel est explicitement non nulle pendant sa construction, tout en gardant un handle nullable pour le cycle de vie. Le rayon de roue est typé `number` (et non le littéral `0.18`), et le HUD protège les sous-objets facultatifs du monde ainsi que les montants issus de `Object.entries`. Les diagnostics TS2502/TS18047/TS18048/TS2365 et les deux erreurs TS2345 des tests de roue ne réapparaissent plus dans le dernier journal.
+11. **Documentation et démarrage.** README, audit, historique, titre de la page et contrôles actifs sont alignés sur `preview.46`. La consigne d'ouverture de l'application précise d'utiliser Vite plutôt que `file://`.
+
+## Build Netlify
+
+- `netlify.toml` épingle Node `22.16.0`, npm `10.9.2`, lance `npm run build:netlify` et publie `dist`.
+- Le wrapper `scripts/netlify-build.mjs` vérifie les fichiers requis et la présence des outils de compilation après la phase d'installation Netlify, exécute `npm run build` (`tsc -b && vite build`) et exige `dist/index.html`. Un rapport JSON et un log détaillé sont écrits sous `reports/`.
+- `@vitejs/plugin-react` 5 est compatible avec la ligne Vite 7. La configuration exclut les dépendances runtime du bundle de production et conserve les dépendances de compilation installées.
+- L'audit statique couvre 286 fichiers/185 imports externes et ne trouve aucun paquet importé non déclaré.
+- Un contrôle AST distinct valide les chemins relatifs avec la casse exacte du système de fichiers : 284 fichiers/configurations, 549 références, zéro chemin non résolu.
+- **Limite :** `package-lock.json` n'a pas pu être créé. Le registre npm renvoie `EAI_AGAIN registry.npmjs.org`. `npm run build:netlify` s'arrête donc au preflight local, car TypeScript, Vite, le plugin React et les types Node ne sont pas installés. `npm run build` ne peut pas résoudre les modules (4010 TS7026, 154 TS2307 et autres diagnostics en cascade de l'absence de React/Three/Vite et de leurs types). Le dernier journal ne contient plus les six diagnostics noUnused ni les diagnostics indépendants TS2502/TS18047/TS18048/TS2365/TS2345 corrigés. `npm test` ne trouve pas Vitest. La création du lockfile et l'exécution de `npm ci`, du vrai build et du navigateur restent obligatoires sur une machine/Netlify avec accès au registre.
 
 ## Systèmes préservés
 
-- Items physiques, ownership et réservations uniques ; pas de clone de pièces pendant le dispatch.
-- Transport des pièces par les jobs de hauling et le pathfinding A* existants.
-- Procédures correctives spécifiques au four, au slaker, au broyeur et au concasseur.
-- Sauvegardes historiques v14 sans nouveau champ racine ni migration.
-- Télémétrie de la preview.44 : profil de lot du four, eau consommée/débit du slaker et modèle d’usure roulement/courroie du broyeur.
-- Historique Git conservé dans un seul `GIT_HISTORY.md`, sans rapports de release redondants par preview.
+- Renderer de production : Three.js / React Three Fiber / Drei / Rapier. PlayCanvas demeure expérimental et opt-in ; aucun basculement implicite.
+- Items physiques, identité unique, réservations, ownership, commandes métier et transport A*.
+- Agriculture, chaîne complète des graines et tiges de chanvre, papier, fibres et cordages, compost/eau, marchés et achats des ménages, emploi et routines autonomes des PNJ.
+- Carrière, combustible biomasse qualifié, four, slaker, broyeur, instrumentation, maintenance corrective et préventive, blocs chanvre-chaux et construction.
+- Sauvegarde : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`. Les champs thermiques sont additifs/facultatifs ; aucun stock ou capteur fictif n'est injecté lors de la migration.
 
-## Validation preview.45
+## Portée de la validation
 
-| Vérification | Résultat constaté |
-|---|---:|
-| Maintenance préventive | PASS — 76 assertions |
-| Maintenance corrective des machines | PASS — 79 assertions |
-| Procédures industrielles spécialisées | PASS — 190 assertions |
-| Diagnostics industriels | PASS — 49 assertions |
-| Instrumentation industrielle | PASS — 30 assertions |
-| Commandes du monde physique | PASS — 143 assertions |
-| Contrat Netlify | PASS — 17 assertions de configuration |
-| Filière chaux | PASS — 117 assertions |
-| Typage strict des modules simulation | PASS |
-| Contrat de version | PASS — 6/6 |
-| Hygiène du dépôt | PASS — 10 assertions |
-| Skills | PASS — 39 skills canoniques, 60/60 modules fusionnés, profil actif 11/16 |
-| Liens documentaires | PASS — 481 liens locaux, 0 cassé |
-| Régressions transverses | PASS — 2 227 assertions, 184 fichiers TS/TSX |
+Les contrôles listés dans `CHECKS.md` ont été exécutés individuellement lorsque la commande globale dépassait la limite de session. Les scénarios métier, les tests d'intégration et les contrôles statiques sont verts sur les résultats indiqués. `npm test`, `tsc -b && vite build`, un déploiement Netlify et un démarrage réel WebGL n'ont pas été certifiés.
 
-Les tests ciblés prouvent les seuils de maintenance, le déclenchement composant du broyeur, l’idempotence, les stocks finis, les transports, la fin du work order courant, le blocage de nouveaux ordres, la réparation physique et la validation de sauvegarde. Le contrôle `npm run check:netlify-pipeline` passe 17 assertions de configuration. Le lancement de `npm run build:netlify` a été tenté ; son préflight échoue car `node_modules` et les trois dépendances build (TypeScript, Vite, plugin React) sont absents. La compilation Vite réelle reste non certifiée.
+## Priorités résiduelles
 
-## Netlify et limites environnementales
-
-Le projet contient le contrat Netlify et ses contrôles de configuration. Le dossier de travail ne contient ni `node_modules` ni lockfile officiel. Les précédentes tentatives d’accès au registre npm ont échoué avec `EAI_AGAIN`. Ne pas créer de `package-lock.json` artificiel et ne pas déclarer le build Vite complet réussi avant `npm ci`, `tsc -b`, `vite build`, les tests Vitest et un contrôle navigateur/WebGL sur un environnement disposant des dépendances.
+1. Avec accès au registre : générer `package-lock.json` par npm, vérifier peer dependencies, exécuter `npm ci`, `npm test`, `npm run build:netlify` et inspecter `dist/index.html`.
+2. Déployer une preview Netlify puis ouvrir le jeu dans Chrome et Firefox sur WebGL2 ; vérifier console, assets, sauvegarde, HUD, navigation et chargement des quartiers.
+3. Poursuivre la filière chaux : circuit hydraulique du slaker et récupération de chaleur du four, avec stocks/réservations/bilan d'énergie persistés.
+4. Compléter les mesures du concasseur, puis conduire une longue simulation concurrente multi-machines avec sauvegarde/reprise.

@@ -27,6 +27,9 @@ const LINEN = hempLinenMaterial.clone();
 LINEN.color.set('#ffffff');
 const LEATHER = agedWoodMaterial.clone();
 LEATHER.color.set('#d5b18c');
+const HEMP_LIME_BLOCK_MATERIAL = new THREE.MeshStandardMaterial({ color: '#c9b995', roughness: 0.96 });
+const GALETTE_OUTER_MATERIAL = new THREE.MeshStandardMaterial({ color: '#bf9652', roughness: 0.94 });
+const GALETTE_INNER_MATERIAL = new THREE.MeshStandardMaterial({ color: '#e0c486', roughness: 0.9 });
 
 // Shared, deliberately coarse geometry for residents outside the close-up
 // radius. This replaces dozens of face/finger/clothing/tool draw calls per NPC
@@ -86,6 +89,9 @@ const AVATAR_GEOMETRY = {
   carriedBundle: new THREE.BoxGeometry(0.46, 0.24, 0.34),
   carriedStrap: new THREE.BoxGeometry(0.5, 0.045, 0.38),
   carriedScrapBar: new THREE.BoxGeometry(0.34, 0.07, 0.07),
+  carriedHempLimeBlock: new THREE.BoxGeometry(0.31, 0.19, 0.23),
+  carriedGalette: new THREE.CylinderGeometry(0.105, 0.11, 0.035, 14),
+  carriedGaletteCenter: new THREE.CylinderGeometry(0.077, 0.079, 0.012, 12),
 } satisfies Record<string, THREE.BufferGeometry>;
 
 const PROFESSION_COLORS: Record<string, string> = {
@@ -249,16 +255,12 @@ export const VillagerAvatar = memo(function VillagerAvatar({ profession, activit
           <mesh position={[-0.12, 0.17, 0]} rotation={[0.12, 0.1, -0.14]} geometry={AVATAR_GEOMETRY.carriedScrapBar} material={METAL} />
           <mesh position={[0.08, 0.19, 0.035]} rotation={[-0.08, -0.2, 0.18]} geometry={AVATAR_GEOMETRY.carriedScrapBar} material={METAL} />
         </>}
-        {carriedItem.definitionId === 'bloc_chanvrelime_cure_physique' && <mesh castShadow receiveShadow position={[0, 0.16, 0.035]}><boxGeometry args={[.31, .19, .23]} /><meshStandardMaterial color="#c9b995" roughness={.96} /></mesh>}
+        {carriedItem.definitionId === 'bloc_chanvrelime_cure_physique' && <mesh castShadow receiveShadow position={[0, 0.16, 0.035]} geometry={AVATAR_GEOMETRY.carriedHempLimeBlock} material={HEMP_LIME_BLOCK_MATERIAL} />}
         {carriedItem.definitionId === 'galette_chanvre' && <>
-          <mesh position={[0, 0.12, 0.055]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.105, 0.11, 0.035, 14]} />
-            <meshStandardMaterial color="#bf9652" roughness={0.94} />
-          </mesh>
-          <mesh position={[0.015, 0.143, 0.056]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.077, 0.079, 0.012, 12]} />
-            <meshStandardMaterial color="#e0c486" roughness={0.9} />
-          </mesh>
+          <mesh position={[0, 0.12, 0.055]} rotation={[Math.PI / 2, 0, 0]}
+            geometry={AVATAR_GEOMETRY.carriedGalette} material={GALETTE_OUTER_MATERIAL} />
+          <mesh position={[0.015, 0.143, 0.056]} rotation={[Math.PI / 2, 0, 0]}
+            geometry={AVATAR_GEOMETRY.carriedGaletteCenter} material={GALETTE_INNER_MATERIAL} />
         </>}
       </group>}
       <mesh position={[-0.19, -0.04, 0.22]} material={LEATHER} geometry={AVATAR_GEOMETRY.satchel} />

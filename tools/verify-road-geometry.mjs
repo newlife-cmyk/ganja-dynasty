@@ -110,7 +110,10 @@ for (const workshop of layout.BASSE_RIVE_WORKSHOPS) {
   check(pedestrian.isPedestrianSegmentClear(entry.from, entry.to, 0.1), `${workshop.id}: loading path avoids workshop and props`);
 }
 
-check(layout.BASSE_RIVE_SOLID_OBSTACLES.length === 12, 'all ground-level fixed collider footprints are registered for navigation');
+check(layout.BASSE_RIVE_SOLID_OBSTACLES.length >= 100, 'expanded settlement and industrial collider footprints are registered for navigation');
+check(['basse-rive-hemp-seed-oil-press-machine-solid', 'basse-rive-hemp-paper-former-machine-solid', 'basse-rive-hydraulic-lime-kiln-machine-solid', 'basse-rive-lime-slaker-machine-solid']
+  .every(id => layout.BASSE_RIVE_SOLID_OBSTACLES.some(obstacle => obstacle.id === id)),
+'all active physical production machines have matching navigation collider footprints');
 for (const obstacle of layout.BASSE_RIVE_SOLID_OBSTACLES) {
   check(!layout.isPedestrianObstacleFreePoint(obstacle.position, 0.1), `${obstacle.id}: physical collider footprint blocks pedestrian nav`);
   check([obstacle.halfWidth, obstacle.halfDepth, obstacle.halfHeight, obstacle.centerYOffset].every(Number.isFinite)

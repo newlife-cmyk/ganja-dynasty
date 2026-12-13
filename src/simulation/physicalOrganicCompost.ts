@@ -25,6 +25,7 @@ import { HEMP_SEED_PROCESSING_POSITIONS } from './physicalHempIndustry';
 import { HEMP_SEED_CHAFF_DEFINITION_ID } from './physicalAgriculture';
 import { HEMP_DECORTICATION_DUST_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_PROCESSING_FINES_ID, HEMP_SEED_KITCHEN_SCRAPS_ID } from './physicalHempIndustry';
 import { HEMP_LOGISTICS_DISPATCHER_ID } from './physicalHempIndustry';
+import { PHYSICAL_COMPOST_WATER_ITEM_ID } from './physicalWorldItemIds';
 import { PHYSICAL_COMPOST_ITEM_ID } from './physicalCompostTypes';
 export { PHYSICAL_COMPOST_ITEM_ID } from './physicalCompostTypes';
 
@@ -34,7 +35,7 @@ export const PHYSICAL_COMPOST_OUTPUT_ID = `${PHYSICAL_COMPOST_STATION_ID}-output
 export const PHYSICAL_COMPOST_ACTOR_ID = `automation:${PHYSICAL_COMPOST_STATION_ID}`;
 export const PHYSICAL_COMPOST_GARDEN_TOOL_ID = 'outil_jardin';
 export const PHYSICAL_COMPOST_WATER_SOURCE_ID = 'basse-rive-compost-well';
-export const PHYSICAL_COMPOST_WATER_ITEM_ID = 'eau_compost_physique';
+export { PHYSICAL_COMPOST_WATER_ITEM_ID } from './physicalWorldItemIds';
 export const PHYSICAL_COMPOST_WATER_VESSEL_ID = 'seau_arrosage_compost';
 export const PHYSICAL_COMPOST_EQUIPMENT_CONTAINER_ID = 'basse-rive-compost-equipment';
 export const PHYSICAL_COMPOST_EQUIPMENT_POSITION: WorldVector3 = { x: 7.0, y: -0.08, z: -29.1 };

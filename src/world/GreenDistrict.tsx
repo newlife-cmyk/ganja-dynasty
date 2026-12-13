@@ -8,7 +8,7 @@ import { pointOnRoadPath, type RoadPoint } from '../simulation/roadNetwork';
 import { createShipmentMotionState, sampleShipmentVisualProgress } from '../simulation/shipmentMotion';
 import { WORLD_HOUR_SECONDS } from '../simulation/simulationClock';
 import { findVillageRoadPath } from '../simulation/roadRouting';
-import { BASSE_RIVE_SOLID_OBSTACLES, VILLAGE_BUILDINGS, VILLAGE_PLOTS, getResidentStation } from '../simulation/villageLayout';
+import { BASSE_RIVE_SOLID_OBSTACLES, VILLAGE_PLOTS, getResidentStation } from '../simulation/villageLayout';
 import { releaseResidentCrowdActor, resolveResidentCrowdTarget, residentRoutinePose, updateResidentCrowdCorrection } from '../simulation/npcRoutines';
 import { advanceResidentJourney, assignResidentWorkSlots, buildResidentJourney, createResidentMotionState } from '../simulation/residentTravel';
 import { agedWoodMaterial, hempcreteMaterial, soilMaterial, thatchMaterial } from '../systems/assets/proceduralMaterials';
@@ -921,7 +921,7 @@ function PhysicalHempIndustryProps({ world }: { world: ReturnType<typeof useGame
         </group> : station.kind === 'hackler' ? <group>
           <mesh castShadow receiveShadow position={[0, .22, 0]}><boxGeometry args={[1.12, .24, .68]} /><meshStandardMaterial color="#71563a" roughness={.9} /></mesh>
           {[-.38, .38].map(x => <mesh key={x} castShadow position={[x, .48, 0]}><boxGeometry args={[.07, .48, .58]} /><primitive object={agedWoodMaterial} attach="material" /></mesh>)}
-          {[-.25, -.08, .09, .26].map((z, row) => <group key={z} position={[0, .46, z]}>
+          {[-.25, -.08, .09, .26].map(z => <group key={z} position={[0, .46, z]}>
             <mesh castShadow><boxGeometry args={[.74, .045, .045]} /><meshStandardMaterial color="#a7a295" metalness={.52} roughness={.42} /></mesh>
             {Array.from({ length: 9 }, (_, tooth) => <mesh key={tooth} castShadow position={[-.33 + tooth * .082, .11, 0]}><cylinderGeometry args={[.009, .014, .22, 5]} /><meshStandardMaterial color="#77766d" metalness={.62} roughness={.38} /></mesh>)}
           </group>)}
@@ -943,7 +943,7 @@ function PhysicalHempIndustryProps({ world }: { world: ReturnType<typeof useGame
           <mesh castShadow position={[0, .48, .27]}><boxGeometry args={[.72, .055, .05]} /><meshStandardMaterial color="#b7a37b" roughness={.9} /></mesh>
         </group> : station.kind === 'carder' ? <group>
           <mesh castShadow receiveShadow position={[0, .29, 0]}><boxGeometry args={[1.08, .42, .72]} /><primitive object={agedWoodMaterial} attach="material" /></mesh>
-          {[-.22, .22].map((z, index) => <group key={z} position={[0, .63, z]}>
+          {[-.22, .22].map(z => <group key={z} position={[0, .63, z]}>
             <mesh castShadow rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[.14, .14, .16, 12]} /><meshStandardMaterial color="#73736a" metalness={.68} roughness={.42} /></mesh>
             {Array.from({ length: 12 }, (_, tooth) => <mesh key={tooth} castShadow position={[Math.cos(tooth * Math.PI / 6) * .14, Math.sin(tooth * Math.PI / 6) * .14, 0]}><boxGeometry args={[.025, .07, .19]} /><meshStandardMaterial color="#a49e88" metalness={.58} roughness={.5} /></mesh>)}
           </group>)}

@@ -4,7 +4,7 @@
  * Residents walk on logical ticks, buy real listings with the household wallet,
  * carry the same ItemEntity home and deposit it into the household's real chest.
  */
-import { executeTransferItem, getReservedItemQuantity, type ContainerEntity, type PhysicalWorldState, type PhysicalHouseholdGoodsCategory, type PhysicalHouseholdGoodsTrip, type PhysicalWorldEvent, type WorldVector3 } from './physicalWorldCore';
+import { executeTransferItem, getReservedItemQuantity, type PhysicalWorldState, type PhysicalHouseholdGoodsCategory, type PhysicalHouseholdGoodsTrip, type PhysicalWorldEvent, type WorldVector3 } from './physicalWorldCore';
 import type { PhysicalWorldDomainContext } from './physicalWorldCommands';
 import { buyPhysicalHempListing, ensurePhysicalHempCommerceInfrastructure, getPhysicalHempMarketListings } from './physicalHempCommerce';
 import { getPhysicalHouseholdGoodsCategory } from './physicalHouseholdGoodsPricing';

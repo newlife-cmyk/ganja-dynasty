@@ -1,6 +1,6 @@
 /** Physical hemp-lime construction material chain for Basse-Rive. */
 import type {
-  ContainerEntity, ItemDefinition, PhysicalHempHurdProfile, PhysicalHempLimeBinderProfile,
+  ContainerEntity, ItemDefinition, PhysicalHempHurdProfile,
   PhysicalHempLimeProductProfile, PhysicalRecipeDefinition, PhysicalWorldState,
   PhysicalConstructionSite, PhysicalInstallSocket, PhysicalWorkstation, WorldVector3,
 } from './physicalWorldCore';
@@ -46,16 +46,9 @@ export const HEMP_LIME_CONSTRUCTION_HAUL_DESTINATION_IDS = new Set([
   HEMP_LIME_CURING_INPUT_ID, HEMP_LIME_WATER_RESERVOIR_ID, HEMP_LIME_BINDER_PALLET_ID, HEMP_LIME_SITE_STAGING_ID,
 ]);
 
-const rawHurdProfile: PhysicalHempHurdProfile = {
-  stage: 'raw', dryMatterGrams: 198, moisturePercent: 12, finesPercent: 9,
-  contaminationPpm: 16_000, meanParticleLengthMm: 24,
-};
 const cleanHurdProfile: PhysicalHempHurdProfile = {
   stage: 'clean', dryMatterGrams: 171.6, moisturePercent: 12, finesPercent: .8,
   contaminationPpm: 450, meanParticleLengthMm: 18,
-};
-const binderProfile: PhysicalHempLimeBinderProfile = {
-  binderType: 'hydraulic-lime', grade: 'A', dryBinderGrams: 600, moisturePercent: 0,
 };
 
 function limeMixProfile(stage: PhysicalHempLimeProductProfile['stage'], cured = false): PhysicalHempLimeProductProfile {

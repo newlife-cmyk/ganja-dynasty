@@ -1,45 +1,134 @@
-# Contrôles de qualité — preview.45
+# Contrôles de qualité — preview.46
 
-## Tests exécutés
+## Build et cohérence
 
-| Commande | Résultat | Portée |
+| Commande / contrôle | Résultat | Portée |
 |---|---:|---|
-| `npm run check:physical-industrial-preventive-maintenance` | PASS · 76 | Quatre seuils, usure du roulement/courroie, incidents idempotents, inventaires réels, readiness, priorité, fenêtre sûre, commande manuelle bloquée, fin du work order déjà engagé, transport et réparation préventive physique du four, sauvegarde JSON |
-| `npm run check:physical-lime-machine-maintenance` | PASS · 79 | Panne dure du concasseur, pause/réservations, maintenance et reprise des ordres |
-| `npm run check:physical-industrial-maintenance-procedures` | PASS · 190 | Procédures distinctes four/slaker/broyeur, pièces, outillage, compétences, EPI, consignation et stock fini |
-| `npm run check:physical-lime-diagnostics` | PASS · 49 | Projection read-only et instrumentation des quatre machines |
-| `npm run check:physical-lime-instrumentation` | PASS · 30 | Ticks, cycle four, eau consommée slaker, usure broyeur, reset maintenance, compatibilité v14 |
-| `npm run check:physical-world-commands` | PASS · 143 | Commandes physiques, erreurs et transactions de travail |
-| `npm run check:simulation-types` | PASS | `tsc --strict` sur tous les modules simulation |
-| `npm run check:version` | PASS · 6 | Package, version runtime, bootstrap, HUD, benchmark, titre index.html |
-| `npm run check:physical-lime-industry` | PASS · 117 | Filière industrielle de la carrière à la chaux et aux dérivés |
-| `npm run check:project-regressions` | PASS · 2 227 | Invariants transversaux et transpilation de 184 fichiers TS/TSX |
-| `npm run check:skills` | PASS | 39 skills canoniques, 60 modules fusionnés, profil actif chargé |
-| `npm run check:docs` | PASS | 481 liens locaux, 0 lien cassé |
-| `npm run check:repo-hygiene` | PASS · 10 | Hygiène du dépôt et documentation active |
-| `npm run check:netlify-pipeline` | PASS · 17 | Configuration et contrat Netlify (pas la compilation Vite) |
+| `check:env` | PASS | Node 22.16.0 |
+| `check:dependencies` | PASS | 286 fichiers, 185 imports externes, aucun paquet non déclaré ; React plugin 5 / Vite 7 alignés |
+| `check:source-imports` | PASS | 284 fichiers/configurations, 549 imports relatifs, zéro chemin non résolu sur filesystem sensible à la casse |
+| `check:repo-hygiene` | PASS · 10 | Hygiène et références de version |
+| `check:netlify-pipeline` | PASS · 21 | Configuration, dépendances attendues, routes SPA et headers ; ne constitue pas le build Vite |
+| `check:version` | PASS · 6/6 | package, runtime, bootstrap, HUD, benchmark et titre HTML alignés |
+| `check:playcanvas-preview` | PASS · 43/43 | Renderer laboratoire isolé, WebGPU/WebGL fallback, assets PBR, cycle de vie et sauvegarde |
+| `check:skills` | PASS | 39 skills canoniques, pack 60/60, profil thermique 9 skills/13 modules validé |
+| `check:docs` | PASS | 481 liens locaux valides sur 338 Markdown, aucun lien cassé |
 
-## Contrôles release à exécuter après finalisation
+## Runtime, rendu, qualité et performance
 
-```bash
-npm run check:repo-hygiene
-npm run check:skills
-npm run check:docs
-npm run check:version
-npm run check:netlify-pipeline
-npm run check:project-regressions
-npm run check:physical-industrial-preventive-maintenance
-npm run check:physical-industrial-maintenance-procedures
-npm run check:physical-lime-machine-maintenance
-npm run check:physical-lime-diagnostics
-npm run check:physical-lime-instrumentation
-npm run check:simulation-types
-npm run build:netlify
-npm test
-```
+| Contrôle | Résultat |
+|---|---:|
+| Brand/rendering | PASS · 341 assertions |
+| Régressions Netlify historiques | PASS · 11 |
+| Diagnostics runtime/assets | PASS · 76 |
+| Préchargement startup | PASS · 44 |
+| Intégrité rendu Three.js | PASS · 43 |
+| Audit rapports runtime | PASS · 14 |
+| Qualité graphique | PASS · 22 |
+| Graphismes adaptatifs | PASS · 28 |
+| Budget animation | PASS · 13 |
+| Benchmark performance | PASS · 16 |
+| Audit captures performance | PASS · 21 |
+| Checkpoint économie / reprise JSON | PASS · 5 |
+| Runner audit annuel | PASS · 12 |
+| Sécurité cycle de vie graphique | PASS · 11 |
+| Validation GLB/PBR | PASS · 2 418 triangles, 8 matériaux, 24 PNG intégrés décodés, bords raccordables |
 
-## Limites et statut
+## Économie et monde
 
-Les dépendances complètes ne sont pas installées dans cet environnement et aucun `package-lock.json` officiel n’est présent. `npm run build:netlify` a été exécuté : le contrôle de configuration passe (17 assertions), puis le préflight arrête le build car `node_modules/typescript/bin/tsc`, `node_modules/vite/bin/vite.js` et `node_modules/@vitejs/plugin-react/package.json` sont absents. Le registre npm n’a pas été accessible lors des tentatives précédentes (`EAI_AGAIN`). Le build Netlify complet et le déploiement réel restent donc **non certifiés**. Ne pas créer un lockfile artificiel.
+| Contrôle | Résultat |
+|---|---:|
+| Normalisation monétaire | PASS · 15 |
+| Marché des ménages | PASS · 53 |
+| Planificateur de réassort | PASS · 43 |
+| Affichage du marché vivant | PASS · 23 |
+| Audit de réparation statique | PASS · 15 861 |
+| Régressions transverses | PASS · 2 228 assertions, 187 TS/TSX analysés |
+| Routage routier | PASS · 296 |
+| Géométrie routière | PASS · 1 095 ; 40 nœuds, 49 segments, zéro croisement non connecté |
+| Bâtiments/charrettes/PNJ/HUD | PASS · 12 |
+| Navigation piétonne | PASS · 29 |
+| Forêt | PASS · 769 arbres déterministes |
+| Habillage sol | PASS · 2 852 touffes, 1 041 arbustes, 350 pierres |
+| Résidents / emploi | PASS · 752 navigation ; 110 recrutement et salaires |
+| Main-d'œuvre autonome | PASS · 78 |
+| Économie des mendiants | PASS · 38 |
+| Vêtements seconde main | PASS · 30 |
+| Économie ateliers | PASS · 47 |
+| Production alimentaire | PASS · 15 jours, 1 665 repas, aucune pénurie |
+| Index stock atelier | PASS · 12 |
+| Ledger copy-on-write | PASS · 25 |
+| Résilience village | PASS · 120 jours / 2 880 h, 13 320 repas, zéro pénurie, santé minimale 100 |
+| Incidents ateliers | PASS · 69 |
+| Chaîne textile | PASS · 39 |
+| Sélection ledger atelier | PASS · 52 |
+| Marché village | PASS · 13 |
+| Exports physiques régionaux | PASS · 56 |
+| Mouvement expéditions | PASS · 22 |
 
-Les tests longs de toute la filière chaux ne sont pas relancés dans cette tranche ; aucun PASS n'est revendiqué pour ces tests. `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` sont conservés.
+## Backend physique et industrie
+
+| Contrôle | Résultat |
+|---|---:|
+| Cœur du monde physique | PASS · 50 |
+| Commandes physiques | PASS · 143 |
+| Réparation Basse-Rive | PASS · 62 |
+| Coursier physique | PASS · 62 |
+| Store coursier | PASS · 24 |
+| Scheduler A* transport | PASS · 11 |
+| Approvisionnement poste | PASS · 27 |
+| Compost physique | PASS · 33 |
+| Gestion/maturation/quarantaine compost | PASS · 26 |
+| Eau de compost | PASS · 22 |
+| Ouvriers compost autonomes | PASS · 37 |
+| Agriculture physique | PASS · 47 |
+| Store agriculture | PASS · 41 |
+| Chaîne graines de chanvre | PASS · 33 |
+| Chaîne tiges/fibres/cordage | PASS · 252 |
+| Papier chanvre | PASS · 19 |
+| Construction chanvre-chaux | PASS · 27 |
+| Pose murale | PASS · 30 |
+| Bâtisseurs autonomes | PASS · 24 |
+| Filière chaux et bilans thermiques | PASS · 182 |
+| Maintenance corrective machines | PASS · 79 |
+| Procédures industrielles | PASS · 190 |
+| Maintenance préventive | PASS · 76 |
+| Diagnostics chaux | PASS · 54 |
+| Instrumentation chaux | PASS · 30 |
+| Quarantaine combustible | PASS · 95 |
+| Reconditionnement combustible | PASS · 60 |
+| Récolte → combustible → four | PASS · 44 |
+| Carrière → chaux → liant, save/reprise | PASS · 83, 324 ticks, 30 lots de carrière observés |
+| Marché chanvre physique | PASS · 39 |
+| Nourriture ménages | PASS · 142 |
+| Pose/animation repas PNJ | PASS · 105 |
+| Stock boutique alimentaire | PASS · 37 |
+| Achats ménages | PASS · 39 |
+| Biens domestiques | PASS · 55 |
+| Store biens domestiques | PASS · 21 |
+| Types stricts simulation | PASS | `tsc --strict --noUnusedLocals --noUnusedParameters` sur `src/simulation/*.ts` et géométrie maison ; 0 diagnostic noUnused dans le dernier journal complet. Les diagnostics indépendants TS2502/TS18047/TS18048/TS2365/TS2345 ciblés ont également été corrigés ; compilation complète encore bloquée par les dépendances absentes. |
+
+## Optimisations et cohérence ajoutées
+
+- Les géométries et matériaux des aliments/blocs portés sont partagés entre les avatars ; aucun primitive geometry/material par PNJ.
+- 22 éléments inutilisés (imports, fonctions, constantes, variables et paramètres) supprimés dans les systèmes physiques, le runtime PlayCanvas et GreenDistrict ; le contrôle strict de simulation ne signale plus de symbole mort.
+- Un contrôle AST vérifie la résolution exacte des imports relatifs ; aucun chemin cassé ou mauvais casing parmi les 549 références. Le préchargement PlayCanvas ne charge plus neuf maps PBR non utilisées (verre, bois sombre, lin/argile) : 27 textures actives au lieu de 36, pour 31 ressources au lieu de 40 avec les quatre GLB.
+- La fin des work orders thermiques est atomique avec l'événement `RecipeCompleted` ; la référence active est effacée avant validation des invariants.
+- Le typage runtime corrige l'auto-référence du constructeur du ciel PlayCanvas, les accès potentiellement nuls du ciel et aux sous-objets facultatifs du HUD, ainsi que le paramètre rayon trop étroit de la roue.
+- Les masses et profils minéraux réels sont hérités dans les recettes d'extinction et de broyage.
+
+## Release bloquée par l'environnement — ne pas masquer
+
+| Commande | Résultat réel |
+|---|---|
+| `npm run build:netlify` | Le contrat passe (21), puis le preflight échoue : TypeScript, Vite, `@vitejs/plugin-react`, `@types/node` ne sont pas installés dans ce workspace. |
+| `npm run build` | Échec de résolution car `node_modules` est absent ; les nombreuses erreurs JSX/paramètres implicites sont une conséquence de l'absence des types React/Zustand/Three/Vite, pas une liste fiable de défauts indépendants. |
+| `npm test` | Échec `vitest: not found`, dépendances absentes. |
+| `npm view` / installation npm | Échec réseau `EAI_AGAIN registry.npmjs.org`; cache npm sans paquets de projet. |
+| `package-lock.json` | Absent ; non fabriqué à la main. |
+| Chrome/Firefox WebGL2 | Non exécuté ; le bundle n'existe pas dans cet environnement. |
+| `check:all` monolithique | Dépasse le délai de session au cours des tests longs. Les commandes métier/statique listées ont été exécutées individuellement ; les suites Vitest et le vrai build restent non certifiés. |
+
+## Conditions de certification finale
+
+Avec accès au registre npm : `npm install` pour générer un lockfile officiel, vérifier le diff, `npm ci`, `npm test`, `npm run build:netlify`, vérifier `dist/index.html`, puis ouvrir le bundle dans Chrome/Firefox sur WebGL2 et vérifier le parcours de démarrage jusqu'au chargement de Basse-Rive.
