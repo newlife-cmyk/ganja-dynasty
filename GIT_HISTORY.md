@@ -1,17 +1,18 @@
 # Historique Git consolidé — Ganja Dynasty
 
-> Snapshot généré le 2026-12-13T05:19:59.570Z. Branche active : `feature/playcanvas-engine-migration-preview45`.
+> Snapshot généré le 2026-12-13T11:01:49.021Z. Branche active : `feature/playcanvas-engine-migration-preview46`.
 > Tous les commits accessibles par les références Git au moment de cette génération sont listés ci-dessous, dans l’ordre chronologique, avec leur SHA complet, parent(s), auteur, date, décorations et statistiques de fichiers.
 > `.git` demeure la source de vérité pour le graphe complet, les objets, les diffs et les reflogs. Ce fichier est un export texte consultable; le commit qui enregistre une mise à jour de ce fichier ne peut pas contenir son propre SHA dans son contenu, et apparaîtra dans la génération suivante.
 
-## Références Git (2)
+## Références Git (3)
 
 ```text
-524b1961928542ba2cd61db5a60e4ffa9c9f4a04 refs/heads/feature/playcanvas-engine-migration-preview45
+f99d321af735a84b4351b98eb060d7e4f15d0df9 refs/heads/feature/playcanvas-engine-migration-preview45
+fcda5583da7a278b3fa7be86969c74b590d933d3 refs/heads/feature/playcanvas-engine-migration-preview46
 e224f6c618fb39ec6ac471c70e2b3d8e37aa93b6 refs/heads/main
 ```
 
-## Commits (53, chronologiques)
+## Commits (55, chronologiques)
 
 ### cf80fe8 — feat: preload playable session and establish project memory
 
@@ -2733,10 +2734,84 @@ e224f6c618fb39ec6ac471c70e2b3d8e37aa93b6 refs/heads/main
 - Date : 2026-12-13T05:19:59Z
 - Auteur : Ganja Dynasty Maintainer <maintainer@localhost>
 - Parent(s) : d63296888ed660a6e27764d3438052d2953c8426
-- Références : HEAD -> feature/playcanvas-engine-migration-preview45
 
 ```text
  skills/ACTIVE_TASK.json | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
+```
+
+### f99d321 — docs: refresh consolidated git history
+
+- SHA : `f99d321af735a84b4351b98eb060d7e4f15d0df9`
+- Date : 2026-12-13T05:20:00Z
+- Auteur : Ganja Dynasty Maintainer <maintainer@localhost>
+- Parent(s) : 524b1961928542ba2cd61db5a60e4ffa9c9f4a04
+- Références : feature/playcanvas-engine-migration-preview45
+
+```text
+ GIT_HISTORY.md | 67 ++++++++++++++++++++++++++++++++++++++++++++++++++++++----
+ 1 file changed, 63 insertions(+), 4 deletions(-)
+```
+
+### fcda558 — feat: thermal lime kiln and full Netlify release audit
+
+- SHA : `fcda5583da7a278b3fa7be86969c74b590d933d3`
+- Date : 2026-12-13T11:01:45Z
+- Auteur : Ganja Dynasty Maintainer <maintainer@localhost>
+- Parent(s) : f99d321af735a84b4351b98eb060d7e4f15d0df9
+- Références : HEAD -> feature/playcanvas-engine-migration-preview46
+
+```text
+ ARCHITECTURE.md                                    |   6 +-
+ CHECKS.md                                          | 173 +++++--
+ MEMORY.md                                          |  30 +-
+ NEXT_TASK.md                                       |  34 +-
+ PROJECT_AUDIT.md                                   |  78 +--
+ README.md                                          |  12 +-
+ TECHNICAL_RISKS.md                                 |  12 +-
+ .../physical-lime-kiln-thermal-process.md          |  35 ++
+ index.html                                         |   2 +-
+ netlify.toml                                       |   2 +-
+ package.json                                       |  17 +-
+ scripts/netlify-build.mjs                          |   1 +
+ skills/ACTIVE_TASK.json                            |  46 +-
+ skills/TASK_ROUTING.json                           |  29 ++
+ .../playcanvas/PlayCanvasMigrationPreview.tsx      |   5 +-
+ src/engine/playcanvas/PlayCanvasWorldRuntime.ts    |  64 +--
+ src/entities/npcs/VillagerAvatar.tsx               |  20 +-
+ src/simulation/cartVisual.ts                       |   2 +-
+ src/simulation/physicalHempCommerce.ts             |   4 +-
+ src/simulation/physicalHempConstruction.ts         |   9 +-
+ src/simulation/physicalHempConstructionWorkers.ts  |   4 -
+ src/simulation/physicalHempIndustry.ts             |   3 +-
+ src/simulation/physicalHouseholdFood.ts            |  10 +-
+ src/simulation/physicalHouseholdGoods.ts           |   2 +-
+ src/simulation/physicalIndustrialMaintenance.ts    |  11 +-
+ src/simulation/physicalLimeDiagnostics.ts          |  16 +-
+ src/simulation/physicalLimeIndustry.ts             |  32 +-
+ src/simulation/physicalLimeInstrumentation.ts      |   4 +-
+ src/simulation/physicalLimeKilnIds.ts              |  10 +
+ src/simulation/physicalLimeKilnThermalProcess.ts   | 545 +++++++++++++++++++++
+ src/simulation/physicalOrganicCompost.ts           |   3 +-
+ src/simulation/physicalOrganicCompostWorkers.ts    |   9 -
+ src/simulation/physicalWorldAutomation.ts          |   2 +
+ src/simulation/physicalWorldCommands.ts            | 135 ++++-
+ src/simulation/physicalWorldCore.ts                | 203 +++++++-
+ src/simulation/physicalWorldItemIds.ts             |   2 +
+ src/ui/HUD.tsx                                     |  14 +-
+ src/version.ts                                     |   2 +-
+ src/world/GreenDistrict.tsx                        |   6 +-
+ tools/verify-netlify-pipeline.mjs                  |   8 +-
+ tools/verify-package-dependencies.mjs              |  78 +++
+ tools/verify-physical-lime-diagnostics.mjs         |  24 +
+ ...verify-physical-lime-full-chain-integration.mjs |   9 +
+ tools/verify-physical-lime-industry.mjs            |  55 ++-
+ tools/verify-playcanvas-migration.mjs              |   9 +-
+ tools/verify-project-regressions.mjs               |   3 +-
+ tools/verify-repository-hygiene.mjs                |   6 +-
+ tools/verify-road-geometry.mjs                     |   5 +-
+ tools/verify-source-imports.mjs                    |  72 +++
+ tools/verify-startup-preload.mjs                   |   3 +-
+ 50 files changed, 1569 insertions(+), 297 deletions(-)
 ```
 
