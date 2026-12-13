@@ -199,6 +199,12 @@ jobs:
           git cat-file -e "${archive_head}^{commit}"
           echo "Imported archive Git objects and refs; outer .git remains the active repository."
 
+      - name: Configure Git identity for history-preservation commits
+        if: steps.state.outputs.install == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
       - name: Preserve existing project branch history
         if: steps.state.outputs.install == 'true'
         run: |
