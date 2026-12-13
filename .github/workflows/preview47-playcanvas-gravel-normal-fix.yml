@@ -1,0 +1,286 @@
+name: Preview.47 browser and dependency audit
+
+on:
+  push:
+    branches:
+      - qa/preview47-playcanvas-gravel-normal-fix
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview47-browser-security
+  cancel-in-progress: true
+
+jobs:
+  browser-and-dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: qa/preview47-playcanvas-gravel-normal-fix
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.16.0
+          cache: npm
+
+      - name: Install the committed lockfile reproducibly
+        run: npm ci --include=dev --no-audit --no-fund
+
+      - name: Audit dependency advisories
+        shell: bash
+        run: |
+          mkdir -p reports/browser-audit
+          set +e
+          npm audit --json > reports/browser-audit/npm-audit.json
+          status=$?
+          set -e
+          node --input-type=module - <<'NODE'
+          import fs from 'node:fs';
+          const report = JSON.parse(fs.readFileSync('reports/browser-audit/npm-audit.json', 'utf8'));
+          const counts = report.metadata?.vulnerabilities ?? {};
+          const summary = {
+            total: counts.total ?? 0,
+            info: counts.info ?? 0,
+            low: counts.low ?? 0,
+            moderate: counts.moderate ?? 0,
+            high: counts.high ?? 0,
+            critical: counts.critical ?? 0,
+            advisories: Object.entries(report.vulnerabilities ?? {}).map(([name, item]) => ({
+              name,
+              severity: item.severity,
+              direct: item.isDirect,
+              range: item.range,
+              fixAvailable: item.fixAvailable
+            }))
+          };
+          fs.writeFileSync('reports/browser-audit/npm-audit-summary.json', JSON.stringify(summary, null, 2));
+          console.log(JSON.stringify(summary, null, 2));
+          NODE
+          echo "npm_audit_exit_code=$status" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Enforce patched dependency advisory baseline
+        run: npm audit --audit-level=low
+
+      - name: Set up Python for asset recovery
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+
+      - name: Install pinned asset generation tooling
+        run: python -m pip install --disable-pip-version-check -r requirements-assets.txt
+
+      - name: Regenerate the truncated gravel normal map
+        run: |
+          python tools/generate-gravel-normal.py \
+            --source public/textures/village/roads/gravel-color.png \
+            --output public/textures/village/roads/gravel-normal.png \
+            --strength 18 \
+            --blur-radius 7
+          python - <<'PY'
+          from PIL import Image
+          p = 'public/textures/village/roads/gravel-normal.png'
+          with Image.open(p) as image:
+              image.verify()
+          print('PASS: regenerated 1024x1024 gravel normal map is a valid PNG.')
+          PY
+
+      - name: Build the exact production bundle
+        run: npm run build:netlify
+
+      - name: Install ephemeral browser tooling
+        run: |
+          npm install --prefix /tmp/ganja-browser-qa --no-save --no-audit --no-fund playwright
+          /tmp/ganja-browser-qa/node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Exercise the built game in headless Chromium with software WebGL
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p reports/browser-audit
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > reports/browser-audit/vite-preview.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:4173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:4173/ >/dev/null
+
+          node --input-type=module - <<'NODE'
+          import fs from 'node:fs';
+          import { chromium } from '/tmp/ganja-browser-qa/node_modules/playwright/index.mjs';
+
+          const events = { consoleErrors: [], pageErrors: [], failedRequests: [], responseErrors: [] };
+          const browser = await chromium.launch({
+            headless: true,
+            args: [
+              '--no-sandbox',
+              '--enable-webgl',
+              '--use-gl=angle',
+              '--use-angle=swiftshader',
+              '--enable-unsafe-swiftshader',
+              '--ignore-gpu-blocklist'
+            ]
+          });
+
+          try {
+            const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+            page.on('console', message => {
+              if (message.type() === 'error') events.consoleErrors.push(message.text());
+            });
+            page.on('pageerror', error => events.pageErrors.push(error.stack || error.message));
+            page.on('requestfailed', request => events.failedRequests.push({
+              url: request.url(), error: request.failure()?.errorText ?? 'unknown'
+            }));
+            page.on('response', response => {
+              if (response.status() >= 400) events.responseErrors.push({ status: response.status(), url: response.url() });
+            });
+
+            const response = await page.goto('http://127.0.0.1:4173/', {
+              waitUntil: 'domcontentloaded',
+              timeout: 30000
+            });
+            if (!response || response.status() !== 200) {
+              throw new Error('Production entry page did not return HTTP 200.');
+            }
+
+            await page.waitForSelector('canvas', { state: 'attached', timeout: 90000 });
+            await page.waitForTimeout(5000);
+
+            const state = await page.evaluate(() => {
+              const canvas = document.querySelector('canvas');
+              if (!canvas) return { canvas: false };
+              const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+              const crash = document.querySelector('.application-crash[role="alert"]');
+              return {
+                canvas: true,
+                width: canvas.width,
+                height: canvas.height,
+                clientWidth: canvas.clientWidth,
+                clientHeight: canvas.clientHeight,
+                webglVersion: gl ? gl.getParameter(gl.VERSION) : null,
+                renderer: gl ? gl.getParameter(gl.RENDERER) : null,
+                crashText: crash?.textContent?.trim() ?? null,
+                pageTitle: document.title
+              };
+            });
+
+            await page.screenshot({ path: 'reports/browser-audit/preview47-home.png', fullPage: false });
+            events.runtime = state;
+            fs.writeFileSync('reports/browser-audit/browser-events.json', JSON.stringify(events, null, 2));
+
+            if (!state.canvas || state.width <= 0 || state.height <= 0) {
+              throw new Error('The game canvas is not initialized with a non-zero drawing buffer.');
+            }
+            if (!state.webglVersion) {
+              throw new Error('Chromium could not create a WebGL context for the game canvas.');
+            }
+            if (state.crashText) throw new Error(`Application crash boundary rendered: ${state.crashText}`);
+            if (events.pageErrors.length > 0) throw new Error(`Uncaught browser exceptions: ${events.pageErrors.join('\n')}`);
+            if (events.responseErrors.some(item => item.status >= 500)) {
+              throw new Error('The browser observed a server-side HTTP error.');
+            }
+
+            console.log('Browser smoke PASS');
+            console.log(JSON.stringify({ runtime: state, events }, null, 2));
+          } finally {
+            await browser.close();
+          }
+          NODE
+
+      - name: Attempt the opt-in PlayCanvas migration renderer in Chromium
+        id: playcanvas
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p reports/browser-audit
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > reports/browser-audit/playcanvas-vite-preview.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:4173/ >/dev/null; then break; fi
+            sleep 1
+          done
+
+          node --input-type=module - <<'NODE'
+          import fs from 'node:fs';
+          import { chromium } from '/tmp/ganja-browser-qa/node_modules/playwright/index.mjs';
+
+          const events = { consoleErrors: [], pageErrors: [], failedRequests: [], responseErrors: [] };
+          const browser = await chromium.launch({
+            headless: true,
+            args: [
+              '--no-sandbox',
+              '--enable-webgl',
+              '--enable-unsafe-webgpu',
+              '--use-gl=angle',
+              '--use-angle=swiftshader',
+              '--enable-unsafe-swiftshader',
+              '--ignore-gpu-blocklist'
+            ]
+          });
+
+          try {
+            const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+            page.on('console', message => { if (message.type() === 'error') events.consoleErrors.push(message.text()); });
+            page.on('pageerror', error => events.pageErrors.push(error.stack || error.message));
+            page.on('requestfailed', request => events.failedRequests.push({
+              url: request.url(), error: request.failure()?.errorText ?? 'unknown'
+            }));
+            page.on('response', response => { if (response.status() >= 400) events.responseErrors.push({status:response.status(),url:response.url()}); });
+
+            const response = await page.goto('http://127.0.0.1:4173/?renderer=playcanvas-preview', {
+              waitUntil: 'domcontentloaded',
+              timeout: 30000
+            });
+            if (!response || response.status() !== 200) throw new Error('PlayCanvas route did not return HTTP 200.');
+            await page.waitForSelector('canvas.pc-preview__canvas', { state: 'attached', timeout: 30000 });
+            await page.waitForFunction(() => {
+              const state = document.querySelector('.pc-preview__state')?.textContent?.trim();
+              return state === 'ready' || state === 'error';
+            }, { timeout: 120000 });
+
+            const state = await page.evaluate(() => {
+              const canvas = document.querySelector('canvas.pc-preview__canvas');
+              const status = document.querySelector('.pc-preview__state');
+              const message = document.querySelector('.pc-preview__message');
+              return {
+                phase: status?.textContent?.trim() ?? 'missing',
+                message: message?.textContent?.trim() ?? null,
+                width: canvas?.width ?? 0,
+                height: canvas?.height ?? 0,
+                clientWidth: canvas?.clientWidth ?? 0,
+                clientHeight: canvas?.clientHeight ?? 0,
+                quality: [...document.querySelectorAll('.pc-preview__quality button')].find(b => b.classList.contains('is-active'))?.textContent?.trim() ?? null
+              };
+            });
+
+            events.runtime = state;
+            fs.writeFileSync('reports/browser-audit/playcanvas-preview-events.json', JSON.stringify(events, null, 2));
+            await page.screenshot({path:'reports/browser-audit/playcanvas-preview.png',fullPage:false});
+
+            if (state.phase !== 'ready') throw new Error(`PlayCanvas preview did not reach ready state: ${state.message}`);
+            if (state.width <= 0 || state.height <= 0) throw new Error('PlayCanvas canvas has a zero drawing buffer.');
+            if (events.pageErrors.length > 0) throw new Error(`Uncaught PlayCanvas exceptions: ${events.pageErrors.join('\n')}`);
+            if (events.responseErrors.some(item => item.status >= 500)) throw new Error('PlayCanvas route returned a server HTTP 5xx.');
+            console.log('PlayCanvas opt-in preview: PASS');
+            console.log(JSON.stringify({runtime:state,events},null,2));
+          } finally {
+            await browser.close();
+          }
+          NODE
+
+      - name: Upload browser, dependency and runtime evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ganja-dynasty-preview47-browser-security-evidence
+          path: reports/browser-audit/
+          if-no-files-found: warn
+          retention-days: 30
