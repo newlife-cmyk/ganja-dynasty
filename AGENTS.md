@@ -1,0 +1,65 @@
+# Règles de travail pour agents IA
+
+## Ordre de lecture minimal
+1. `MEMORY.md`
+2. `NEXT_TASK.md`
+3. `npm run context` et `git status --short`
+4. Charger `skills/project-onboarding/SKILL.md`, puis les skills réellement nécessaires.
+5. Résoudre le profil de tâche avec `npm run skills:resolve -- --task=<profil>` et charger **tous** les skills canoniques et modules source listés. Pour les modifications de monde physique multi-domaines, le socle obligatoire est `authoritative-gameplay-backend` + `physical-world-items-and-interactions` + `world-item-automation-and-simulation` + `persistence-and-transactions` + `quality-engineering-and-release`; ajouter tous les domaines réellement touchés (agriculture, chanvre, économie, logistique, PNJ, construction, météo, rendu, etc.). Il n'existe plus de limite arbitraire à un skill métier.
+6. Enregistrer le profil et les lectures dans `skills/ACTIVE_TASK.json`; `npm run check:skills` échoue si les skills/modules requis, références ou exemples sont absents du registre.
+7. Lire uniquement les modules de code et tests concernés.
+
+## Règles moteur / rendu
+- `?renderer=playcanvas-preview` est le laboratoire PlayCanvas; le runtime Three/R3F demeure le jeu par défaut.
+- Pour PlayCanvas, lire obligatoirement `skills/playcanvas-engine-migration/SKILL.md` et l'ADR 0004.
+- React possède le HUD; simulation/Zustand possèdent état, transactions, emplois, tâches et sauvegardes; le renderer ne possède que la représentation visuelle.
+- Aucun callback de rendu ne décide d'une production, d'un inventaire, d'un paiement, d'une affectation de travail ou d'un trajet métier.
+- Unité 1 = 1 mètre, Y up. Colliders, points d'accès, pivots de roue et nav doivent être définis indépendamment des meshes de rendu.
+- Les ombres solaires restent activées dans les profils compatibles. Ajuster résolution/cascades/casters avant de les supprimer.
+- Les textures albedo sont sRGB; normal/roughness/AO sont data linéaires. Pour PlayCanvas, les roughness maps utilisent `glossMap` et `glossInvert=true`.
+- Assets partagés : owner explicite, aucun dispose prématuré, warm-up GPU mesuré, échec/timeout avec récupération.
+
+## Contrats non négociables
+- Sélectionner les skills par profil de tâche explicite (`skills/TASK_ROUTING.json`), pas par recherche de sous-chaînes ou mot-clé ambigu. Chaque profil justifie les domaines inclus et les exclusions.
+- Préserver `SAVE_VERSION=14`; migration de sauvegarde seulement avec tests dédiés.
+- Simulation/économie/IA indépendantes du framerate et du moteur.
+- Aucun système automatique ne fabrique des stocks : réservations, transferts, transformation, sortie et stockage restent transactionnels.
+- Chaque objet manipulable possède une identité runtime et un emplacement unique. Les piles/lots homogènes sont des entités physiques en quantité, pas des nombres sans localisation.
+- Le rendu d'un item, son icône HUD, son attache à une main et son visuel dans une caisse sont des projections du même ID. Le nombre de meshes/rigid-bodies peut être inférieur au nombre d'unités via instancing/stacking, jamais au prix d'une perte d'identité métier.
+- Toute interaction passe par une commande métier validée; React, un raycast, une animation ou le renderer ne modifient jamais directement les stocks, items, bâtiments, monnaie ou quêtes.
+- Chaque item actif a un seul parent (conteneur, slot/socket, cargo) ou une transform monde; pas de copie entre sol/sac/stock/machine/charrette/marché.
+- Les bâtiments réservent leurs accès et restent reliés au réseau; les routes ne sont pas corrigées en supprimant des bâtiments.
+- A* actuel reste oracle/fallback tant que le navmesh/crowd n'est pas validé.
+- Ne pas retirer Three/R3F/Rapier avant que la migration graphique et gameplay entière soit validée; la route PlayCanvas doit rester bundle-isolée.
+
+## Discipline par build
+1. Inspecter le delta Git et critères `NEXT_TASK.md`.
+2. Écrire un plan court pour les tâches multi-fichiers.
+3. Modifier une tranche cohérente; ne pas réécrire rendu, simulation et persistance en une fois.
+4. Exécuter validateurs ciblés, tests associés, liens docs et skills.
+5. Mettre à jour `MEMORY.md`, `NEXT_TASK.md`, rapport et notes de version.
+6. Relire le diff, vérifier les secrets/artefacts, commit explicite.
+
+## Gestion mémoire / Git
+- `MEMORY.md` : tampon concis de l'état réel et des preuves, pas un journal brut.
+- Les contrats métier de référence sont `docs/architecture/authoritative-gameplay-backend.md`, `physical-items-and-interactions.md`, `world-automation-and-job-runtime.md`, `world-item-automation-matrix.md` et `content-catalog-and-recipe-contracts.md`; toute nouvelle feature doit être raccordée à eux ou documenter explicitement l'exception.
+- `NEXT_TASK.md` : uniquement la prochaine tranche.
+- `docs/archive/` : anciens rapports, prompts, journaux et vérifications; les garder pour historique mais ne pas les relire systématiquement.
+- `npm run context` : aperçu branche/commit/delta. Git donne le diff et l'historique.
+- Ne taguer une version que lorsque les gates de release correspondantes sont vraiment passées.
+
+## Honnêteté des tests
+Toujours différencier assertions statiques, validation asset, tests unitaires, build de production, déploiement et runtime navigateur. Ne pas annoncer un FPS sans capture comparable et ne pas annoncer un build réussi sans commande complète réussie.
+
+## Mandat gameplay et orchestration
+- Pour la vision globale, lire `AI_PRODUCTION_PACK.md` et `prompts/MASTER_PROMPT_GANJA_DYNASTY.md`.
+- Les documents `docs/game-design/` décrivent la cible; vérifier chaque fonctionnalité dans le code avant de l'annoncer active.
+- Pour plusieurs agents, appliquer `ai/AGENT_WORKFLOW.md`; un orchestrateur intègre les changements et un seul propriétaire édite les fichiers partagés.
+- Les outils externes/plugins sont facultatifs; suivre `ai/plugins/PLUGIN_REGISTRY.md`. Aucun service absent ne doit devenir dépendance essentielle du jeu.
+
+## Mémoire et historique de release
+- `MEMORY.md` contient uniquement l'état courant et les invariants actifs; ne pas y empiler les journaux des anciennes previews.
+- `NEXT_TASK.md` décrit la tranche suivante et ses limites.
+- `GIT_HISTORY.md` est le seul journal texte consolidé des commits; `.git` reste la source de vérité complète.
+- Ne pas ajouter de nouveau `BUILD_REPORT-*`, `RELEASE_NOTES-*` ou changelog par preview. Mettre à jour `CHECKS.md`, `PROJECT_AUDIT.md`, `MEMORY.md` et `NEXT_TASK.md`, puis régénérer `GIT_HISTORY.md` à la release.
+- Garder les documents d'architecture, ADR, design/recherche et skills historiques encore référencés; retirer les artefacts de release redondants plutôt que supprimer du code gameplay encore consommé.

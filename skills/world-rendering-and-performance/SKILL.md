@@ -1,0 +1,101 @@
+---
+name: world-rendering-and-performance
+description: "Guide la scène 3D, les composants React Three Fiber, Three.js, Rapier, caméra, collisions, LOD, matériaux, éclairage, végétation et profilage. À utiliser pour toute modification de rendu, monde visible, contrôleur physique ou performance temps réel."
+metadata:
+  project: ganja-dynasty
+  skill_version: "1.0"
+---
+
+# World Rendering and Performance
+
+## Quand activer ce skill
+
+Active-le pour une scène, un composant R3F, une géométrie 3D, un matériau, une caméra, des collisions, le streaming de zones, le LOD, l'éclairage ou une optimisation CPU/GPU.
+
+## Stack et double runtime à vérifier
+
+- Runtime de jeu par défaut : React 19, React Three Fiber 9, Three.js 0.186, Rapier 2.2, Drei 10 et Vite 7.
+- Moteur cible en laboratoire : PlayCanvas Engine 2.24.4 sous `?renderer=playcanvas-preview`.
+- La migration est progressive : ne jamais supposer que le renderer PlayCanvas possède déjà les systèmes de monde, physique, navigation, animation ou UI du runtime historique.
+- Pour toute modification du runtime cible, lire `../playcanvas-engine-migration/SKILL.md` et l'ADR 0004.
+- Vérifier les versions installées et les signatures de l'API du pin exact avant toute modification.
+
+## Frontière simulation / rendu
+
+- La simulation décide des états, stocks, tâches et événements.
+- Les composants 3D affichent/interpolent ces états.
+- Une animation de chargement ne débite pas de stock; une caisse visuelle n'est pas une marchandise possédée.
+- Le rendu peut s'agréger selon le LOD, mais ne détruit pas les engagements ni les objets persistants.
+
+## Modules à lire
+
+- `../../src/ui/App.tsx`, `WorldSceneBoundary.tsx`.
+- `../../src/world/` pour les quartiers, villages, routes, terrains, végétation, architecture et transitions.
+- `../../src/entities/player/` et `../../src/entities/npcs/` pour personnages.
+- `../../src/systems/camera/` pour suivi et occlusion.
+- `../../src/systems/diagnostics/` et `PerformanceOverlay.tsx` pour diagnostics.
+- `../../src/systems/assets/scaleContract.ts` pour l'échelle.
+- `../../public/models/` et `../../public/textures/` pour les assets intégrés.
+
+## Contrats de rendu
+
+1. Conserver 1 unité monde = 1 mètre, Y up, pivots documentés.
+2. Partager géométries/matériaux et utiliser instancing/batching selon mesures; ne pas créer un système complet de PNJ par habitant.
+3. Les colliders, pivots, portes et sols sont séparés des meshes visuels et alignés sur les vrais repères d'échelle.
+4. L'accès aux bâtiments et les mouvements restent validés par tests spatiaux; un mesh plausible peut bloquer le joueur.
+5. Les transitions de zone préparent et valident la destination avant de rendre le contrôle.
+6. La scène récupère d'un asset absent ou d'une sous-scène en erreur sans cacher le diagnostic.
+7. Les objets affichant un stock lisent le lieu/lot correspondant dans le modèle métier.
+8. Les textures albedo sont sRGB; normal/roughness/AO sont data linéaires. Dans PlayCanvas, les maps roughness utilisent `glossMap` avec `glossInvert=true`.
+9. Le renderer ne change jamais les tâches, transactions, stocks, emplois ou sauvegardes.
+
+## Performance
+
+Mesurer avant d'optimiser : FPS, CPU, GPU si disponible, draw calls, triangles, textures, mémoire, nombre de PNJ, LOD, navigation et simulation. Utiliser instancing, batching, culling, pooling et LOD seulement lorsque la mesure justifie le changement.
+
+Ne pas déclarer une optimisation gagnante avec une simple inspection du code. Comparer une scène de référence, un même scénario et des conditions reproductibles.
+
+## Qualité adaptative et backends
+
+- Runtime historique : `src/systems/rendering/adaptiveGraphics.ts` et `AdaptiveGraphicsController` pilotent le DPR/LOD R3F. L'ancien comportement peut couper les ombres directionnelles en tier low; ne pas transposer ce choix au renderer PlayCanvas.
+- Runtime PlayCanvas de migration : le DPR est plafonné au démarrage puis réconcilié; le statut doit publier DPR cible et DPR réellement appliqué.
+- PlayCanvas conserve l'ombre solaire dans les trois profils compatibles : Low 1 cascade/1024, Balanced 2/2048, High 4/2048. Adapter le profil après benchmark réel, pas en supprimant simplement la lumière.
+- Les paliers automatiques ne changent jamais simulation ni collisions. Toute règle de culling reste visuelle et restaure les détails quand le budget le permet.
+- Les poses cosmétiques des villageois passent par `NpcAnimationSystem` / `npcAnimationRegistry`; ne pas réintroduire un `useFrame` par avatar. Le rate limiter 30/36/45 Hz est réservé aux poses; pas aux déplacements, routines, économies ou physique.
+- Le ciel PlayCanvas est assuré par `DynamicSkyEffect` et son IBL; il ne doit pas être combiné avec le volumetricFog CameraFrame sans décision/validation dédiée.
+- Lire `docs/research/aholo-viewer-performance-review.md` avant toute dépendance `@manycore/aholo-viewer`. Aholo est un renderer 3DGS/mesh distinct; ne pas l’imbriquer comme s’il partageait automatiquement le renderer, la scène ou les ressources.
+
+## Vérifications utiles
+
+- `node tools/verify-playcanvas-migration.mjs`
+- `node tools/verify-visual-animation-budget.cjs`
+- `node tools/verify-adaptive-graphics.cjs`
+- `node tools/verify-project-regressions.mjs` (transpilation syntaxique, pas build)
+- `node tools/verify-road-geometry.mjs`
+- `node tools/verify-logistics-layout.mjs`
+- `node tools/verify-world-dressing.mjs`
+- `node tools/verify-world-forest.mjs`
+- `npm run assets:validate`
+- navigateur/WebGL réel pour les changements de rendu lorsque l'environnement le permet.
+
+## Références
+
+- [Setup moteur](../../docs/archive/legacy-skills/00-engine-setup.md)
+- [Caméra](../../docs/archive/legacy-skills/01-camera.md)
+- [Animation](../../docs/archive/legacy-skills/02-animation.md)
+- [Contrôleur joueur](../../docs/archive/legacy-skills/03-player-controller.md)
+- [Conception du monde](../../docs/archive/legacy-skills/11-world-design.md)
+- [Optimisation](../../docs/archive/legacy-skills/12-performance-optimization.md)
+- [Échelle du monde](../../docs/archive/legacy-skills/20-world-scale-audit.md)
+- [Architecture de village](../../docs/archive/legacy-skills/22-village-architecture.md)
+- [LOD et collisions de terrain](../../docs/archive/legacy-skills/29-town-lod-ground-collisions.md)
+- [Rendu ville et proxys](../../docs/archive/legacy-skills/30-city-render-and-workshop-proxies.md)
+- [Récupération runtime](../../docs/archive/legacy-skills/31-startup-resilience-and-asset-fallback.md), [démarrage runtime](../../docs/archive/legacy-skills/32-runtime-startup-and-recovery.md)
+
+## Le renderer n'est qu'une projection
+
+Chaque mesh interactif est associé à un `entityId`. Le rendu, l'instancing et le LOD peuvent changer la représentation, jamais le parent, le stock, la possession, le job ou le cargo. Un objet porté suit un socket et un conteneur métier ; un stockage peut être représenté par une pile instanciée avec mapping d'IDs. Aucun `useFrame` ne décide de consommation/production. Lire [authoritative-gameplay-backend](../authoritative-gameplay-backend/SKILL.md).
+
+## Matrice universelle des items et automatisations
+
+Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. Séparer simulation LOD et render LOD ; les représentations groupées des stacks gardent leur mapping ID et le world state reste correct si une zone est déchargée.

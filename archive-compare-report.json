@@ -1,0 +1,29 @@
+{
+  "version": "0.12.3-preview.47",
+  "source_zip_files": 738,
+  "git_archive_entries": 2949,
+  "archive_git_head": "dce5c63a9f20f9357e7ada9f02cbd2f50800ae18",
+  "archive_git_tree": "dc88bc7d44600d5c2fad33759f0ba636e719a590",
+  "archive_git_head_ref": "refs/heads/feature/playcanvas-engine-migration-preview47-netlify-build-repair",
+  "archive_git_branches": [
+    "refs/heads/feature/playcanvas-engine-migration-preview45 f99d321af735a84b4351b98eb060d7e4f15d0df9",
+    "refs/heads/feature/playcanvas-engine-migration-preview46 dd2541b0f758755eb5ec536c5c6bb20e9be7d39b",
+    "refs/heads/feature/playcanvas-engine-migration-preview47-netlify-build-repair dce5c63a9f20f9357e7ada9f02cbd2f50800ae18",
+    "refs/heads/main e224f6c618fb39ec6ac471c70e2b3d8e37aa93b6"
+  ],
+  "archive_git_tags": [],
+  "source_zip_vs_archive_git_tree": {
+    "only_source_zip": [],
+    "only_git_tree": [],
+    "different": []
+  },
+  "source_zip_vs_existing_project_branch": {
+    "only_source_zip": [],
+    "only_source_branch": [],
+    "different": []
+  },
+  "sha256": {
+    "ganja-dynasty-v0.12.3-preview.47.zip": "70cb5ada7cd7e697b75b3dfd43bc56a18c1ca665fd8523fd9c3d1874e56aedc3",
+    "ganja-dynasty-v0.12.3-preview.47-git.zip": "54a03673439f3d01b51f9a664cf5ba3972b4e4be65c62bf8660345d73a950bcd"
+  }
+}

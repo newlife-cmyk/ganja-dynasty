@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.vite/
+coverage/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
+.netlify/
+playwright-report/
+test-results/
+*.har
+# Generated local test/build audit outputs (never ship stale per-run reports)
+reports/

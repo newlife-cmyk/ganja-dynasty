@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "taskId": "netlify-build-reliability",
+  "goal": "Preview.47 — corriger et fiabiliser le build Netlify avant toute nouvelle production gameplay. Verrouiller Node/npm et toutes les versions directes ; forcer les devDependencies ; générer un vrai package-lock par npm et le valider ; réparer une installation incomplète avec délai borné ; exécuter TypeScript + Vite puis un smoke test du vrai serveur preview. Ne pas inventer de lockfile et ne pas déclarer de compilation réussie sans installation réelle.",
+  "selectedCanonicalSkills": [
+    "project-onboarding",
+    "quality-engineering-and-release",
+    "asset-pipeline"
+  ],
+  "selectedSourceModules": [
+    "tests_et_debug",
+    "git_et_versioning",
+    "ci_cd",
+    "documentation",
+    "release_qa_et_telemetrie",
+    "securite_privacy_et_supply_chain"
+  ],
+  "loadedCanonicalSkills": [
+    "project-onboarding",
+    "quality-engineering-and-release",
+    "asset-pipeline"
+  ],
+  "loadedSourceModules": [
+    "tests_et_debug",
+    "git_et_versioning",
+    "ci_cd",
+    "documentation",
+    "release_qa_et_telemetrie",
+    "securite_privacy_et_supply_chain"
+  ],
+  "selectionRationale": {
+    "install": "Netlify installe les dépendances avant la commande de build. La racine est explicite, Node/npm sont alignés et npm include=dev force les outils de compilation même si l’environnement omet les devDependencies.",
+    "lockfile": "Les versions directes sont exactes. Le build exige un package-lock npm v3 réel, vérifié contre les sections dependencies/devDependencies du manifeste. En absence de lock ou de paquets, une installation bornée est tentée sur Netlify.",
+    "build": "Le wrapper exécute tsc -b puis vite build, vérifie dist/index.html et lance vite preview pour contrôler les assets JS/CSS et une route SPA imbriquée.",
+    "honesty": "Le registre DNS est inaccessible dans cette session. Le contrat et le wrapper sont testables, mais le vrai npm install, npm ci, build Vite et démarrage navigateur restent non certifiés jusqu’à succès sur Netlify ou environnement avec accès npm."
+  },
+  "readReceipt": "Profil netlify-build-reliability chargé : 3 skills canoniques et 6 modules source avec leurs références et exemples. La documentation officielle Netlify sur NPM_FLAGS, NPM_VERSION, NODE_VERSION et la sélection de package manager a été consultée. Le vrai registre npm échoue EAI_AGAIN ; aucun package-lock artificiel ne sera livré."
+}

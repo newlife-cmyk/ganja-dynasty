@@ -1,0 +1,1232 @@
+{
+  "schema_version": "1.0",
+  "created": "2026-12-12",
+  "root": "skills_rpg_ganja_cbd",
+  "skill_count": 60,
+  "source_registry": "02_SOURCES.md",
+  "skills": [
+    {
+      "name": "architecture_jeu",
+      "title": "Architecture globale du jeu",
+      "path": "00_fondations/architecture_jeu/SKILL.md",
+      "references_path": "00_fondations/architecture_jeu/references.md",
+      "examples_path": "00_fondations/architecture_jeu/exemples",
+      "domain": "production",
+      "description": "Définir une architecture modulaire, testable et évolutive pour un RPG monde ouvert.",
+      "sources": [
+        "S04",
+        "S09",
+        "S60"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "data_driven_design",
+      "title": "Conception data-driven et schémas",
+      "path": "00_fondations/data_driven_design/SKILL.md",
+      "references_path": "00_fondations/data_driven_design/references.md",
+      "examples_path": "00_fondations/data_driven_design/exemples",
+      "domain": "production",
+      "description": "Modéliser objets, recettes, quêtes et tables de jeu dans des données versionnées et validées.",
+      "sources": [
+        "S20",
+        "S21",
+        "S09"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "prototype_rapide",
+      "title": "Prototypage rapide et tranches verticales",
+      "path": "00_fondations/prototype_rapide/SKILL.md",
+      "references_path": "00_fondations/prototype_rapide/references.md",
+      "examples_path": "00_fondations/prototype_rapide/exemples",
+      "domain": "production",
+      "description": "Réduire un grand système en prototype jouable et mesurable.",
+      "sources": [
+        "S18",
+        "S08",
+        "S28"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 4,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "tests_et_debug",
+      "title": "Tests, débogage et instrumentation",
+      "path": "00_fondations/tests_et_debug/SKILL.md",
+      "references_path": "00_fondations/tests_et_debug/references.md",
+      "examples_path": "00_fondations/tests_et_debug/exemples",
+      "domain": "production",
+      "description": "Construire une stratégie de tests multi-niveaux pour simulation, RPG, monde et interfaces.",
+      "sources": [
+        "S23",
+        "S24",
+        "S22"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "performance_profiling",
+      "title": "Profilage et budgets de performance",
+      "path": "00_fondations/performance_profiling/SKILL.md",
+      "references_path": "00_fondations/performance_profiling/references.md",
+      "examples_path": "00_fondations/performance_profiling/exemples",
+      "domain": "production",
+      "description": "Mesurer et optimiser CPU, GPU, mémoire, disque et simulation sans dégrader le gameplay.",
+      "sources": [
+        "S25",
+        "S26",
+        "S27"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "streaming_monde",
+      "title": "Streaming de monde et cellules",
+      "path": "01_monde_ouvert_3d/streaming_monde/SKILL.md",
+      "references_path": "01_monde_ouvert_3d/streaming_monde/references.md",
+      "examples_path": "01_monde_ouvert_3d/streaming_monde/exemples",
+      "domain": "monde_ouvert",
+      "description": "Découper le monde en cellules streamables avec dépendances, préchargement et déchargement sûrs.",
+      "sources": [
+        "S04",
+        "S05",
+        "S06"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "world_partition_lod",
+      "title": "World partition, HLOD et LOD",
+      "path": "01_monde_ouvert_3d/world_partition_lod/SKILL.md",
+      "references_path": "01_monde_ouvert_3d/world_partition_lod/references.md",
+      "examples_path": "01_monde_ouvert_3d/world_partition_lod/exemples",
+      "domain": "monde_ouvert",
+      "description": "Organiser terrain, bâtiments, végétation et objets en niveaux de détail et proxy spatiaux.",
+      "sources": [
+        "S04",
+        "S05",
+        "S27"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "navmesh_et_pathfinding",
+      "title": "Navmesh, A* et pathfinding multi-agents",
+      "path": "01_monde_ouvert_3d/navmesh_et_pathfinding/SKILL.md",
+      "references_path": "01_monde_ouvert_3d/navmesh_et_pathfinding/references.md",
+      "examples_path": "01_monde_ouvert_3d/navmesh_et_pathfinding/exemples",
+      "domain": "monde_ouvert",
+      "description": "Construire navigation piétonne et navigation de véhicules sur carte dynamique.",
+      "sources": [
+        "S01",
+        "S02",
+        "S15"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "meteo_cycle_jour_nuit",
+      "title": "Météo, saisons et cycle jour/nuit",
+      "path": "01_monde_ouvert_3d/meteo_cycle_jour_nuit/SKILL.md",
+      "references_path": "01_monde_ouvert_3d/meteo_cycle_jour_nuit/references.md",
+      "examples_path": "01_monde_ouvert_3d/meteo_cycle_jour_nuit/exemples",
+      "domain": "monde_ouvert",
+      "description": "Créer un temps du monde cohérent qui influence visuel, déplacements, récoltes et schedules.",
+      "sources": [
+        "S61",
+        "S06",
+        "S08"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 4,
+      "priority": "P1",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "persistance_monde",
+      "title": "Persistance des régions et simulation hors champ",
+      "path": "01_monde_ouvert_3d/persistance_monde/SKILL.md",
+      "references_path": "01_monde_ouvert_3d/persistance_monde/references.md",
+      "examples_path": "01_monde_ouvert_3d/persistance_monde/exemples",
+      "domain": "monde_ouvert",
+      "description": "Conserver l’état du monde et faire avancer les régions non chargées sans exécuter toutes les entités.",
+      "sources": [
+        "S19",
+        "S22",
+        "S21"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "biomes_et_terrain_procedural",
+      "title": "Biomes, terrain et génération procédurale",
+      "path": "01_monde_ouvert_3d/biomes_et_terrain_procedural/SKILL.md",
+      "references_path": "01_monde_ouvert_3d/biomes_et_terrain_procedural/references.md",
+      "examples_path": "01_monde_ouvert_3d/biomes_et_terrain_procedural/exemples",
+      "domain": "monde_ouvert",
+      "description": "Générer un territoire cohérent et jouable avec seed, règles écologiques et points d’intérêt authored.",
+      "sources": [
+        "S07",
+        "S08",
+        "S06"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 4,
+      "priority": "P1",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "vegetation_et_ecosystemes",
+      "title": "Végétation, faune et écosystèmes",
+      "path": "01_monde_ouvert_3d/vegetation_et_ecosystemes/SKILL.md",
+      "references_path": "01_monde_ouvert_3d/vegetation_et_ecosystemes/references.md",
+      "examples_path": "01_monde_ouvert_3d/vegetation_et_ecosystemes/exemples",
+      "domain": "monde_ouvert",
+      "description": "Simuler couvert végétal et ressources écologiques avec LOD spatial et règles de renouvellement.",
+      "sources": [
+        "S08",
+        "S07",
+        "S13"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 4,
+      "priority": "P1",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "world_tools_et_telemetrie",
+      "title": "Outils d’édition du monde et télémétrie",
+      "path": "01_monde_ouvert_3d/world_tools_et_telemetrie/SKILL.md",
+      "references_path": "01_monde_ouvert_3d/world_tools_et_telemetrie/references.md",
+      "examples_path": "01_monde_ouvert_3d/world_tools_et_telemetrie/exemples",
+      "domain": "production",
+      "description": "Fournir aux designers et programmeurs outils de placement, validation et inspection du monde.",
+      "sources": [
+        "S58",
+        "S64",
+        "S40"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 4,
+      "priority": "P2",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "controles_camera_3d",
+      "title": "Contrôles 3D, caméra et locomotion",
+      "path": "02_rpg_gameplay/controles_camera_3d/SKILL.md",
+      "references_path": "02_rpg_gameplay/controles_camera_3d/references.md",
+      "examples_path": "02_rpg_gameplay/controles_camera_3d/exemples",
+      "domain": "rpg",
+      "description": "Concevoir un déplacement lisible, réactif et accessible à la souris/clavier et manette.",
+      "sources": [
+        "S71",
+        "S01",
+        "S48"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "combat",
+      "title": "Combat, capacités et IA tactique",
+      "path": "02_rpg_gameplay/combat/SKILL.md",
+      "references_path": "02_rpg_gameplay/combat/references.md",
+      "examples_path": "02_rpg_gameplay/combat/exemples",
+      "domain": "rpg",
+      "description": "Construire combat lisible avec fenêtres d’action, ressources, états et réponses ennemies.",
+      "sources": [
+        "S12",
+        "S28",
+        "S18"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 4,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "stats_et_progression",
+      "title": "Stats, compétences et progression",
+      "path": "02_rpg_gameplay/stats_et_progression/SKILL.md",
+      "references_path": "02_rpg_gameplay/stats_et_progression/references.md",
+      "examples_path": "02_rpg_gameplay/stats_et_progression/exemples",
+      "domain": "rpg",
+      "description": "Définir statistiques, compétences, talents et récompenses dans un modèle cohérent et auditable.",
+      "sources": [
+        "S16",
+        "S17",
+        "S09"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 4,
+      "priority": "P1",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "inventaire_equipement",
+      "title": "Inventaire, équipement et conteneurs",
+      "path": "02_rpg_gameplay/inventaire_equipement/SKILL.md",
+      "references_path": "02_rpg_gameplay/inventaire_equipement/references.md",
+      "examples_path": "02_rpg_gameplay/inventaire_equipement/exemples",
+      "domain": "rpg",
+      "description": "Créer inventaire robuste avec stacks, poids, volumes, slots, équipement et transfert d’objets.",
+      "sources": [
+        "S10",
+        "S21",
+        "S22"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "quetes",
+      "title": "Quêtes, objectifs et journal",
+      "path": "02_rpg_gameplay/quetes/SKILL.md",
+      "references_path": "02_rpg_gameplay/quetes/references.md",
+      "examples_path": "02_rpg_gameplay/quetes/exemples",
+      "domain": "rpg",
+      "description": "Construire des quêtes data-driven à objectifs composables, conditions, événements et états persistants.",
+      "sources": [
+        "S16",
+        "S17",
+        "S21"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "dialogue_et_reputation",
+      "title": "Dialogue, choix et réputation",
+      "path": "02_rpg_gameplay/dialogue_et_reputation/SKILL.md",
+      "references_path": "02_rpg_gameplay/dialogue_et_reputation/references.md",
+      "examples_path": "02_rpg_gameplay/dialogue_et_reputation/exemples",
+      "domain": "rpg",
+      "description": "Relier dialogues, états du monde, réputation et factions sans logique cachée dans les textes.",
+      "sources": [
+        "S16",
+        "S17",
+        "S28"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "crafting",
+      "title": "Crafting, recettes et ateliers",
+      "path": "02_rpg_gameplay/crafting/SKILL.md",
+      "references_path": "02_rpg_gameplay/crafting/references.md",
+      "examples_path": "02_rpg_gameplay/crafting/exemples",
+      "domain": "rpg",
+      "description": "Modéliser recettes, postes, temps, qualité, consommations et coproduits physiques.",
+      "sources": [
+        "S21",
+        "S09",
+        "S35"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "sauvegarde",
+      "title": "Sauvegarde, chargement et migrations RPG",
+      "path": "02_rpg_gameplay/sauvegarde/SKILL.md",
+      "references_path": "02_rpg_gameplay/sauvegarde/references.md",
+      "examples_path": "02_rpg_gameplay/sauvegarde/exemples",
+      "domain": "rpg",
+      "description": "Concevoir sauvegardes robustes, versionsnées, atomiques, réparable et testables.",
+      "sources": [
+        "S19",
+        "S20",
+        "S22"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "interaction_3d_et_inspection",
+      "title": "Interaction 3D, ciblage et inspection",
+      "path": "02_rpg_gameplay/interaction_3d_et_inspection/SKILL.md",
+      "references_path": "02_rpg_gameplay/interaction_3d_et_inspection/references.md",
+      "examples_path": "02_rpg_gameplay/interaction_3d_et_inspection/exemples",
+      "domain": "rpg",
+      "description": "Créer un système unifié de raycast, focus, affordances et interactions contextualisées.",
+      "sources": [
+        "S18",
+        "S01",
+        "S09"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 4,
+      "priority": "P1",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "animation_et_feedback",
+      "title": "Animation, locomotion et feedback visuel",
+      "path": "02_rpg_gameplay/animation_et_feedback/SKILL.md",
+      "references_path": "02_rpg_gameplay/animation_et_feedback/references.md",
+      "examples_path": "02_rpg_gameplay/animation_et_feedback/exemples",
+      "domain": "rpg",
+      "description": "Orchestrer animations, VFX et audio comme représentation des états autoritaires.",
+      "sources": [
+        "S44",
+        "S45",
+        "S27"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 4,
+      "priority": "P1",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "simulation_offre_demande",
+      "title": "Simulation d’offre et de demande",
+      "path": "03_economie_realiste/simulation_offre_demande/SKILL.md",
+      "references_path": "03_economie_realiste/simulation_offre_demande/references.md",
+      "examples_path": "03_economie_realiste/simulation_offre_demande/exemples",
+      "domain": "economie",
+      "description": "Simuler production, stocks, consommation et flux de biens dans une économie locale/régionale.",
+      "sources": [
+        "S31",
+        "S13",
+        "S15"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "chaines_de_production",
+      "title": "Chaînes de production et coproducts",
+      "path": "03_economie_realiste/chaines_de_production/SKILL.md",
+      "references_path": "03_economie_realiste/chaines_de_production/references.md",
+      "examples_path": "03_economie_realiste/chaines_de_production/exemples",
+      "domain": "economie",
+      "description": "Construire des chaînes de valeur multi-étapes avec matière, temps, énergie, travailleurs et sous-produits.",
+      "sources": [
+        "S31",
+        "S33",
+        "S13",
+        "S72",
+        "S73"
+      ],
+      "source_count": 5,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "prix_et_marches",
+      "title": "Prix dynamiques et marchés",
+      "path": "03_economie_realiste/prix_et_marches/SKILL.md",
+      "references_path": "03_economie_realiste/prix_et_marches/references.md",
+      "examples_path": "03_economie_realiste/prix_et_marches/exemples",
+      "domain": "economie",
+      "description": "Calculer prix par région depuis stocks, réserves, demande, risque et information commerciale.",
+      "sources": [
+        "S31",
+        "S69",
+        "S15",
+        "S72"
+      ],
+      "source_count": 4,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "logistique_et_caravanes",
+      "title": "Logistique, routes et caravanes",
+      "path": "03_economie_realiste/logistique_et_caravanes/SKILL.md",
+      "references_path": "03_economie_realiste/logistique_et_caravanes/references.md",
+      "examples_path": "03_economie_realiste/logistique_et_caravanes/exemples",
+      "domain": "economie",
+      "description": "Planifier transport physique des ressources sur réseau de routes avec coût, risque et capacité.",
+      "sources": [
+        "S14",
+        "S33",
+        "S02"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "factions_et_contrats",
+      "title": "Factions, contrats, taxes et réputation",
+      "path": "03_economie_realiste/factions_et_contrats/SKILL.md",
+      "references_path": "03_economie_realiste/factions_et_contrats/references.md",
+      "examples_path": "03_economie_realiste/factions_et_contrats/exemples",
+      "domain": "economie",
+      "description": "Modéliser acteurs politiques/économiques, obligations, paiements et réputation.",
+      "sources": [
+        "S31",
+        "S16",
+        "S13"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 4,
+      "priority": "P1",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "consommation_et_besoins",
+      "title": "Consommation, besoins et demande des ménages",
+      "path": "03_economie_realiste/consommation_et_besoins/SKILL.md",
+      "references_path": "03_economie_realiste/consommation_et_besoins/references.md",
+      "examples_path": "03_economie_realiste/consommation_et_besoins/exemples",
+      "domain": "economie",
+      "description": "Relier stocks de foyers, calendriers, préférences et budgets à la demande économique.",
+      "sources": [
+        "S35",
+        "S36",
+        "S13",
+        "S72",
+        "S73"
+      ],
+      "source_count": 5,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 4,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "equilibrage_economique",
+      "title": "Équilibrage économique et simulation Monte Carlo",
+      "path": "03_economie_realiste/equilibrage_economique/SKILL.md",
+      "references_path": "03_economie_realiste/equilibrage_economique/references.md",
+      "examples_path": "03_economie_realiste/equilibrage_economique/exemples",
+      "domain": "economie",
+      "description": "Mesurer stabilité de l’économie à long terme et détecter inflation, softlocks et stratégies dominantes.",
+      "sources": [
+        "S13",
+        "S15",
+        "S28"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 4,
+      "priority": "P1",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "simulation_stocks_et_entrepots",
+      "title": "Stocks, entrepôts et réservations",
+      "path": "03_economie_realiste/simulation_stocks_et_entrepots/SKILL.md",
+      "references_path": "03_economie_realiste/simulation_stocks_et_entrepots/references.md",
+      "examples_path": "03_economie_realiste/simulation_stocks_et_entrepots/exemples",
+      "domain": "economie",
+      "description": "Gérer capacité, lots, ownership, seuils, FIFO/FEFO et réservations sans divergence des compteurs.",
+      "sources": [
+        "S22",
+        "S21",
+        "S33"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "commerce_et_agents_marchands",
+      "title": "Commerce local et agents marchands",
+      "path": "03_economie_realiste/commerce_et_agents_marchands/SKILL.md",
+      "references_path": "03_economie_realiste/commerce_et_agents_marchands/references.md",
+      "examples_path": "03_economie_realiste/commerce_et_agents_marchands/exemples",
+      "domain": "economie",
+      "description": "Faire agir marchands, étals et négociants avec inventaire, préférences et stratégie d’achat/vente.",
+      "sources": [
+        "S31",
+        "S32",
+        "S13"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 4,
+      "priority": "P1",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "job_system_et_priorites",
+      "title": "Système d’emplois et priorités NPC",
+      "path": "04_npc_emplois_automatisation/job_system_et_priorites/SKILL.md",
+      "references_path": "04_npc_emplois_automatisation/job_system_et_priorites/references.md",
+      "examples_path": "04_npc_emplois_automatisation/job_system_et_priorites/exemples",
+      "domain": "npc",
+      "description": "Construire un planificateur de tâches avec disponibilité, compétences, priorité, réservation et reprise.",
+      "sources": [
+        "S35",
+        "S36",
+        "S12",
+        "S73",
+        "S74",
+        "S75"
+      ],
+      "source_count": 6,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "besoins_et_schedules",
+      "title": "Besoins, horaires et routines",
+      "path": "04_npc_emplois_automatisation/besoins_et_schedules/SKILL.md",
+      "references_path": "04_npc_emplois_automatisation/besoins_et_schedules/references.md",
+      "examples_path": "04_npc_emplois_automatisation/besoins_et_schedules/exemples",
+      "domain": "npc",
+      "description": "Simuler faim, repos, sociabilité, travail et déplacements selon calendrier.",
+      "sources": [
+        "S35",
+        "S13",
+        "S37",
+        "S73",
+        "S74"
+      ],
+      "source_count": 5,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 4,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "utility_ai_goap",
+      "title": "Utility AI, GOAP et Behavior Trees",
+      "path": "04_npc_emplois_automatisation/utility_ai_goap/SKILL.md",
+      "references_path": "04_npc_emplois_automatisation/utility_ai_goap/references.md",
+      "examples_path": "04_npc_emplois_automatisation/utility_ai_goap/exemples",
+      "domain": "npc",
+      "description": "Choisir une architecture décisionnelle lisible selon rôle, fréquence de décision et complexité.",
+      "sources": [
+        "S12",
+        "S28",
+        "S68"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "pathfinding_crowds",
+      "title": "Pathfinding, foule et évitement",
+      "path": "04_npc_emplois_automatisation/pathfinding_crowds/SKILL.md",
+      "references_path": "04_npc_emplois_automatisation/pathfinding_crowds/references.md",
+      "examples_path": "04_npc_emplois_automatisation/pathfinding_crowds/exemples",
+      "domain": "npc",
+      "description": "Gérer nombreux agents avec chemin global, évitement local et gestion des goulots.",
+      "sources": [
+        "S02",
+        "S01",
+        "S15"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "transport_ressources",
+      "title": "Transport de ressources par NPC",
+      "path": "04_npc_emplois_automatisation/transport_ressources/SKILL.md",
+      "references_path": "04_npc_emplois_automatisation/transport_ressources/references.md",
+      "examples_path": "04_npc_emplois_automatisation/transport_ressources/exemples",
+      "domain": "npc",
+      "description": "Faire porter objets/charges sur des trajets réels entre source et destination.",
+      "sources": [
+        "S02",
+        "S14",
+        "S33",
+        "S74",
+        "S75"
+      ],
+      "source_count": 5,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "construction_et_colonie",
+      "title": "Construction autonome et gestion de colonie",
+      "path": "04_npc_emplois_automatisation/construction_et_colonie/SKILL.md",
+      "references_path": "04_npc_emplois_automatisation/construction_et_colonie/references.md",
+      "examples_path": "04_npc_emplois_automatisation/construction_et_colonie/exemples",
+      "domain": "npc",
+      "description": "Transformer plans de bâtiments en chantiers avec slots, matériaux, ouvriers et progression.",
+      "sources": [
+        "S37",
+        "S35",
+        "S09",
+        "S73",
+        "S74"
+      ],
+      "source_count": 5,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "simulation_lod_npc",
+      "title": "LOD de simulation NPC",
+      "path": "04_npc_emplois_automatisation/simulation_lod_npc/SKILL.md",
+      "references_path": "04_npc_emplois_automatisation/simulation_lod_npc/references.md",
+      "examples_path": "04_npc_emplois_automatisation/simulation_lod_npc/exemples",
+      "domain": "npc",
+      "description": "Réduire coût des PNJ distants en conservant cohérence d’état et simulation économique.",
+      "sources": [
+        "S27",
+        "S13",
+        "S04",
+        "S74"
+      ],
+      "source_count": 4,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "relations_sociales_et_reputation_npc",
+      "title": "Relations sociales et réputation des NPC",
+      "path": "04_npc_emplois_automatisation/relations_sociales_et_reputation_npc/SKILL.md",
+      "references_path": "04_npc_emplois_automatisation/relations_sociales_et_reputation_npc/references.md",
+      "examples_path": "04_npc_emplois_automatisation/relations_sociales_et_reputation_npc/exemples",
+      "domain": "npc",
+      "description": "Modéliser affinités, relations, mémoire d’événements et réputation entre individus/groupes.",
+      "sources": [
+        "S16",
+        "S17",
+        "S13"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 4,
+      "priority": "P1",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "emergent_behavior_et_debug",
+      "title": "Comportements émergents et outils de debug AI",
+      "path": "04_npc_emplois_automatisation/emergent_behavior_et_debug/SKILL.md",
+      "references_path": "04_npc_emplois_automatisation/emergent_behavior_et_debug/references.md",
+      "examples_path": "04_npc_emplois_automatisation/emergent_behavior_et_debug/exemples",
+      "domain": "npc",
+      "description": "Observer pourquoi chaque PNJ choisit une action et détecter oscillations/deadlocks.",
+      "sources": [
+        "S12",
+        "S23",
+        "S27"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 4,
+      "priority": "P1",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "worldbuilding_fictif",
+      "title": "Worldbuilding médiéval-fantastique fictif",
+      "path": "05_univers_ganja_cbd/worldbuilding_fictif/SKILL.md",
+      "references_path": "05_univers_ganja_cbd/worldbuilding_fictif/references.md",
+      "examples_path": "05_univers_ganja_cbd/worldbuilding_fictif/exemples",
+      "domain": "univers",
+      "description": "Créer un univers cohérent où plantes fictives, guildes, alchimie et traditions façonnent sociétés.",
+      "sources": [
+        "S16",
+        "S17",
+        "S60"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 4,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "cultivation_et_varietes",
+      "title": "Cultures et variétés fictives",
+      "path": "05_univers_ganja_cbd/cultivation_et_varietes/SKILL.md",
+      "references_path": "05_univers_ganja_cbd/cultivation_et_varietes/references.md",
+      "examples_path": "05_univers_ganja_cbd/cultivation_et_varietes/exemples",
+      "domain": "univers",
+      "description": "Concevoir cultures jouables par données de jeu : semis, saisons, maladies fictives, sélection et qualité.",
+      "sources": [
+        "S13",
+        "S35",
+        "S52"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 4,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "transformation_extraction",
+      "title": "Transformation, extraction et raffinage fictionnels",
+      "path": "05_univers_ganja_cbd/transformation_extraction/SKILL.md",
+      "references_path": "05_univers_ganja_cbd/transformation_extraction/references.md",
+      "examples_path": "05_univers_ganja_cbd/transformation_extraction/exemples",
+      "domain": "univers",
+      "description": "Représenter la transformation des récoltes en produits par recettes abstraites, sans procédés réels.",
+      "sources": [
+        "S31",
+        "S49",
+        "S50"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "retail_et_marches",
+      "title": "Retail et marchés de produits fictifs",
+      "path": "05_univers_ganja_cbd/retail_et_marches/SKILL.md",
+      "references_path": "05_univers_ganja_cbd/retail_et_marches/references.md",
+      "examples_path": "05_univers_ganja_cbd/retail_et_marches/exemples",
+      "domain": "univers",
+      "description": "Créer boutiques, labels, segments consommateurs et prix pour produits d’univers régulé fictif.",
+      "sources": [
+        "S31",
+        "S49",
+        "S52"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 4,
+      "priority": "P1",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "reglementation_fictive",
+      "title": "Réglementation fictive et systèmes de conformité",
+      "path": "05_univers_ganja_cbd/reglementation_fictive/SKILL.md",
+      "references_path": "05_univers_ganja_cbd/reglementation_fictive/references.md",
+      "examples_path": "05_univers_ganja_cbd/reglementation_fictive/exemples",
+      "domain": "univers",
+      "description": "Créer lois inventées, licences, taxes, contrôles et sanctions cohérents avec factions et économie.",
+      "sources": [
+        "S50",
+        "S49",
+        "S54"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "narration_et_quests",
+      "title": "Narration et quêtes autour de l’économie végétale",
+      "path": "05_univers_ganja_cbd/narration_et_quests/SKILL.md",
+      "references_path": "05_univers_ganja_cbd/narration_et_quests/references.md",
+      "examples_path": "05_univers_ganja_cbd/narration_et_quests/exemples",
+      "domain": "univers",
+      "description": "Écrire histoires, dilemmes et arcs narratifs liés aux cultures fictives et aux marchés.",
+      "sources": [
+        "S16",
+        "S17",
+        "S68"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 4,
+      "priority": "P1",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "conformite_et_rating",
+      "title": "Conformité contenu, rating et stores",
+      "path": "05_univers_ganja_cbd/conformite_et_rating/SKILL.md",
+      "references_path": "05_univers_ganja_cbd/conformite_et_rating/references.md",
+      "examples_path": "05_univers_ganja_cbd/conformite_et_rating/exemples",
+      "domain": "univers",
+      "description": "Évaluer représentations de drogues, consommation, dialogues, visuels et marketing selon marchés visés.",
+      "sources": [
+        "S50",
+        "S51",
+        "S49",
+        "S52"
+      ],
+      "source_count": 4,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "ecology_durabilite_et_ethique",
+      "title": "Écologie, durabilité et éthique fictionnelles",
+      "path": "05_univers_ganja_cbd/ecology_durabilite_et_ethique/SKILL.md",
+      "references_path": "05_univers_ganja_cbd/ecology_durabilite_et_ethique/references.md",
+      "examples_path": "05_univers_ganja_cbd/ecology_durabilite_et_ethique/exemples",
+      "domain": "univers",
+      "description": "Relier ressources, sols, biodiversité et décisions sociales dans une écologie de jeu.",
+      "sources": [
+        "S13",
+        "S15",
+        "S55"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 4,
+      "priority": "P2",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "git_et_versioning",
+      "title": "Git, branches et versionnement",
+      "path": "06_production_et_outils/git_et_versioning/SKILL.md",
+      "references_path": "06_production_et_outils/git_et_versioning/references.md",
+      "examples_path": "06_production_et_outils/git_et_versioning/exemples",
+      "domain": "production",
+      "description": "Organiser branches, commits, tags, migrations et releases de façon reproductible.",
+      "sources": [
+        "S42",
+        "S43",
+        "S41"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "ci_cd",
+      "title": "CI/CD et builds reproductibles",
+      "path": "06_production_et_outils/ci_cd/SKILL.md",
+      "references_path": "06_production_et_outils/ci_cd/references.md",
+      "examples_path": "06_production_et_outils/ci_cd/exemples",
+      "domain": "production",
+      "description": "Automatiser lint, tests, import assets, builds et packages signés.",
+      "sources": [
+        "S41",
+        "S23",
+        "S42"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P1",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "outils_editeur",
+      "title": "Outils éditeur et pipelines de contenu",
+      "path": "06_production_et_outils/outils_editeur/SKILL.md",
+      "references_path": "06_production_et_outils/outils_editeur/references.md",
+      "examples_path": "06_production_et_outils/outils_editeur/exemples",
+      "domain": "production",
+      "description": "Créer outils intégrés pour designer et tech artist afin de valider/éditer les données de jeu.",
+      "sources": [
+        "S58",
+        "S64",
+        "S59",
+        "S76"
+      ],
+      "source_count": 4,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 4,
+      "priority": "P2",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "modding_et_data",
+      "title": "Modding, données et extensions sûres",
+      "path": "06_production_et_outils/modding_et_data/SKILL.md",
+      "references_path": "06_production_et_outils/modding_et_data/references.md",
+      "examples_path": "06_production_et_outils/modding_et_data/exemples",
+      "domain": "production",
+      "description": "Exposer un format mod stable et valider les contenus tiers sans exécuter du code arbitraire.",
+      "sources": [
+        "S21",
+        "S20",
+        "S17",
+        "S76",
+        "S77"
+      ],
+      "source_count": 5,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 4,
+      "priority": "P2",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "documentation",
+      "title": "Documentation technique et documentation agent",
+      "path": "06_production_et_outils/documentation/SKILL.md",
+      "references_path": "06_production_et_outils/documentation/references.md",
+      "examples_path": "06_production_et_outils/documentation/exemples",
+      "domain": "production",
+      "description": "Maintenir architecture, systèmes, décisions, procédures et skills actionnables.",
+      "sources": [
+        "S38",
+        "S39",
+        "S40"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "audio_et_ui",
+      "title": "Audio, UI et feedback utilisateur",
+      "path": "06_production_et_outils/audio_et_ui/SKILL.md",
+      "references_path": "06_production_et_outils/audio_et_ui/references.md",
+      "examples_path": "06_production_et_outils/audio_et_ui/exemples",
+      "domain": "production",
+      "description": "Construire interface et paysage sonore cohérents, réactifs, accessibles et lisibles.",
+      "sources": [
+        "S46",
+        "S30",
+        "S47",
+        "S48"
+      ],
+      "source_count": 4,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 4,
+      "priority": "P1",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "pipeline_assets_3d",
+      "title": "Pipeline d’assets 3D et PBR",
+      "path": "06_production_et_outils/pipeline_assets_3d/SKILL.md",
+      "references_path": "06_production_et_outils/pipeline_assets_3d/references.md",
+      "examples_path": "06_production_et_outils/pipeline_assets_3d/exemples",
+      "domain": "production",
+      "description": "Standardiser modèles, textures, rigs, matériaux, LOD et imports.",
+      "sources": [
+        "S44",
+        "S45",
+        "S07"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P1",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "localisation_et_accessibilite",
+      "title": "Localisation et accessibilité",
+      "path": "06_production_et_outils/localisation_et_accessibilite/SKILL.md",
+      "references_path": "06_production_et_outils/localisation_et_accessibilite/references.md",
+      "examples_path": "06_production_et_outils/localisation_et_accessibilite/exemples",
+      "domain": "production",
+      "description": "Préparer textes, formats, sous-titres, contrôles et UI pour des publics multilingues et divers.",
+      "sources": [
+        "S47",
+        "S48",
+        "S17"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P1",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "release_qa_et_telemetrie",
+      "title": "Release QA, telemetry et certification",
+      "path": "06_production_et_outils/release_qa_et_telemetrie/SKILL.md",
+      "references_path": "06_production_et_outils/release_qa_et_telemetrie/references.md",
+      "examples_path": "06_production_et_outils/release_qa_et_telemetrie/exemples",
+      "domain": "production",
+      "description": "Préparer tests de sortie, suivi de crash, privacy et cohérence de la disclosure de contenu.",
+      "sources": [
+        "S49",
+        "S50",
+        "S26",
+        "S23"
+      ],
+      "source_count": 4,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P0",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "securite_privacy_et_supply_chain",
+      "title": "Sécurité, confidentialité et supply chain",
+      "path": "06_production_et_outils/securite_privacy_et_supply_chain/SKILL.md",
+      "references_path": "06_production_et_outils/securite_privacy_et_supply_chain/references.md",
+      "examples_path": "06_production_et_outils/securite_privacy_et_supply_chain/exemples",
+      "domain": "production",
+      "description": "Réduire surface d’attaque des mods, sauvegardes, CI, dépendances et télémétrie.",
+      "sources": [
+        "S41",
+        "S22",
+        "S21"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 5,
+      "priority": "P1",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    },
+    {
+      "name": "gestion_projet_et_production",
+      "title": "Production, risques et gouvernance de projet",
+      "path": "06_production_et_outils/gestion_projet_et_production/SKILL.md",
+      "references_path": "06_production_et_outils/gestion_projet_et_production/references.md",
+      "examples_path": "06_production_et_outils/gestion_projet_et_production/exemples",
+      "domain": "production",
+      "description": "Organiser vertical slices, dépendances, budgets, revues et critères d’acceptation.",
+      "sources": [
+        "S43",
+        "S42",
+        "S38"
+      ],
+      "source_count": 3,
+      "license": "Mixte — consulter references.md ; code open source sous licences indiquées, documentation/études de cas citées uniquement.",
+      "confidence": 4,
+      "priority": "P1",
+      "status": "complete_with_TO_VERIFY",
+      "last_checked": "2026-12-12"
+    }
+  ],
+  "source_registry_count": 77,
+  "skill_source_links": 201
+}

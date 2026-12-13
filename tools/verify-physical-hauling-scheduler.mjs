@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { spawnSync } from 'node:child_process';
+
+const buildDir = await mkdtemp(join(tmpdir(), 'ganja-haul-scheduler-'));
+const files = [
+  'physicalWorldCore.ts', 'physicalWorldCommands.ts', 'physicalWorldFactory.ts', 'physicalWorldSpatial.ts',
+  'localPedestrianNavigation.ts', 'physicalHaulingScheduler.ts',
+].map(name => fileURLToPath(new URL(`../src/simulation/${name}`, import.meta.url)));
+const compile = spawnSync('tsc', ['--strict','--target','ES2022','--module','CommonJS','--moduleResolution','Node','--skipLibCheck','--outDir',buildDir,...files], {encoding:'utf8'});
+if (compile.status !== 0) throw new Error(`scheduler compile failed:\n${compile.stdout}\n${compile.stderr}`);
+await writeFile(join(buildDir,'package.json'),'{"type":"commonjs"}');
+const require = createRequire(import.meta.url);
+const factory = require(join(buildDir,'simulation/physicalWorldFactory.js'));
+const spatial = require(join(buildDir,'simulation/physicalWorldSpatial.js'));
+const scheduler = require(join(buildDir,'simulation/physicalHaulingScheduler.js'));
+const core = require(join(buildDir,'simulation/physicalWorldCore.js'));
+const context = spatial.createBasseRivePhysicalCommandContext();
+let world = factory.createBasseRivePhysicalWorld().state;
+const workerId = 'resident:scheduler-worker-02';
+const basketId = 'scheduler-worker-02-basket';
+const capsule = world.items[factory.GREENHOUSE_CAPSULE_WORLD_ITEM_ID];
+const capsulePosition = capsule.location.position;
+world = {
+  ...world,
+  worldVersion: world.worldVersion + 1,
+  actors: { ...world.actors, [workerId]: { id: workerId, position: { x: world.actors[factory.BASSE_RIVE_COURIER_ACTOR_ID].position.x + 0.15, y: 0, z: world.actors[factory.BASSE_RIVE_COURIER_ACTOR_ID].position.z + 0.15 }, interactionRangeMetres: 1.8 } },
+  containers: { ...world.containers, [basketId]: { id: basketId, kind: 'basket', itemIds: [], capacityMassKg: 12, capacityVolumeLitres: 16, maxSlots: 8, access: { policy: 'owner', ownerId: workerId }, version: 0 } },
+};
+const scrap = world.items[factory.SCRAP_WORLD_ITEM_ID];
+const secondScrapId = 'scheduler-second-scrap-stack';
+world = { ...world, items: { ...world.items, [secondScrapId]: { ...scrap, id: secondScrapId, quantity: 1, location: { ...scrap.location, position: { x: scrap.location.position.x + 0.2, y: scrap.location.position.y, z: scrap.location.position.z + 0.1 } }, provenance: [...scrap.provenance, 'test:second-worker'], version: 0 } } };
+const requests = [
+  { id: 'deliver-scrap-priority', itemId: factory.SCRAP_WORLD_ITEM_ID, quantity: 1, destinationContainerId: factory.REPAIR_BENCH_INPUT_ID, priority: 100, createdTick: 0, sourceApproach: [5, 1.85], destinationApproach: [3.5, 2] },
+  { id: 'deliver-second-scrap', itemId: secondScrapId, quantity: 1, destinationContainerId: factory.REPAIR_BENCH_INPUT_ID, priority: 20, createdTick: 0, sourceApproach: [5, 1.85], destinationApproach: [3.5, 2] },
+];
+const result = scheduler.dispatchPhysicalHaulingRequests(world, factory.BASSE_RIVE_LOGISTICS_DISPATCHER_ID, requests, context);
+assert.equal(result.assigned.length, 2, `expected two dispatches; failures: ${JSON.stringify(result.failures)}`);
+assert.equal(result.assigned[0].requestId, 'deliver-scrap-priority', 'highest priority request dispatches first');
+assert.notEqual(result.assigned[0].workerActorId, result.assigned[1].workerActorId, 'one worker cannot receive concurrent active jobs');
+assert.equal(result.state.haulingJobs['haul:deliver-scrap-priority'].reservedDestinationSlots, 1, 'first job reserves one destination slot');
+assert.equal(result.state.haulingJobs['haul:deliver-second-scrap'].reservedDestinationSlots, 1, 'second job reserves one destination slot');
+const reserved = core.getReservedHaulCapacity(result.state, factory.REPAIR_BENCH_INPUT_ID);
+assert.equal(reserved.slots, 2, 'destination capacity accounts for all active inbound cargo');
+assert.equal(core.validatePhysicalWorldInvariants(result.state).length, 0, 'multi-worker dispatch preserves physical-world invariants');
+const capped = scheduler.dispatchPhysicalHaulingRequests(result.state, factory.BASSE_RIVE_LOGISTICS_DISPATCHER_ID, requests, context);
+assert.equal(capped.assigned.length, 0, 'replayed requests do not create duplicate jobs');
+assert.equal(capped.state.worldVersion, result.state.worldVersion, 'duplicate dispatch does not mutate world version');
+const oneSlotWorld = { ...world, containers: { ...world.containers, [factory.REPAIR_BENCH_INPUT_ID]: { ...world.containers[factory.REPAIR_BENCH_INPUT_ID], maxSlots: 1 } } };
+const oneSlot = scheduler.dispatchPhysicalHaulingRequests(oneSlotWorld, factory.BASSE_RIVE_LOGISTICS_DISPATCHER_ID, [
+  { ...requests[0], id: 'capacity-slot-a' }, { ...requests[1], id: 'capacity-slot-b' },
+], context);
+assert.equal(oneSlot.assigned.length, 1, 'only one incoming load can reserve a one-slot destination');
+assert.equal(oneSlot.failures.length, 1, 'second incoming load is rejected instead of overbooking');
+assert.equal(core.getReservedHaulCapacity(oneSlot.state, factory.REPAIR_BENCH_INPUT_ID).slots, 1, 'reserved destination capacity never exceeds one slot');
+console.log(JSON.stringify({ assertions: 11, assigned: result.assigned, reservedDestinationCapacity: reserved, capacityRace: { assigned: oneSlot.assigned.length, rejected: oneSlot.failures.length }, failures: result.failures }, null, 2));
+await rm(buildDir, { recursive: true, force: true });

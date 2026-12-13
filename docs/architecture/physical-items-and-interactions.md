@@ -1,0 +1,220 @@
+# Contrat — objets physiques, inventaires et interactions universelles
+
+**Statut :** contrat normatif avec première tranche runtime partielle. Les IDs ferraille, capsule de graines et kit de réparation utilisent `ItemEntity` et `bud-backpack`; les autres items restent majoritairement dans l'inventaire `id + count` et le ledger physique demeure partiel.
+**Principe joueur :** tout objet annoncé comme récupérable, utilisable, transportable, vendable, consommable ou installable existe réellement dans la simulation et possède une représentation adaptée dans le monde.
+
+## 1. Pas de « nombre magique »
+
+Un item affiché dans le HUD ne peut pas être un nombre indépendant du monde. Il représente :
+
+- soit une instance unique (outil, arme, vêtement, pièce, artefact, meuble, machine portative) ;
+- soit une stack/lot homogène (fibres, graines, farine, nourriture, ferraille, feuilles, compost) ;
+- soit un agrégat explicitement non manipulable (population d'insectes, ressources de paysage très denses, statistiques d'un marché lointain). Un agrégat ne doit pas être présenté comme un objet que BUD peut saisir individuellement.
+
+La quantité, l'identité, l'emplacement et le propriétaire viennent d'un seul modèle d'état. Le HUD, le mesh, l'animation et le diagnostic ne créent pas un deuxième stock.
+
+## 2. Définition, instance et stack
+
+### ItemDefinition — donnée de catalogue immuable
+
+```ts
+interface ItemDefinition {
+  definitionId: string;
+  schemaVersion: number;
+  category: 'resource' | 'tool' | 'equipment' | 'food' | 'ingredient' | 'product' | 'quest' | 'component';
+  stackPolicy: 'unique' | 'homogeneous-lot' | 'bulk';
+  maxStack: number;
+  massGramsPerUnit: number;
+  volumeCm3PerUnit: number;
+  tags: string[];
+  allowedActions: string[];
+  visualProfileId: string;
+  collisionProfileId: string;
+  storageProfileId: string;
+  decayProfileId?: string;
+  durabilityMax?: number;
+  equipmentSlot?: string;
+}
+```
+
+La définition décrit ce qu'est l'objet et ses règles, pas une présence dans le monde.
+
+### ItemEntity — l'objet possédé/placé
+
+```ts
+interface ItemEntity {
+  entityId: string;                // UUID ou ID stable déterministe d'instance
+  definitionId: string;
+  quantity: number;                // entière, >0
+  ownerId: string;
+  parentContainerId: string | null;
+  worldTransformId: string | null;  // référence à une transform d'entité mondiale si au sol
+  state: 'world' | 'contained' | 'carried' | 'equipped' | 'reserved' | 'in_transit' | 'installed' | 'consumed' | 'destroyed';
+  lotId?: string;                  // traçabilité matière si applicable
+  quality?: Record<string, number | string | boolean>;
+  conditionPpm?: number;
+  durability?: number;
+  reservedQuantity: number;
+  createdAtTick: number;
+  updatedAtTick: number;
+  version: number;
+}
+```
+
+Un outil unique a quantité 1 et son propre ID. Deux haches semblables peuvent avoir durabilité, provenance, propriétaire et histoire différentes. Une matière empilable ne crée pas 1 000 entités pour 1 000 graines : elle crée une ou plusieurs stacks homogènes avec un `entityId` de stack et un `lotId`.
+
+## 3. Conteneur : la seule vérité d'un inventaire
+
+Tout emplacement de possession est un conteneur métier : sac de BUD, inventaire d'un PNJ, coffre, rayon, étal, wagon, panier, buffer d'entrée/sortie d'une machine, quai ou dépôt.
+
+```ts
+interface ContainerEntity {
+  containerId: string;
+  ownerEntityId: string;
+  kind: 'backpack' | 'npc-pack' | 'chest' | 'shelf' | 'market-stall' | 'cart' | 'basket' | 'machine-input' | 'machine-output' | 'warehouse-bin' | 'loading-bay';
+  capacityMassGrams: number;
+  capacityVolumeCm3: number;
+  slotCapacity: number;
+  acceptedTags?: string[];
+  itemEntityIds: string[];
+}
+```
+
+Règles :
+- Un item contenu référence un seul conteneur ; un conteneur référence uniquement ses enfants.
+- L'emplacement du conteneur détermine l'emplacement des contenus, sauf slot/socket explicitement spatialisé.
+- Chaque conteneur a capacité, propriétaire, règles d'acceptation et accès.
+- Une caisse visible doit représenter le conteneur correspondant. Son inventaire n'est jamais un autre stock.
+- BUD et les PNJ ont poids, volume, emplacements et poches/equipement ; le rangement doit devenir un choix utile, pas un menu fictif.
+
+## 4. Localisation physique et représentation
+
+| État | Représentation monde |
+|---|---|
+| `world` | Mesh/instance visible au bon transform ; collider/raycast suivant l'objet ; interaction directe. |
+| `contained` dans sac | Icône/HUD du sac ; modèle porté du sac ; aucun mesh libre en doublon. |
+| `contained` dans coffre/rayon | Visuel de contenu/piles ou container plein, lié à l'ID des stacks. |
+| `carried` par PNJ | Socket/main/épaule/panier lié à l'ItemEntity/cargo et à la phase de tâche. |
+| `equipped` | Slot d'équipement du personnage et stats provenant de la même instance. |
+| `in_transit` | Même cargo lié à la charrette/convoi ; statut et ETA pilotés par la simulation. |
+| `installed` | Pièce liée au socket/composant du bâtiment/machine, avec état réparé/usé. |
+| `consumed` / `destroyed` | Pas de mesh actif ; événement, motif et bilan conservés. |
+
+Le nombre de meshes est optimisé par instancing, batching ou piles stylisées. La quantité d'entités métier n'est pas obligatoirement égale au nombre de meshes. La représentation ne perd jamais l'ID métier.
+
+## 5. Déplacement, split, merge et consommation
+
+Chaque opération utilise un `commandId`, un acteur, source, destination, quantité, version attendue et motif.
+
+- `Move` : transfère le même item/stack ; ne copie jamais.
+- `Split` : crée un nouvel ID pour une portion ; origine/lot/qualité sont conservés et les quantités s'additionnent exactement.
+- `Merge` : seulement si définition, lot/provenance, qualité, état, propriétaire et contraintes de stack sont compatibles.
+- `Reserve` : bloque une quantité pour une tâche, sans la retirer du conteneur. Une réservation liée à un ordre de travail actif ne peut être déplacée, déposée, consommée ou libérée par les commandes génériques ; seul le workflow du job peut la dépenser ou l'annuler.
+- `Consume` : supprime la quantité après validation de la tâche ; journalise le consommateur.
+- `Transform` : crée des sorties reliées aux lots parents, aux quantités consommées, aux pertes et aux coproduits.
+- `Equip` / `Install` : change le parent vers un slot/socket, sans duplication.
+- `Drop` : déplace du conteneur vers un transform monde ; raycast/collider et interaction sont activés.
+
+Une transaction multi-objets est préparée, vérifiée, puis commise en une seule mutation. Si une seule précondition échoue, tout est annulé. Une même commande rejouée retourne son reçu antérieur sans répéter la mutation.
+
+### Contrat de production déjà exécutable dans le noyau et la première tranche runtime
+
+`start-work-order` crée un `PhysicalWorkOrder` dans le snapshot et réserve atomiquement chaque stack d'intrant, chaque outil individuel non-stackable et la masse/volume/slots de sortie attendus. La durée cible est exprimée en ticks de simulation (`durationTicks × batchCount`). Les transferts de conteneurs tiennent compte de la capacité déjà réservée ; ils ne peuvent pas remplir un buffer et bloquer une machine déjà engagée. `cancel-work-order` libère les verrous sans consommer les matières. `complete-recipe` n'est autorisée qu'à l'échéance, consomme les réservations de son propre job, use l'outil et crée les sorties/lot/provenance atomiquement.
+
+Le workflow est raccordé en runtime à l'établi de Basse-Rive : son contrôleur machine termine les work orders à échéance via `advancePhysicalWorldWithAutomation`, sans dépendre de BUD. La verticale est persistée dans le sous-snapshot `SaveData.physicalWorld` (schemaVersion 1) et projetée dans HUD/monde. L'affectation, le déplacement, le portage et la livraison par PNJ ne sont pas encore intégrés ; les autres stations n'utilisent pas encore cet ordonnanceur. Ne pas confondre ce contrôleur de station avec le scheduler du workforce.
+
+## 6. Interaction universelle
+
+Un objet interactif expose un profil déclaratif :
+
+```ts
+interface InteractionProfile {
+  interactionId: string;
+  verb: string;
+  targetTags: string[];
+  maxRangeMeters: number;
+  requiresLineOfSight: boolean;
+  requiredToolTags?: string[];
+  durationTicks: number;
+  staminaCost?: number;
+  preconditionIds: string[];
+  resultCommandId: string;
+  animationId: string;
+  audioCueId: string;
+  promptKey: string;
+}
+```
+
+Le système de focus détecte l'entité exacte (raycast ou proximité). L'UI affiche les actions permises. Au clic/touche, elle envoie une commande. Le domaine revalide portée, vue, outil, accès, état et quantité avant de muter.
+
+Exemples : inspecter, ramasser, ouvrir, déplacer, équiper, utiliser sur une cible, réparer, récolter, arroser, tailler, alimenter une machine, démarrer/arrêter, charger, décharger, acheter, vendre, signer, examiner un lot, parler, aider, fouiller, démonter.
+
+Il ne doit pas exister un `onClick` qui attribue directement un item ou de la monnaie. Un composant React peut émettre l'intention, mais le Command Gateway applique la règle.
+
+## 7. Outils et usages réels
+
+Un outil est un item unique ou un stack durable :
+- possède une durabilité, un poids, une famille d'usage et des compatibilités ;
+- est équipé ou détenu par l'acteur réalisant la tâche ;
+- perd de la durabilité lors d'une action validée ;
+- peut être usé, cassé, réparé, prêté ou rangé ;
+- bloque une tâche si absent/insuffisant, avec diagnostic.
+
+Les PNJ utilisent les outils de leur conteneur ou un outil assigné au poste ; le système ne suppose pas qu'un outil invisible apparaît dans leurs mains.
+
+## 8. Ressources naturelles et cultures
+
+Une parcelle, une plante, un arbre, un gisement et une ruine sont des entités de monde avec identité, emplacement, état et possibilités d'interaction. Les plantes ont stades de croissance, besoin en eau/lumière/sol, état phytosanitaire, maturité et récolte. La récolte est un événement qui crée un lot physique à l'emplacement de coupe ou dans le panier du récolteur, puis le transport démarre réellement.
+
+Les plantes très nombreuses peuvent être instanciées visuellement ; leur état individuel/parcel-level reste stocké dans la simulation. Ne pas représenter un champ récolté comme encore mûr après le changement de LOD.
+
+## 9. Bâtiments et machines
+
+Un bâtiment est une entité persistante avec empreinte, accès, propriétaire, état, maintenance et sockets. Il expose des sous-entités : stockages, postes, buffers machine, zones de travail, portes, colliders, points d'entrée et sorties de chargement.
+
+Une machine a état d'usure, énergie/carburant si nécessaire, recette autorisée, outil/maintenance, cadence, entrée, sortie et déchets. Elle ne produit pas simplement parce que son mesh joue une animation.
+
+## 10. Cibles UI et feedback
+
+- L'inventaire UI est une vue paginée du conteneur réel.
+- Un tooltip indique qualité, condition, masse, volume, lot et propriétaire si pertinent.
+- Un panneau de stockage montre contenu et accès du coffre réel.
+- La machine montre ses slots physiques, sa tâche, ses blocages et le temps restant.
+- Le HUD de cargo montre les vrais objets et leur destination.
+- Toute action jouée a retour visuel, audio, haptique optionnel, journal et résultat lisible.
+
+## 11. Sauvegarde et migration
+
+Les items, conteneurs, relations parent-enfant, tâches et événements sont persistés par IDs stables. Un chargement vérifie unicité, absence de référence orpheline, parent unique, quantités, réservations, capacités et état autorisé.
+
+La migration de l'inventaire v14 `id + count` ne doit pas inventer l'emplacement exact ou la provenance. Elle peut créer un conteneur de sac et des stacks de migration avec `provenanceStatus='legacy-unknown'`, tout en gardant une sauvegarde précédente. Les stocks agrégés existants reçoivent leurs IDs uniquement à la frontière de conversion, jamais en parallèle avec l'ancienne source de vérité.
+
+## 12. Tests non négociables
+
+- aucun item dupliqué entre sac, sol, dépôt, machine et cargo ;
+- une et une seule relation de parent/emplacement pour tout item actif ;
+- split/merge conserve quantité, masse, qualité et provenance ;
+- capacité masse/volume/slots respectée ;
+- item au sol cliquable seulement à portée/avec accès ;
+- item en sac n'est pas cliquable au sol ;
+- objet porté suit le bon socket et disparaît de sa source ;
+- consommation/production et coproduits conservent le bilan ;
+- retry de commande ne double ni item ni paiement ;
+- save/reload préserve les positions, conteneurs et tâches en transit ;
+- LOD proche/lointain conserve les résultats et le cargo ;
+- désactivation du renderer n'affecte pas la simulation.
+
+
+## Intégrité du catalogue
+
+Chaque ItemDefinition active doit déclarer unités, politique de stack, propriétés, source(s), usage(s), profil visuel, règle de stockage et affordances si manipulable. Une définition de catalogue ne constitue pas un objet spawn ou un stock. Voir [`content-catalog-and-recipe-contracts.md`](./content-catalog-and-recipe-contracts.md) pour les schémas Recipe/Building/Job/Interaction/Quest et les validations de cohérence.
+
+
+## État d'implémentation observé — preview.15
+
+La première verticale Basse-Rive/Serre 7 est intégrée dans le store, le HUD, les projections 3D et le save v14 via `physicalWorld.schemaVersion=1`. Les IDs migrés (`ferraille`, `capsule_graines`, `kit_reparation`) ne doivent plus être recréés dans `inventory: id + count`. Le parcours et ses limites sont détaillés dans [`basse-rive-physical-repair-slice.md`](basse-rive-physical-repair-slice.md). L'architecture universelle de cette page reste la cible pour les autres items ; ne pas confondre cette tranche avec la migration de tous les items, PNJ, stocks et contrats.
+
+
+## Automatisation de station active dans la première verticale
+
+L'établi de réparation de Basse-Rive possède un contrôleur `automation:<workstationId>` persistant. `advancePhysicalWorldWithAutomation` termine les work orders arrivés à échéance via la commande `complete-recipe` autoritaire, sans dépendre de l'interaction ni de la présence de BUD. L'acteur système de machine ne remplace pas encore les PNJ : le déplacement et la manutention des intrants/outputs par des travailleurs restent une étape distincte. Voir `docs/architecture/basse-rive-physical-repair-slice.md`.

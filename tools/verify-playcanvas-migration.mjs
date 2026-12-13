@@ -1,0 +1,88 @@
+import { readFile, access } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { resolve } from 'node:path';
+
+const root = process.cwd();
+const read = (file) => readFile(resolve(root, file), 'utf8');
+const checks = [];
+const ok = (name, condition, detail = '') => {
+  checks.push({ name, passed: Boolean(condition), detail });
+};
+const exists = async (file) => {
+  try { await access(resolve(root, file), constants.R_OK); return true; } catch { return false; }
+};
+
+const [pkg, app, main, runtime, preview, vite, adr] = await Promise.all([
+  read('package.json'),
+  read('src/ui/App.tsx'),
+  read('src/main.tsx'),
+  read('src/engine/playcanvas/PlayCanvasWorldRuntime.ts'),
+  read('src/engine/playcanvas/PlayCanvasMigrationPreview.tsx'),
+  read('vite.config.ts'),
+  read('docs/adr/0004-playcanvas-renderer-migration.md'),
+]);
+
+const pkgJson = JSON.parse(pkg);
+ok('PlayCanvas exact dependency pin 2.24.4', pkgJson.dependencies?.playcanvas === '2.24.4', pkgJson.dependencies?.playcanvas ?? 'missing');
+ok('migration preview is opt-in at the HTML entry point', main.includes("get('renderer') === 'playcanvas-preview'"));
+ok('legacy runtime remains the default route', main.includes("import('./ui/App')") && app.includes('return <LegacyGameApp />;'));
+ok('PlayCanvas preview is dynamically loaded from the entry point', main.includes("import('./engine/playcanvas/PlayCanvasMigrationPreview')"));
+ok('legacy component is rendered through a capitalized dynamic component binding', main.includes('const LegacyApp = appModule.default;') && main.includes('renderApplication(<LegacyApp />)'));
+ok('legacy diagnostics initialize before parallel imports can fail', main.indexOf("diagnostics = await import('./systems/diagnostics/gameDiagnostics')") < main.indexOf('const [three, startup, appModule] = await Promise.all(['));
+ok('PlayCanvas-only entry has no static Three/R3F imports', !/^import .* from ['"](?:three|@react-three\/)/m.test(main));
+ok('PlayCanvas-only entry does not statically import the legacy App', !/^import App from ['"]\.\/ui\/App['"]/m.test(main));
+ok('legacy Three diagnostics are loaded only in the legacy branch', main.includes("import('three')") && main.includes("import('./systems/assets/startupPreloader')"));
+ok('PlayCanvas runtime has no Three/R3F/Rapier imports', !/from\s+['"](?:three|@react-three\/[^'"]*|@dimforge\/[^'"]*)['"]/.test(runtime));
+ok('Vite splits PlayCanvas into its own vendor chunk', vite.includes("normalized.includes('/node_modules/playcanvas/')") && vite.includes("'vendor-playcanvas'"));
+ok('PlayCanvas lab is isolated from legacy renderer imports in the entry graph', !main.includes("import('./ui/App')") || main.indexOf("import('./ui/App')") > main.indexOf('if (playCanvasPreview)'));
+ok('PlayCanvas manages WebGPU to WebGL2 fallback on the same canvas', /deviceTypes:\s*\[pc\.DEVICETYPE_WEBGPU\]/.test(runtime) && !/deviceTypes:\s*\[pc\.DEVICETYPE_WEBGL2\]/.test(runtime) && runtime.includes('making a manual WebGL retry unsafe'));
+ok('real backend is reported from GraphicsDevice.deviceType', runtime.includes("device.deviceType === pc.DEVICETYPE_WEBGPU ? 'WebGPU' : 'WebGL 2'"));
+ok('AGX tone mapping is applied through CameraFrame', runtime.includes('cameraFrame.rendering.toneMapping = pc.TONEMAP_AGX'));
+ok('dynamic sky is mandatory, not silently optional', runtime.includes('if (!SkyEffectCtor)') && runtime.includes('DynamicSkyEffect absent du package'));
+ok('dynamic sky generates environment lighting and haze', runtime.includes('activeDynamicSky.lighting = true') && runtime.includes('activeDynamicSky.haze = true'));
+ok('DynamicSkyEffect is owned and explicitly destroyed', runtime.includes('dynamicSky?.destroy()'));
+ok('scene fog API is configured through FogParams.type', runtime.includes('app.scene.fog.type = pc.FOG_NONE') && !/app\.scene\.fog\s*=/.test(runtime));
+ok('solar shadow mapping stays enabled in all quality tiers', runtime.includes('qualityLight.castShadows = true'));
+ok('SSAO uses the documented SSAO type switch instead of a nonexistent enabled flag', runtime.includes('cameraFrame!.ssao.type = preset.ssao ? pc.SSAOTYPE_COMBINE : pc.SSAOTYPE_NONE') && !runtime.includes('cameraFrame!.ssao.enabled'));
+ok('quality profiles use 1/2/4 cascades', /cascades:\s*1/.test(runtime) && /cascades:\s*2/.test(runtime) && /cascades:\s*4/.test(runtime));
+ok('shadow maps respect the documented 2048 maximum', /shadowResolution:\s*1024/.test(runtime) && /shadowResolution:\s*2048/.test(runtime) && runtime.match(/shadowResolution:\s*2048/g)?.length >= 2);
+ok('adaptive DPR is applied after AppBase initialization', runtime.indexOf('app.init(options)') < runtime.indexOf('device.maxPixelRatio = Math.min(window.devicePixelRatio || 1, QUALITY[quality].pixelRatio)'));
+ok('actual and target pixel ratios are both reported from the graphics back buffer', runtime.includes('pixelRatio: actualPixelRatio') && runtime.includes('targetPixelRatio: device.maxPixelRatio') && runtime.includes('device.width / canvas.clientWidth'));
+ok('warm-up gate counts completed frameend renders, not update callbacks', runtime.includes("app.on('frameend', onFrameEnd)") && /warmupFrames\s*>=\s*45/.test(runtime) && runtime.includes('images réellement terminées'));
+ok('PBR roughness maps are interpreted with glossInvert', runtime.includes('material.glossMap = roughnessMap') && runtime.includes('material.glossInvert = true'));
+ok('preview reports PBR, IBL, shadows and preloaded asset count', preview.includes('DYNAMIC SKY / IBL / PBR / SHADOWS') && preview.includes('status.loadedAssets'));
+ok('save schema stays at v14', (await read('src/systems/save/saveGame.ts')).includes('export const SAVE_VERSION = 14'));
+ok('Netlify build uses the existing bootstrap', Boolean(pkgJson.scripts?.['build:netlify']));
+ok('Static environment uses spatially chunked engine batching', runtime.includes("app.batcher.addGroup('Ganja Dynasty · static regional chunks', false, 128)") && runtime.includes('app.batcher.generate([staticBatchGroup.id])'));
+ok('Imported static GLB render components join the batch group', runtime.includes("entity.findComponents('render')") && runtime.includes('render.batchGroupId = batchGroupId'));
+ok('Renderer telemetry uses native draw, CPU, GPU and VRAM counters', runtime.includes('stats.drawCallCount') && runtime.includes('stats.cpuRenderTime') && runtime.includes('stats.gpuFrameTime') && runtime.includes('stats.vramTotalBytes'));
+ok('GPU profiler is enabled when exposed by the backend', runtime.includes('device.gpuProfiler.enabled = true'));
+ok('GPU device loss and restore are handled and reported', runtime.includes("device.on('devicelost'") && runtime.includes("device.on('devicerestored'") && runtime.includes("device.on('devicerestorefailed'"));
+ok('WebGL contexts are released when the preview route is destroyed', runtime.includes("getExtension('WEBGL_lose_context')?.loseContext()"));
+
+const manifest = [...runtime.matchAll(/\['[A-Za-z0-9]+',\s*'[^']+',\s*'(\/textures\/[^']+\.png)'/g)].map((match) => match[1]);
+ok('PBR texture manifest contains 27 referenced entries', manifest.length === 27, `${manifest.length} entries`);
+const textureResults = await Promise.all(manifest.map(async (url) => ({ url, exists: await exists(`public${url}`) })));
+const missingTextures = textureResults.filter((item) => !item.exists).map((item) => item.url);
+ok('all 27 referenced PBR texture files exist', missingTextures.length === 0, missingTextures.length ? missingTextures.join(', ') : '27/27');
+
+const modelUrls = [
+  '/models/hemp-village-cottage.glb',
+  '/models/engine-preview/oak-tree.glb',
+  '/models/engine-preview/hemp-field.glb',
+  '/models/engine-preview/medieval-cart.glb',
+];
+const modelResults = await Promise.all(modelUrls.map(async (url) => ({ url, exists: await exists(`public${url}`) })));
+const missingModels = modelResults.filter((item) => !item.exists).map((item) => item.url);
+ok('all four GLB containers exist', missingModels.length === 0, missingModels.length ? missingModels.join(', ') : '4/4');
+ok('procedural preview GLB provenance and regeneration are documented', await exists('public/models/engine-preview/README.md') && (await read('public/models/engine-preview/README.md')).includes('tools/generate_playcanvas_preview_assets.py'));
+ok('preload budget is 31 standalone assets', runtime.includes('const totalAssets = 31'));
+ok('unused glass, dark-wood and linen-clay maps are not preloaded', !/\['(?:darkWood|glass|linenClay)[A-Za-z]+',/.test(runtime));
+ok('migration ADR explicitly prevents production cutover before acceptance', adr.includes('non validé en production') && adr.includes('demeure le chemin de jeu par défaut'));
+
+const failed = checks.filter((check) => !check.passed);
+for (const check of checks) {
+  process.stdout.write(`${check.passed ? 'PASS' : 'FAIL'} ${check.name}${check.detail ? ` — ${check.detail}` : ''}\n`);
+}
+process.stdout.write(`\nPlayCanvas migration validation: ${checks.length - failed.length}/${checks.length} passed.\n`);
+if (failed.length) process.exitCode = 1;

@@ -1,0 +1,54 @@
+{
+  "asset": "hemp-village-cottage.glb",
+  "format": "glTF 2.0 binary (GLB)",
+  "generator": "tools/build_village_assets.py",
+  "units": "metres (1 world unit = 1 m)",
+  "axes": {
+    "up": "+Y",
+    "front": "+Z"
+  },
+  "origin": "ground plane at y=0, centred on footprint",
+  "bounds": {
+    "min": [
+      -2.8889,
+      0.0,
+      -2.675
+    ],
+    "max": [
+      2.8889,
+      4.19,
+      3.25
+    ]
+  },
+  "dimensionsMetres": [
+    5.7778,
+    4.19,
+    5.925
+  ],
+  "triangles": 2418,
+  "materialBatches": 8,
+  "materials": [
+    "hemp_plaster",
+    "weathered_wood",
+    "dark_wood",
+    "thatched_roof",
+    "rough_stone",
+    "old_iron",
+    "window_glass",
+    "linen_and_clay"
+  ],
+  "textures": {
+    "embeddedPng": 24,
+    "albedo": 8,
+    "roughness": 8,
+    "normal": 8
+  },
+  "fileBytes": 3704304,
+  "textureValidation": {
+    "decodedImages": 24,
+    "tileableEdges": true,
+    "maxBorderChannelDelta": 0
+  },
+  "sha256": "d5a356dabe5d1e7b0e1ce1e815ed25f79ca446092a7e5d16fc244636a22fb46b",
+  "validation": "GLB structure, embedded PNG decode, PBR references, geometry and tileable texture borders passed; runtime rendering still requires browser verification"
+}
