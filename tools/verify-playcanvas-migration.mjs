@@ -43,6 +43,7 @@ ok('dynamic sky generates environment lighting and haze', runtime.includes('acti
 ok('DynamicSkyEffect is owned and explicitly destroyed', runtime.includes('dynamicSky?.destroy()'));
 ok('scene fog API is configured through FogParams.type', runtime.includes('app.scene.fog.type = pc.FOG_NONE') && !/app\.scene\.fog\s*=/.test(runtime));
 ok('solar shadow mapping stays enabled in all quality tiers', runtime.includes('qualityLight.castShadows = true'));
+ok('solar shadow depth tuning uses the documented shadowBias property', runtime.includes('shadowBias: 0.00035') && !/\\bbias\\s*:/.test(runtime));
 ok('SSAO uses the documented SSAO type switch instead of a nonexistent enabled flag', runtime.includes('cameraFrame!.ssao.type = preset.ssao ? pc.SSAOTYPE_COMBINE : pc.SSAOTYPE_NONE') && !runtime.includes('cameraFrame!.ssao.enabled'));
 ok('quality profiles use 1/2/4 cascades', /cascades:\s*1/.test(runtime) && /cascades:\s*2/.test(runtime) && /cascades:\s*4/.test(runtime));
 ok('shadow maps respect the documented 2048 maximum', /shadowResolution:\s*1024/.test(runtime) && /shadowResolution:\s*2048/.test(runtime) && runtime.match(/shadowResolution:\s*2048/g)?.length >= 2);
