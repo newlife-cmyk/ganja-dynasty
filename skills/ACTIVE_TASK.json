@@ -74,5 +74,5 @@
     "quality": "Tests de seuils, non-duplication, work order en cours, blocage d’un nouvel ordre, disponibilité réelle des pièces/outils/EPI, livraison, job et reprise save/load.",
     "exclusions": "Pas de nouvel écran HUD, pas de changement renderer, pas de navmesh/crowd alternatif, pas de pression/fuite/capteur synthétique."
   },
-  "readReceipt": "Profil lime-industrial-preventive-maintenance résolu et skills/modules du profil chargés. Contrats backend autoritaire, items et parentage uniques, automatisation par tick, transport A*, réservations, compétences, pause/reprise, télémétrie composants et sauvegarde v14 examinés. Base de travail: 0.12.3-preview.45, dérivée de preview44 (74f955f); maintenance préventive et seuils de composant ajoutés avant commit de release."
+  "readReceipt": "Profil lime-industrial-preventive-maintenance résolu et 11 skills canoniques / 16 modules source chargés. Contrats backend autoritaire, items, automatisation par tick, transport A*, réservations, compétences, sécurité, persistance et instrumentation composant examinés. Base de départ: 0.12.3-preview.44 (74f955f). Implémentation preview.45 figée dans d632968 sur feature/playcanvas-engine-migration-preview45 ; SAVE_VERSION=14 et physicalWorld.schemaVersion=1 conservés. Tests ciblés et contrôles de release documentés dans CHECKS.md."
 }
