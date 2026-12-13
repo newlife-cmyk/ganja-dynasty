@@ -1,0 +1,123 @@
+name: Install preview.47 archive and build
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_branch:
+        description: Branch to install the archive into
+        required: true
+        default: feature/preview47-install-zip-root
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: preview47-install-${{ inputs.target_branch }}
+  cancel-in-progress: false
+
+jobs:
+  unpack-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout target branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.target_branch }}
+          fetch-depth: 0
+
+      - name: Unpack preview.47 into repository root
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile
+          import shutil
+
+          archive = Path("ganja-dynasty-v0.12.3-preview.47-netlify-build-repair-with-git.zip")
+          if not archive.is_file():
+              if Path("package.json").is_file():
+                  print("Archive already unpacked; continuing with existing root project.")
+                  raise SystemExit(0)
+              raise SystemExit(f"Archive missing: {archive}")
+
+          staging = Path(".preview47-unpack")
+          if staging.exists():
+              shutil.rmtree(staging)
+          staging.mkdir()
+
+          with ZipFile(archive) as zf:
+              names = [n for n in zf.namelist() if n and not n.endswith("/")]
+              safe_names = []
+              for name in names:
+                  p = PurePosixPath(name)
+                  if p.is_absolute() or ".." in p.parts:
+                      raise SystemExit(f"Unsafe archive path: {name}")
+                  if ".git" not in p.parts and "node_modules" not in p.parts:
+                      safe_names.append((name, p.parts))
+              if not safe_names:
+                  raise SystemExit("No project files found in archive.")
+              first = safe_names[0][1][0]
+              common_root = first if all(len(parts) > 1 and parts[0] == first for _, parts in safe_names) else None
+
+              for name, parts in safe_names:
+                  relative = parts[1:] if common_root else parts
+                  if not relative:
+                      continue
+                  target = staging.joinpath(*relative)
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  with zf.open(name) as src, target.open("wb") as dst:
+                      shutil.copyfileobj(src, dst)
+
+          for source in staging.iterdir():
+              destination = Path(source.name)
+              if source.is_dir():
+                  shutil.copytree(source, destination, dirs_exist_ok=True)
+              else:
+                  shutil.copy2(source, destination)
+          shutil.rmtree(staging)
+
+          if not Path("package.json").is_file():
+              raise SystemExit("package.json missing at repository root after extraction.")
+          print("Preview.47 installed at repository root.")
+          PY
+
+      - name: Commit extracted project files
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No extracted-file changes to commit."
+          else
+            git commit -m "build: install preview.47 source at repository root"
+            git push origin "HEAD:${{ inputs.target_branch }}"
+          fi
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.16.0
+
+      - name: Install dependencies
+        run: npm install --include=dev --no-audit --no-fund
+
+      - name: Build Netlify production bundle
+        shell: bash
+        run: |
+          if npm run | grep -qE '^  build:netlify'; then
+            npm run build:netlify
+          else
+            npm run build
+          fi
+
+      - name: Upload production bundle
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ganja-dynasty-preview47-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
