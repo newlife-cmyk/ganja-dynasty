@@ -321,6 +321,7 @@ function createSun(pc: RuntimePc, app: AppBase) {
     cascadeDistribution: 0.42,
     shadowDistance: 145,
     normalOffsetBias: 0.035,
+    shadowBias: 0.00035,
   });
   sun.setLocalEulerAngles(48, 28, -24);
   app.root.addChild(sun);
