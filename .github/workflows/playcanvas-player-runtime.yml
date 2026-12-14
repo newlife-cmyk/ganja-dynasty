@@ -587,12 +587,75 @@ jobs:
             // interaction range/position is changed by the renderer or test.
             const scrapItemId = 'basse-rive-scrap-pile-01';
             const pickupWorldItemCountBefore = Number(await root.getAttribute('data-world-item-count'));
+            const capturePlayerRuntimeState = async () => page.evaluate(() => {
+              const root = document.querySelector('[data-testid="playcanvas-preview"]');
+              const canvas = document.querySelector('canvas.pc-preview__canvas');
+              const active = document.activeElement;
+              return {
+                zone: root?.getAttribute('data-zone') ?? null,
+                player: {
+                  x: Number(root?.getAttribute('data-player-x')),
+                  y: Number(root?.getAttribute('data-player-y')),
+                  z: Number(root?.getAttribute('data-player-z'))
+                },
+                activeElement: active instanceof HTMLElement ? {
+                  tag: active.tagName,
+                  id: active.id,
+                  className: typeof active.className === 'string' ? active.className : ''
+                } : null,
+                documentFocused: document.hasFocus(),
+                visibility: document.visibilityState,
+                lastKeyDown: canvas?.dataset.playcanvasLastKeyDown ?? null,
+                lastKeyTarget: canvas?.dataset.playcanvasLastKeyTarget ?? null,
+                lastKeyBlocked: canvas?.dataset.playcanvasLastKeyBlocked ?? null,
+                pressedKeys: canvas?.dataset.playcanvasPressedKeys ?? null,
+                updatePressedKeys: canvas?.dataset.playcanvasPlayerUpdatePressedKeys ?? null,
+                motionAxes: canvas?.dataset.playcanvasMotionAxes ?? null,
+                motionVelocity: canvas?.dataset.playcanvasMotionVelocity ?? null,
+                bodyVelocity: canvas?.dataset.playcanvasBodyVelocity ?? null,
+                grounded: canvas?.dataset.playcanvasGrounded ?? null,
+                playerUpdateCount: Number(canvas?.dataset.playcanvasPlayerUpdateCount ?? 0),
+                frameEndCount: Number(canvas?.dataset.playcanvasFrameEndCount ?? 0),
+                lastPlayerUpdateAt: canvas?.dataset.playcanvasLastPlayerUpdateAt ?? null,
+                lastFrameEndAt: canvas?.dataset.playcanvasLastFrameEndAt ?? null,
+                runtimeStarted: canvas?.dataset.playcanvasRuntimeStarted ?? null,
+                runtimeDestroyed: canvas?.dataset.playcanvasRuntimeDestroyed ?? null,
+                reactSetupCount: canvas?.dataset.playcanvasReactSetupCount ?? null,
+                reactCleanupCount: canvas?.dataset.playcanvasReactCleanupCount ?? null,
+                cameraYaw: canvas?.dataset.playcanvasCameraYaw ?? null
+              };
+            });
+            const beforeScrapApproach = await capturePlayerRuntimeState();
+            evidence.stages.beforeScrapApproach = beforeScrapApproach;
+            fs.writeFileSync('reports/playcanvas-player-runtime/browser-evidence.json', JSON.stringify(evidence, null, 2));
+
             await page.keyboard.down('w');
+            try {
+              await page.waitForFunction((baseline) => {
+                const root = document.querySelector('[data-testid="playcanvas-preview"]');
+                const canvas = document.querySelector('canvas.pc-preview__canvas');
+                const z = Number(root?.getAttribute('data-player-z'));
+                return canvas?.dataset.playcanvasLastKeyDown === 'KeyW'
+                  && canvas.dataset.playcanvasPressedKeys?.split(',').includes('KeyW')
+                  && z < baseline.player.z - 0.12;
+              }, beforeScrapApproach, { polling: 100, timeout: 20000 });
+            } catch (error) {
+              const blocked = await capturePlayerRuntimeState();
+              evidence.stages.scrapNorthApproachFailure = {
+                before: beforeScrapApproach,
+                after: blocked,
+                error: error instanceof Error ? error.message : String(error)
+              };
+              fs.writeFileSync('reports/playcanvas-player-runtime/browser-evidence.json', JSON.stringify(evidence, null, 2));
+              throw new Error(`Post-load W input did not move Bud north toward the authored scrap pallet: ${JSON.stringify(evidence.stages.scrapNorthApproachFailure)}`);
+            }
             await page.waitForFunction(() => {
               const root = document.querySelector('[data-testid="playcanvas-preview"]');
               return Number(root?.getAttribute('data-player-z')) <= 0.35;
             }, null, { polling: 100, timeout: 90000 });
             await page.keyboard.up('w');
+            evidence.stages.scrapNorthLeg = await capturePlayerRuntimeState();
+            fs.writeFileSync('reports/playcanvas-player-runtime/browser-evidence.json', JSON.stringify(evidence, null, 2));
 
             await page.keyboard.down('d');
             await page.waitForFunction(() => {
