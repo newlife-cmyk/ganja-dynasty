@@ -1,0 +1,107 @@
+name: Preview 48 renderer recovery and browser parity
+
+on:
+  push:
+    branches:
+      - feat/preview48-engine-audit-react-recovery
+    paths:
+      - .github/workflows/preview48-renderer-react-recovery.yml
+      - src/world/GreenDistrict.tsx
+      - src/world/residentVisualSelectors.ts
+      - src/tests/residentVisualSelectors.test.ts
+      - src/engine/playcanvas/**
+      - src/ui/App.tsx
+      - src/world/WorldLightingRig.tsx
+      - tools/verify-renderer-react-recovery.mjs
+      - skills/**
+      - docs/**
+      - package.json
+      - package-lock.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ganja-preview48-renderer-recovery
+  cancel-in-progress: true
+
+jobs:
+  build-and-browser-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    env:
+      NPM_CONFIG_INCLUDE: dev
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - name: Checkout isolated recovery branch
+        uses: actions/checkout@v4
+        with:
+          ref: feat/preview48-engine-audit-react-recovery
+          fetch-depth: 1
+
+      - name: Set up pinned Node and npm
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Verify toolchain and install exact project dependencies
+        shell: bash
+        run: |
+          node --version
+          npm --version
+          test "$(node --version)" = "v22.16.0"
+          test "$(npm --version)" = "10.9.2"
+          npm install --include=dev --package-lock=true --no-audit --no-fund --fetch-retries=2 --fetch-timeout=120000
+
+      - name: Validate skills and repository contracts
+        run: |
+          npm run check:skills
+          npm run check:docs
+          npm run check:source-imports
+          npm run check:dependencies
+          npm run check:playcanvas-preview
+          npm run check:simulation-types
+
+      - name: Run full unit and regression suite
+        run: npm test
+
+      - name: Build and smoke-test the Netlify production output
+        env:
+          NETLIFY: 'true'
+        run: npm run build:netlify
+
+      - name: Install ephemeral Playwright Chromium
+        run: |
+          npm install --prefix /tmp/ganja-preview48-browser --no-save --no-audit --no-fund playwright
+          /tmp/ganja-preview48-browser/node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Start the production Vite preview and verify both renderers
+        shell: bash
+        env:
+          PLAYWRIGHT_MODULE: /tmp/ganja-preview48-browser/node_modules/playwright/index.mjs
+          BASE_URL: http://127.0.0.1:4173
+          RENDERER_EVIDENCE_DIR: artifacts/renderer-react-recovery
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/renderer-react-recovery
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > artifacts/renderer-react-recovery/vite-preview.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent "$BASE_URL/" >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent "$BASE_URL/" >/dev/null
+          node tools/verify-renderer-react-recovery.mjs
+
+      - name: Upload build and renderer runtime evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ganja-preview48-renderer-recovery-${{ github.sha }}
+          path: |
+            artifacts/renderer-react-recovery/
+            dist/index.html
+          if-no-files-found: warn
+          retention-days: 14
