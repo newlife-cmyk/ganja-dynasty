@@ -601,6 +601,30 @@
         "chaines_de_production",
         "job_system_et_priorites"
       ]
+    },
+    "shared-water-source-contention": {
+      "description": "Tester l'arbitrage déterministe au même tick entre puisage manuel BUD et approvisionnement autonome de la chaux sur le même puits fini; garantir version attendue, réserve 1 500 ml, receipts, identité des vrais ItemEntity d'eau et absence de double débit ou de job perdu.",
+      "canonicalSkills": [
+        "project-onboarding",
+        "authoritative-gameplay-backend",
+        "physical-world-items-and-interactions",
+        "world-item-automation-and-simulation",
+        "physical-organic-compost-and-soil",
+        "hemp-value-chain",
+        "autonomous-physical-logistics",
+        "persistence-and-transactions",
+        "simulation-economy",
+        "quality-engineering-and-release"
+      ],
+      "sourceModules": [
+        "architecture_jeu",
+        "tests_et_debug",
+        "simulation_stocks_et_entrepots",
+        "chaines_de_production",
+        "logistique_et_caravanes",
+        "job_system_et_priorites",
+        "sauvegarde"
+      ]
     }
   }
 }
