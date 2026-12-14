@@ -13,7 +13,7 @@ const LIGHT_TARGET = new THREE.Vector3();
  * playable settlement stays crisp without allocating a giant low-resolution map. */
 export function WorldLightingRig() {
   const sunlight = useRef<THREE.DirectionalLight>(null);
-  const { camera, gl } = useThree();
+  const { camera, gl, scene } = useThree();
   const profile = selectGraphicsProfile({
     ...readBrowserGraphicsHints(),
     maxTextureSize: gl.capabilities.maxTextureSize,
@@ -26,14 +26,85 @@ export function WorldLightingRig() {
 
   useEffect(() => {
     applyProceduralTextureCapabilities(gl.capabilities.getMaxAnisotropy());
+
+    // Build one lightweight equirectangular atmosphere and use it as both the
+    // visible sky and the PBR environment. The old flat-color dome cost an
+    // extra draw and supplied no meaningful reflections to stone, wood or metal.
+    const previousBackground = scene.background;
+    const previousEnvironment = scene.environment;
+    const previousEnvironmentIntensity = scene.environmentIntensity;
+    const previousBackgroundBlurriness = scene.backgroundBlurriness;
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024;
+    canvas.height = 512;
+    const context = canvas.getContext('2d');
+    let atmosphere: THREE.CanvasTexture | null = null;
+
+    if (context) {
+      const sky = context.createLinearGradient(0, 0, 0, canvas.height);
+      sky.addColorStop(0, '#405d78');
+      sky.addColorStop(0.22, '#718f9f');
+      sky.addColorStop(0.42, '#a8b7b1');
+      sky.addColorStop(0.49, '#e0c6a0');
+      sky.addColorStop(0.54, '#b3b5a0');
+      sky.addColorStop(0.66, '#7c876d');
+      sky.addColorStop(1, '#303a2d');
+      context.fillStyle = sky;
+      context.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Broad, soft cloud banks and horizon haze. Deterministic placement avoids
+      // visual flicker between mounts and makes captures comparable.
+      for (let index = 0; index < 34; index += 1) {
+        const x = ((index * 193 + 71) % 1024);
+        const y = 84 + ((index * 47) % 116);
+        const width = 70 + ((index * 29) % 150);
+        const height = 10 + ((index * 13) % 24);
+        const cloud = context.createRadialGradient(x, y, 1, x, y, width);
+        cloud.addColorStop(0, 'rgba(238, 231, 213, 0.18)');
+        cloud.addColorStop(0.55, 'rgba(211, 216, 207, 0.075)');
+        cloud.addColorStop(1, 'rgba(211, 216, 207, 0)');
+        context.fillStyle = cloud;
+        context.fillRect(x - width, y - height, width * 2, height * 2);
+      }
+
+      const horizonGlow = context.createLinearGradient(0, 218, 0, 286);
+      horizonGlow.addColorStop(0, 'rgba(244, 220, 185, 0)');
+      horizonGlow.addColorStop(0.58, 'rgba(246, 216, 176, 0.16)');
+      horizonGlow.addColorStop(1, 'rgba(246, 216, 176, 0)');
+      context.fillStyle = horizonGlow;
+      context.fillRect(0, 218, canvas.width, 68);
+
+      atmosphere = new THREE.CanvasTexture(canvas);
+      atmosphere.mapping = THREE.EquirectangularReflectionMapping;
+      atmosphere.colorSpace = THREE.SRGBColorSpace;
+      atmosphere.generateMipmaps = true;
+      atmosphere.minFilter = THREE.LinearMipmapLinearFilter;
+      atmosphere.magFilter = THREE.LinearFilter;
+      atmosphere.anisotropy = 1;
+      atmosphere.needsUpdate = true;
+
+      scene.background = atmosphere;
+      scene.environment = atmosphere;
+      scene.environmentIntensity = 0.48;
+      scene.backgroundBlurriness = 0;
+    } else {
+      scene.background = new THREE.Color('#829ba0');
+      scene.environment = null;
+    }
+
     if (sunlight.current) {
       sunlight.current.shadow.autoUpdate = false;
       sunlight.current.shadow.needsUpdate = true;
     }
     return () => {
+      scene.background = previousBackground;
+      scene.environment = previousEnvironment;
+      scene.environmentIntensity = previousEnvironmentIntensity;
+      scene.backgroundBlurriness = previousBackgroundBlurriness;
+      atmosphere?.dispose();
       if (sunlight.current) sunlight.current.shadow.autoUpdate = true;
     };
-  }, [gl]);
+  }, [gl, scene]);
 
   useFrame((_, delta) => {
     const light = sunlight.current;
@@ -67,20 +138,17 @@ export function WorldLightingRig() {
 
   return (
     <>
-      {/* Use a native Three.js material for the sky dome. Drei's Sky creates a
-          custom ShaderMaterial; the production diagnostics recorded a repeated
-          WebGL renderer TypeError while that shader was in the active draw list.
-          A fog-free basic-material dome avoids the custom shader/uniform path. */}
-      <mesh renderOrder={-1000}>
-        <sphereGeometry args={[170, 32, 16]} />
-        <meshBasicMaterial color="#9eb7c0" side={THREE.BackSide} depthWrite={false} fog={false} toneMapped={false} />
-      </mesh>
-      <hemisphereLight args={['#dce9df', '#55503c', 0.82]} />
+      <hemisphereLight args={['#d8e4df', '#494437', 0.5]} />
+      <directionalLight
+        color="#c5d4d8"
+        position={[34, 18, -28]}
+        intensity={0.2}
+      />
       <directionalLight
         ref={sunlight}
         color="#ffe7c3"
         position={[-42, 66, 34]}
-        intensity={1.85}
+        intensity={1.72}
         castShadow={profile.foliageShadows}
         shadow-mapSize={shadowSize}
         shadow-camera-left={-38}
