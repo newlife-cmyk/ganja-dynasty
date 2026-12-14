@@ -95,6 +95,7 @@ export function PlayCanvasMigrationPreview() {
       data-player-y={playerSnapshot?.position.y ?? ''}
       data-player-z={playerSnapshot?.position.z ?? ''}
       data-world-tick={worldSnapshot.world.tick}
+      data-world-item-count={worldSnapshot.metrics.worldItemCount}
       data-renderer-status={status.phase}
     >
       <canvas ref={canvasRef} className="pc-preview__canvas" aria-label="Scène 3D régionale PlayCanvas" />
