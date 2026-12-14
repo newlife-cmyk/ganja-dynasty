@@ -28,20 +28,24 @@
 
 ### Vérifications CI connues
 
-- Dernier pipeline migration : `npm ci`, `npm audit`, validateurs de skills, snapshots, layout, contrôleur Bud et suite Vitest ont passé. Le dernier strict TypeScript est en cours dans le workflow migration.
-- Workflow navigateur indépendant : `npm ci`, `npm audit`, tests mouvement/persistance et strict TypeScript ont passé ; le build Vite/Netlify est en cours, puis Chromium vérifiera l'état PlayCanvas, la marche, le saut et l'atterrissage.
-- Une preuve Chromium précédente du renderer de production Three/R3F ne vaut pas preuve du renderer PlayCanvas.
-- Un lancement PlayCanvas précédent a atteint un défaut du BatchManager, puis un défaut de texture PNG tronquée; ces corrections ont été traitées dans la branche d'audit. Un test SwiftShader a aussi échoué avec WebGPU; les nouveaux tests ciblent explicitement le repli WebGL2.
-- Ne pas déclarer le runtime physique PASS avant les artefacts Chromium confirmant Ammo, déplacement, saut et atterrissage.
+HEAD validé : `3c281db700afb4a5eb8c3b982aab0fc19b73057b` sur `feature/playcanvas-production-migration`.
+
+- Workflow complet `49251089896` : PASS — installation npm/lockfile, audit sécurité, validation des skills/routeur, snapshots et layout PlayCanvas, contrôleur Bud, toute la suite Vitest, TypeScript strict, `npm run build:netlify` et smoke HTTP/SPA.
+- Workflow navigateur `49251089912` : PASS — Chromium/WebGL2 SwiftShader, Ammo, acteur persistant `bud`, marche autoritaire, saut et atterrissage, aller-retour Serre 7/Basse-Rive, sauvegarde et rechargement v14.
+- Mesures navigateur : marche `0.3573 m`; montée du saut `0.7327 m`; erreur de hauteur à l'atterrissage `0.1084 m`.
+- Reprise v14 : retour de Bud à `(0, 0.65, 2)`, yaw caméra dérivé à `0`, nombre d'ItemEntity inchangé (`3`), aucune propriété caméra enregistrée. L'artefact de preuve est `16732909096`.
+- Le sac de graines réel a été ciblé par raycast mais refusé hors portée ; le monde est resté inchangé. Le prochain test doit prouver un transfert réussi d'un item réel à portée.
+- La capture de screenshots a rencontré un délai de chargement des polices, non bloquant ; aucune erreur JavaScript, requête échouée ou réponse HTTP >=400.
+- Cette preuve utilise SwiftShader/WebGL2, pas un GPU matériel. Pas de déploiement hébergé Netlify, de comparaison FPS matérielle, de bascule du renderer par défaut ni de parité complète certifiés.
 
 ## Parité encore incomplète — ne pas masquer
 
 - Terrain heightfield, chunks, streaming/HLOD, portes, murs détaillés et colliders complets des bâtiments.
 - Rig complet Bud, vêtements/outils, locomotion/idle/jump/IK et transitions d'animations.
 - Avatars PNJ complets, animations de travail, conversations, routine interpolée A*, crowd avoidance et LOD d'animation.
-- Picking/raycast d'interaction relié aux commandes métier autoritaires, HUD/dialogues/inventaire, menus et transitions de zones.
+- Raycast et transitions HUD PlayCanvas vérifiés ; le refus d'un item hors portée est non-mutant. Le ramassage positif à portée, les dialogues, inventaires et menus restent à certifier.
 - Charrettes et cargo ItemEntity physiques ; portage complet de Rapier/R3F vers physique PlayCanvas/Ammo ou backend standalone compatible.
-- Save/load, transitions, restauration de device et recovery vérifiés depuis le parcours PlayCanvas.
+- Transitions de zones et save/load v14 testés sur Chromium (position Bud, yaw dérivé, ItemEntity count préservé). Perte/restauration du device reste à tester.
 - Intérieurs, météo/VFX/audio spatial, végétation finale, lumière bake et comparaison de performance sur GPU matériel.
 
 ## Systèmes gameplay à préserver
