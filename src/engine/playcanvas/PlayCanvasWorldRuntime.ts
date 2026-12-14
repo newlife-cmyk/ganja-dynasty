@@ -455,6 +455,10 @@ export async function createPlayCanvasWorld(
 
   const options = new pc.AppOptions();
   options.graphicsDevice = device;
+  // AppBase is initialized without the full Application convenience bootstrap.
+  // BatchManager is therefore opt-in; register it before init so app.batcher
+  // exists when the regional static batch group is created below.
+  options.batchManager = pc.BatchManager;
   options.componentSystems = [pc.RenderComponentSystem, pc.CameraComponentSystem, pc.LightComponentSystem];
   options.resourceHandlers = [pc.TextureHandler, pc.ContainerHandler];
 
