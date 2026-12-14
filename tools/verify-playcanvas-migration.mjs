@@ -54,6 +54,7 @@ ok('preview reports PBR, IBL, shadows and preloaded asset count', preview.includ
 ok('save schema stays at v14', (await read('src/systems/save/saveGame.ts')).includes('export const SAVE_VERSION = 14'));
 ok('Netlify build uses the existing bootstrap', Boolean(pkgJson.scripts?.['build:netlify']));
 ok('Static environment uses spatially chunked engine batching', runtime.includes("app.batcher.addGroup('Ganja Dynasty · static regional chunks', false, 128)") && runtime.includes('app.batcher.generate([staticBatchGroup.id])'));
+ok('Standalone AppBase registers BatchManager before accessing app.batcher', runtime.includes('options.batchManager = pc.BatchManager;') && runtime.indexOf('options.batchManager = pc.BatchManager;') < runtime.indexOf('app.init(options);') && runtime.includes('app.batcher.addGroup('));
 ok('Imported static GLB render components join the batch group', runtime.includes("entity.findComponents('render')") && runtime.includes('render.batchGroupId = batchGroupId'));
 ok('Renderer telemetry uses native draw, CPU, GPU and VRAM counters', runtime.includes('stats.drawCallCount') && runtime.includes('stats.cpuRenderTime') && runtime.includes('stats.gpuFrameTime') && runtime.includes('stats.vramTotalBytes'));
 ok('GPU profiler is enabled when exposed by the backend', runtime.includes('device.gpuProfiler.enabled = true'));
