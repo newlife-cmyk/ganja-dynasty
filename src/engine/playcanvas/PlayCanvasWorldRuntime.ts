@@ -8,7 +8,7 @@ import {
   PLAYER_MOVEMENT,
   PLAYER_ROOT_SPAWN_Y,
   WORLD_SURFACE_Y,
-} from '../../systems/assets/scaleContract';
+} from '../../systems/assets/worldScaleConstants';
 import {
   clearInput,
   createInputState,
