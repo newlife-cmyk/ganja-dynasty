@@ -113,7 +113,7 @@
     "check:source-imports": "node tools/verify-source-imports.mjs",
     "check:playcanvas-world-snapshot": "vitest run src/tests/playCanvasWorldSnapshot.test.ts",
     "check:playcanvas-world-layout": "vitest run src/tests/playCanvasWorldLayout.test.ts",
-    "check:playcanvas-player-movement": "vitest run src/tests/playCanvasPlayerMovement.test.ts src/tests/playCanvasPlayerPosition.test.ts"
+    "check:playcanvas-player-movement": "vitest run src/tests/playCanvasPlayerMovement.test.ts src/tests/playCanvasPlayerPosition.test.ts src/tests/playCanvasCameraOrientation.test.ts"
   },
   "dependencies": {
     "@react-three/drei": "10.7.6",
