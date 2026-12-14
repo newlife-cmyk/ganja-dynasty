@@ -1,6 +1,7 @@
 import { getUnmaskedRenderer } from './deviceInfo';
 import type { PlayCanvasWorldSnapshot } from './playCanvasWorldSnapshot';
 import { buildPlayCanvasRegionalWorldLayout } from './playCanvasWorldLayout';
+import { PLAYCANVAS_GREENHOUSE_LAYOUT } from './playCanvasGreenhouseLayout';
 import { createWorldForestLayout } from '../../world/forestLayout';
 import {
   PLAYER_COLLIDER,
