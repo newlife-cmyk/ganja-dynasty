@@ -654,6 +654,17 @@ function addAuthoredGreenhouseWorld(
   const seedBed = addPrimitive(pc, app, 'Serre 7 · bac de culture',
     'cylinder', [-2.8, WORLD_SURFACE_Y + 0.04, -2.2], [0.5, 0.08, 0.5],
     bedSoil, { cast: false, receive: true }, staticBatchGroupId, sceneRoot);
+  const seedlingRoot = new pc.Entity('Serre 7 · pousse du tutoriel');
+  seedlingRoot.setLocalPosition(-2.8, WORLD_SURFACE_Y + 0.05, -2.2);
+  seedlingRoot.enabled = false;
+  sceneRoot.addChild(seedlingRoot);
+  addPrimitive(pc, app, 'Serre 7 · pousse principale', 'cone',
+    [0, 0.42, 0], [0.12, 0.84, 0.12], stem, { cast: true }, staticBatchGroupId, seedlingRoot);
+  for (const side of [-1, 1]) {
+    addPrimitive(pc, app, 'Serre 7 · première feuille', 'sphere',
+      [side * 0.18, 0.32, 0], [0.22, 0.045, 0.095], foliage,
+      { cast: true }, staticBatchGroupId, seedlingRoot).setLocalEulerAngles(0, 0, side * -28);
+  }
 
   const valveRoot = new pc.Entity('entityId:greenhouse-valve:serre7');
   valveRoot.setLocalPosition(4.1, 0.05, -4.9);
@@ -695,7 +706,7 @@ function addAuthoredGreenhouseWorld(
   });
   sceneRoot.addChild(pointLight);
 
-  return { seedBed, valveRoot, valveMetal, valveActive, capsuleGlow };
+  return { seedBed, seedlingRoot, valveRoot, valveBody, valveHandle, valveMetal, valveActive, capsuleGlow };
 }
 
 function instantiateContainer(
@@ -1126,6 +1137,7 @@ export async function createPlayCanvasWorld(
   // state. This keeps the static settlement cheap without merging the whole
   // region into one uncullable megamesh.
   const staticBatchGroup = app.batcher.addGroup('Ganja Dynasty · static regional chunks', false, 128);
+  const greenhouseBatchGroup = app.batcher.addGroup('Ganja Dynasty · Serre 7 static geometry', false, 64);
   app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
   app.setCanvasResolution(pc.RESOLUTION_AUTO);
   // Outdoor PBR is lit by a physically coherent sky + one sun. Keep the
@@ -1181,13 +1193,18 @@ export async function createPlayCanvasWorld(
 
     const camera = createCamera(pc, app);
     const sun = createSun(pc, app);
-    const authoredWorld = addAuthoredRegionalWorld(pc, app, maps, staticBatchGroup.id, cottageModel, treeModel);
+    const authoredWorld = addAuthoredRegionalWorld(
+      pc, app, maps, staticBatchGroup.id, cottageModel, treeModel, regionalSceneRoot,
+    );
+    greenhouseScene = addAuthoredGreenhouseWorld(pc, app, maps, greenhouseBatchGroup.id, greenhouseSceneRoot);
+    worldEntityTargets.set(greenhouseScene.valveRoot, { kind: 'greenhouse-valve', id: 'serre7-greenhouse-valve' });
     onStatus({
       phase: 'loading-world',
-      message: `Monde régional réel : ${authoredWorld.buildingCount} bâtiments, ${authoredWorld.workshopCount} ateliers, ${authoredWorld.plotCount} parcelles, ${authoredWorld.roadCount} routes, ${authoredWorld.forestCount} arbres.`,
+      message: `Monde PlayCanvas : ${authoredWorld.buildingCount} bâtiments, ${authoredWorld.workshopCount} ateliers, ${authoredWorld.plotCount} parcelles, ${authoredWorld.roadCount} routes, ${authoredWorld.forestCount} arbres · Serre 7 et ses 34 plants chargés.`,
       backend, gpu, quality, loadedAssets, totalAssets,
     });
-    app.batcher.generate([staticBatchGroup.id]);
+    app.batcher.generate([staticBatchGroup.id, greenhouseBatchGroup.id]);
+    updateWorld(initialSnapshot);
 
     camera.camera!.gammaCorrection = pc.GAMMA_SRGB;
     cameraFrame = new pc.CameraFrame(app, camera.camera!);
