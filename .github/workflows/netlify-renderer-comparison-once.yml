@@ -1,0 +1,104 @@
+name: GANJA DYNASTY - Netlify renderer comparison (one-off)
+
+on:
+  push:
+    branches:
+      - ops/netlify-renderer-compare-preview47-once
+    paths:
+      - .github/workflows/netlify-renderer-comparison-once.yml
+      - scripts/build-netlify-comparison.mjs
+      - tools/verify-netlify-comparison-packager.mjs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ganja-netlify-renderer-compare-once
+  cancel-in-progress: true
+
+jobs:
+  build-and-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      NPM_CONFIG_INCLUDE: dev
+      NPM_CONFIG_PACKAGE_LOCK: 'true'
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - name: Checkout one-off comparison branch
+        uses: actions/checkout@v4
+
+      - name: Set up the pinned Node version
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Verify the Node and npm versions required by the project
+        shell: bash
+        run: |
+          node --version
+          npm --version
+          test "$(node --version)" = "v22.16.0"
+          test "$(npm --version)" = "10.9.2"
+          echo "GD_SOURCE_REF=feature/playcanvas-engine-migration-preview47-netlify-build-repair" >> "$GITHUB_ENV"
+          echo "GD_COMMIT=$(git rev-parse HEAD^)" >> "$GITHUB_ENV"
+
+      - name: Install dependencies and generate the real npm lockfile
+        run: npm install --include=dev --package-lock=true --no-audit --no-fund --fetch-retries=2 --fetch-timeout=120000
+
+      - name: Validate repository skills and PlayCanvas migration contract
+        run: |
+          npm run check:skills
+          npm run check:playcanvas-preview
+
+      - name: Test the dual-renderer package generator
+        run: node tools/verify-netlify-comparison-packager.mjs
+
+      - name: Run the full unit test suite
+        run: npm test
+
+      - name: Run the Netlify build and Vite preview smoke test
+        env:
+          NETLIFY: 'true'
+        run: npm run build:netlify
+
+      - name: Package two independent Netlify Drop archives
+        shell: bash
+        run: |
+          node scripts/build-netlify-comparison.mjs
+          mkdir -p artifacts
+          (cd dist-netlify-playcanvas && zip -X -qr ../artifacts/GANJA_DYNASTY_PLAYCANVAS_NETLIFY.zip .)
+          (cd dist-netlify-threejs && zip -X -qr ../artifacts/GANJA_DYNASTY_THREEJS_NETLIFY.zip .)
+          unzip -t artifacts/GANJA_DYNASTY_PLAYCANVAS_NETLIFY.zip
+          unzip -t artifacts/GANJA_DYNASTY_THREEJS_NETLIFY.zip
+          for archive in artifacts/GANJA_DYNASTY_PLAYCANVAS_NETLIFY.zip artifacts/GANJA_DYNASTY_THREEJS_NETLIFY.zip; do
+            unzip -Z1 "$archive" | grep -Fxq index.html
+            echo "$(basename "$archive"): $(stat -c%s "$archive") bytes"
+          done
+          sha256sum artifacts/GANJA_DYNASTY_PLAYCANVAS_NETLIFY.zip artifacts/GANJA_DYNASTY_THREEJS_NETLIFY.zip > artifacts/SHA256SUMS.txt
+
+      - name: Upload PlayCanvas Netlify Drop archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: GANJA_DYNASTY_PLAYCANVAS_NETLIFY
+          path: artifacts/GANJA_DYNASTY_PLAYCANVAS_NETLIFY.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload Three.js Netlify Drop archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: GANJA_DYNASTY_THREEJS_NETLIFY
+          path: artifacts/GANJA_DYNASTY_THREEJS_NETLIFY.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload comparison report and SHA-256 checksums
+        uses: actions/upload-artifact@v4
+        with:
+          name: GANJA_DYNASTY_RENDERER_COMPARISON_REPORT
+          path: |
+            artifacts/BUILD_COMPARISON.json
+            artifacts/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
