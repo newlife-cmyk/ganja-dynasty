@@ -24,7 +24,7 @@ Déjà porté dans la branche :
 - Tests de parité des snapshots et du layout régional ; CI dédiée.
 
 Pas encore reproduit ou pas encore certifié :
-- Ramassage positif d'une ItemEntity réelle à portée et ligne de vue depuis PlayCanvas ; le sac de graines éloigné est correctement refusé et le monde reste inchangé.
+- Ramassage positif d'une ItemEntity réelle via raycast PlayCanvas : **PASS sur la palette authorée** `basse-rive-scrap-pile-01`, même acteur `bud`, portée 3.31494 m < 3.5 m, compteur monde 3 → 2, transfert des 2 unités vers `bud-backpack`, sauvegarde et reprise v14 dans un document Chromium neuf. Le refus hors portée reste non-mutant.
 - Picking avec obstruction/occlusion, interaction souris/touche E et feedback complet vérifiés pour toutes les familles d'entités.
 - Gamepad complet, sprint/accélération sur parcours long, collisions contre l'ensemble des bâtiments/portes et occlusion de caméra sur monde complet.
 - Rig final Bud, vêtements/outils, animations idle/locomotion/travail, IK et transitions d'animation.
@@ -35,16 +35,20 @@ Pas encore reproduit ou pas encore certifié :
 - Tests Firefox, WebGPU matériel, WebGL2 matériel, perte/restauration de contexte et benchmarks sur GPU cible.
 - Parité visuelle et fonctionnelle de l'ensemble du monde ; le renderer par défaut reste Three/R3F.
 
-## Prochaine priorité — ramassage physique positif via PlayCanvas
+## Tranche terminée — ramassage physique positif via PlayCanvas
 
-Objectif :
-- Compléter la chaîne réelle `raycast -> entityId -> commande store -> executeTransferItem -> sacoche`, sans transfert local dans le renderer.
-- Conserver le test de refus hors portée (zéro mutation) et ajouter un ramassage réussi d'un item authoré à portée.
-- Utiliser la palette de ferraille `basse-rive-scrap-pile-01` ou un autre item monde existant après examen des positions/obstacles. Ne pas déplacer l'item, modifier sa portée, téléporter Bud ni créer de ressource de test.
-- Piloter le même acteur `bud` avec les contrôles PlayCanvas et confirmer distance, ligne de vue et collision contre le layout authoré.
-- Après transfert, prouver que le même ID unique quitte le monde et entre dans `bud-backpack`, avec quantité, provenance et condition conservées, un seul parent et un seul événement de commande.
-- Rejouer la commande et vérifier l'idempotence ; sauvegarder/recharger v14 et vérifier que l'item n'est ni cloné ni perdu.
-- Tests ciblés store/physical-world, navigateur Chromium, TypeScript strict et build Netlify PASS.
+Résultat certifié :
+HEAD certifié : `5cd7e1e03cb857a9ce1c05bcbb4476f19c082d92`.
+- CI migration `49278316440` : PASS — `npm ci --include=dev`, audit, validation skills, tests snapshots/layout, Vitest complet, TypeScript strict, `npm run build:netlify`, build Vite et smoke HTTP/SPA.
+- CI navigateur `49278316474` : PASS — PlayCanvas/Ammo dans Chromium WebGL2 SwiftShader, mouvement physique, raycast de ramassage positif et nouveau document dans le même contexte navigateur.
+- Bud atteint la palette sans téléportation à `3.31494 m` (portée autorisée 3.5 m) ; cible raycast exacte `basse-rive-scrap-pile-01`. La commande métier confirme `Objet récupéré · 2 unité(s) de ferraille dans la sacoche.`; le compteur monde passe de 3 à 2 et l'acteur reste `bud`.
+- Sauvegarde v14 puis document neuf et rechargement : même ID/definition `ferraille`, quantité 2, provenance `world-node:basse-rive-scrap-pallet` + `quest:district-relay`, condition 100, localisation `bud-backpack`, une seule référence. Bud revient à `(0, 0.65, 2)`, yaw dérivé 0, deux ItemEntity au sol après reprise ; aucun champ caméra ajouté au JSON.
+- Aucune erreur console/page JavaScript, requête échouée ou réponse HTTP >=400. Artefact navigateur : `16747922506` (`ganja-dynasty-playcanvas-bud-runtime`). Captures d'écran non obtenues à cause des délais de rendu/chargement des polices ; non bloquant pour les assertions fonctionnelles.
+- Limite : Chromium utilise SwiftShader/WebGL2. GPU matériel, Firefox, WebGPU matériel et déploiement Netlify hébergé ne sont pas certifiés. Cette réussite ne signifie pas que la migration entière est finie : Three/R3F reste le renderer par défaut tant que la parité complète n'est pas atteinte.
+
+La chaîne réelle `raycast -> entityId -> commande store -> executeTransferItem -> sacoche` est exécutée par le même acteur et le même ItemEntity, sans mutation locale du renderer ni déplacement artificiel de l'objet. La sauvegarde v14 et la restauration depuis un document neuf sont vérifiées.
+
+À ne pas présenter comme terminé : le rejeu explicite de la même commande pour vérifier l'idempotence n'a pas encore été exercé ; le picking des autres familles d'entités, l'occlusion et l'interaction par touche E restent à tester.
 
 Garde-fous :
 - La simulation/Zustand et `executeTransferItem` restent seules autorités.
