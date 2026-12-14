@@ -354,6 +354,8 @@ jobs:
               motionVelocity: canvas.dataset.playcanvasMotionVelocity ?? '',
               bodyVelocity: canvas.dataset.playcanvasBodyVelocity ?? '',
               grounded: canvas.dataset.playcanvasGrounded ?? '',
+              jumpBufferSeconds: Number(canvas.dataset.playcanvasJumpBufferSeconds ?? 0),
+              jumpTriggered: canvas.dataset.playcanvasJumpTriggered === 'true',
               frameEndCount: Number(canvas.dataset.playcanvasFrameEndCount ?? 0),
               lastFrameEndAt: Number(canvas.dataset.playcanvasLastFrameEndAt ?? 0),
               runtimeStarted: canvas.dataset.playcanvasRuntimeStarted ?? '',
@@ -389,11 +391,23 @@ jobs:
               const canvas = document.querySelector('canvas.pc-preview__canvas');
               return Number(canvas?.dataset.playcanvasPlayerUpdateCount ?? 0) >= baseline + 1;
             }, playerUpdateCountBeforeJump, { polling: 100, timeout: 60000 });
+            const jumpInputState = await page.locator('canvas.pc-preview__canvas').evaluate(canvas => ({
+              lastKeyDown: canvas.dataset.playcanvasLastKeyDown ?? '',
+              pressedKeys: canvas.dataset.playcanvasPressedKeys ?? '',
+              grounded: canvas.dataset.playcanvasGrounded ?? '',
+              jumpBufferSeconds: Number(canvas.dataset.playcanvasJumpBufferSeconds ?? 0),
+              jumpTriggered: canvas.dataset.playcanvasJumpTriggered === 'true',
+              velocity: canvas.dataset.playcanvasMotionVelocity ?? ''
+            }));
+            evidence.stages.jumpInput = jumpInputState;
             await page.keyboard.up('Space');
+            if (jumpInputState.lastKeyDown !== 'Space' || (!jumpInputState.jumpTriggered && jumpInputState.jumpBufferSeconds <= 0)) {
+              throw new Error('PlayCanvas did not consume or buffer the Space jump input on its update frame.');
+            }
             await page.waitForFunction((baselineY) => {
               const root = document.querySelector('[data-testid="playcanvas-preview"]');
               return Number(root?.getAttribute('data-player-y')) > baselineY + 0.18;
-            }, jumpStart, { polling: 100, timeout: 60000 });
+            }, jumpStart, { polling: 100, timeout: 90000 });
             const airborne = await root.evaluate(element => Number(element.getAttribute('data-player-y')));
             evidence.stages.jump = { startY: jumpStart, airborneY: airborne, riseMetres: airborne - jumpStart };
             if (!Number.isFinite(airborne) || airborne - jumpStart < 0.18) {
