@@ -1127,6 +1127,7 @@ export async function createPlayCanvasWorld(
       cart.destroy();
       shipmentNodes.delete(id);
     }
+    canvas.dataset.playcanvasShipmentCount = String(shipmentNodes.size);
   };
 
   const updateWorld = (snapshot: PlayCanvasWorldSnapshot) => {
