@@ -16,7 +16,7 @@ try {
   if (glob.status !== 0) throw new Error(`could not enumerate simulation modules: ${glob.stderr}`);
   const compile = spawnSync('tsc', [
     '--strict', '--target', 'ES2022', '--module', 'CommonJS', '--moduleResolution', 'Node',
-    '--skipLibCheck', '--outDir', buildDir, ...glob.stdout.trim().split('\\n').filter(Boolean),
+    '--skipLibCheck', '--outDir', buildDir, ...glob.stdout.trim().split('\n').filter(Boolean),
   ], { cwd: project, encoding: 'utf8' });
   if (compile.status !== 0) throw new Error(`water contention TypeScript compile failed:\\n${compile.stdout}\\n${compile.stderr}`);
 
