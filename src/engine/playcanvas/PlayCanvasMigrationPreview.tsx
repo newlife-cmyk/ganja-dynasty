@@ -12,7 +12,7 @@ import { saveGame, loadGame } from '../../systems/save/saveGame';
 import { WORLD_HOUR_SECONDS } from '../../simulation/simulationClock';
 import { getVillageArrival, type VillageDestination } from '../../world/travelRoutes';
 import { isSafeSavedPosition } from '../../world/worldNavigation';
-import { PLAYER_ROOT_SPAWN_Y } from '../../systems/assets/scaleContract';
+import { PLAYER_ROOT_SPAWN_Y } from '../../systems/assets/worldScaleConstants';
 import { GREENHOUSE_CAPSULE_WORLD_ITEM_ID } from '../../simulation/physicalWorldFactory';
 
 const INITIAL_STATUS: RendererStatus = {
