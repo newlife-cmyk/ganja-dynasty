@@ -1,74 +1,92 @@
 {
   "schemaVersion": 1,
-  "taskId": "playcanvas-preview47-bootstrap-recovery",
-  "goal": "Corriger le crash PlayCanvas preview.47 app.batcher is null en enregistrant BatchManager dans AppOptions du bootstrap AppBase standalone, réparer et versionner la texture gravel-normal PNG qui bloque le préchargement, puis produire des preuves navigateur/build et deux archives Netlify indépendantes sans toucher au renderer Three.js de production.",
+  "taskId": "open-world-rendering",
+  "goal": "Audit and restore the Three.js production runtime and PlayCanvas preview, diagnose React/Zustand render instability in physical resident projections, establish a fair identical-scene benchmark across Three.js, PlayCanvas and Babylon.js, compare browser-capable complete engines, preserve authoritative simulation and transaction invariants, and rebuild the world visual pipeline with a coherent higher-fidelity art direction.",
   "selectedCanonicalSkills": [
     "project-onboarding",
     "quality-engineering-and-release",
-    "playcanvas-engine-migration",
     "world-rendering-and-performance",
-    "asset-pipeline"
+    "threejs-webgl-art-direction",
+    "asset-pipeline",
+    "adaptive-world-simulation",
+    "open-world-streaming-and-lod",
+    "weather-biomes-and-ecosystems",
+    "world-authoring-and-telemetry",
+    "bud-character-art"
   ],
   "selectedSourceModules": [
     "architecture_jeu",
-    "tests_et_debug",
+    "performance_profiling",
+    "streaming_monde",
+    "world_partition_lod",
+    "meteo_cycle_jour_nuit",
+    "biomes_et_terrain_procedural",
+    "vegetation_et_ecosystemes",
+    "world_tools_et_telemetrie",
     "pipeline_assets_3d",
-    "ci_cd",
-    "git_et_versioning",
-    "documentation",
+    "outils_editeur",
     "release_qa_et_telemetrie",
     "securite_privacy_et_supply_chain"
   ],
   "loadedCanonicalSkills": [
     "project-onboarding",
     "quality-engineering-and-release",
-    "playcanvas-engine-migration",
     "world-rendering-and-performance",
-    "asset-pipeline"
+    "threejs-webgl-art-direction",
+    "asset-pipeline",
+    "adaptive-world-simulation",
+    "open-world-streaming-and-lod",
+    "weather-biomes-and-ecosystems",
+    "world-authoring-and-telemetry",
+    "bud-character-art"
   ],
   "loadedSourceModules": [
     "architecture_jeu",
-    "tests_et_debug",
+    "performance_profiling",
+    "streaming_monde",
+    "world_partition_lod",
+    "meteo_cycle_jour_nuit",
+    "biomes_et_terrain_procedural",
+    "vegetation_et_ecosystemes",
+    "world_tools_et_telemetrie",
     "pipeline_assets_3d",
-    "ci_cd",
-    "git_et_versioning",
-    "documentation",
+    "outils_editeur",
     "release_qa_et_telemetrie",
     "securite_privacy_et_supply_chain"
   ],
   "selectionRationale": {
-    "batcher": "AppBase standalone n'installe pas BatchManager automatiquement. Le gestionnaire optionnel est transmis avant init et contrôlé avant addGroup ; le batching spatial 128 m est conservé.",
-    "assets": "Le runtime précharge 27 cartes PBR et 4 GLB. Le normal gravel est généré depuis le color map, vérifié puis committé ; un correctif uniquement dans le workspace CI ne répare pas les prochaines builds.",
-    "browser": "Le smoke test Chromium distingue la progression des 31 ressources du préchauffage 45 frameend, contrôle le backend WebGL2 réel, le canvas et les erreurs fatales.",
-    "release": "Typecheck/build/Netlify, Playwright, manifestes et SHA256 sont exécutés sur un runner clean avant d'émettre les ZIPs."
+    "rendering": "Le travail porte sur les deux adaptateurs graphiques, les performances CPU/GPU, les assets, le LOD, l'éclairage, l'environnement et les captures comparatives.",
+    "simulationBoundary": "Les correctifs PNJ sont limités aux sélecteurs de présentation. Les ItemEntity, actors, containers, jobs, commandes, économie et sauvegardes restent autoritaires et inchangés.",
+    "engineComparison": "Aucun moteur ne sera élu depuis une démo différente ou un microbenchmark isolé ; le classement final exige une scène, des agents, une caméra, une résolution et des réglages identiques.",
+    "quality": "Les nouveaux tests valident stabilité des snapshots, mises à jour légitimes, build, route PlayCanvas et runtime Three.js. L'acceptation complète inclut warm-up GPU et captures navigateur."
   },
-  "readReceipt": "Skills canoniques project-onboarding, PlayCanvas migration, renderer/performance, asset pipeline et QA chargés. Modules source architecture, tests, pipeline 3D, CI/CD, Git/versioning, docs et release lus avec références et exemples. Contrat standalone AppBase/BatchManager et reproduction du crash documentés. CI 49350914107 réussie : validation 45/45, Vitest 317/4, build Netlify, Chromium WebGL2/31 assets et deux ZIPs vérifiés. Phase warm-up 1/45 au point de capture, GPU matériel restant à profiler.",
+  "readReceipt": "Profil open-world-rendering résolu. Skills canoniques du profil et modules source 12/12 chargés avec leurs references.md et exemples. Contrats backend autoritaire, items physiques, automation jobs, persistance/transactions et visual-world-assets relus avant modification. Skills additionnels authoritative-gameplay-backend, physical-world-items-and-interactions, world-item-automation-and-simulation, persistence-and-transactions et playcanvas-engine-migration chargés. Régression #185 isolée aux sélecteurs dérivés Zustand des PNJ, correctif useShallow + références ItemEntity écrit et tests unitaires ajoutés ; CI encore attendue.",
+  "taskBranch": "feat/preview48-engine-audit-react-recovery",
+  "baseCommit": "8c290bdcd65289a0fd08934e51b01a0672b0a804",
+  "workStartedCommit": "6bf334e9c68533406c7e78ea6b1f016bfc7dcccb",
+  "additionalMandatorySkillsLoaded": [
+    "authoritative-gameplay-backend",
+    "physical-world-items-and-interactions",
+    "world-item-automation-and-simulation",
+    "persistence-and-transactions",
+    "playcanvas-engine-migration"
+  ],
   "completionEvidence": {
-    "status": "verified",
-    "branch": "fix/preview47-playcanvas-bootstrap-recovery",
-    "head": "e76e05f1715dd16ae6fce8d5ad0e51298c375a34",
-    "workflowRun": 49350914107,
-    "browser": {
-      "backend": "WEBGL 2",
-      "canvas": "1440x900",
-      "assets": "31/31",
-      "consoleErrors": 0,
-      "pageErrors": 0,
-      "failedRequests": 0,
-      "httpErrors": 0,
-      "shaderWarmup": "warming up 1/45 at capture"
+    "status": "in_progress",
+    "previousPlayCanvasBootstrapEvidence": {
+      "branch": "fix/preview47-playcanvas-bootstrap-recovery",
+      "head": "e76e05f1715dd16ae6fce8d5ad0e51298c375a34",
+      "workflowRun": 49350914107,
+      "build": "Netlify/Vite + smoke passed",
+      "tests": "317 passed; 4 skipped",
+      "playCanvasBrowser": "WebGL2, 31/31 assets, 0 browser errors; captured shader warm-up only 1/45",
+      "limitations": "No hardware GPU certification; no same-scene comparison; Three.js PlayCanvas game parity not established."
     },
-    "checks": {
-      "playcanvas": "45/45",
-      "packager": "17 assertions",
-      "vitest": "51 files; 317 passed; 4 skipped",
-      "simulationTypecheck": "passed",
-      "netlifyBuild": "passed"
-    },
-    "artifacts": {
-      "playcanvas": "GANJA_DYNASTY_PLAYCANVAS_NETLIFY_DROP_FIXED.zip",
-      "threejs": "GANJA_DYNASTY_THREEJS_NETLIFY_DROP_FIXED.zip",
-      "sha256": "GANJA_DYNASTY_RENDERER_SHA256SUMS.txt"
+    "currentFix": {
+      "status": "implementation_written_pending_ci",
+      "likelyCause": "AnimatedVillager used five Zustand selectors that allocate new object snapshots on each read; React error #185 is Maximum update depth exceeded.",
+      "change": "Extract stable reference selectors and use zustand/react/shallow; keep real ItemEntity and Actor references; adapt only at avatar prop boundary.",
+      "tests": "src/tests/residentVisualSelectors.test.ts: reference identity, shallow equality on unrelated changes, and actual actor update."
     }
   }
 }
