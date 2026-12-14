@@ -1,0 +1,217 @@
+name: PlayCanvas Bud physics and browser runtime
+
+on:
+  push:
+    branches:
+      - feature/playcanvas-production-migration
+    paths:
+      - 'src/engine/playcanvas/**'
+      - 'src/core/store.ts'
+      - 'src/entities/player/**'
+      - 'src/systems/input/**'
+      - 'src/systems/assets/scaleContract.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/playcanvas-player-runtime.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: playcanvas-player-runtime
+  cancel-in-progress: true
+
+jobs:
+  browser-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout migration branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/playcanvas-production-migration
+          fetch-depth: 0
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.16.0
+          cache: npm
+
+      - name: Install exact dependencies
+        run: npm ci --include=dev --no-audit --no-fund
+
+      - name: Audit dependency advisories
+        run: npm audit --audit-level=low
+
+      - name: Run movement and player persistence tests
+        run: npm run check:playcanvas-player-movement
+
+      - name: Run strict TypeScript
+        run: npx tsc -b --pretty false
+
+      - name: Build production bundle
+        run: npm run build:netlify
+
+      - name: Install Chromium and ephemeral Playwright
+        run: |
+          npm install --prefix /tmp/ganja-playcanvas-browser --no-save --no-audit --no-fund playwright
+          /tmp/ganja-playcanvas-browser/node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Verify PlayCanvas Ammo physics, Bud movement, jumping and landing in Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p reports/playcanvas-player-runtime
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > reports/playcanvas-player-runtime/vite-preview.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:4173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:4173/ >/dev/null
+
+          node --input-type=module - <<'NODE'
+          import fs from 'node:fs';
+          import { chromium } from '/tmp/ganja-playcanvas-browser/node_modules/playwright/index.mjs';
+
+          const evidence = {
+            consoleErrors: [],
+            pageErrors: [],
+            failedRequests: [],
+            responseErrors: [],
+            stages: {}
+          };
+          const browser = await chromium.launch({
+            headless: true,
+            args: [
+              '--no-sandbox',
+              '--enable-webgl',
+              '--use-gl=angle',
+              '--use-angle=swiftshader',
+              '--enable-unsafe-swiftshader',
+              '--disable-features=WebGPU',
+              '--ignore-gpu-blocklist'
+            ]
+          });
+
+          try {
+            const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+            page.on('console', msg => {
+              if (msg.type() === 'error') evidence.consoleErrors.push(msg.text());
+            });
+            page.on('pageerror', error => evidence.pageErrors.push(error.stack || error.message));
+            page.on('requestfailed', request => evidence.failedRequests.push({
+              url: request.url(),
+              error: request.failure()?.errorText ?? 'unknown'
+            }));
+            page.on('response', response => {
+              if (response.status() >= 400 && !response.url().endsWith('/favicon.ico')) {
+                evidence.responseErrors.push({ status: response.status(), url: response.url() });
+              }
+            });
+
+            const response = await page.goto('http://127.0.0.1:4173/?renderer=playcanvas-preview', {
+              waitUntil: 'domcontentloaded',
+              timeout: 30000
+            });
+            if (!response || response.status() !== 200) throw new Error('PlayCanvas application route did not return HTTP 200.');
+
+            const root = page.getByTestId('playcanvas-preview');
+            await root.waitFor({ state: 'visible', timeout: 30000 });
+            await page.waitForSelector('canvas.pc-preview__canvas', { state: 'attached', timeout: 30000 });
+            await page.waitForFunction(() => {
+              const state = document.querySelector('.pc-preview__state')?.textContent?.trim();
+              return state === 'ready' || state === 'error';
+            }, null, { timeout: 120000 });
+
+            const initial = await root.evaluate(element => ({
+              status: element.getAttribute('data-renderer-status'),
+              id: element.getAttribute('data-player-id'),
+              x: Number(element.getAttribute('data-player-x')),
+              y: Number(element.getAttribute('data-player-y')),
+              z: Number(element.getAttribute('data-player-z')),
+              tick: Number(element.getAttribute('data-world-tick'))
+            }));
+            evidence.stages.initial = initial;
+
+            if (initial.status !== 'ready') throw new Error('PlayCanvas did not reach ready; Ammo or renderer initialization failed.');
+            if (initial.id !== 'bud') throw new Error(`Expected the authoritative player actor bud, received ${initial.id}`);
+            if (![initial.x, initial.y, initial.z].every(Number.isFinite)) throw new Error('Bud initial coordinates are invalid.');
+
+            const canvasState = await page.locator('canvas.pc-preview__canvas').evaluate(canvas => {
+              const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+              return {
+                width: canvas.width,
+                height: canvas.height,
+                version: gl?.getParameter(gl.VERSION) ?? null,
+                renderer: gl?.getParameter(gl.RENDERER) ?? null
+              };
+            });
+            evidence.stages.graphics = canvasState;
+            if (canvasState.width <= 0 || canvasState.height <= 0 || !canvasState.version) {
+              throw new Error('PlayCanvas canvas did not create a non-zero WebGL drawing buffer.');
+            }
+
+            // Hold the original movement key; the test reads the same Bud actor
+            // position exposed by Zustand, not a renderer-only transform.
+            await page.keyboard.down('w');
+            await page.waitForTimeout(1200);
+            await page.keyboard.up('w');
+            const afterWalk = await root.evaluate(element => ({
+              x: Number(element.getAttribute('data-player-x')),
+              y: Number(element.getAttribute('data-player-y')),
+              z: Number(element.getAttribute('data-player-z')),
+              tick: Number(element.getAttribute('data-world-tick'))
+            }));
+            const walkedMetres = Math.hypot(afterWalk.x - initial.x, afterWalk.z - initial.z);
+            evidence.stages.walk = { after: afterWalk, walkedMetres };
+            if (walkedMetres < 0.25) throw new Error(`Bud did not move through the authoritative store (only ${walkedMetres.toFixed(3)} m).`);
+            if (afterWalk.y < 0.25 || afterWalk.y > 1.45) throw new Error(`Bud lost ground contact while walking (Y=${afterWalk.y.toFixed(3)}).`);
+
+            const jumpStart = afterWalk.y;
+            await page.keyboard.down('Space');
+            await page.waitForTimeout(110);
+            await page.keyboard.up('Space');
+            await page.waitForTimeout(320);
+            const airborne = await root.evaluate(element => Number(element.getAttribute('data-player-y')));
+            evidence.stages.jump = { startY: jumpStart, airborneY: airborne, riseMetres: airborne - jumpStart };
+            if (!Number.isFinite(airborne) || airborne - jumpStart < 0.18) {
+              throw new Error('Bud did not leave the ground after the jump input.');
+            }
+
+            await page.waitForTimeout(1800);
+            const landed = await root.evaluate(element => ({
+              x: Number(element.getAttribute('data-player-x')),
+              y: Number(element.getAttribute('data-player-y')),
+              z: Number(element.getAttribute('data-player-z'))
+            }));
+            evidence.stages.landing = { position: landed, yErrorMetres: Math.abs(landed.y - jumpStart) };
+            if (Math.abs(landed.y - jumpStart) > 0.24) throw new Error('Bud did not settle back onto the same ground plane after jumping.');
+
+            await page.screenshot({ path: 'reports/playcanvas-player-runtime/playcanvas-bud-runtime.png', fullPage: false });
+            fs.writeFileSync('reports/playcanvas-player-runtime/browser-evidence.json', JSON.stringify(evidence, null, 2));
+
+            if (evidence.pageErrors.length) throw new Error(`Uncaught JavaScript errors: ${evidence.pageErrors.join('\n')}`);
+            if (evidence.failedRequests.length) throw new Error(`Failed requests: ${JSON.stringify(evidence.failedRequests)}`);
+            if (evidence.responseErrors.length) throw new Error(`HTTP responses >=400: ${JSON.stringify(evidence.responseErrors)}`);
+            console.log('PlayCanvas Ammo + Bud controller browser test: PASS');
+            console.log(JSON.stringify(evidence, null, 2));
+          } catch (error) {
+            fs.writeFileSync('reports/playcanvas-player-runtime/browser-evidence.json', JSON.stringify(evidence, null, 2));
+            throw error;
+          } finally {
+            await browser.close();
+          }
+          NODE
+
+      - name: Upload PlayCanvas player runtime evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ganja-dynasty-playcanvas-bud-runtime
+          path: reports/playcanvas-player-runtime/
+          if-no-files-found: warn
+          retention-days: 30
