@@ -172,3 +172,20 @@ Le contrat et l'orchestration Netlify sont testés, mais le build du jeu n'est *
 
 Run GitHub Actions : https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49350914107
 HEAD hotfix : `e76e05f1715dd16ae6fce8d5ad0e51298c375a34`.
+
+## Preview.48 — audit multi-moteur et remise à niveau graphique (branche isolée)
+
+| Contrôle | Premier essai CI | Suite |
+|---|---|---|
+| Skills, docs, imports, dépendances, validateur PlayCanvas, types simulation stricts | PASS | Passés dans run 49360481436 |
+| Vitest | 51 fichiers passés / 1 nouveau fichier échoué ; 319 tests passés / 4 ignorés | Échec du fixture : items indexés par alias local au lieu de l'ID physique ; corrigé dans HEAD a93899e |
+| Build Netlify/Vite | Non exécuté sur cet essai | Attendre run 49360988903 |
+| Browser Three serre7 → zone_verte | Non exécuté sur cet essai | Smoke Playwright ajouté ; en attente |
+| Browser PlayCanvas 31/31 + statut ready | Non exécuté sur cet essai | Le smoke attend le warm-up complet |
+| React #185 | Correctif sélecteur écrit, non confirmé E2E | Ne déclarer corrigé qu'après transition navigateur |
+| Atmosphère Three PBR | Code ajouté, non validé en navigateur | Captures/métriques P50/P95/VRAM à examiner |
+| Benchmark moteurs scène identique | Pas encore exécuté | ADR 0005 définit le protocole |
+
+- Run de validation courant : https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49360988903
+- Head testé : a93899eb0dc4381e12982bd0fdfd3e2380ae0032.
+- Ne pas confondre cette validation en cours avec la certification antérieure du hotfix PlayCanvas 49350914107 ; cette dernière ne prouve ni la parité gameplay, ni le warm-up shader 45/45, ni les performances sur GPU matériel.
