@@ -5,7 +5,7 @@
 ## État du dépôt
 
 - Application : `0.12.3-preview.47`.
-- Branche courante : `feature/playcanvas-production-migration`; système de production IA v3 fusionné par PR #5 (`249037f` squashé en `f4b8f448`). PR #6 (rejeu idempotent du pickup) fusionnée par squash en `7e5ca3ade4389aa2ddf70400a5b8945d8c4f1b15`; PR #7 (plancher hydrique source partagé) fusionnée par squash en `bcd988434dacb660a09e5b2462b27d426447e3c7`.
+- Branche courante : `feature/playcanvas-production-migration`; système de production IA v3 fusionné par PR #5 (`249037f` squashé en `f4b8f448`). PR #6 (rejeu idempotent du pickup) fusionnée par squash en `7e5ca3ade4389aa2ddf70400a5b8945d8c4f1b15`; PR #7 (plancher hydrique source partagé) fusionnée par squash en `bcd988434dacb660a09e5b2462b27d426447e3c7`; PR #8 (réconciliation docs/backlog) fusionnée en `80cdee61e6e892133d2f20649d45e13ca0c664fb`; PR #9 (concurrence déterministe du puits) fusionnée en `951b4bd0530a0e58c4909668be1fed23dd725236`.
 - Décision moteur : **PlayCanvas Engine 2.24.4 est le renderer cible de production**.
 - `main` et le renderer par défaut ne sont pas encore basculés : Three.js/R3F/Drei/Rapier restent le moteur de référence/rollback tant que la matrice de parité n'est pas satisfaite. Aucun retrait de dépendances ni merge de migration avant validation.
 - Sauvegardes : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`, inchangées.
@@ -31,6 +31,17 @@ Le routeur unique est `skills/TASK_ROUTING.json`, le reçu unique `skills/ACTIVE
 - Limites : environnement CI SwiftShader/WebGL2 uniquement; pas de GPU matériel, WebGPU matériel, Firefox ou déploiement hébergé certifiés.
 
 
+
+
+
+## Dernière tranche gameplay clôturée — concurrence déterministe sur le puits partagé
+
+- PR #9 fusionnée le 14 décembre 2026, commit `951b4bd0530a0e58c4909668be1fed23dd725236`; branche source `fix/shared-water-source-contention`.
+- Nouveau vérificateur `check:physical-water-contention`, 48 assertions. La commande manuelle de BUD prélève 1 000 ml sur une source à 2 500 ml, en laissant 1 500 ml. Une commande basée sur l'ancienne version échoue avec `STALE_WORLD_VERSION`; une commande revalidée échoue atomiquement sous le plancher. Aucun item, reçu ou événement de réussite n'est créé pour les échecs.
+- Le worker résident d'eau de la cour de chaux conserve le même job et le même seau lorsqu'il bloque au puits; cet état survit au round-trip JSON. Après un tick d'automatisation complet et 125 ml de seep naturel, le même job reprend, tire un lot physique de 125 ml, le livre au réservoir réel et rend le même seau au rack. Le bilan final reste au-dessus du plancher; 1 750 ml à la fin à cause du seep naturel pendant le trajet de livraison.
+- Migration CI run `49322525565` PASS : 48 assertions de concurrence, validateurs de production, 60 fichiers Vitest / 357 passés / 4 ignorés, TypeScript strict, Netlify production build + HTTP/SPA, audit npm zéro vulnérabilité, Skills 40 canoniques et docs 496 liens / 372 fichiers / 0 cassé.
+- Runtime browser run `49322525591` PASS, artefact `16773293135` inspecté : PlayCanvas/Ammo sur Chromium WebGL2 SwiftShader, marche Bud 0.4094 m, saut 0.3751 m, erreur d'atterrissage 0.0108 m, ramassage réel de deux ferrailles puis rejeu du même `commandId` avant et après rechargement v14 dans un nouveau document, un événement, un reçu, un parent unique, zéro erreur JS/réseau/HTTP.
+- Limites : pas de GPU matériel/WebGPU matériel, Firefox ou déploiement Netlify hébergé certifiés; PlayCanvas reste le renderer cible mais pas le renderer par défaut; `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` inchangés.
 
 ## Dernière tranche industrielle clôturée — réserve d'eau physique partagée
 

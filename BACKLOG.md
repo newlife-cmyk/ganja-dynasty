@@ -8,12 +8,14 @@ Ces livraisons sont limitées à la verticale physique de Basse-Rive. Elles ne c
 
 ## Prochaines priorités — après preview.47
 
-1. Tester la **compétition réelle au même tick** entre BUD, compost/papeterie et le worker autonome de chaux sur le même puits, avec commandes concurrentes, version attendue, receipts, déterminisme et aucune consommation sous le plancher. Le plancher source existe; l'arbitrage global par priorité/budget reste à définir.
-2. Ajouter le lavage/regrading seulement si une matière, une recette et un bilan physique précis le justifient. Le séchage, la re-mesure, le compost et le bac de rebut sont déjà actifs ; les seuils sont des règles de jeu, pas une certification.
+1. **Quarantaine physique du compost contaminé :** déplacer les ItemEntity des batches `quarantined` du buffer du composteur vers un bac fini dédié par dispatcher A*/réservation. Le registre grade et le refus worker existent déjà; l'item reste aujourd'hui dans le buffer de sortie. Préserver identité/provenance, capacité finie, reprise, JSON et refus de tout compostage ultérieur.
+2. Ajouter le lavage/regrading seulement si une matière, une recette et un bilan physique précis le justifient. Le séchage, la re-mesure, le compostage et le bac de rebut sont déjà actifs pour le combustible du four; les seuils sont des règles de jeu, pas une certification.
 3. Étendre la découverte et l'approvisionnement du combustible, des gisements et des mécaniciens à d'autres régions sans copier les ItemEntity ni leur attribuer des stocks automatiques.
 4. Étendre la maintenance avec plusieurs mécaniciens, files de service, retours multi-sites et capteurs simulés dédiés (pression, fuite, vibration, alignement) ; le service actuel utilise un seul mécanicien à Basse-Rive.
-5. Compléter les autres résidus et le compost : rebut sécurisé des lots contaminés du composteur, opérateurs PNJ, distribution multi-région et migrations vers l'unique autorité physique.
+5. Compléter les autres résidus, opérateurs PNJ et distribution multi-région, puis migrer les consommateurs historiques vers l'unique autorité physique.
 6. Étendre la construction au-delà du mur 4×2 : fondations, sockets d'ouverture, poteaux/poutres, planchers, charpente et toiture ; pose physique et reprise après sauvegarde.
+
+**Compétition du puits terminée :** PR #9 fusionnée en `951b4bd0530a0e58c4909668be1fed23dd725236`, test dédié 48 assertions. BUD prélève 1 000 ml au-dessus du plancher; une commande obsolète est refusée, une commande revalidée respecte le plancher, le worker conserve son job et son seau pendant le blocage, puis reprend après seepage et livre le vrai ItemEntity de 125 ml. La source ne descend jamais sous 1 500 ml.
 
 ## Preuves CI — run migration 49316008638 (14 décembre 2026)
 
