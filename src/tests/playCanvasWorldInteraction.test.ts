@@ -90,9 +90,9 @@ describe('PlayCanvas world-item interaction command', () => {
       definitionId: original.definitionId,
       provenance: original.provenance,
       condition: original.condition,
-      lotId: original.lotId,
       location: { kind: 'container', containerId: BUD_BACKPACK_ID },
     });
+    expect(transferred.lotId).toBe(original.lotId);
     expect(committed.containers[BUD_BACKPACK_ID]?.itemIds.filter(id => id === original.id)).toHaveLength(1);
     expect(Object.values(committed.containers).filter(container => container.itemIds.includes(original.id))).toHaveLength(1);
     expect(Object.values(committed.items).filter(candidate => candidate.id === original.id)).toHaveLength(1);
