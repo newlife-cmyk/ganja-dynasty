@@ -122,20 +122,66 @@ jobs:
             const root = page.getByTestId('playcanvas-preview');
             await root.waitFor({ state: 'visible', timeout: 30000 });
             await page.waitForSelector('canvas.pc-preview__canvas', { state: 'attached', timeout: 30000 });
-            await page.waitForFunction(() => {
-              const state = document.querySelector('.pc-preview__state')?.textContent?.trim();
-              return state === 'ready' || state === 'error';
-            }, null, { timeout: 120000 });
+            const statusEvents = [];
+            await page.evaluate(() => {
+              const root = document.querySelector('[data-testid="playcanvas-preview"]');
+              if (!root) return;
+              const observer = new MutationObserver(() => {
+                const state = document.querySelector('.pc-preview__state')?.textContent?.trim() ?? null;
+                const message = document.querySelector('.pc-preview__message')?.textContent?.trim() ?? null;
+                const progress = document.querySelector('.pc-preview__asset-progress')?.textContent?.trim() ?? null;
+                const phase = root.getAttribute('data-renderer-status');
+                const entry = { at: performance.now(), phase, state, message, progress };
+                const log = (window).__playcanvasStatusLog ??= [];
+                if (log.length === 0 || JSON.stringify(log[log.length - 1]) !== JSON.stringify(entry)) log.push(entry);
+              });
+              observer.observe(root, { subtree: true, childList: true, characterData: true, attributes: true });
+              (window).__playcanvasStatusObserver = observer;
+            });
+            let readinessError = null;
+            try {
+              await page.waitForFunction(() => {
+                const phase = document.querySelector('[data-testid="playcanvas-preview"]')?.getAttribute('data-renderer-status');
+                return phase === 'ready' || phase === 'error';
+              }, null, { timeout: 120000 });
+            } catch (error) {
+              readinessError = error instanceof Error ? error.message : String(error);
+            }
 
-            const initial = await root.evaluate(element => ({
-              status: element.getAttribute('data-renderer-status'),
-              id: element.getAttribute('data-player-id'),
-              x: Number(element.getAttribute('data-player-x')),
-              y: Number(element.getAttribute('data-player-y')),
-              z: Number(element.getAttribute('data-player-z')),
-              tick: Number(element.getAttribute('data-world-tick'))
-            }));
+            const initial = await root.evaluate(element => {
+              const canvas = element.querySelector('canvas');
+              const gl = canvas?.getContext('webgl2') || canvas?.getContext('webgl');
+              return {
+                status: element.getAttribute('data-renderer-status'),
+                stateText: element.querySelector('.pc-preview__state')?.textContent?.trim() ?? null,
+                message: element.querySelector('.pc-preview__message')?.textContent?.trim() ?? null,
+                assetProgress: element.querySelector('.pc-preview__asset-progress')?.textContent?.trim() ?? null,
+                pageTitle: document.title,
+                canvas: canvas ? {
+                  width: canvas.width,
+                  height: canvas.height,
+                  clientWidth: canvas.clientWidth,
+                  clientHeight: canvas.clientHeight,
+                  webgl: gl?.getParameter(gl.VERSION) ?? null,
+                  renderer: gl?.getParameter(gl.RENDERER) ?? null
+                } : null,
+                id: element.getAttribute('data-player-id'),
+                x: Number(element.getAttribute('data-player-x')),
+                y: Number(element.getAttribute('data-player-y')),
+                z: Number(element.getAttribute('data-player-z')),
+                tick: Number(element.getAttribute('data-world-tick')),
+                bodyTextTail: document.body.innerText.slice(-2400)
+              };
+            });
             evidence.stages.initial = initial;
+            evidence.readinessError = readinessError;
+            evidence.statusEvents = await page.evaluate(() => (window).__playcanvasStatusLog ?? []);
+            await page.screenshot({ path: 'reports/playcanvas-player-runtime/playcanvas-startup-diagnostic.png', fullPage: false });
+            fs.writeFileSync('reports/playcanvas-player-runtime/browser-evidence.json', JSON.stringify(evidence, null, 2));
+
+            if (initial.status !== 'ready') {
+              throw new Error(`PlayCanvas startup stopped at phase ${initial.status}: ${initial.message ?? readinessError ?? 'no status message'}; assets ${initial.assetProgress ?? 'unknown'}.`);
+            }
 
             if (initial.status !== 'ready') throw new Error('PlayCanvas did not reach ready; Ammo or renderer initialization failed.');
             if (initial.id !== 'bud') throw new Error(`Expected the authoritative player actor bud, received ${initial.id}`);
