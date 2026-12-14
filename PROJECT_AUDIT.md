@@ -58,3 +58,33 @@ Les contrôles listés dans `CHECKS.md` ont été exécutés individuellement lo
 - Contrats ciblés : pipeline Netlify 39 assertions, avec harness d’intégration synthétique, audit dépendances 289 fichiers / 186 imports, imports relatifs 551 références sur 287 fichiers/configurations, version 6/6, skills 39 canoniques/60 modules.
 - Le parcours complet du wrapper et du smoke test a aussi été exercé avec un harness synthétique (fausse installation, faux build, serveur local stub). Cela teste l'orchestration mais **ne prouve pas** la compilation réelle du projet.
 - Limite réseau reproduite : `npm ping` et `npm install` échouent sur `EAI_AGAIN registry.npmjs.org`. Aucun lockfile factice n'est conservé ; le vrai `npm ci`, `tsc -b`, `vite build`, Vitest et navigateur restent à exécuter sur Netlify ou une machine connectée.
+
+## Migration de production vers PlayCanvas — exécution CI 14 décembre 2026
+
+Branche testée : `feature/playcanvas-production-migration`. Le renderer par défaut de `main` reste Three.js/R3F : aucune bascule publique n'a été effectuée.
+
+### Résultats réels déjà obtenus
+
+| Contrôle | Résultat | Preuve |
+|---|---|---|
+| `npm ci --include=dev` | PASS | workflow `playcanvas-production-migration` |
+| `npm audit --audit-level=low` | PASS | workflow migration |
+| `npm run context` et `npm run check:skills` | PASS | workflow migration |
+| tests snapshot PlayCanvas | PASS | workflow migration |
+| parité layout régional et obstacles | PASS | workflow migration |
+| contrôleur Bud, sprint, saut, diagonale | PASS | workflow migration |
+| écriture de position sur l'acteur physique bud sans mutation stock/jobs | PASS | workflow migration |
+| Vitest | PASS — 55 fichiers, 336 tests réussis, 4 ignorés (340 au total) | sortie Vitest dans le job migration |
+| TypeScript strict `npx tsc -b --pretty false` | PASS | workflow migration |
+| `npm run build:netlify` | PASS | workflow migration |
+| Vite production | PASS — 2 131 modules transformés | build Netlify |
+| `dist/index.html`, bundles et smoke HTTP/SPA | PASS | rapport JSON/log du wrapper Netlify |
+| Chromium PlayCanvas avec Ammo : démarrage, marche, saut, atterrissage, synchronisation Zustand | BLOCKED / en attente de verdict du workflow runtime | `.github/workflows/playcanvas-player-runtime.yml` |
+
+### Interprétation
+
+Le code du portage compile et la suite métier passe. Le backend Ammo, la capsule Bud et la scène PlayCanvas nécessitent encore un verdict d'exécution réel dans Chromium. La compilation et le smoke HTTP ne prouvent pas qu'un rigidbody se comporte comme prévu.
+
+Le portage reste partiel : proxies de Bud/PNJ/cultures/workstations, colliders détaillés des bâtiments/portes, rig/animations, picking/interactions, HUD/dialogues, charrettes/cargo, transitions, save/load, terrain/chunks/HLOD, GPU hardware et benchmarks restent à traiter.
+
+La décision moteur est maintenant PlayCanvas cible; l'acceptation de production et le switch par défaut restent conditionnés par les critères de l'ADR 0004.
