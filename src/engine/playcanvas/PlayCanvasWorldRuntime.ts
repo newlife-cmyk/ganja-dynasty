@@ -767,7 +767,10 @@ export async function createPlayCanvasWorld(
     }
   };
 
+  let activeWorldItems: PlayCanvasWorldSnapshot['items'] = initialSnapshot.items;
+
   const updateWorld = (snapshot: PlayCanvasWorldSnapshot) => {
+    activeWorldItems = snapshot.items;
     const playerSnapshot = snapshot.actors.find(actor => actor.kind === 'player');
     if (playerSnapshot) {
       const externalDisplacement = Math.hypot(
@@ -1212,6 +1215,45 @@ export async function createPlayCanvasWorld(
     cleanupListeners.push(() => window.removeEventListener('blur', resetInput));
     cleanupListeners.push(() => document.removeEventListener('visibilitychange', visibilityChanged));
 
+    const updatePickTargetTelemetry = () => {
+      const cameraComponent = camera.camera;
+      const rect = canvas.getBoundingClientRect();
+      if (!cameraComponent || rect.width <= 0 || rect.height <= 0 || activeWorldItems.length === 0) {
+        delete canvas.dataset.playcanvasPickTargetId;
+        delete canvas.dataset.playcanvasPickTargetX;
+        delete canvas.dataset.playcanvasPickTargetY;
+        return;
+      }
+
+      const centerX = rect.width * 0.5;
+      const centerY = rect.height * 0.5;
+      let target: { id: string; x: number; y: number; score: number } | null = null;
+      const viewPosition = new pc.Vec3();
+      for (const item of activeWorldItems) {
+        const worldPosition = new pc.Vec3(item.position.x, item.position.y + 0.16, item.position.z);
+        cameraComponent.viewMatrix.transformPoint(worldPosition, viewPosition);
+        if (viewPosition.z >= -cameraComponent.nearClip) continue;
+        const screenPosition = cameraComponent.worldToScreen(worldPosition, undefined, rect.width, rect.height);
+        if (!Number.isFinite(screenPosition.x) || !Number.isFinite(screenPosition.y)
+            || screenPosition.x < 12 || screenPosition.x > rect.width - 12
+            || screenPosition.y < 12 || screenPosition.y > rect.height - 12) continue;
+        const score = Math.hypot(screenPosition.x - centerX, screenPosition.y - centerY);
+        if (!target || score < target.score) {
+          target = { id: item.id, x: screenPosition.x, y: screenPosition.y, score };
+        }
+      }
+
+      if (target) {
+        canvas.dataset.playcanvasPickTargetId = target.id;
+        canvas.dataset.playcanvasPickTargetX = target.x.toFixed(2);
+        canvas.dataset.playcanvasPickTargetY = target.y.toFixed(2);
+      } else {
+        delete canvas.dataset.playcanvasPickTargetId;
+        delete canvas.dataset.playcanvasPickTargetX;
+        delete canvas.dataset.playcanvasPickTargetY;
+      }
+    };
+
     const updateCamera = () => {
       const position = playerEntity.getPosition();
       const targetY = position.y - 0.015;
@@ -1228,6 +1270,7 @@ export async function createPlayCanvasWorld(
         ? Math.max(0.85, distance * cameraHit.hitFraction - 0.18)
         : distance;
       updateCameraOrbit(camera, yaw, pitch, actualDistance, position.x, targetY, position.z);
+      updatePickTargetTelemetry();
     };
 
     const playerUpdate = (deltaSeconds: number) => {
