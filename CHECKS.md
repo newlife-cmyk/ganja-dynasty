@@ -198,3 +198,24 @@ HEAD : `3c281db700afb4a5eb8c3b982aab0fc19b73057b`
 
 Artefact navigateur : `16732909096` (`ganja-dynasty-playcanvas-bud-runtime`).
 
+
+
+## PlayCanvas — ramassage physique positif et reprise v14 — 14 décembre 2026
+
+Branche : `feature/playcanvas-production-migration`  
+HEAD : `5cd7e1e03cb857a9ce1c05bcbb4476f19c082d92`
+
+| Contrôle | Résultat | Preuve |
+|---|---:|---|
+| Migration complète | PASS | GitHub Actions `49278316440` — npm ci, audit, skills, tests PlayCanvas, Vitest complet, TypeScript strict, build Netlify/Vite, smoke HTTP/SPA |
+| Chromium PlayCanvas + Ammo | PASS | GitHub Actions `49278316474` — document initial et document neuf dans le même contexte navigateur |
+| Approche physique de la ferraille | PASS · 3.31494 m | À l'intérieur de la portée autorisée 3.5 m ; aucune téléportation ni modification de l'objet |
+| Raycast / commande métier | PASS | ID exact `basse-rive-scrap-pile-01`, acteur `bud`, message de collecte de 2 unités, nombre d'items monde 3 → 2 |
+| Contenu du sac | PASS | `ferraille`, quantité 2, provenance `world-node:basse-rive-scrap-pallet` + `quest:district-relay`, condition 100, emplacement `bud-backpack`, une seule référence |
+| Save/load v14 | PASS | Nouveau document PlayCanvas prêt en Serre 7, puis `CHARGER` restaure `zone_verte`, Bud à `(0, 0.65, 2)`, yaw dérivé 0 et les deux items restants au sol ; le même ItemEntity est dans le sac |
+| Console / réseau | PASS | 0 erreur console/page JS, 0 requête échouée, 0 réponse HTTP >=400 |
+| Artefact navigateur | PASS | `16747922506` — `ganja-dynasty-playcanvas-bud-runtime` |
+| Captures d'écran | Avertissement non bloquant | Délais de rendu/chargement des polices ; aucune assertion fonctionnelle ne dépend de ces captures |
+| GPU matériel / Firefox / hébergement Netlify | NON CERTIFIÉ | CI utilise Chromium WebGL2 SwiftShader ; build et smoke HTTP locaux, pas un déploiement hébergé |
+
+La réussite de cette tranche prouve la transaction réelle et la conservation de l'ItemEntity. Elle ne prouve pas encore le rejeu explicite de la commande pour l'idempotence, la parité des autres familles d'entités, le picking occlusif, la touche E, les PNJ/animations, véhicules, GPU matériel ni la parité complète. Three/R3F reste le renderer par défaut jusqu'à satisfaction de tous les critères de l'ADR 0004.
