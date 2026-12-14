@@ -236,6 +236,11 @@ jobs:
 
             // A fresh save starts in Serre 7. Switch through the real travel
             // control to Basse-Rive before testing its physical world drops.
+            const startupToastPointerEvents = await root.locator('.toast').evaluate(element => getComputedStyle(element).pointerEvents);
+            evidence.stages.startupToastPointerEvents = startupToastPointerEvents;
+            if (startupToastPointerEvents !== 'none') {
+              throw new Error(`PlayCanvas startup toast must not intercept HUD pointer events (pointer-events: ${startupToastPointerEvents}).`);
+            }
             const startupZone = await root.getAttribute('data-zone');
             evidence.stages.startupZone = startupZone;
             if (startupZone === 'serre7') {
