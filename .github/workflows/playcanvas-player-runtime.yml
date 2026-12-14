@@ -221,7 +221,7 @@ jobs:
 
             // Exercise the real raycast-to-store pickup pipeline using the closest
             // world item that PlayCanvas projects inside the visible canvas.
-            await page.locator('.pc-preview__top-actions button').click();
+            await page.getByRole('button', { name: 'DIAGNOSTIC', exact: true }).click();
             await page.waitForFunction(() => {
               const canvas = document.querySelector('canvas.pc-preview__canvas');
               return !!canvas?.dataset.playcanvasPickTargetId
