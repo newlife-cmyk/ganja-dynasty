@@ -55,6 +55,72 @@ try {
     'water cannot be pumped from outside the physical well interaction radius');
 
   world = moveActor(world, source.interactionPosition);
+  check(compost.PHYSICAL_COMPOST_WATER_SOURCE_RESERVE_ML === 1500,
+    'the natural spring exposes the same 1.5 L source-wide reserve used by industrial lime');
+
+  const makeSpringState = availableMillilitres => ({
+    ...world, worldVersion: world.worldVersion + 1,
+    organicCompost: { ...world.organicCompost, waterSource: {
+      ...world.organicCompost.waterSource, availableMillilitres,
+      version: world.organicCompost.waterSource.version + 1,
+    } },
+  });
+  const protectedWorld = makeSpringState(2499);
+  const protectedItemsBefore = Object.keys(protectedWorld.items).length;
+  const protectedEventsBefore = protectedWorld.events.length;
+  const protectedReceiptsBefore = Object.keys(protectedWorld.receipts).length;
+  const belowReserveAttempt = compost.drawPhysicalCompostWater(protectedWorld, {
+    type: 'draw-physical-compost-water', commandId: 'compost-water:source-floor-default', actorId: factory.BUD_ACTOR_ID,
+    destinationContainerId: factory.BUD_BACKPACK_ID, quantityMillilitres: 1000, expectedWorldVersion: protectedWorld.worldVersion,
+  }, ctx);
+  check(!belowReserveAttempt.ok && belowReserveAttempt.error.code === 'WORKSTATION_UNAVAILABLE'
+    && belowReserveAttempt.state === protectedWorld
+    && protectedWorld.organicCompost.waterSource.availableMillilitres === 2499,
+    'a manual draw without an explicit floor cannot consume the water protected for industrial refill');
+  check(Object.keys(protectedWorld.items).length === protectedItemsBefore
+    && protectedWorld.events.length === protectedEventsBefore
+    && Object.keys(protectedWorld.receipts).length === protectedReceiptsBefore,
+    'a draw refused by the source-wide reserve is fully atomic and creates no ItemEntity, event or receipt');
+
+  const loweredFloorAttempt = compost.drawPhysicalCompostWater(protectedWorld, {
+    type: 'draw-physical-compost-water', commandId: 'compost-water:source-floor-lowered', actorId: factory.BUD_ACTOR_ID,
+    destinationContainerId: factory.BUD_BACKPACK_ID, quantityMillilitres: 1000, minimumRemainingMillilitres: 0,
+    expectedWorldVersion: protectedWorld.worldVersion,
+  }, ctx);
+  check(!loweredFloorAttempt.ok && loweredFloorAttempt.state === protectedWorld,
+    'a caller cannot bypass the source-wide reserve by explicitly requesting a zero-millilitre floor');
+
+  const exactReserveWorld = makeSpringState(2500);
+  const exactReserveDraw = compost.drawPhysicalCompostWater(exactReserveWorld, {
+    type: 'draw-physical-compost-water', commandId: 'compost-water:source-floor-exact', actorId: factory.BUD_ACTOR_ID,
+    destinationContainerId: factory.BUD_BACKPACK_ID, quantityMillilitres: 1000,
+    expectedWorldVersion: exactReserveWorld.worldVersion,
+  }, ctx);
+  check(exactReserveDraw.ok && exactReserveDraw.state.organicCompost.waterSource.availableMillilitres === 1500,
+    'a real draw may proceed when it leaves exactly the protected 1.5 L source reserve');
+  const exactWaterId = exactReserveDraw.ok
+    ? exactReserveDraw.receipt.affectedEntityIds.find(id => id.startsWith('compost-water-'))
+    : undefined;
+  check(!!exactWaterId && exactReserveDraw.state.items[exactWaterId].quantity === 1000
+    && exactReserveDraw.state.items[exactWaterId].provenance.includes(`world-node:${source.id}`),
+    'a boundary draw creates one real source-provenanced water ItemEntity');
+  const exactReplay = compost.drawPhysicalCompostWater(exactReserveWorld, {
+    type: 'draw-physical-compost-water', commandId: 'compost-water:source-floor-exact', actorId: factory.BUD_ACTOR_ID,
+    destinationContainerId: factory.BUD_BACKPACK_ID, quantityMillilitres: 1000,
+    expectedWorldVersion: exactReserveWorld.worldVersion,
+  }, ctx);
+  check(exactReplay.ok && exactReplay.receipt.replayed && exactReplay.state === exactReserveDraw.state,
+    'the exact-boundary source draw retains its idempotent receipt on retry');
+
+  const stricterFloorWorld = makeSpringState(4000);
+  const stricterFloorAttempt = compost.drawPhysicalCompostWater(stricterFloorWorld, {
+    type: 'draw-physical-compost-water', commandId: 'compost-water:caller-stricter-floor', actorId: factory.BUD_ACTOR_ID,
+    destinationContainerId: factory.BUD_BACKPACK_ID, quantityMillilitres: 1000, minimumRemainingMillilitres: 3500,
+    expectedWorldVersion: stricterFloorWorld.worldVersion,
+  }, ctx);
+  check(!stricterFloorAttempt.ok && stricterFloorAttempt.state === stricterFloorWorld,
+    'a domain caller may request a stricter floor than the global source reserve');
+
   const drawCommand = { type: 'draw-physical-compost-water', commandId: 'compost-water:first-draw', actorId: factory.BUD_ACTOR_ID,
     destinationContainerId: factory.BUD_BACKPACK_ID, quantityMillilitres: 1000, expectedWorldVersion: world.worldVersion };
   const drawn = compost.drawPhysicalCompostWater(world, drawCommand, ctx);
