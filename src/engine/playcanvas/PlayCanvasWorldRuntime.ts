@@ -13,6 +13,7 @@ import {
   pressInput,
   releaseInput,
 } from '../../systems/input/inputState';
+import { shortestAngleDelta } from '../../entities/player/movement';
 import {
   calculatePlayCanvasPlayerVelocity,
   createPlayCanvasPlayerMotionState,
@@ -1069,6 +1070,16 @@ export async function createPlayCanvasWorld(
       warmupFrames += 1;
       renderedFramesInWindow += 1;
       const now = performance.now();
+      const playerPosition = playerEntity.getPosition();
+      const movedSinceStoreSync = Math.hypot(
+        playerPosition.x - lastReportedPlayerPosition[0],
+        playerPosition.y - lastReportedPlayerPosition[1],
+        playerPosition.z - lastReportedPlayerPosition[2],
+      );
+      if (movedSinceStoreSync >= 0.065) {
+        lastReportedPlayerPosition = [playerPosition.x, playerPosition.y, playerPosition.z];
+        onPlayerPosition([...lastReportedPlayerPosition]);
+      }
       const observedFrameMs = app.stats.frameTime;
       if (Number.isFinite(observedFrameMs) && observedFrameMs > 0 && observedFrameMs < 1000) {
         frameSamplesMs.push(observedFrameMs);
@@ -1136,13 +1147,114 @@ export async function createPlayCanvasWorld(
     cleanupListeners.push(() => device.off('devicerestored', onDeviceRestored));
     cleanupListeners.push(() => device.off('devicerestorefailed', onDeviceRestoreFailed));
 
-    let yaw = Math.atan2(33, 39);
-    let pitch = 0.48;
-    let distance = 55;
+    let yaw = Math.PI;
+    let pitch = 0.32;
+    let distance = 5.2;
+    let playerFacingYaw = playerActor.heading ?? 0;
     let dragging = false;
     let lastX = 0;
     let lastY = 0;
-    const updateCamera = () => updateCameraOrbit(camera, yaw, pitch, distance);
+    const input = createInputState();
+    const playerMotionState = createPlayCanvasPlayerMotionState();
+    const controlledKeys = new Set([
+      'KeyW', 'KeyA', 'KeyS', 'KeyD',
+      'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+      'Space', 'ShiftLeft', 'ShiftRight',
+    ]);
+    const isEditableTarget = (target: EventTarget | null) => {
+      const element = target as HTMLElement | null;
+      return !!element && (
+        element.isContentEditable
+        || element.tagName === 'INPUT'
+        || element.tagName === 'TEXTAREA'
+        || element.tagName === 'SELECT'
+      );
+    };
+    const keyDown = (event: KeyboardEvent) => {
+      if (!controlledKeys.has(event.code) || isEditableTarget(event.target)) return;
+      if (event.code === 'Space' || event.code.startsWith('Arrow')) event.preventDefault();
+      pressInput(input, event.code, event.repeat);
+    };
+    const keyUp = (event: KeyboardEvent) => {
+      if (controlledKeys.has(event.code)) releaseInput(input, event.code);
+    };
+    const resetInput = () => clearInput(input);
+    const visibilityChanged = () => {
+      if (document.visibilityState !== 'visible') resetInput();
+    };
+    window.addEventListener('keydown', keyDown, { passive: false });
+    window.addEventListener('keyup', keyUp);
+    window.addEventListener('blur', resetInput);
+    document.addEventListener('visibilitychange', visibilityChanged);
+    cleanupListeners.push(() => window.removeEventListener('keydown', keyDown));
+    cleanupListeners.push(() => window.removeEventListener('keyup', keyUp));
+    cleanupListeners.push(() => window.removeEventListener('blur', resetInput));
+    cleanupListeners.push(() => document.removeEventListener('visibilitychange', visibilityChanged));
+
+    const updateCamera = () => {
+      const position = playerEntity.getPosition();
+      const targetY = position.y - 0.015;
+      const horizontal = Math.cos(pitch) * distance;
+      const desiredX = position.x + Math.sin(yaw) * horizontal;
+      const desiredY = targetY + Math.sin(pitch) * distance;
+      const desiredZ = position.z + Math.cos(yaw) * horizontal;
+      const cameraHit = physicsSystem.raycastFirst(
+        new pc.Vec3(position.x, targetY, position.z),
+        new pc.Vec3(desiredX, desiredY, desiredZ),
+        { filterCallback: entity => entity !== playerEntity },
+      );
+      const actualDistance = cameraHit
+        ? Math.max(0.85, distance * cameraHit.hitFraction - 0.18)
+        : distance;
+      updateCameraOrbit(camera, yaw, pitch, actualDistance, position.x, targetY, position.z);
+    };
+
+    const playerUpdate = (deltaSeconds: number) => {
+      const body = playerEntity.rigidbody;
+      if (!body) return;
+      const position = playerEntity.getPosition();
+      const cameraPosition = camera.getPosition();
+      const cameraForward = {
+        x: position.x - cameraPosition.x,
+        z: position.z - cameraPosition.z,
+      };
+      const currentVelocity = body.linearVelocity;
+      const footRayStart = new pc.Vec3(
+        position.x,
+        position.y + PLAYER_COLLIDER.centerY - PLAYER_COLLIDER.halfHeight - PLAYER_COLLIDER.radius + 0.16,
+        position.z,
+      );
+      const footRayEnd = new pc.Vec3(footRayStart.x, footRayStart.y - 0.28, footRayStart.z);
+      const groundHit = physicsSystem.raycastFirst(footRayStart, footRayEnd, {
+        filterCallback: entity => entity !== playerEntity,
+      });
+      const grounded = !!groundHit && groundHit.normal.y >= Math.cos(Math.PI / 4) && currentVelocity.y <= 0.35;
+      const velocity = calculatePlayCanvasPlayerVelocity(
+        input,
+        playerMotionState,
+        cameraForward,
+        { x: currentVelocity.x, y: currentVelocity.y, z: currentVelocity.z },
+        deltaSeconds,
+        grounded,
+      );
+      body.linearVelocity = new pc.Vec3(velocity.x, velocity.y, velocity.z);
+
+      if (Math.hypot(velocity.x, velocity.z) > 0.045) {
+        const desiredFacingYaw = Math.atan2(velocity.x, velocity.z);
+        playerFacingYaw += shortestAngleDelta(playerFacingYaw, desiredFacingYaw)
+          * (1 - Math.exp(-PLAYER_MOVEMENT.turnResponsiveness * Math.max(0, deltaSeconds)));
+        budVisual.setLocalEulerAngles(0, playerFacingYaw * 180 / Math.PI, 0);
+      }
+      budVisual.setLocalPosition(
+        0,
+        PLAYER_MOVEMENT.visualRootOffset + Math.abs(Math.sin(performance.now() * 0.01)) * velocity.motionRatio * 0.012,
+        0,
+      );
+      updateCamera();
+    };
+    app.on('update', playerUpdate);
+    cleanupListeners.push(() => app.off('update', playerUpdate));
+
     const pointerDown = (event: PointerEvent) => {
       if (event.button !== 0) return;
       dragging = true;
@@ -1160,13 +1272,14 @@ export async function createPlayCanvasWorld(
     };
     const pointerUp = () => { dragging = false; };
     const wheel = (event: WheelEvent) => {
-      distance = Math.max(18, Math.min(105, distance + event.deltaY * 0.035));
+      event.preventDefault();
+      distance = Math.max(2.8, Math.min(8.5, distance + event.deltaY * 0.0035));
       updateCamera();
     };
     canvas.addEventListener('pointerdown', pointerDown);
     canvas.addEventListener('pointermove', pointerMove);
     window.addEventListener('pointerup', pointerUp);
-    canvas.addEventListener('wheel', wheel, { passive: true });
+    canvas.addEventListener('wheel', wheel, { passive: false });
     cleanupListeners.push(() => canvas.removeEventListener('pointerdown', pointerDown));
     cleanupListeners.push(() => canvas.removeEventListener('pointermove', pointerMove));
     cleanupListeners.push(() => window.removeEventListener('pointerup', pointerUp));
