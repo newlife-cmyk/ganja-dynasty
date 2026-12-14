@@ -266,7 +266,8 @@ jobs:
 
             // Exercise the real raycast-to-store pickup pipeline using the closest
             // world item that PlayCanvas projects inside the visible canvas.
-            await page.getByRole('button', { name: 'DIAGNOSTIC', exact: true }).click();
+            // Picking telemetry is updated by the camera itself; opening the optional
+            // diagnostic overlay would add an unrelated UI stability dependency here.
             await page.waitForFunction(() => {
               const canvas = document.querySelector('canvas.pc-preview__canvas');
               return !!canvas?.dataset.playcanvasPickTargetId
