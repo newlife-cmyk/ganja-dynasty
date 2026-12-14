@@ -316,6 +316,7 @@ function addStaticBoxCollider(
   id: string,
   position: [number, number, number],
   halfExtents: [number, number, number],
+  parent?: PlayCanvasEntity,
 ): PlayCanvasEntity {
   const collider = new pc.Entity(`Physics · ${id}`);
   collider.setLocalPosition(position[0], position[1], position[2]);
@@ -324,7 +325,7 @@ function addStaticBoxCollider(
     halfExtents: new pc.Vec3(halfExtents[0], halfExtents[1], halfExtents[2]),
   });
   collider.addComponent('rigidbody', { type: 'static', friction: 0.82, restitution: 0 });
-  app.root.addChild(collider);
+  (parent ?? app.root).addChild(collider);
   return collider;
 }
 
@@ -562,6 +563,7 @@ function instantiateContainer(
   scale = 1,
   yawDegrees = 0,
   batchGroupId?: number,
+  parent?: PlayCanvasEntity,
 ): PlayCanvasEntity {
   const entity = container.instantiateRenderEntity({ castShadows: true, receiveShadows: true });
   if (batchGroupId !== undefined) {
@@ -571,7 +573,7 @@ function instantiateContainer(
   entity.setLocalPosition(position[0], position[1], position[2]);
   entity.setLocalEulerAngles(0, yawDegrees, 0);
   entity.setLocalScale(scale, scale, scale);
-  app.root.addChild(entity);
+  (parent ?? app.root).addChild(entity);
   return entity;
 }
 
