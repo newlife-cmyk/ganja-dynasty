@@ -266,6 +266,16 @@ export function PlayCanvasMigrationPreview() {
           />
           <Dialogue />
           <div className="crosshair" aria-hidden="true">+</div>
+          <div className="mobile-controls" aria-label="Commandes tactiles">
+            <button aria-label="Avancer" onPointerDown={() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }))} onPointerUp={() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' }))} onPointerLeave={() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' }))} onPointerCancel={() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' }))}>↑</button>
+            <button aria-label="Gauche" onPointerDown={() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyA' }))} onPointerUp={() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyA' }))} onPointerLeave={() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyA' }))} onPointerCancel={() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyA' }))}>←</button>
+            <button aria-label="Reculer" onPointerDown={() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyS' }))} onPointerUp={() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyS' }))} onPointerLeave={() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyS' }))} onPointerCancel={() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyS' }))}>↓</button>
+            <button aria-label="Droite" onPointerDown={() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyD' }))} onPointerUp={() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyD' }))} onPointerLeave={() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyD' }))} onPointerCancel={() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyD' }))}>→</button>
+          </div>
+          <div className="mobile-actions" aria-label="Actions tactiles">
+            <button onPointerDown={() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' }))} onPointerUp={() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE' }))} onPointerLeave={() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE' }))} onPointerCancel={() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE' }))}>E · ACTION</button>
+            <button onPointerDown={() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }))} onPointerUp={() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }))} onPointerLeave={() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }))} onPointerCancel={() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }))}>SAUT</button>
+          </div>
         </>
       )}
       <DiagnosticConsole open={showDiagnostics} onClose={() => setShowDiagnostics(false)} />
