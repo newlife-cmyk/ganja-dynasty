@@ -1476,8 +1476,8 @@ export async function createPlayCanvasWorld(
     };
     applyQuality(quality);
 
-    // Compile/allocate the engine only once all map and model resources exist.
-    app.start();
+    // Prepare the canvas now, but do not start the RAF/update loop until every
+    // runtime callback (including player input and physics updates) is attached.
     app.resizeCanvas();
     const resize = () => app.resizeCanvas();
     window.addEventListener('resize', resize);
@@ -1894,6 +1894,11 @@ export async function createPlayCanvasWorld(
       loadedAssets,
       totalAssets,
     });
+
+    // Every update/frame callback and DOM input listener is now registered.
+    // Starting earlier let the preview begin rendering before the gameplay
+    // update callback was guaranteed to be wired to the active app loop.
+    app.start();
 
     return {
       app,
