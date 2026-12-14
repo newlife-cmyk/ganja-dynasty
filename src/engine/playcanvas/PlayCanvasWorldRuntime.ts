@@ -1229,7 +1229,7 @@ export async function createPlayCanvasWorld(
       );
       const footRayEnd = new pc.Vec3(footRayStart.x, footRayStart.y - 0.28, footRayStart.z);
       const groundHit = physicsSystem.raycastFirst(footRayStart, footRayEnd, {
-        filterCallback: entity => entity !== playerEntity,
+        filterCallback: (entity: PlayCanvasEntity) => entity !== playerEntity,
       });
       const grounded = !!groundHit && groundHit.normal.y >= Math.cos(Math.PI / 4) && currentVelocity.y <= 0.35;
       const velocity = calculatePlayCanvasPlayerVelocity(
