@@ -11,7 +11,7 @@ describe('PlayCanvas Serre 7 authored geometry contract', () => {
     expect(layout.floor.halfExtents).toEqual([11, 0.12, 11]);
     expect(layout.plants).toHaveLength(34);
     expect(layout.plants[0]).toMatchObject({ id: 'serre7-plant-1', index: 0, x: -5, z: -2, scale: 0.7 });
-    expect(layout.plants[33]).toMatchObject({ id: 'serre7-plant-34', index: 33, x: 5, z: -6.8, scale: 0.83 });
+    expect(layout.plants[33]).toMatchObject({ id: 'serre7-plant-34', index: 33, x: 2.5, z: -6.8, scale: 0.83 });
     expect(new Set(layout.plants.map(plant => plant.id)).size).toBe(34);
     expect(layout.plants.every(plant => Math.abs(plant.x) <= 5 && plant.z <= -2 && plant.scale >= 0.7 && plant.scale <= 1.09)).toBe(true);
   });
