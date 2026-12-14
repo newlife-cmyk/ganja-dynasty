@@ -67,6 +67,9 @@ jobs:
       - name: Audit dependency advisories
         run: npm audit --audit-level=low
 
+      - name: Verify physical item pickup command replay
+        run: npm test -- src/tests/playCanvasWorldInteraction.test.ts
+
       - name: Run movement and player persistence tests
         run: npm run check:playcanvas-player-movement
 
@@ -161,7 +164,7 @@ jobs:
             };
             attachPageDiagnostics(page);
 
-            const response = await page.goto('http://127.0.0.1:4173/?renderer=playcanvas-preview', {
+            const response = await page.goto('http://127.0.0.1:4173/?renderer=playcanvas-preview&gd-e2e=playcanvas', {
               waitUntil: 'domcontentloaded',
               timeout: 30000
             });
@@ -583,6 +586,81 @@ jobs:
               throw new Error('Successful scrap pickup did not remove exactly one ItemEntity for the same Bud actor.');
             }
 
+            // Replay the exact command ID emitted by the successful raycast pickup.
+            const pickupCommandId = await root.getAttribute('data-last-pickup-command-id');
+            if (!pickupCommandId) throw new Error('The successful world pickup did not expose its command receipt ID.');
+            const worldVersionBeforeReplay = Number(await root.getAttribute('data-world-version'));
+            await page.evaluate(({ itemId, commandId }) => {
+              window.dispatchEvent(new CustomEvent('gd:replay-world-item-pickup', {
+                detail: { itemId, commandId }
+              }));
+            }, { itemId: scrapItemId, commandId: pickupCommandId });
+            await page.waitForFunction((expectedCommandId) => {
+              const root = document.querySelector('[data-testid="playcanvas-preview"]');
+              return root?.getAttribute('data-pickup-replay-command-id') === expectedCommandId
+                && root?.getAttribute('data-pickup-replay-status') === 'accepted';
+            }, pickupCommandId, { polling: 50, timeout: 5000 });
+            const pickupReplay = await root.evaluate(element => ({
+              status: element.getAttribute('data-pickup-replay-status'),
+              commandId: element.getAttribute('data-pickup-replay-command-id'),
+              message: element.querySelector('.pc-preview__interaction-toast')?.textContent?.trim() ?? '',
+              worldItemCount: Number(element.getAttribute('data-world-item-count')),
+              worldVersion: Number(element.getAttribute('data-world-version'))
+            }));
+            evidence.stages.scrapPickupReplay = pickupReplay;
+            if (pickupReplay.status !== 'accepted' || pickupReplay.commandId !== pickupCommandId
+                || !pickupReplay.message.includes('déjà appliquée')
+                || pickupReplay.worldItemCount !== pickupWorldItemCountBefore - 1
+                || pickupReplay.worldVersion !== worldVersionBeforeReplay) {
+              throw new Error(`Replaying the exact pickup command changed the world or failed to return its receipt: ${JSON.stringify(pickupReplay)}`);
+            }
+
+            // Persist the receipt before page navigation and inspect the command/event ledger.
+            await clickHudButton('SAUVER');
+            await page.waitForFunction((expectedCommandId) => {
+              const raw = localStorage.getItem('tdbo-save-v14');
+              if (!raw) return false;
+              try {
+                const save = JSON.parse(raw);
+                const world = save.physicalWorld;
+                const receipt = world?.receipts?.[expectedCommandId];
+                const events = (world?.events ?? []).filter(event => event.commandId === expectedCommandId);
+                const item = world?.items?.['basse-rive-scrap-pile-01'];
+                const backpack = world?.containers?.['bud-backpack'];
+                return save.version === 14 && !!receipt && events.length === 1
+                  && receipt.eventIds?.length === 1
+                  && receipt.movedItemId === 'basse-rive-scrap-pile-01'
+                  && item?.location?.containerId === 'bud-backpack'
+                  && backpack?.itemIds?.filter(id => id === 'basse-rive-scrap-pile-01').length === 1;
+              } catch { return false; }
+            }, pickupCommandId, { polling: 100, timeout: 15000 });
+            evidence.stages.persistedPickupReplay = await page.evaluate((expectedCommandId) => {
+              const raw = localStorage.getItem('tdbo-save-v14');
+              const save = raw ? JSON.parse(raw) : null;
+              const world = save?.physicalWorld;
+              const receipt = world?.receipts?.[expectedCommandId];
+              const events = (world?.events ?? []).filter(event => event.commandId === expectedCommandId);
+              const item = world?.items?.['basse-rive-scrap-pile-01'];
+              const backpack = world?.containers?.['bud-backpack'];
+              return {
+                saveVersion: save?.version ?? null,
+                receipt,
+                matchingEvents: events.length,
+                eventTypes: events.map(event => event.type),
+                itemId: item?.id ?? null,
+                itemQuantity: item?.quantity ?? null,
+                backpackCopies: backpack?.itemIds?.filter(id => id === 'basse-rive-scrap-pile-01').length ?? 0
+              };
+            }, pickupCommandId);
+            const pickupLedger = evidence.stages.persistedPickupReplay;
+            if (pickupLedger.saveVersion !== 14 || pickupLedger.matchingEvents !== 1
+                || pickupLedger.eventTypes[0] !== 'ItemPickedUp'
+                || pickupLedger.receipt?.eventIds?.length !== 1
+                || pickupLedger.itemId !== scrapItemId || pickupLedger.backpackCopies !== 1) {
+              throw new Error(`The v14 save did not preserve exactly one pickup receipt/event and backpack parent: ${JSON.stringify(pickupLedger)}`);
+            }
+            evidence.stages.pickupCommandId = pickupCommandId;
+
             await captureDiagnosticScreenshot(page, 'reports/playcanvas-player-runtime/playcanvas-bud-runtime.png');
 
             // Exercise both PlayCanvas scene roots while keeping the same authoritative Bud actor.
@@ -772,6 +850,35 @@ jobs:
             if (restoredState.worldItems !== savedPlayerPosition.worldItems) {
               throw new Error('Loading the v14 save changed the authoritative world ItemEntity count.');
             }
+            // Replay again after a genuine fresh-document v14 restore. The prior
+            // command receipt must suppress a second transfer in the rehydrated store.
+            const restoredWorldVersionBeforeReplay = Number(await root.getAttribute('data-world-version'));
+            await page.evaluate(({ itemId, commandId }) => {
+              window.dispatchEvent(new CustomEvent('gd:replay-world-item-pickup', {
+                detail: { itemId, commandId }
+              }));
+            }, { itemId: 'basse-rive-scrap-pile-01', commandId: evidence.stages.pickupCommandId });
+            await page.waitForFunction((expectedCommandId) => {
+              const root = document.querySelector('[data-testid="playcanvas-preview"]');
+              return root?.getAttribute('data-pickup-replay-command-id') === expectedCommandId
+                && root?.getAttribute('data-pickup-replay-status') === 'accepted';
+            }, evidence.stages.pickupCommandId, { polling: 50, timeout: 5000 });
+            const restoredReplay = await root.evaluate(element => ({
+              status: element.getAttribute('data-pickup-replay-status'),
+              commandId: element.getAttribute('data-pickup-replay-command-id'),
+              worldVersion: Number(element.getAttribute('data-world-version')),
+              worldItems: Number(element.getAttribute('data-world-item-count')),
+              message: element.querySelector('.pc-preview__interaction-toast')?.textContent?.trim() ?? ''
+            }));
+            evidence.stages.restoredPickupReplay = restoredReplay;
+            if (restoredReplay.status !== 'accepted'
+                || restoredReplay.commandId !== evidence.stages.pickupCommandId
+                || restoredReplay.worldVersion !== restoredWorldVersionBeforeReplay
+                || restoredReplay.worldItems !== savedPlayerPosition.worldItems
+                || !restoredReplay.message.includes('déjà appliquée')) {
+              throw new Error(`The fresh-page retry did not remain a no-op: ${JSON.stringify(restoredReplay)}`);
+            }
+
             await clickHudButton('SAUVER');
             await page.waitForFunction((previousTimestamp) => {
               const raw = localStorage.getItem('tdbo-save-v14');
@@ -799,7 +906,9 @@ jobs:
                 condition: item?.condition ?? null,
                 location: item?.location ?? null,
                 versionOfItem: item?.version ?? null,
-                backpackCopies: backpack?.itemIds?.filter(id => id === 'basse-rive-scrap-pile-01').length ?? 0
+                backpackCopies: backpack?.itemIds?.filter(id => id === 'basse-rive-scrap-pile-01').length ?? 0,
+                pickupReceipt: world?.receipts?.[evidence.stages.pickupCommandId] ?? null,
+                pickupEventCount: (world?.events ?? []).filter(event => event.commandId === evidence.stages.pickupCommandId).length
               };
             });
             evidence.stages.restoredScrap = restoredScrap;
@@ -811,6 +920,9 @@ jobs:
                 || restoredScrap.condition !== persistedScrap.condition
                 || JSON.stringify(restoredScrap.location) !== JSON.stringify(persistedScrap.location)
                 || restoredScrap.backpackCopies !== 1
+                || restoredScrap.pickupReceipt?.movedItemId !== 'basse-rive-scrap-pile-01'
+                || restoredScrap.pickupReceipt?.eventIds?.length !== 1
+                || restoredScrap.pickupEventCount !== 1
                 || await root.getAttribute('data-player-id') !== 'bud'
                 || await root.getAttribute('data-zone') !== 'zone_verte') {
               throw new Error('A fresh-page v14 load duplicated, lost or mutated the same scrap ItemEntity.');
