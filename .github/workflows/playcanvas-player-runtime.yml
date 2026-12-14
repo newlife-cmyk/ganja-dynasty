@@ -572,7 +572,7 @@ jobs:
             if (!scrapPickup.message.startsWith('Objet récupéré')) {
               throw new Error(`In-range scrap pickup did not reach the authoritative transfer command: ${scrapPickup.message}`);
             }
-            if (scrapPickup.playerId !== 'bud' || scrapPickup.worldItemCountDelta !== 1) {
+            if (scrapPickup.playerId !== 'bud' || evidence.stages.scrapPickup.worldItemCountDelta !== 1) {
               throw new Error('Successful scrap pickup did not remove exactly one ItemEntity for the same Bud actor.');
             }
 
