@@ -136,7 +136,7 @@ export function PlayCanvasMigrationPreview() {
       )}
 
       <footer className="pc-preview__footer">
-        <span>PLAYCANVAS 2.24.4</span><span>WEBGPU → WEBGL 2</span><span>ZUSTAND SNAPSHOT · SAVE V14 · PBR
+        <span>PLAYCANVAS 2.24.4</span><span>WEBGPU → WEBGL 2</span><span>ZUSTAND SNAPSHOT · SAVE V14 · PBR</span>
       </footer>
     </main>
   );
