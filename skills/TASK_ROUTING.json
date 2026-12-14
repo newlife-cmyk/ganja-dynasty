@@ -627,7 +627,7 @@
       ]
     },
     "physical-compost-quarantine-dispatch": {
-      "description": "Déplacer les ItemEntity de compost contaminants ou non conformes depuis le buffer de sortie vers un bac physique de quarantaine fini via le dispatcher A*, sans les détruire ni les recomposter; préserver lot, provenance, capacité, job persistant, idempotence et save/load.",
+      "description": "Isoler physiquement les ItemEntity de compost marqués quarantined depuis la sortie du composteur vers un bac fini via le dispatcher A*, en préservant l'identité, la provenance, les réservations, la capacité, la reprise et l'exclusion des workers/recettes.",
       "canonicalSkills": [
         "project-onboarding",
         "authoritative-gameplay-backend",
