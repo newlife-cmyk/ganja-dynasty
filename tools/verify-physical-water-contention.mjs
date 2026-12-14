@@ -30,7 +30,7 @@ try {
   const spatial = require(join(sim, 'physicalWorldSpatial.js'));
   const lime = require(join(sim, 'physicalLimeIndustry.js'));
   const compost = require(join(sim, 'physicalOrganicCompost.js'));
-  const { physicalResidentGoodsBagId } = require(join(sim, 'physicalHouseholdGoods.js'));
+  const construction = require(join(sim, 'physicalHempConstruction.js'));
 
   let assertions = 0;
   const check = (condition, message) => { assert.ok(condition, message); assertions += 1; };
@@ -83,8 +83,8 @@ try {
   // Put the spring at the exact point where one manual draw consumes only the free 1 L.
   world = setSpringQuantity(world, 2500);
   const sourceAtCompetition = world.organicCompost.waterSource;
-  const staleExpectedWorldVersion = world.worldVersion;
   world = moveActor(world, factory.BUD_ACTOR_ID, sourceAtCompetition.interactionPosition);
+  const staleExpectedWorldVersion = world.worldVersion;
   const manualCommand = {
     type: 'draw-physical-compost-water',
     commandId: 'water-contention:bud-manual-draw',
@@ -155,7 +155,7 @@ try {
     'the blocked job exposes the source-reserve reason instead of silently completing');
   check(blockedJobIds.includes(jobId), 'the worker tick reports its blocked job ID');
   equal(job.id, jobId, 'blocking preserves the same persistent worker job identity');
-  equal(job.vesselItemId, lime.PHYSICAL_LIME_WATER_VESSEL_ID ?? lime.PHYSICAL_LIME_WATER_VESSEL_ITEM_ID,
+  equal(job.vesselItemId, lime.PHYSICAL_LIME_WATER_VESSEL_ITEM_ID,
     'the worker job retains its original bucket identity');
   equal(world.items[job.vesselItemId]?.location.containerId, workerBagId,
     'the same bucket remains physically carried by the worker while blocked');
@@ -199,7 +199,7 @@ try {
   check(world.items[workerWaterId]?.provenance.includes(`world-node:${sourceAtCompetition.id}`),
     'the resumed worker water lot preserves the same natural-well provenance');
   const workerDrawCommandId = `lime-water-draw:${jobId}`;
-  equal(world.receipts[workerDrawCommandId]?.movedItemId, workerWaterId,
+  check(world.receipts[workerDrawCommandId]?.affectedEntityIds.includes(workerWaterId),
     'the successful autonomous worker transfer is protected by its own persistent command receipt');
   equal(world.events.filter(event => event.commandId === workerDrawCommandId).length, 1,
     'the successful worker draw emits exactly one command event');
@@ -211,7 +211,7 @@ try {
     job = world.limeIndustry.waterWorkerJobs[jobId];
   }
   equal(job.phase, 'completed', 'the resident finishes delivery and returns the bucket after the reserve recovers');
-  equal(world.items[workerWaterId]?.location.containerId, lime.HEMP_LIME_WATER_RESERVOIR_ID,
+  equal(world.items[workerWaterId]?.location.containerId, construction.HEMP_LIME_WATER_RESERVOIR_ID,
     'the exact worker water ItemEntity reaches the real lime-yard reservoir');
   equal(world.items[workerWaterId]?.quantity, 125,
     'delivery preserves the exact quantity drawn after the reserve recovery');
