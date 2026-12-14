@@ -69,7 +69,7 @@ describe('chaînes de production et commerce des villages', () => {
     const economy=advanceEconomyTo(initialEconomy(),1,17);
     const world=economy.community;
     expect(world.shipments.some(shipment=>shipment.good==='poussiere_chanvre'||shipment.good==='chenevotte')).toBe(true);
-    expect(world.totalHarvest).toBeGreaterThan(0);
+    expect(world.totalFiber).toBeGreaterThan(0); // The validated operation is hemp breaking, not field harvesting.
     expect(isVillageWorld(world)).toBe(true);
   });
 
