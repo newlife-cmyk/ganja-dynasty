@@ -31,6 +31,9 @@ export function PlayCanvasMigrationPreview() {
   const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [saved, setSaved] = useState('NON SAUVEGARDÉ');
   const [interactionMessage, setInteractionMessage] = useState('');
+  const [lastPickupCommandId, setLastPickupCommandId] = useState('');
+  const [pickupReplayStatus, setPickupReplayStatus] = useState('idle');
+  const [pickupReplayCommandId, setPickupReplayCommandId] = useState('');
   const [worldSnapshot, setWorldSnapshot] = useState(() => buildPlayCanvasWorldSnapshot(useGameStore.getState()));
   const snapshotRef = useRef(worldSnapshot);
   const initialPlayer = worldSnapshot.actors.find(actor => actor.kind === 'player');
@@ -131,6 +134,26 @@ export function PlayCanvasMigrationPreview() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  // The browser-runtime workflow can request a replay of the exact last pickup
+  // receipt. This hook is inert unless the explicit CI query flag is present.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('gd-e2e') !== 'playcanvas') return;
+    const replayPickup = (event: Event) => {
+      const detail = (event as CustomEvent<unknown>).detail;
+      if (!detail || typeof detail !== 'object') return;
+      const request = detail as Record<string, unknown>;
+      if (typeof request.itemId !== 'string' || typeof request.commandId !== 'string') return;
+
+      setPickupReplayCommandId(request.commandId);
+      setPickupReplayStatus('pending');
+      const accepted = useGameStore.getState().collectWorldItem(request.itemId, undefined, request.commandId);
+      setInteractionMessage(useGameStore.getState().message);
+      setPickupReplayStatus(accepted ? 'accepted' : 'rejected');
+    };
+    window.addEventListener('gd:replay-world-item-pickup', replayPickup);
+    return () => window.removeEventListener('gd:replay-world-item-pickup', replayPickup);
+  }, []);
+
   // Subscribe only to authoritative simulation inputs; HUD-only Zustand updates
   // do not rebuild the scene snapshot or create unnecessary GPU work.
   useEffect(() => {
@@ -222,7 +245,14 @@ export function PlayCanvasMigrationPreview() {
             break;
         }
 
-        setInteractionMessage(useGameStore.getState().message);
+        const committedState = useGameStore.getState();
+        setInteractionMessage(committedState.message);
+        if (target.kind === 'item' && changed) {
+          const pickupEvent = [...committedState.physicalWorld.events].reverse().find(
+            event => event.type === 'ItemPickedUp' && event.itemId === target.id,
+          );
+          if (pickupEvent) setLastPickupCommandId(pickupEvent.commandId);
+        }
         return changed;
       }, (zone, position) => {
         playerPosition.current = position;
@@ -281,7 +311,11 @@ export function PlayCanvasMigrationPreview() {
       data-player-y={playerSnapshot?.position.y ?? ''}
       data-player-z={playerSnapshot?.position.z ?? ''}
       data-world-tick={worldSnapshot.world.tick}
+      data-world-version={worldSnapshot.world.version}
       data-world-item-count={worldSnapshot.metrics.worldItemCount}
+      data-last-pickup-command-id={lastPickupCommandId}
+      data-pickup-replay-status={pickupReplayStatus}
+      data-pickup-replay-command-id={pickupReplayCommandId}
       data-renderer-status={status.phase}
     >
       <canvas ref={canvasRef} className="pc-preview__canvas" aria-label={worldSnapshot.zone === 'serre7' ? 'Serre 7 · scène PlayCanvas' : 'Basse-Rive · scène PlayCanvas'} />
