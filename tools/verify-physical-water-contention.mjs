@@ -69,18 +69,20 @@ try {
   equal(world.items[lime.PHYSICAL_LIME_WATER_VESSEL_ITEM_ID]?.location.containerId, lime.PHYSICAL_LIME_QUARRY_TOOLS_ID,
     'the autonomous water vessel begins in its physical tool rack');
 
-  // Run real logical ticks until a resident has collected the bucket and is travelling to the spring.
+  // Assign through the authoritative water-worker scheduler, then use complete
+  // automation ticks for travel, source recharge and every subsequent retry.
   const unavailableSecondWorker = ['lime-water-worker-b'];
-  let jobId = '';
-  let job;
-  for (let tick = 0; tick < 20 && (!job || job.phase !== 'to-well'); tick += 1) {
+  const assigned = lime.advancePhysicalLimeWaterWorkers(world, context, unavailableSecondWorker);
+  world = assigned.state;
+  equal(assigned.assignedJobIds.length, 1, 'the water-worker scheduler assigns one real resident courier job');
+  const jobId = assigned.assignedJobIds[0];
+  let job = world.limeIndustry.waterWorkerJobs[jobId];
+  for (let tick = 0; tick < 20 && job.phase !== 'to-well'; tick += 1) {
     world = automation.advancePhysicalWorldWithAutomation(world, context, {
       unavailableResidentIds: unavailableSecondWorker,
     }).state;
-    job = Object.values(world.limeIndustry.waterWorkerJobs ?? {}).find(candidate => candidate.phase !== 'completed');
-    if (job) jobId = job.id;
+    job = world.limeIndustry.waterWorkerJobs[jobId];
   }
-  check(!!jobId, 'the complete automation tick assigns a real resident water-courier job');
   equal(job.phase, 'to-well', 'the resident has collected the same bucket and started travelling to the natural well');
   const workerBagId = job.workerContainerId;
   equal(world.items[job.vesselItemId]?.location.containerId, workerBagId,
