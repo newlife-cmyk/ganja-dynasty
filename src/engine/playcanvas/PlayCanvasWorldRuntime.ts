@@ -594,8 +594,10 @@ export async function createPlayCanvasWorld(
 ): Promise<PlayCanvasWorldHandle> {
   const pc = await import('playcanvas');
   onStatus({ phase: 'starting', message: 'Chargement d’Ammo, puis initialisation du périphérique WebGPU / WebGL2…' });
-  const ammoModule = await import('sync-ammo');
-  (globalThis as typeof globalThis & { Ammo?: typeof ammoModule.default }).Ammo = ammoModule.default;
+  // sync-ammo 0.1.2 documents a default ESM export but does not ship
+  // a matching declaration file; keep the assertion narrow and avoid any.
+  const ammoModule = await import('sync-ammo') as unknown as { default: object };
+  (globalThis as typeof globalThis & { Ammo?: object }).Ammo = ammoModule.default;
 
   const deviceOptions = {
     // CameraFrame TAA is the primary anti-aliasing path. Avoid a second MSAA
@@ -655,6 +657,7 @@ export async function createPlayCanvasWorld(
   // position, jobs or resident schedules.
   const projectionRoot = new pc.Entity('Authoritative gameplay projections');
   app.root.addChild(projectionRoot);
+  const playerMarkerMaterial = makeMaterial(pc, '#d5b17a', 0.12);
   const playerActor = initialSnapshot.actors.find(actor => actor.kind === 'player');
   if (!playerActor) {
     app.destroy();
@@ -1201,7 +1204,7 @@ export async function createPlayCanvasWorld(
       const cameraHit = physicsSystem.raycastFirst(
         new pc.Vec3(position.x, targetY, position.z),
         new pc.Vec3(desiredX, desiredY, desiredZ),
-        { filterCallback: entity => entity !== playerEntity },
+        { filterCallback: (entity: PlayCanvasEntity) => entity !== playerEntity },
       );
       const actualDistance = cameraHit
         ? Math.max(0.85, distance * cameraHit.hitFraction - 0.18)
