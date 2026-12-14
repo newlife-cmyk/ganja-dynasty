@@ -1,4 +1,6 @@
 import type { useGameStore } from '../core/store';
+import { BASSE_RIVE_COURIER_BASKET_ID, BASSE_RIVE_SCRAP_HAUL_JOB_ID } from '../simulation/physicalWorldFactory';
+import { PHYSICAL_LIME_QUARRY_PICKAXE_ID } from '../simulation/physicalLimeIndustry';
 
 /**
  * The values returned here are Zustand state references, never freshly-created
@@ -41,7 +43,7 @@ export function selectLimeQuarryWorkerVisual(state: ResidentVisualStoreState, re
   const bag = state.physicalWorld.containers[job.workerContainerId];
   const carriedItem = bag?.itemIds
     .map(id => state.physicalWorld.items[id])
-    .find(item => item?.id === job.toolItemId && item.definitionId === 'outil_pioche_carriere');
+    .find(item => item?.id === job.toolItemId && item.definitionId === PHYSICAL_LIME_QUARRY_PICKAXE_ID);
   return actor ? { job, actor, carriedItem: carriedItem ?? null } : null;
 }
 
@@ -56,9 +58,9 @@ export function selectResidentMealTrayItem(state: ResidentVisualStoreState, resi
 
 export function selectResidentCarriedItem(state: ResidentVisualStoreState, residentId: string) {
   if (residentId !== 'mireille-mendiante') return null;
-  const job = state.physicalWorld.haulingJobs?.['basse-rive-scrap-haul-job'];
+  const job = state.physicalWorld.haulingJobs?.[BASSE_RIVE_SCRAP_HAUL_JOB_ID];
   const item = job ? state.physicalWorld.items[job.itemId] : undefined;
-  return item?.location.kind === 'container' && item.location.containerId === 'basse-rive-courier-basket'
+  return item?.location.kind === 'container' && item.location.containerId === BASSE_RIVE_COURIER_BASKET_ID
     ? item
     : null;
 }
