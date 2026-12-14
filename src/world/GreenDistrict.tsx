@@ -627,7 +627,7 @@ export function GreenDistrict({ playerPosition, onReturn }: { playerPosition: Mu
       .concat(hempLimeStations.map(entry => ({ id: entry.id, point: { x: entry.point[0], y: WORLD_SURFACE_Y, z: entry.point[1] } })))
       .find(entry => Math.hypot(x - entry.point.x, z - entry.point.z) < 1.85);
     if (hempStation) {
-      const workstation = physicalWorld.workstations[hempStation.id];
+      const workstation = physicalWorld.workstations?.[hempStation.id];
       const output = workstation ? physicalWorld.containers[workstation.outputContainerId] : undefined;
       if (hempStation.id === PHYSICAL_COMPOST_STATION_ID && output?.itemIds.length) {
         const compostBatches = output.itemIds.flatMap(itemId => {
@@ -1240,7 +1240,7 @@ function PhysicalLimeIndustryProps({ world }: { world: ReturnType<typeof useGame
       {itemStack(PHYSICAL_LIME_MAINTENANCE_STORES_ID, -.08, '#9c8b70')}
     </group>}
     {stationSpecs.map(spec => {
-      const station = world.workstations[spec.id];
+      const station = world.workstations?.[spec.id];
       const stationLayout = layout.stations.find(entry => entry.id === spec.id);
       if (!station || !stationLayout) return null;
       const input = world.containers[station.inputContainerId];
@@ -1324,7 +1324,7 @@ function PhysicalHempConstructionProps({ world }: { world: ReturnType<typeof use
     {specs.map(spec => {
       const layout = HEMP_LIME_CONSTRUCTION_LAYOUT.stations.find(entry => entry.id === spec.id);
       if (!layout) return null;
-      const workstation = world.workstations[spec.id];
+      const workstation = world.workstations?.[spec.id];
       const input = workstation ? world.containers[workstation.inputContainerId] : undefined;
       const output = workstation ? world.containers[workstation.outputContainerId] : undefined;
       const running = Object.values(world.workOrders ?? {}).some(order => order.workstationId === spec.id && order.status === 'running');
