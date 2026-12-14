@@ -1,28 +1,39 @@
-# NEXT TASK — Réconcilier la documentation des filières chaux, combustible et maintenance
+# NEXT TASK — Compétition déterministe pour le puits partagé de Basse-Rive
 
 ## Décision actuelle
 - Projet : `0.12.3-preview.47`.
 - Branche de production : `feature/playcanvas-production-migration`.
-- Branche de travail : `docs/reconcile-lime-fuel-and-maintenance-status`.
+- Branche de travail prévue : `fix/shared-water-source-contention`.
 - Renderer par défaut : Three.js/R3F/Rapier ; PlayCanvas reste en migration.
 - Sauvegarde : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`.
 
-## État réel validé
-- PR #7, commit de merge `bcd988434dacb660a09e5b2462b27d426447e3c7`, enforce un plancher de 1 500 ml au puisage de tout le puits partagé; le tampon aval de 500 ml pour le mélangeur reste séparé.
-- Run CI `49316008638` PASS : réserve d'eau (30 assertions), chaîne minérale (85), papeterie (19), construction chanvre-chaux/nettoyage/mur/ouvriers (27 + 30 + 24), supply (27), quarantaine (95), traitement correctif du combustible (60), réparation du concasseur (79), procédures four/slaker/broyeur (190), préventif quatre machines (76), Vitest complet, TypeScript strict, build Netlify et HTTP/SPA smoke.
-- La fonction de traitement du combustible réalise séchage au tick, re-mesure, relâche au four si le profil satisfait encore le kiln; les lots compatibles vont au compost réel; les profils absents/contaminés sont physiquement mis au rebut. Pas de lavage ni regrading générique.
-- La maintenance préventive couvre les quatre machines; la réparation corrective a un scénario concasseur dédié et des procédures spécialisées multipièces pour four, slaker et broyeur. Le dispatcher/mécanicien restent limités à Basse-Rive et à un mécanicien.
+## État déjà implémenté et certifié
+- Le puits `basse-rive-compost-well` est une ressource finie et se recharge de 125 ml par tick logique.
+- La transaction `drawPhysicalCompostWater` impose maintenant 1 500 ml de réserve source à tous les appelants; aucun appel manuel ne peut contourner la réserve avec zéro.
+- Le worker de chaux partage la même constante et transporte le même ItemEntity d'eau. Le slaker réserve en plus 500 ml dans le réservoir chaux pour le mélangeur.
+- PR #7, merge `bcd988434dacb660a09e5b2462b27d426447e3c7`, CI run `49316008638` PASS : 30 assertions sur le puits et 85 sur la chaîne minérale, avec full Vitest, TypeScript strict et Netlify build/smoke.
 
-## Objectif de cette tranche documentaire
-Mettre à jour le guide de quarantaine, les guides maintenance et le backlog sans présenter un prototype local comme système global. Marquer ce qui est actif et testé, et les limites suivantes : pas de lavage/regrading général, pas de source hydrique multi-région, pas de circuit fermé de récupération d'eau, pas de plusieurs mécaniciens, pas de filières de maintenance globales.
+## Objectif
+Ajouter une preuve ciblée de concurrence logique au même tick entre un puisage manuel BUD et le worker autonome de la cour de chaux, tous deux consommateurs du même nœud source.
+
+Le test doit démontrer, dans les deux ordres pertinents :
+1. Une commande commise en premier débite le puits et crée/transfère le même ItemEntity d'eau avec provenance et reçu.
+2. Une seconde commande construite depuis une version devenue obsolète est rejetée par la version attendue sans mutation.
+3. Une seconde commande revalidée depuis la dernière version peut réussir seulement si elle conserve encore les 1 500 ml de réserve; sinon elle est refusée atomiquement.
+4. Le worker de chaux garde son job/état de demande si le prélèvement ne peut pas être effectué et réessaie à un tick ultérieur, sans perdre sa réservation ni créer d'eau.
+5. Les retries du même commandId ne débitent jamais une seconde fois; les événements et reçus restent uniques après JSON round-trip.
+
+## Hors périmètre et invariants
+- Pas de gestionnaire global de ressources, mutex asynchrone, service réseau ou second ledger : le monde TypeScript local est transactionnel et sérialisé par version attendue.
+- Ne pas modifier les quantités des recettes, la recharge du puits, le plancher 1 500 ml ou le tampon aval 500 ml du mélangeur.
+- Pas de circuit fermé, filtration, pluie, ruissellement ou réseau multi-région.
+- Aucun ItemEntity d'eau magique; les transferts gardent IDs, quantité et provenance.
+- Aucun changement de `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` ou du renderer par défaut.
 
 ## Skills et sources
-Profil résolu : `lime-industrial-status-documentation`. Les Skills canoniques et modules source lus sont consignés dans `skills/ACTIVE_TASK.json`.
+Profil à résoudre : `shared-water-source-contention`. Charger tous les Skills canoniques et modules source listés dans `skills/TASK_ROUTING.json` ; inscrire les lectures dans `skills/ACTIVE_TASK.json`.
 
-## Invariants
-Aucun changement de code gameplay, de dépendance, de renderer par défaut, ni de schéma de sauvegarde dans cette tranche.
-
-## Validation
-- `npm run check:docs`
-- `npm run check:skills`
-- CI migration complet sur le commit exact; aucun test non exécuté ne doit être indiqué PASS.
+## Validation / Done
+- Test RED du double appel même snapshot, test du stale `expectedWorldVersion`, test du dernier volume autorisé, test du job eau du worker qui reprend, et test save/replay.
+- `check:physical-organic-compost-water`, `check:physical-lime-full-chain-integration`, `check:physical-lime-industry`, `check:physical-organic-compost-workers`, `check:skills`, `check:docs`, Vitest pertinent, TypeScript strict et Netlify build.
+- CI complète sur le commit exact avant merge.
