@@ -259,6 +259,9 @@ export function PlayCanvasMigrationPreview() {
     <main
       className="pc-preview"
       data-testid="playcanvas-preview"
+      data-zone={worldSnapshot.zone}
+      data-greenhouse-seed-planted={worldSnapshot.greenhouse.seedPlanted ? 'true' : 'false'}
+      data-greenhouse-valve-activated={worldSnapshot.greenhouse.valveActivated ? 'true' : 'false'}
       data-player-id={playerSnapshot?.id ?? ''}
       data-player-x={playerSnapshot?.position.x ?? ''}
       data-player-y={playerSnapshot?.position.y ?? ''}
@@ -286,7 +289,10 @@ export function PlayCanvasMigrationPreview() {
             <button type="button" className="pc-preview__button" onClick={returnToGreenhouse}>RETOUR SERRE 7</button>
           )}
           {worldSnapshot.zone === 'serre7' && (
-            <span className="pc-preview__button" aria-label="Zone actuelle">SERRE 7</span>
+            <>
+              <span className="pc-preview__button" aria-label="Zone actuelle">SERRE 7</span>
+              <button type="button" className="pc-preview__button" onClick={() => travelToVillage('basse_rive')}>RETOUR BASSE-RIVE</button>
+            </>
           )}
           <a className="pc-preview__button" href={window.location.pathname}>COMPARER THREE</a>
         </div>
