@@ -133,6 +133,11 @@ export interface PlayCanvasWorldSnapshot {
   crops: readonly PlayCanvasCropSnapshot[];
   residents: readonly PlayCanvasResidentSnapshot[];
   shipments: readonly PlayCanvasShipmentSnapshot[];
+  greenhouse: {
+    seedPlanted: boolean;
+    valveActivated: boolean;
+    questActive: boolean;
+  };
   metrics: {
     actorCount: number;
     worldItemCount: number;
@@ -369,6 +374,11 @@ export function buildPlayCanvasWorldSnapshot(state: GameState): PlayCanvasWorldS
     crops: cropSnapshots,
     residents: residentSnapshots,
     shipments: shipmentSnapshots,
+    greenhouse: {
+      seedPlanted: state.flags.serre7_seed_planted === true,
+      valveActivated: state.flags.valve_activated === true,
+      questActive: state.quests.serre7_pompe === 'active',
+    },
     metrics: {
       actorCount: actors.length,
       worldItemCount: items.length,
