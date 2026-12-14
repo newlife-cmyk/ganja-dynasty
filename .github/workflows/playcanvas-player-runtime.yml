@@ -294,6 +294,53 @@ jobs:
 
             await captureDiagnosticScreenshot(page, 'reports/playcanvas-player-runtime/playcanvas-bud-runtime.png');
 
+            // Exercise both PlayCanvas scene roots while keeping the same authoritative Bud actor.
+            const zoneBeforeTransition = await root.getAttribute('data-zone');
+            evidence.stages.zoneBeforeTransition = zoneBeforeTransition;
+            if (zoneBeforeTransition !== 'zone_verte') {
+              throw new Error(`Expected the regional scene in a fresh browser profile, got ${zoneBeforeTransition}.`);
+            }
+
+            await page.getByRole('button', { name: 'RETOUR SERRE 7' }).click();
+            await page.waitForFunction(() =>
+              document.querySelector('[data-testid="playcanvas-preview"]')?.getAttribute('data-zone') === 'serre7',
+              null,
+              { timeout: 8000 }
+            );
+            const greenhouseState = await root.evaluate(element => ({
+              zone: element.getAttribute('data-zone'),
+              playerId: element.getAttribute('data-player-id'),
+              rendererStatus: element.getAttribute('data-renderer-status'),
+              seedPlanted: element.getAttribute('data-greenhouse-seed-planted'),
+              valveActivated: element.getAttribute('data-greenhouse-valve-activated')
+            }));
+            evidence.stages.enterGreenhouse = greenhouseState;
+            if (greenhouseState.playerId !== 'bud' || greenhouseState.rendererStatus !== 'ready') {
+              throw new Error('Entering Serre 7 changed the persistent player actor or restarted the renderer.');
+            }
+            await captureDiagnosticScreenshot(page, 'reports/playcanvas-player-runtime/playcanvas-serre7.png');
+
+            await page.getByRole('button', { name: 'RETOUR BASSE-RIVE' }).click();
+            await page.waitForFunction(() =>
+              document.querySelector('[data-testid="playcanvas-preview"]')?.getAttribute('data-zone') === 'zone_verte',
+              null,
+              { timeout: 8000 }
+            );
+            await page.getByRole('button', { name: 'RETOUR SERRE 7' }).click();
+            await page.waitForFunction(() =>
+              document.querySelector('[data-testid="playcanvas-preview"]')?.getAttribute('data-zone') === 'serre7',
+              null,
+              { timeout: 8000 }
+            );
+            evidence.stages.zoneRoundTrip = {
+              finalZone: await root.getAttribute('data-zone'),
+              samePlayerId: await root.getAttribute('data-player-id')
+            };
+            if (evidence.stages.zoneRoundTrip.finalZone !== 'serre7' || evidence.stages.zoneRoundTrip.samePlayerId !== 'bud') {
+              throw new Error('Zone round-trip did not preserve Bud and the active greenhouse scene.');
+            }
+
+
             if (evidence.pageErrors.length) throw new Error(`Uncaught JavaScript errors: ${evidence.pageErrors.join('\n')}`);
             if (evidence.failedRequests.length) throw new Error(`Failed requests: ${JSON.stringify(evidence.failedRequests)}`);
             if (evidence.responseErrors.length) throw new Error(`HTTP responses >=400: ${JSON.stringify(evidence.responseErrors)}`);
