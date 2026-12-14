@@ -556,6 +556,31 @@
         "interaction_3d_et_inspection",
         "sauvegarde"
       ]
+    },
+    "shared-water-source-reserve": {
+      "description": "Garantir un plancher atomique sur le puits fini partagé entre compost, papeterie et réapprovisionnement de chaux; préserver les ItemEntity, les réserves aval des ateliers, les retries et les sauvegardes v14.",
+      "canonicalSkills": [
+        "project-onboarding",
+        "authoritative-gameplay-backend",
+        "physical-world-items-and-interactions",
+        "physical-organic-compost-and-soil",
+        "hemp-value-chain",
+        "world-item-automation-and-simulation",
+        "autonomous-physical-logistics",
+        "simulation-economy",
+        "persistence-and-transactions",
+        "quality-engineering-and-release"
+      ],
+      "sourceModules": [
+        "architecture_jeu",
+        "data_driven_design",
+        "tests_et_debug",
+        "persistance_monde",
+        "chaines_de_production",
+        "simulation_stocks_et_entrepots",
+        "logistique_et_caravanes",
+        "sauvegarde"
+      ]
     }
   }
 }

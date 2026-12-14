@@ -25,7 +25,7 @@ import {
 import type { PhysicalWorldDomainContext } from './physicalWorldCommands';
 import type { PhysicalHaulRequest } from './physicalHaulingScheduler';
 import { HEMP_LOGISTICS_DISPATCHER_ID, HEMP_STALK_DECORTICATOR_OUTPUT_ID } from './physicalHempIndustry';
-import { drawPhysicalCompostWater, PHYSICAL_COMPOST_INPUT_ID, PHYSICAL_COMPOST_RECIPE_DECORTICATION_DUST, PHYSICAL_COMPOST_WATER_ITEM_ID, PHYSICAL_COMPOST_WATER_SOURCE_ID, PHYSICAL_COMPOST_WATER_VESSEL_ID, PHYSICAL_COMPOST_WATER_INTERACTION_POSITION } from './physicalOrganicCompost';
+import { drawPhysicalCompostWater, PHYSICAL_COMPOST_INPUT_ID, PHYSICAL_COMPOST_RECIPE_DECORTICATION_DUST, PHYSICAL_COMPOST_WATER_ITEM_ID, PHYSICAL_COMPOST_WATER_SOURCE_ID, PHYSICAL_COMPOST_WATER_VESSEL_ID, PHYSICAL_COMPOST_WATER_INTERACTION_POSITION, PHYSICAL_COMPOST_WATER_SOURCE_RESERVE_ML } from './physicalOrganicCompost';
 import { HEMP_LIME_BINDER_ID, HEMP_LIME_BINDER_PALLET_ID, HEMP_LIME_WATER_RESERVOIR_ID } from './physicalHempConstruction';
 import { physicalResidentGoodsBagId } from './physicalHouseholdGoods';
 import { findPedestrianPath, isPedestrianSegmentClear } from './localPedestrianNavigation';
@@ -52,7 +52,7 @@ export const PHYSICAL_LIME_GRINDING_FINES_ID = 'fines_broyage_chaux_physiques';
 export const PHYSICAL_LIME_QUARRY_PICKAXE_ID = 'pioche_carriere_calcaire_physique';
 export const PHYSICAL_LIME_WATER_VESSEL_ITEM_ID = 'basse-rive-lime-yard-water-vessel';
 export const PHYSICAL_LIME_WATER_REPLENISH_TARGET_ML = 1_000;
-export const PHYSICAL_LIME_WATER_SOURCE_RESERVE_ML = 1_500;
+export const PHYSICAL_LIME_WATER_SOURCE_RESERVE_ML = PHYSICAL_COMPOST_WATER_SOURCE_RESERVE_ML;
 
 export const PHYSICAL_LIME_QUARRY_ID = 'basse-rive-limestone-quarry';
 export const PHYSICAL_LIME_QUARRY_TOOLS_ID = `${PHYSICAL_LIME_QUARRY_ID}-tools`;

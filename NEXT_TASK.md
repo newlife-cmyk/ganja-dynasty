@@ -1,62 +1,33 @@
-# NEXT TASK — Rejeu idempotent du ramassage physique PlayCanvas
+# NEXT TASK — Réserve physique partagée du puits de Basse-Rive
 
 ## Décision actuelle
-
 - Projet : `0.12.3-preview.47`.
-- Branche de migration renderer : `feature/playcanvas-production-migration`.
-- Branche de travail de cette tranche : `fix/playcanvas-pickup-command-replay` (PR vers la branche de migration).
-- Moteur cible : PlayCanvas Engine 2.24.4 ; migration partielle.
-- Renderer de production par défaut : Three.js/R3F/Rapier jusqu'à preuve complète de parité.
+- Branche de production : `feature/playcanvas-production-migration`.
+- Branche de travail : `fix/shared-water-source-reserve`.
+- Renderer par défaut : Three.js/R3F/Rapier ; PlayCanvas reste en migration.
 - Sauvegarde : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`.
-- Cette tâche est volontairement une seule tranche. Les autres domaines restent dans `BACKLOG.md`.
 
-## État initial vérifié
+## État observé
+- Le puits `basse-rive-compost-well` est fini, avec 4 000 ml initiaux, capacité 12 000 ml et recharge de 125 ml/tick.
+- Le worker autonome de la cour de chaux appelle déjà le puisage avec un plancher de 1 500 ml.
+- Le puisage manuel de BUD appelle la même commande sans `minimumRemainingMillilitres`; le noyau utilisait alors 0 ml et pouvait donc réduire le puits sous le plancher nécessaire au worker.
+- Le réservoir physique de chaux est partagé par le slaker et le mixer ; le planner du slaker préserve déjà 500 ml pour le mixer via `sourceReserveByDefinitionId`. Ce seuil aval est distinct du plancher naturel du puits.
+- Le réservoir de papeterie est séparé et doit être rempli avec le même ItemEntity d'eau puisée au puits ; aucun stock ne doit apparaître magiquement.
 
-Le ramassage positif réel de `basse-rive-scrap-pile-01` est PASS sur Chromium/WebGL2 SwiftShader :
-- acteur `bud`, distance 3.31494 m pour 3.5 m de portée ;
-- raycast vers l'ID exact, 2 unités de ferraille transférées, nombre monde 3 → 2 ;
-- même ItemEntity, provenance, quantité 2 et condition 100 conservées dans `bud-backpack` ;
-- sauvegarde v14 restaurée dans un nouveau document du même contexte navigateur ;
-- CI migration/browser PASS sur les commits/run enregistrés dans `MEMORY.md` et `CHECKS.md`.
-
-La preuve ne couvre pas encore le rejeu explicite de la même commande pour l'idempotence, la sélection d'autres familles d'entités, l'occlusion et l'interaction E.
-
-## Objectif de la tranche
-
-À partir d'un état de Basse-Rive avec la même palette authorée, exécuter la commande de transfert deux fois avec le même ID/command ID et prouver qu'il n'existe qu'un seul transfert métier :
-- premier appel accepté ;
-- deuxième appel reconnu comme doublon/no-op ou rejet idempotent conformément au contrat existant ;
-- aucune baisse supplémentaire d'item count, aucun deuxième crédit de sac, aucun DomainEvent/récompense/ledger double ;
-- save/reload après les deux appels garde une seule entité et le même résultat.
-
-Ne pas inventer une deuxième API ou une clé de déduplication sans lire le contrat actuel. Si les commandes existantes ne possèdent pas de clé de rejeu, définir la stratégie additive compatible avec les commandes/transactions et tester avant implémentation.
+## Objectif
+Centraliser le plancher source de 1 500 ml à l'endroit où le puisage est commis. Toute commande respecte au minimum cette quantité, même si l'appelant omet le paramètre ou demande un plancher plus faible. Un appelant peut exiger un plancher plus élevé. Un puisage accepté crée/transfère uniquement un ItemEntity réel; un refus n'a aucun effet.
 
 ## Skills et sources
-
-Résoudre le profil ciblé `playcanvas-pickup-command-replay` via `npm run skills:resolve -- --task=playcanvas-pickup-command-replay`. Ce profil charge `project-onboarding`, `playcanvas-engine-migration`, `engine-runtime-device-and-renderer-parity`, `authoritative-gameplay-backend`, `physical-world-items-and-interactions`, `world-item-automation-and-simulation`, `persistence-and-transactions`, `gameplay-ui-and-progression` et `quality-engineering-and-release`, plus les modules source `architecture_jeu`, `tests_et_debug`, `persistance_monde`, `interaction_3d_et_inspection` et `sauvegarde`.
-- `authoritative-gameplay-backend`
-- `physical-world-items-and-interactions`
-- `world-item-automation-and-simulation`
-- `persistence-and-transactions`
-- `quality-engineering-and-release`
-
-Lire les contrats `authoritative-gameplay-backend.md`, `physical-items-and-interactions.md`, `world-automation-and-job-runtime.md`, `world-item-automation-matrix.md`, la logique `executeTransferItem`, ses tests, les commandes store et le workflow navigateur actuel.
+Résoudre `shared-water-source-reserve` via `npm run skills:resolve -- --task=shared-water-source-reserve`. Profil actif dans `skills/TASK_ROUTING.json` et lectures dans `skills/ACTIVE_TASK.json`.
 
 ## Invariants / hors périmètre
+- Garder les mêmes IDs ItemEntity d'eau et la provenance du puits.
+- Pas de stock d'eau parallèle ni de compteur d'eau synthétique.
+- Ne pas modifier les recettes, quantités par batch, recharge naturelle ou les 500 ml réservés au mixer sans preuve séparée.
+- Aucune modification de `SAVE_VERSION=14` ou `physicalWorld.schemaVersion=1`.
+- Ne pas modifier le renderer par défaut.
 
-- Pas de mutation d'autorité côté PlayCanvas/UI/animation.
-- Même ItemEntity ID ; parent unique à chaque instant.
-- Aucun changement SAVE_VERSION 14 sans migration dédiée.
-- Ne pas rapprocher artificiellement les objets, changer la portée, téléporter Bud ou désactiver l'occlusion.
-- Pas de refonte du picking multi-entités dans cette tranche.
-- Ne pas changer le renderer par défaut ni retirer Three/R3F/Rapier.
-
-## Validation et critères de Done
-
-- Test RED de rejeu exact sur le contrat métier.
-- Tests headless store/physical world et tests commande.
-- Test navigateur PlayCanvas : mouvement réel → raycast → transfert → rejeu → sac/monde/event counts → sauvegarde → page neuve → reprise.
-- `npm run check:skills`, tests ciblés, Vitest complet pertinent, TypeScript strict, `npm run build:netlify`, workflow navigateur.
-- Zéro duplication/perte, zéro erreur console/réseau ; rapport de preuve mis à jour.
-
-La tranche ne passe à Done que quand les valeurs avant/après et le rejeu sont prouvés. Aucun autre chantier n'est commencé avant cette clôture.
+## Validation et Done
+- Test de refus au voisinage du plancher, test d'acceptation laissant exactement 1 500 ml, test du plancher caller plus strict, atomicité du refus, reçu/rejeu et JSON round-trip.
+- `check:physical-organic-compost-water`, `check:physical-lime-full-chain-integration`, `check:physical-hemp-paper`, `check:physical-hemp-construction`, `check:physical-workstation-supply`, tests pertinents, Skills/docs, TypeScript strict et Netlify build.
+- Workflow GitHub complet et preuve commit exacte avant fusion.

@@ -1,114 +1,77 @@
 {
   "schemaVersion": 1,
-  "taskId": "playcanvas-pickup-command-replay",
-  "goal": "Rendre le ramassage physique PlayCanvas rejouable par son commandId existant, sans mutation supplémentaire, et démontrer l'unicité des événements, du parent ItemEntity et de la sauvegarde v14 avant/après rechargement navigateur.",
+  "taskId": "shared-water-source-reserve",
+  "goal": "Centraliser et faire respecter le plancher de 1 500 ml sur le puits physique commun pour que les prélèvements manuels compost/papeterie ne bloquent jamais le réapprovisionnement autonome de la cour de chaux; tester les limites, l'atomicité, la reprise et conserver les ItemEntity et SAVE_VERSION=14.",
   "selectedCanonicalSkills": [
     "project-onboarding",
-    "playcanvas-engine-migration",
-    "engine-runtime-device-and-renderer-parity",
     "authoritative-gameplay-backend",
     "physical-world-items-and-interactions",
+    "physical-organic-compost-and-soil",
+    "hemp-value-chain",
     "world-item-automation-and-simulation",
+    "autonomous-physical-logistics",
+    "simulation-economy",
     "persistence-and-transactions",
-    "gameplay-ui-and-progression",
     "quality-engineering-and-release"
   ],
   "selectedSourceModules": [
     "architecture_jeu",
+    "data_driven_design",
     "tests_et_debug",
     "persistance_monde",
-    "interaction_3d_et_inspection",
+    "chaines_de_production",
+    "simulation_stocks_et_entrepots",
+    "logistique_et_caravanes",
     "sauvegarde"
   ],
   "loadedCanonicalSkills": [
     "project-onboarding",
-    "playcanvas-engine-migration",
-    "engine-runtime-device-and-renderer-parity",
     "authoritative-gameplay-backend",
     "physical-world-items-and-interactions",
+    "physical-organic-compost-and-soil",
+    "hemp-value-chain",
     "world-item-automation-and-simulation",
+    "autonomous-physical-logistics",
+    "simulation-economy",
     "persistence-and-transactions",
-    "gameplay-ui-and-progression",
     "quality-engineering-and-release"
   ],
   "loadedSourceModules": [
     "architecture_jeu",
+    "data_driven_design",
     "tests_et_debug",
     "persistance_monde",
-    "interaction_3d_et_inspection",
+    "chaines_de_production",
+    "simulation_stocks_et_entrepots",
+    "logistique_et_caravanes",
     "sauvegarde"
   ],
   "selectionRationale": {
-    "route": "playcanvas-pickup-command-replay est un profil focalisé sur le raycast, l'adaptateur store, les commandes autoritaires, les reçus idempotents, les ItemEntity et leur sauvegarde, plus les tests navigateur PlayCanvas.",
-    "existingContract": "executeTransferItem vérifie déjà PhysicalWorldState.receipts avant les validations d'état courant et renvoie le reçu antérieur en replay; le correctif rend ce contrat accessible à collectWorldItem sans créer de deuxième clé ou de transaction.",
-    "rendererBoundary": "React déclenche une commande du store; PlayCanvas demeure une projection/raycast et ne mute pas les données métier. Three/R3F/Rapier restent le renderer par défaut jusqu'aux critères complets ADR 0004.",
-    "persistenceBoundary": "Le reçu et ses événements restent dans physicalWorld.schemaVersion=1; SAVE_VERSION=14 ne change pas."
+    "route": "Le profil shared-water-source-reserve couvre l'autorité des commandes, les items/containers physiques, le compost et les filières chanvre, les sources/reserves atelier, la logistique de l'eau, la persistance et les tests.",
+    "observedGap": "Le worker autonome de la cour de chaux appelle drawPhysicalCompostWater avec un plancher de 1 500 ml; l'action manuelle de BUD omet minimumRemainingMillilitres, ce qui laissait le noyau accepter un prélèvement épuisant la réserve prévue pour le worker.",
+    "downstream": "Le slaker dispose déjà d'un sourceReserveByDefinitionId de 500 ml dans le réservoir partagé eau/chaux, afin de laisser une quantité réelle disponible pour le mixer; ce plancher aval est distinct du plancher de 1 500 ml du puits.",
+    "persistence": "Aucun nouveau registre d'eau, ItemEntity synthétique ou schéma persistant ne sera introduit; le même ItemEntity d'eau et les transactions/reçus existants restent l'autorité. SAVE_VERSION=14 et physicalWorld.schemaVersion=1 inchangés."
   },
-  "readReceipt": "Read AGENTS.md, MEMORY.md, NEXT_TASK.md, package.json/scripts/lockfile, skills/TASK_ROUTING.json and ACTIVE_TASK.json; project orchestrator and browser playtest meta-skills; project-onboarding, PlayCanvas engine migration, engine runtime/device parity, authoritative gameplay backend, physical-world-items, world-item automation, persistence/transactions, gameplay UI/progression, quality engineering/release Skills; architecture_jeu, tests_et_debug, persistance_monde, interaction_3d_et_inspection and sauvegarde source modules including each SKILL.md, references.md and minimal example; authoritative gameplay, physical items, world automation and universal item matrix contracts; ADR 0004; physicalWorldCore executeTransferItem/CommandReceipt/events; store collectWorldItem and move actor; save v14 implementation; PlayCanvas pickup UI adapter, existing interaction Vitest tests and browser runtime workflow. Installed agent Skills: test-driven-development, incremental-implementation and git-workflow-and-versioning. Existing CI evidence was read from prior CHECKS/MEMORY only as historical baseline; GitHub Actions completed this slice: migration run 49290393471 PASS; browser run 49290393208 PASS, artifact 16753588403 inspected.",
+  "readReceipt": "Read AGENTS.md, MEMORY.md, NEXT_TASK.md, package.json and exact targeted scripts; read repository production orchestrator and project-onboarding, authoritative-gameplay-backend, physical-world-items-and-interactions, physical-organic-compost-and-soil, hemp-value-chain, world-item-automation-and-simulation, autonomous-physical-logistics, simulation-economy, persistence-and-transactions and quality-engineering-and-release Skills; read source modules architecture_jeu, data_driven_design, tests_et_debug, persistance_monde, chaines_de_production, simulation_stocks_et_entrepots, logistique_et_caravanes and sauvegarde with references and minimal examples; inspect authoritative backend/physical item/job automation/world-item matrix contracts, hemp paper processing and hemp-lime construction docs, physicalOrganicCompost.drawPhysicalCompostWater, its command replay and finite source node, physicalLimeIndustry water worker and 1,500 ml reserve, physicalLimeIndustry slaker auto-supply policy and 500 ml reserve for mixer, physicalHempConstruction mixer source allowlist, physicalHempIndustry papermill reservoir/store action, physicalWorkstationSupply source reserve calculation, current water and full-chain verification scripts, and SAVE v14 invariants.",
   "currentSlice": {
-    "task": "Idempotent replay of the PlayCanvas physical world-item pickup command",
-    "status": "completed",
-    "branch": "fix/playcanvas-pickup-command-replay",
-    "baseHead": "034f5924c381c0fb07da76e0b0dc67e3b2309d97",
-    "implementationCommits": [
-      "b70a1ec06fa8ff55ed91939ea1f5f0cb0953b988",
-      "35b305f8f1b0158fa48434849b1de4987abaaa97",
-      "6ef48ffdad483254205d0609e07d6cd8e22f6a0b",
-      "8ffca9674a913834a70de6d5bbb03fdab02a0207",
-      "c5dc997dd70cade6258d0ec4aea4480773fe9762",
-      "ccfac02a91757b1dcf8704d6b62855449cc19f2f",
-      "23d5d88af0e102491bf4b1e652ac973730198525",
-      "8ccdb7edda5c1bbf17d766150978fa80f1ae357b",
-      "0ed8ac8cc9e58595bf5ba9d81de5a407c10c4982",
-      "e19ee9ca3f48f0a6e1f6e7454fe00e03c2966644",
-      "1f3e46ee8d0249c8b71f71dbf19eaae4af0456b4",
-      "8a623dea57a0cd249188d7ffa640e7afd93ff08b"
+    "task": "Shared finite-well reserve protection",
+    "status": "in_progress",
+    "branch": "fix/shared-water-source-reserve",
+    "baseHead": "374f4a797a5a48496a1173c83b4b96827ed19e25",
+    "changesInProgress": [
+      "Introduce a single shared natural-source reserve constant of 1,500 ml, reusing the existing lime-worker policy rather than inventing a competing value.",
+      "Make drawPhysicalCompostWater enforce at least that floor even when a caller omits or attempts to lower minimumRemainingMillilitres; callers may still request a stricter floor.",
+      "Add headless boundary and failure atomicity tests; extend the integrated lime/papermill water validation to prove the reserve floor is shared.",
+      "Document the source-level 1,500 ml floor separately from the downstream 500 ml slaker-to-mixer reserve."
     ],
-    "changesInProgress": [],
     "completionGates": [
-      "All gates passed: focused Vitest, migration validation, strict TypeScript, Netlify build/HTTP smoke, Chromium runtime, exact command replay and v14 fresh-document replay."
-    ],
-    "mergeCommit": "7e5ca3ade4389aa2ddf70400a5b8945d8c4f1b15",
-    "pullRequest": 6,
-    "pullRequestUrl": "https://github.com/newlife-cmyk/ganja-dynasty/pull/6",
-    "migrationWorkflow": {
-      "runId": 49290393471,
-      "status": "success"
-    },
-    "browserWorkflow": {
-      "runId": 49290393208,
-      "status": "success",
-      "artifactId": 16753588403
-    },
-    "evidence": {
-      "focusedVitest": "4/4 world interaction tests pass; includes exact command replay, JSON round-trip, wrong-target rejection",
-      "migration": "PASS; audit, Skills/router, snapshot/layout regression, complete Vitest, strict TypeScript, Netlify production build and HTTP/SPA smoke",
-      "browser": {
-        "backend": "Chromium WebGL2 SwiftShader with Ammo physics",
-        "budWalkMetres": 0.357427848,
-        "jumpRiseMetres": 0.437255085,
-        "landingVerticalErrorMetres": 0.011314869,
-        "scrapApproachDistanceMetres": 3.203734245,
-        "itemId": "basse-rive-scrap-pile-01",
-        "quantity": 2,
-        "worldItemsBefore": 3,
-        "worldItemsAfter": 2,
-        "replayStatus": "accepted no-op",
-        "replayDidNotChangeWorldItemCount": true,
-        "replayDidNotChangeWorldVersion": true,
-        "eventCountForCommand": 1,
-        "receiptEventCount": 1,
-        "saveVersion": 14,
-        "freshDocumentReload": true,
-        "sameItemIdentity": true,
-        "backpackCopies": 1,
-        "restoredPageReplayNoOp": true,
-        "consoleErrors": 0,
-        "pageErrors": 0,
-        "failedRequests": 0,
-        "httpErrors": 0
-      },
-      "limitations": "SwiftShader/WebGL2 only; no hardware GPU, Firefox, WebGPU hardware, or hosted Netlify deployment certification."
-    }
+      "A manual/BUD draw without an explicit floor cannot reduce the natural spring below 1,500 ml.",
+      "A caller cannot override the source-wide minimum by passing a lower floor; a higher caller-requested floor still applies.",
+      "A draw leaving exactly 1,500 ml succeeds and conserves the exact water ItemEntity, provenance, receipt and event.",
+      "A rejected draw leaves the entire world unchanged and creates no ItemEntity, receipt or event.",
+      "Lime worker and all current callers use the centralized value; the lime slaker's existing 500 ml source reserve for the mixer remains intact.",
+      "Targeted water, paper, lime full-chain, supply, full Vitest, strict TypeScript, Netlify build and Skills/docs checks pass.",
+      "SAVE_VERSION=14 and physicalWorld.schemaVersion=1 remain unchanged."
+    ]
   }
 }
