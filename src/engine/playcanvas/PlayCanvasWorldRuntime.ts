@@ -1548,6 +1548,17 @@ export async function createPlayCanvasWorld(
         return;
       }
 
+      if (activeZone === 'zone_verte'
+          && crossedPortal({ x: position.x, z: position.z }, WORLD_PORTALS.villageReturn)) {
+        const arrival: [number, number, number] = [0, PLAYER_ROOT_SPAWN_Y, 5.2];
+        body.teleport(arrival[0], arrival[1], arrival[2]);
+        lastReportedPlayerPosition = arrival;
+        activeZone = 'serre7';
+        onZoneTransition('serre7', arrival);
+        updateCamera();
+        return;
+      }
+
       updateCamera();
     };
     app.on('update', playerUpdate);
