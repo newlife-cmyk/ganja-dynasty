@@ -126,7 +126,7 @@ export interface GameState {
   drawPhysicalCompostWater: (position?: PlayerPosition) => boolean;
   hydratePhysicalCompost: (position?: PlayerPosition) => boolean;
   depositHempIndustryInput: (workstationId: string, position?: PlayerPosition) => boolean;
-  plantHempSeed: (position?: PlayerPosition) => boolean; harvestHempCrop: (position?: PlayerPosition) => boolean; applyCompostToHempPlot: (position?: PlayerPosition) => boolean; collectHempStalks: (position?: PlayerPosition) => boolean;
+  plantHempSeed: (position?: PlayerPosition) => boolean; harvestHempCrop: (position?: PlayerPosition) => boolean; harvestHempCropAtPlot: (plotId: string, position?: PlayerPosition) => boolean; applyCompostToHempPlot: (position?: PlayerPosition) => boolean; collectHempStalks: (position?: PlayerPosition) => boolean;
   collectDistrictScrap: (position?: PlayerPosition) => boolean; craftRepairKit: (position?: PlayerPosition) => boolean; craftAtWorkshop: (workshop: WorkshopId, transactionId: string) => boolean;
   openPhysicalHouseholdPantry: (containerId: string, position?: PlayerPosition) => boolean; closePhysicalHouseholdPantry: () => void; setHouseholdShoppingMode: (containerId: string, mode: 'paid-market' | 'cooperative-ration') => boolean; setFlag: (id: string, value: boolean) => void; signVillagePact: (id: VillageKey) => boolean; constructEmploymentOffice: (village: VillageKey) => boolean; hireResidentForPost: (village: VillageKey, postId: string) => boolean; hireResidentAutomatically: (village: VillageKey) => boolean; setWorkPriority: (residentId: string, priority: number) => boolean; createWorkshopOrder: (residentId: string, recipeId: string, targetBatches: number, priority: number) => boolean; setWorkshopOrderAction: (orderId: string, action: WorkshopOrderAction) => boolean; meetResident:(id:string)=>void; chooseResident:(choice:VillageChoice)=>void; tradeVillage:(transactionId:string,village:VillageKey,good:Material,side:'buy'|'sell')=>boolean;
   depositVillageStock:(transactionId:string,village:VillageKey,locationId:string,material:Material,amount:number)=>boolean;
@@ -783,6 +783,28 @@ export const useGameStore = create<GameState>((set, get) => ({
       if (!result.ok) return { physicalWorld: world, message: `Récolte impossible : ${result.error.message}` };
       harvested = true;
       return { physicalWorld: result.state, message: `Récolte effectuée · ${result.receipt.movedQuantity ?? 0} unités de tiges fraîches déposées au sol. Elles peuvent maintenant être ramassées ou prises en charge par la logistique.` };
+    });
+    return harvested;
+  },
+  harvestHempCropAtPlot: (plotId, position) => {
+    let harvested = false;
+    set(s => {
+      const world = movePhysicalActor(s.physicalWorld, position);
+      const result = harvestPhysicalCrop(world, {
+        type: 'harvest-physical-crop',
+        commandId: nextPhysicalCommandId(world, `harvest-hemp-plot:${plotId}`),
+        actorId: BUD_ACTOR_ID,
+        plotId,
+        expectedWorldVersion: world.worldVersion,
+      }, physicalContext);
+      if (!result.ok) {
+        return { physicalWorld: world, message: `Récolte impossible : ${result.error.message}` };
+      }
+      harvested = true;
+      return {
+        physicalWorld: result.state,
+        message: `Récolte effectuée · parcelle ${plotId} · ${result.receipt.movedQuantity ?? 0} unités de tiges fraîches créées en lots physiques traçables.`,
+      };
     });
     return harvested;
   },
