@@ -16,6 +16,7 @@ export function PlayCanvasMigrationPreview() {
   const [status, setStatus] = useState<RendererStatus>(INITIAL_STATUS);
   const [quality, setQuality] = useState<RenderQuality>('balanced');
   const [showInfo, setShowInfo] = useState(true);
+  const [interactionMessage, setInteractionMessage] = useState('');
   const [worldSnapshot, setWorldSnapshot] = useState(() => buildPlayCanvasWorldSnapshot(useGameStore.getState()));
   const snapshotRef = useRef(worldSnapshot);
 
@@ -49,6 +50,10 @@ export function PlayCanvasMigrationPreview() {
         }
       }, snapshotRef.current, (position) => {
         useGameStore.getState().setPlayerPosition(position);
+      }, (itemId) => {
+        const collected = useGameStore.getState().collectWorldItem(itemId);
+        setInteractionMessage(useGameStore.getState().message);
+        return collected;
       });
     }).then((handle) => {
       if (!handle) return;
@@ -93,6 +98,11 @@ export function PlayCanvasMigrationPreview() {
       data-renderer-status={status.phase}
     >
       <canvas ref={canvasRef} className="pc-preview__canvas" aria-label="Scène 3D régionale PlayCanvas" />
+      {interactionMessage && (
+        <div className="pc-preview__interaction-toast" role="status" aria-live="polite">
+          {interactionMessage}
+        </div>
+      )}
       <header className="pc-preview__topbar">
         <a className="pc-preview__brand" href="/" aria-label="Retour à Ganja Dynasty">
           <span className="pc-preview__sigil">G</span>
@@ -145,7 +155,7 @@ export function PlayCanvasMigrationPreview() {
           <div className="pc-preview__detail"><span>OMBRES</span><b>SOLAIRE · CASCADES · ON</b></div>
           <div className="pc-preview__asset-progress"><div><span>ASSETS GPU</span><b>{status.loadedAssets ?? 0}/{status.totalAssets ?? 29}</b></div><i><em style={{ width: `${Math.min(100, ((status.loadedAssets ?? 0) / Math.max(1, status.totalAssets ?? 31)) * 100)}%` }} /></i></div>
           <div className="pc-preview__message" role="status">{status.message}</div>
-          <small className="pc-preview__controls">ZQSD / FLÈCHES : BOUGER · SHIFT : COURIR · ESPACE : SAUTER · SOURIS : ORBITER · MOLETTE : ZOOM</small>
+          <small className="pc-preview__controls">ZQSD / FLÈCHES : BOUGER · SHIFT : COURIR · ESPACE : SAUTER · CLIC SUR UN OBJET : RAMASSER · SOURIS : ORBITER · MOLETTE : ZOOM</small>
         </aside>
       )}
 
