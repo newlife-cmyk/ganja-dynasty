@@ -1704,6 +1704,7 @@ export async function createPlayCanvasWorld(
         ? Math.max(0.85, distance * cameraHit.hitFraction - 0.18)
         : distance;
       updateCameraOrbit(camera, yaw, pitch, actualDistance, position.x, targetY, position.z);
+      canvas.dataset.playcanvasCameraYaw = yaw.toFixed(4);
       updatePickTargetTelemetry();
     };
 
