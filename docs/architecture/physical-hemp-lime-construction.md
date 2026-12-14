@@ -8,6 +8,7 @@ Preview.32 introduces a separate physical ItemEntity branch for hurd-based build
 - Clean hurd: `chenevotte_propre_chanvre_physique`; cleaning fines remain a separate coproduct.
 - Hydraulic lime binder: `liant_chaux_hydraulique_chanvre_physique`, a real imported input with a grade/moisture profile. The pallet is empty on new worlds and migration. No lime is manufactured by this preview.
 - Process water: existing `eau_compost_physique` ItemEntity, physically drawn and transferred to the dedicated empty 12 L reservoir.
+- The well draw transaction globally preserves at least 1,500 ml for industrial refill, regardless of whether the water was requested manually by BUD or by the lime-yard worker; see [physical water allocation](physical-water-resource-allocation.md).
 - Wet mix, wet block and cured block each have a `hempLimeProductProfile`; cured mass is derived from dry hurd + dry binder + retained water.
 
 ## Stations and recipes
