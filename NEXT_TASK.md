@@ -24,49 +24,33 @@ Déjà porté dans la branche :
 - Tests de parité des snapshots et du layout régional ; CI dédiée.
 
 Pas encore reproduit ou pas encore certifié :
-- Contrôles du joueur, déplacement, saut, sprint, gamepad et caméra follow/collision.
-- Rigs PNJ complets, animations de locomotion/travail, IK, poses d'outils, interactions de conversation et crowd avoidance animée.
-- Colliders monde, portes, charrettes et physique Rapier standalone ; les marqueurs actuels sont des proxies, pas des corps physiques.
-- Picking/raycast fiable et conversion des interactions PlayCanvas en commandes métier autoritaires.
-- HUD et UI complète, inventaires, dialogues, menus, transitions de zones et portails.
-- Synchronisation des positions de travail, voyages A*, transports et animations de charrette au tick logique.
-- Save/load, hydratation, reprise après perte de device et transitions de scènes.
-- Terrain heightfield, chunks/HLOD/streaming, végétation haute fidélité, intérieurs, météo, VFX et audio spatial.
-- Tests Firefox/Chrome sur GPU matériels, WebGPU matériel, WebGL2 matériel, pertes/restaurations de contexte et comparatifs de performance avec la scène identique.
+- Ramassage positif d'une ItemEntity réelle à portée et ligne de vue depuis PlayCanvas ; le sac de graines éloigné est correctement refusé et le monde reste inchangé.
+- Picking avec obstruction/occlusion, interaction souris/touche E et feedback complet vérifiés pour toutes les familles d'entités.
+- Gamepad complet, sprint/accélération sur parcours long, collisions contre l'ensemble des bâtiments/portes et occlusion de caméra sur monde complet.
+- Rig final Bud, vêtements/outils, animations idle/locomotion/travail, IK et transitions d'animation.
+- Avatars PNJ complets, animations de travail, conversations, routines interpolées A*, crowd avoidance et LOD d'animation.
+- Colliders détaillés des maisons, murs, portes et ateliers ; charrettes, roues, cargo ItemEntity et physique des véhicules.
+- HUD complet, dialogues, inventaire, menus et progression.
+- Terrain heightfield, chunks/HLOD/streaming, végétation finale, intérieurs, météo, VFX et audio spatial.
+- Tests Firefox, WebGPU matériel, WebGL2 matériel, perte/restauration de contexte et benchmarks sur GPU cible.
+- Parité visuelle et fonctionnelle de l'ensemble du monde ; le renderer par défaut reste Three/R3F.
 
-## Prochaine priorité — tranche A : contrôles et caméra du joueur
+## Prochaine priorité — ramassage physique positif via PlayCanvas
 
 Objectif :
-- Le joueur Bud doit être piloté dans PlayCanvas avec les mêmes touches, gamepad, accélération, sprint, saut, limites monde, collision et orientation que le contrôleur actuel.
-- La caméra suit Bud, garde le comportement d'orbit/zoom et les règles d'occlusion.
-- Les inputs ne changent jamais directement l'inventaire, les stocks, le temps ou les jobs : ils appellent les commandes existantes.
-- Les positions utilisées par les commandes et sauvegardes restent dans le modèle autoritaire ; le moteur ne devient pas une seconde source de vérité.
+- Compléter la chaîne réelle `raycast -> entityId -> commande store -> executeTransferItem -> sacoche`, sans transfert local dans le renderer.
+- Conserver le test de refus hors portée (zéro mutation) et ajouter un ramassage réussi d'un item authoré à portée.
+- Utiliser la palette de ferraille `basse-rive-scrap-pile-01` ou un autre item monde existant après examen des positions/obstacles. Ne pas déplacer l'item, modifier sa portée, téléporter Bud ni créer de ressource de test.
+- Piloter le même acteur `bud` avec les contrôles PlayCanvas et confirmer distance, ligne de vue et collision contre le layout authoré.
+- Après transfert, prouver que le même ID unique quitte le monde et entre dans `bud-backpack`, avec quantité, provenance et condition conservées, un seul parent et un seul événement de commande.
+- Rejouer la commande et vérifier l'idempotence ; sauvegarder/recharger v14 et vérifier que l'item n'est ni cloné ni perdu.
+- Tests ciblés store/physical-world, navigateur Chromium, TypeScript strict et build Netlify PASS.
 
-Fichiers à examiner :
-- `src/entities/player/Player.tsx`
-- `src/systems/camera/FollowCamera.tsx`
-- `src/systems/input/`
-- `src/simulation/physicalWorldCore.ts`
-- `src/core/store.ts`
-- `src/engine/playcanvas/PlayCanvasWorldRuntime.ts`
-- `src/engine/playcanvas/PlayCanvasMigrationPreview.tsx`
-
-Skills nécessaires :
-- `playcanvas-engine-migration`
-- `world-rendering-and-performance`
-- `authoritative-gameplay-backend`
-- `physical-world-items-and-interactions`
-- `npc-ai-and-navigation`
-- `quality-engineering-and-release`
-- source modules `architecture_jeu`, `tests_et_debug`, `animation_et_feedback`, `navmesh_et_pathfinding`, `pathfinding_crowds`.
-
-Critères d'acceptation :
-1. Bud est le même acteur persistant `bud`, pas une entité visuelle dupliquée.
-2. Déplacement clavier/gamepad, sprint et caméra testés dans Chromium.
-3. Collisions contre les mêmes obstacles/layouts que la navigation ; aucune traversée de mur/route.
-4. Une interaction déclenche une commande métier existante et son identifiant d'événement, sans mutation locale du renderer.
-5. Vitest, TypeScript strict, `npm run build:netlify`, tests PlayCanvas runtime et smoke navigateur PASS.
-6. Test de save/reload et transitions de zones sans perte de position/inventaire.
+Garde-fous :
+- La simulation/Zustand et `executeTransferItem` restent seules autorités.
+- Aucun stock, item, job ou résultat de production n'est créé par PlayCanvas.
+- `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` restent inchangés.
+- Le renderer Three/R3F reste le défaut tant que la matrice de parité complète n'est pas verte.
 
 ## Tranches suivantes
 
