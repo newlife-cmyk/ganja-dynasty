@@ -582,6 +582,200 @@ jobs:
               throw new Error('Loading the v14 save changed the authoritative world ItemEntity count.');
             }
 
+            // Positive in-range pickup of the already-authored Basse-Rive scrap
+            // pallet. Bud walks around the repair bench; neither the item nor its
+            // interaction range/position is changed by the renderer or test.
+            const scrapItemId = 'basse-rive-scrap-pile-01';
+            const pickupWorldItemCountBefore = Number(await root.getAttribute('data-world-item-count'));
+            await page.keyboard.down('w');
+            await page.waitForFunction(() => {
+              const root = document.querySelector('[data-testid="playcanvas-preview"]');
+              return Number(root?.getAttribute('data-player-z')) <= 0.35;
+            }, null, { polling: 100, timeout: 90000 });
+            await page.keyboard.up('w');
+
+            await page.keyboard.down('d');
+            await page.waitForFunction(() => {
+              const root = document.querySelector('[data-testid="playcanvas-preview"]');
+              return Number(root?.getAttribute('data-player-x')) >= 2.65;
+            }, null, { polling: 100, timeout: 90000 });
+            await page.keyboard.up('d');
+
+            const pickupApproach = await root.evaluate(element => ({
+              x: Number(element.getAttribute('data-player-x')),
+              y: Number(element.getAttribute('data-player-y')),
+              z: Number(element.getAttribute('data-player-z')),
+              worldItemCount: Number(element.getAttribute('data-world-item-count'))
+            }));
+            const scrapDistance = Math.hypot(
+              5 - pickupApproach.x,
+              0.82 - pickupApproach.y,
+              1 - pickupApproach.z
+            );
+            evidence.stages.scrapApproach = { ...pickupApproach, scrapDistanceMetres: scrapDistance };
+            if (scrapDistance >= 3.35) {
+              throw new Error(`Bud did not naturally reach the authored scrap pallet's 3.5 m interaction range (distance ${scrapDistance.toFixed(3)} m).`);
+            }
+
+            const scrapCanvas = page.locator('canvas.pc-preview__canvas');
+            const scrapCanvasBox = await scrapCanvas.boundingBox();
+            if (!scrapCanvasBox) throw new Error('PlayCanvas canvas lost its bounds before scrap pickup.');
+            const cameraYawBeforeScrapAim = await scrapCanvas.evaluate(canvas =>
+              Number(canvas.dataset.playcanvasCameraYaw ?? 0)
+            );
+            const targetDeltaX = 5 - pickupApproach.x;
+            const targetDeltaZ = 1 - pickupApproach.z;
+            const desiredScrapYaw = Math.atan2(-targetDeltaX, -targetDeltaZ);
+            const dragPixels = Math.round((cameraYawBeforeScrapAim - desiredScrapYaw) / 0.004);
+            const cameraCenterX = scrapCanvasBox.x + scrapCanvasBox.width * 0.5;
+            const cameraCenterY = scrapCanvasBox.y + scrapCanvasBox.height * 0.5;
+            await page.mouse.move(cameraCenterX, cameraCenterY);
+            await page.mouse.down();
+            await page.mouse.move(cameraCenterX + dragPixels, cameraCenterY, { steps: 16 });
+            await page.mouse.up();
+
+            await page.waitForFunction((expectedId) => {
+              const canvas = document.querySelector('canvas.pc-preview__canvas');
+              return canvas?.dataset.playcanvasPickTargetId === expectedId;
+            }, scrapItemId, { polling: 100, timeout: 60000 });
+            const scrapPickTarget = await scrapCanvas.evaluate(canvas => ({
+              id: canvas.dataset.playcanvasPickTargetId ?? '',
+              x: Number(canvas.dataset.playcanvasPickTargetX),
+              y: Number(canvas.dataset.playcanvasPickTargetY),
+              yaw: Number(canvas.dataset.playcanvasCameraYaw ?? Number.NaN)
+            }));
+            evidence.stages.scrapPickTarget = { ...scrapPickTarget, desiredYaw: desiredScrapYaw, dragPixels };
+            await page.mouse.click(scrapCanvasBox.x + scrapPickTarget.x, scrapCanvasBox.y + scrapPickTarget.y);
+            await page.locator('.pc-preview__interaction-toast').waitFor({ state: 'visible', timeout: 10000 });
+            await page.waitForFunction((before) => {
+              const root = document.querySelector('[data-testid="playcanvas-preview"]');
+              return Number(root?.getAttribute('data-world-item-count')) === before - 1;
+            }, pickupWorldItemCountBefore, { polling: 100, timeout: 15000 });
+
+            const scrapPickup = await root.evaluate(element => ({
+              message: element.querySelector('.pc-preview__interaction-toast')?.textContent?.trim() ?? '',
+              worldItemCount: Number(element.getAttribute('data-world-item-count')),
+              playerId: element.getAttribute('data-player-id')
+            }));
+            evidence.stages.scrapPickup = {
+              itemId: scrapItemId,
+              worldItemCountBefore: pickupWorldItemCountBefore,
+              worldItemCountAfter: scrapPickup.worldItemCount,
+              worldItemCountDelta: pickupWorldItemCountBefore - scrapPickup.worldItemCount,
+              ...scrapPickup
+            };
+            if (!scrapPickup.message.startsWith('Objet récupéré')) {
+              throw new Error(`In-range scrap pickup did not reach the authoritative transfer command: ${scrapPickup.message}`);
+            }
+            if (scrapPickup.playerId !== 'bud' || scrapPickup.worldItemCountDelta !== 1) {
+              throw new Error('Successful scrap pickup did not remove exactly one ItemEntity for the same Bud actor.');
+            }
+
+            const saveTimestampBeforeScrap = await page.evaluate(() => {
+              const raw = localStorage.getItem('tdbo-save-v14');
+              return raw ? JSON.parse(raw).savedAt ?? null : null;
+            });
+            await clickHudButton('SAUVER');
+            await page.waitForFunction((previousTimestamp) => {
+              const raw = localStorage.getItem('tdbo-save-v14');
+              if (!raw) return false;
+              try {
+                const save = JSON.parse(raw);
+                const item = save.physicalWorld?.items?.['basse-rive-scrap-pile-01'];
+                const backpack = save.physicalWorld?.containers?.['bud-backpack'];
+                return save.version === 14 && save.zone === 'zone_verte'
+                  && save.savedAt !== previousTimestamp
+                  && item?.location?.kind === 'container'
+                  && item.location.containerId === 'bud-backpack'
+                  && backpack?.itemIds?.filter(id => id === 'basse-rive-scrap-pile-01').length === 1;
+              } catch { return false; }
+            }, saveTimestampBeforeScrap, { polling: 100, timeout: 15000 });
+
+            const scrapSave = await page.evaluate(() => {
+              const raw = localStorage.getItem('tdbo-save-v14');
+              const save = raw ? JSON.parse(raw) : null;
+              const item = save?.physicalWorld?.items?.['basse-rive-scrap-pile-01'];
+              const backpack = save?.physicalWorld?.containers?.['bud-backpack'];
+              return {
+                version: save?.version ?? null,
+                zone: save?.zone ?? null,
+                item: item ? {
+                  id: item.id,
+                  definitionId: item.definitionId,
+                  quantity: item.quantity,
+                  provenance: item.provenance,
+                  condition: item.condition,
+                  location: item.location
+                } : null,
+                backpackItemIds: backpack?.itemIds ?? [],
+                cameraYawSaved: save?.cameraYaw ?? save?.player?.cameraYaw ?? null
+              };
+            });
+            evidence.stages.scrapSave = scrapSave;
+            if (scrapSave.version !== 14 || scrapSave.zone !== 'zone_verte'
+                || scrapSave.item?.id !== scrapItemId
+                || scrapSave.item?.definitionId !== 'ferraille'
+                || scrapSave.item?.location?.kind !== 'container'
+                || scrapSave.item?.location?.containerId !== 'bud-backpack'
+                || scrapSave.backpackItemIds.filter(id => id === scrapItemId).length !== 1
+                || scrapSave.cameraYawSaved !== null) {
+              throw new Error('The successful scrap transfer was not preserved as the same ItemEntity in the v14 Bud backpack.');
+            }
+
+            // Reload the save after the positive pickup: same ID, ownership and
+            // world-item count must survive hydration without duplication/loss.
+            await clickHudButton('RETOUR SERRE 7');
+            await page.waitForFunction(() =>
+              document.querySelector('[data-testid="playcanvas-preview"]')?.getAttribute('data-zone') === 'serre7',
+              null,
+              { polling: 100, timeout: 10000 }
+            );
+            await clickHudButton('CHARGER');
+            await page.waitForFunction((before) => {
+              const root = document.querySelector('[data-testid="playcanvas-preview"]');
+              return root?.getAttribute('data-zone') === 'zone_verte'
+                && Number(root.getAttribute('data-world-item-count')) === before - 1;
+            }, pickupWorldItemCountBefore, { polling: 100, timeout: 20000 });
+            await clickHudButton('SAUVER');
+            await page.waitForFunction((previousTimestamp) => {
+              const raw = localStorage.getItem('tdbo-save-v14');
+              if (!raw) return false;
+              try {
+                const save = JSON.parse(raw);
+                const item = save.physicalWorld?.items?.['basse-rive-scrap-pile-01'];
+                const backpack = save.physicalWorld?.containers?.['bud-backpack'];
+                return save.savedAt !== previousTimestamp
+                  && item?.location?.containerId === 'bud-backpack'
+                  && backpack?.itemIds?.filter(id => id === 'basse-rive-scrap-pile-01').length === 1;
+              } catch { return false; }
+            }, saveTimestampBeforeScrap, { polling: 100, timeout: 15000 });
+            const restoredScrapSave = await page.evaluate(() => {
+              const raw = localStorage.getItem('tdbo-save-v14');
+              const save = raw ? JSON.parse(raw) : null;
+              const item = save?.physicalWorld?.items?.['basse-rive-scrap-pile-01'];
+              const backpack = save?.physicalWorld?.containers?.['bud-backpack'];
+              return {
+                version: save?.version ?? null,
+                itemLocation: item?.location ?? null,
+                backpackCopies: backpack?.itemIds?.filter(id => id === 'basse-rive-scrap-pile-01').length ?? 0,
+                cameraYawSaved: save?.cameraYaw ?? save?.player?.cameraYaw ?? null
+              };
+            });
+            evidence.stages.restoredScrap = {
+              playerId: await root.getAttribute('data-player-id'),
+              zone: await root.getAttribute('data-zone'),
+              worldItems: Number(await root.getAttribute('data-world-item-count')),
+              ...restoredScrapSave
+            };
+            if (restoredScrapSave.version !== 14
+                || restoredScrapSave.itemLocation?.containerId !== 'bud-backpack'
+                || restoredScrapSave.backpackCopies !== 1
+                || restoredScrapSave.cameraYawSaved !== null
+                || await root.getAttribute('data-player-id') !== 'bud'
+                || await root.getAttribute('data-zone') !== 'zone_verte') {
+              throw new Error('The v14 reload duplicated, lost or mislocated the same scrap ItemEntity.');
+            }
+
             fs.writeFileSync('reports/playcanvas-player-runtime/browser-evidence.json', JSON.stringify(evidence, null, 2));
 
             if (evidence.pageErrors.length) throw new Error(`Uncaught JavaScript errors: ${evidence.pageErrors.join('\n')}`);
