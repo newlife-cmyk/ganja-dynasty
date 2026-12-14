@@ -147,13 +147,8 @@ describe('PlayCanvas world-item interaction command', () => {
     expect(backpackCopies).toHaveLength(1);
     expect(Object.values(committed.containers).filter(container => container.itemIds.includes(item.id))).toHaveLength(1);
 
-    // The optional command ID is deliberately passed through the public store boundary.
-    // This cast lets the RED test compile before the adapter exposes the additive argument.
-    const collectWithCommandId = useGameStore.getState().collectWorldItem as (
-      itemId: string,
-      position?: readonly [number, number, number],
-      replayCommandId?: string,
-    ) => boolean;
+    // Replay the exact command ID through the public store boundary.
+    const collectWithCommandId = useGameStore.getState().collectWorldItem;
     expect(collectWithCommandId(item.id, undefined, commandId)).toBe(true);
     expect(useGameStore.getState().physicalWorld).toBe(committed);
     expect(useGameStore.getState().message).toContain('déjà appliquée');
