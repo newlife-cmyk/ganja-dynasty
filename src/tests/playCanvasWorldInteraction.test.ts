@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useGameStore } from '../core/store';
-import { BUD_ACTOR_ID, BUD_BACKPACK_ID, createBasseRivePhysicalWorld } from '../simulation/physicalWorldFactory';
+import { BUD_ACTOR_ID, BUD_BACKPACK_ID, SCRAP_WORLD_ITEM_ID, createBasseRivePhysicalWorld } from '../simulation/physicalWorldFactory';
 import { HEMP_PLOT_ID, HEMP_SEED_WORLD_ITEM_ID } from '../simulation/physicalAgriculture';
 
 describe('PlayCanvas world-item interaction command', () => {
@@ -55,6 +55,51 @@ describe('PlayCanvas world-item interaction command', () => {
     const committedWorld = after;
     expect(useGameStore.getState().collectWorldItem(itemId)).toBe(false);
     expect(useGameStore.getState().physicalWorld).toBe(committedWorld);
+  });
+
+  it('collects the authored Basse-Rive scrap pallet exactly once without losing its identity or provenance', () => {
+    const initialWorld = useGameStore.getState().physicalWorld;
+    const item = initialWorld.items[SCRAP_WORLD_ITEM_ID];
+    const backpack = initialWorld.containers[BUD_BACKPACK_ID];
+    expect(item?.location.kind).toBe('world');
+    expect(item?.quantity).toBeGreaterThan(0);
+    expect(backpack).toBeDefined();
+    if (!item || item.location.kind !== 'world' || !backpack) return;
+
+    const original = {
+      id: item.id,
+      quantity: item.quantity,
+      definitionId: item.definitionId,
+      provenance: [...item.provenance],
+      condition: item.condition,
+      lotId: item.lotId,
+    };
+    // The store validates real actor range and transfers the original ItemEntity.
+    useGameStore.getState().setPlayerPosition([
+      item.location.position.x,
+      item.location.position.y,
+      item.location.position.z,
+    ]);
+    expect(useGameStore.getState().collectWorldItem(item.id)).toBe(true);
+
+    const committed = useGameStore.getState().physicalWorld;
+    const transferred = committed.items[original.id];
+    expect(transferred).toMatchObject({
+      id: original.id,
+      quantity: original.quantity,
+      definitionId: original.definitionId,
+      provenance: original.provenance,
+      condition: original.condition,
+      lotId: original.lotId,
+      location: { kind: 'container', containerId: BUD_BACKPACK_ID },
+    });
+    expect(committed.containers[BUD_BACKPACK_ID]?.itemIds.filter(id => id === original.id)).toHaveLength(1);
+    expect(Object.values(committed.containers).filter(container => container.itemIds.includes(original.id))).toHaveLength(1);
+    expect(Object.values(committed.items).filter(candidate => candidate.id === original.id)).toHaveLength(1);
+
+    // A repeated click cannot create a duplicate or transfer the same entity twice.
+    expect(useGameStore.getState().collectWorldItem(original.id)).toBe(false);
+    expect(useGameStore.getState().physicalWorld).toBe(committed);
   });
 
   it('rejects a click on an unknown crop plot without harvesting a different nearby plot', () => {
