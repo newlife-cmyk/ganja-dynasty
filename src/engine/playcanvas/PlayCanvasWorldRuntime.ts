@@ -2,6 +2,7 @@ import { getUnmaskedRenderer } from './deviceInfo';
 import type { PlayCanvasWorldSnapshot } from './playCanvasWorldSnapshot';
 import { buildPlayCanvasRegionalWorldLayout } from './playCanvasWorldLayout';
 import { PLAYCANVAS_GREENHOUSE_LAYOUT } from './playCanvasGreenhouseLayout';
+import { getPlayCanvasShipmentPose } from './playCanvasShipmentPath';
 import { createWorldForestLayout } from '../../world/forestLayout';
 import {
   PLAYER_COLLIDER,
@@ -1088,9 +1089,49 @@ export async function createPlayCanvasWorld(
 
   let activeWorldItems: PlayCanvasWorldSnapshot['items'] = initialSnapshot.items
     .filter(item => item.zoneId === initialSnapshot.zone);
+  let cartModel: RenderContainer | null = null;
+  const shipmentNodes = new Map<string, PlayCanvasEntity>();
+
+  const synchronizeShipmentCarts = (snapshot: PlayCanvasWorldSnapshot) => {
+    const shipments = snapshot.zone === 'zone_verte' ? snapshot.shipments : [];
+    const seen = new Set<string>();
+    if (cartModel) {
+      for (const shipment of shipments) {
+        const pose = getPlayCanvasShipmentPose(shipment, WORLD_SURFACE_Y + 0.10);
+        if (!pose) continue;
+        seen.add(shipment.id);
+        let cart = shipmentNodes.get(shipment.id);
+        if (!cart) {
+          cart = instantiateContainer(
+            cartModel,
+            app,
+            `entityId:shipment:${shipment.id}`,
+            [pose.x, pose.y, pose.z],
+            0.82,
+            pose.yaw * 180 / Math.PI,
+            undefined,
+            projectionRoot,
+          );
+          cart.name = `entityId:shipment:${shipment.id} · ${shipment.good} × ${shipment.amount}`;
+          shipmentNodes.set(shipment.id, cart);
+        } else {
+          cart.setLocalPosition(pose.x, pose.y, pose.z);
+          cart.setLocalEulerAngles(0, pose.yaw * 180 / Math.PI, 0);
+          cart.enabled = true;
+          cart.name = `entityId:shipment:${shipment.id} · ${shipment.good} × ${shipment.amount} · ${shipment.returning ? 'retour' : 'livraison'}`;
+        }
+      }
+    }
+    for (const [id, cart] of shipmentNodes) {
+      if (seen.has(id)) continue;
+      cart.destroy();
+      shipmentNodes.delete(id);
+    }
+  };
 
   const updateWorld = (snapshot: PlayCanvasWorldSnapshot) => {
     activeZone = snapshot.zone;
+    synchronizeShipmentCarts(snapshot);
     regionalSceneRoot.enabled = snapshot.zone === 'zone_verte';
     greenhouseSceneRoot.enabled = snapshot.zone === 'serre7';
     activeWorldItems = snapshot.items.filter(item => item.zoneId === snapshot.zone);
@@ -1292,9 +1333,9 @@ export async function createPlayCanvasWorld(
   app.scene.exposure = 1.0;
   app.scene.fog.type = pc.FOG_NONE; // DynamicSkyEffect provides height-aware aerial haze.
 
-  const totalAssets = 29; // 27 used PBR texture maps + 2 GLB containers for homes and regional forest.
-  onStatus({ phase: 'device-ready', message: 'Périphérique prêt. Préchargement du quartier et des matériaux PBR…', backend, gpu, quality, pixelRatio: device.maxPixelRatio, loadedAssets: 0, totalAssets });
-  onStatus({ phase: 'loading-world', message: 'Préchargement des 27 cartes PBR utilisées et des 2 modèles GLB…', backend, gpu, quality, pixelRatio: device.maxPixelRatio, loadedAssets: 0, totalAssets });
+  const totalAssets = 30; // 27 used PBR texture maps + cottage, oak and medieval cart GLB containers.
+  onStatus({ phase: 'device-ready', message: 'Périphérique prêt. Préchargement du quartier, des transports et des matériaux PBR…', backend, gpu, quality, pixelRatio: device.maxPixelRatio, loadedAssets: 0, totalAssets });
+  onStatus({ phase: 'loading-world', message: 'Préchargement des 27 cartes PBR utilisées et des 3 modèles GLB…', backend, gpu, quality, pixelRatio: device.maxPixelRatio, loadedAssets: 0, totalAssets });
 
   let loadedAssets = 0;
   const reportAsset = () => {
@@ -1326,16 +1367,18 @@ export async function createPlayCanvasWorld(
     const modelUrls = [
       ['/models/hemp-village-cottage.glb', 'hemp-village-cottage.glb'],
       ['/models/engine-preview/oak-tree.glb', 'oak-tree.glb'],
+      ['/models/engine-preview/medieval-cart.glb', 'medieval-cart.glb'],
     ] as const;
     const modelPromises = modelUrls.map(async ([url, name]) => {
       const model = await loadContainer(app, url, name);
       reportAsset();
       return model;
     });
-    const [maps, [cottageModel, treeModel]] = await Promise.all([
+    const [maps, [cottageModel, treeModel, loadedCartModel]] = await Promise.all([
       texturePromise,
       Promise.all(modelPromises),
     ]);
+    cartModel = loadedCartModel;
 
     const camera = createCamera(pc, app);
     const sun = createSun(pc, app);
