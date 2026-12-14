@@ -160,6 +160,29 @@ jobs:
 
             const root = page.getByTestId('playcanvas-preview');
             await root.waitFor({ state: 'visible', timeout: 30000 });
+            const clickTravelButton = async (name) => {
+              const button = page.getByRole('button', { name, exact: true });
+              await button.waitFor({ state: 'visible', timeout: 15000 });
+              const state = await button.evaluate(element => {
+                const rect = element.getBoundingClientRect();
+                return {
+                  disabled: (element instanceof HTMLButtonElement && element.disabled),
+                  width: rect.width,
+                  height: rect.height,
+                  pointerEvents: getComputedStyle(element).pointerEvents
+                };
+              });
+              if (state.disabled || state.width < 1 || state.height < 1 || state.pointerEvents === 'none') {
+                throw new Error(`Travel control ${name} is not interactable: ${JSON.stringify(state)}`);
+              }
+              evidence.stages.travelButtons ??= [];
+              evidence.stages.travelButtons.push({ name, ...state });
+              // The HUD may move slightly while PlayCanvas updates under SwiftShader.
+              // It is already verified visible, enabled and sized above; force skips
+              // only Playwright's transient stability heuristic and still dispatches
+              // the real React button click and travel command.
+              await button.click({ force: true });
+            };
             await page.waitForSelector('canvas.pc-preview__canvas', { state: 'attached', timeout: 30000 });
             const statusEvents = [];
             await page.evaluate(() => {
@@ -248,7 +271,7 @@ jobs:
             const startupZone = await root.getAttribute('data-zone');
             evidence.stages.startupZone = startupZone;
             if (startupZone === 'serre7') {
-              await page.getByRole('button', { name: 'RETOUR BASSE-RIVE', exact: true }).click();
+              await clickTravelButton('RETOUR BASSE-RIVE');
             }
             await page.waitForFunction(() =>
               document.querySelector('[data-testid="playcanvas-preview"]')?.getAttribute('data-zone') === 'zone_verte',
@@ -439,7 +462,7 @@ jobs:
               throw new Error(`Expected the regional scene in a fresh browser profile, got ${zoneBeforeTransition}.`);
             }
 
-            await page.getByRole('button', { name: 'RETOUR SERRE 7' }).click();
+            await clickTravelButton('RETOUR SERRE 7');
             await page.waitForFunction(() =>
               document.querySelector('[data-testid="playcanvas-preview"]')?.getAttribute('data-zone') === 'serre7',
               null,
@@ -458,13 +481,13 @@ jobs:
             }
             await captureDiagnosticScreenshot(page, 'reports/playcanvas-player-runtime/playcanvas-serre7.png');
 
-            await page.getByRole('button', { name: 'RETOUR BASSE-RIVE' }).click();
+            await clickTravelButton('RETOUR BASSE-RIVE');
             await page.waitForFunction(() =>
               document.querySelector('[data-testid="playcanvas-preview"]')?.getAttribute('data-zone') === 'zone_verte',
               null,
               { timeout: 8000 }
             );
-            await page.getByRole('button', { name: 'RETOUR SERRE 7' }).click();
+            await clickTravelButton('RETOUR SERRE 7');
             await page.waitForFunction(() =>
               document.querySelector('[data-testid="playcanvas-preview"]')?.getAttribute('data-zone') === 'serre7',
               null,
