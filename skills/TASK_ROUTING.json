@@ -348,7 +348,7 @@
       ]
     },
     "lime-industrial-preventive-maintenance": {
-      "description": "Preview.45 — maintenance préventive autonome des quatre machines de la filière chaux à partir de l’usure réelle, seuils de condition, criticité, commandes en cours et disponibilité physique des pièces/outils/EPI. Réutilise les jobs, réservations, transports A* et procédures métier existants ; pas de stock synthétique et pas d’arrêt au milieu d’un work order.",
+      "description": "Preview.48 — file de maintenance industrielle multi-incidents : pièces finies acheminées en parallèle vers l'établi par plusieurs résidents via jobs physiques, réservations et A* ; prévention des doublons après split et persistance/reprise. Les réparations restent séquentielles avec la mécanicienne et le kit EPI réellement disponibles.",
       "canonicalSkills": [
         "project-onboarding",
         "authoritative-gameplay-backend",

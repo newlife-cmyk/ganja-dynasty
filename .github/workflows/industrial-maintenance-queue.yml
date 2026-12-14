@@ -1,0 +1,54 @@
+name: Ganja Dynasty - industrial maintenance queue
+
+on:
+  push:
+    branches:
+      - feat/preview47-industrial-maintenance-queue
+    paths:
+      - .github/workflows/industrial-maintenance-queue.yml
+      - src/simulation/**
+      - tools/verify-physical-industrial-preventive-maintenance.mjs
+      - skills/**
+      - docs/architecture/physical-industrial-*.md
+      - package.json
+      - package-lock.json
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ganja-industrial-maintenance-queue
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      NPM_CONFIG_INCLUDE: dev
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Verify pinned toolchain
+        run: |
+          node --version
+          npm --version
+          test "$(node --version)" = "v22.16.0"
+          test "$(npm --version)" = "10.9.2"
+      - name: Install project dependencies
+        run: npm install --include=dev --package-lock=true --no-audit --no-fund --fetch-retries=2 --fetch-timeout=120000
+      - name: Validate agent skills
+        run: npm run check:skills
+      - name: Validate the physical maintenance queue
+        run: npm run check:physical-industrial-preventive-maintenance
+      - name: Validate physical hauling scheduler
+        run: npm run check:physical-hauling-scheduler
+      - name: Strict simulation typecheck
+        run: npm run check:simulation-types
+      - name: Run Vitest suite
+        run: npm test
+      - name: Build production Vite bundle
+        run: npm run build

@@ -112,6 +112,129 @@ try {
   }
   valid(world);
 
+  // Multiple due machines share one finite spare store. The supply queue must
+  // fan out real ItemEntities to several residents without creating duplicate requests.
+  let queuedWorld = factory.createBasseRivePhysicalWorld().state;
+  const queuedWorkstations = { ...queuedWorld.workstations };
+  for (const workstationId of machines) {
+    const station = queuedWorkstations[workstationId];
+    queuedWorkstations[workstationId] = {
+      ...station,
+      condition: policies[workstationId].conditionThresholdPercent - 0.5,
+      operationalStatus: 'ready',
+      version: station.version + 1,
+    };
+  }
+  queuedWorld = { ...queuedWorld, worldVersion: queuedWorld.worldVersion + 1, workstations: queuedWorkstations };
+  queuedWorld = core.advancePhysicalWorldTick(queuedWorld, 1);
+  queuedWorld = maintenance.advancePhysicalIndustrialEquipment(queuedWorld);
+  equal(Object.values(queuedWorld.limeIndustry.equipmentIncidents).filter(incident => incident.status === 'active').length,
+    4, 'the maintenance queue opens one active service incident for every due machine');
+
+  const maintenanceStores = queuedWorld.containers[lime.PHYSICAL_LIME_MAINTENANCE_STORES_ID];
+  const workerIds = ['resident:test-maintenance-hauler-01', 'resident:test-maintenance-hauler-02', 'resident:test-maintenance-hauler-03'];
+  const workerActors = { ...queuedWorld.actors };
+  const workerContainers = { ...queuedWorld.containers };
+  for (let index = 0; index < workerIds.length; index += 1) {
+    const actorId = workerIds[index];
+    const bagId = `maintenance-test-basket-${index + 1}`;
+    const position = { ...(maintenanceStores.interactionPosition ?? maintenanceStores.position) };
+    workerActors[actorId] = { id: actorId, position, interactionRangeMetres: 1.8 };
+    workerContainers[bagId] = {
+      id: bagId, kind: 'basket', itemIds: [], capacityMassKg: 24, capacityVolumeLitres: 32,
+      maxSlots: 8, access: { policy: 'owner', ownerId: actorId },
+      position: { ...position }, interactionPosition: { ...position }, version: 0,
+    };
+  }
+  queuedWorld = { ...queuedWorld, worldVersion: queuedWorld.worldVersion + 1, actors: workerActors, containers: workerContainers };
+  const unavailableMechanic = [factory.BASSE_RIVE_COURIER_ACTOR_ID];
+  const initialQueue = maintenance.buildIndustrialMaintenanceSupplyPlan(queuedWorld);
+  equal(initialQueue.length, 7, 'the four incidents request all seven distinct real spare items in one queue');
+  equal(new Set(initialQueue.map(request => request.itemId)).size, 7, 'no spare ItemEntity is requested for two machines');
+  equal(new Set(initialQueue.map(request => request.jobId)).size, 7, 'every maintenance delivery receives a stable job identity');
+  verify(initialQueue.every(request => request.destinationContainerId === factory.REPAIR_BENCH_INPUT_ID),
+    'all queue requests target the physical repair-bench input container');
+  const firstQueueDispatch = scheduler.dispatchPhysicalHaulingRequests(
+    queuedWorld, factory.BASSE_RIVE_LOGISTICS_DISPATCHER_ID, initialQueue, context,
+    Number.MAX_SAFE_INTEGER, unavailableMechanic,
+  );
+  equal(firstQueueDispatch.assigned.length, 3, 'three available residents receive concurrent physical maintenance deliveries');
+  equal(new Set(firstQueueDispatch.assigned.map(job => job.workerActorId)).size, 3,
+    'the queue never double-books a resident across maintenance deliveries');
+  queuedWorld = firstQueueDispatch.state;
+  const inFlightDefinitions = new Set(Object.values(queuedWorld.haulingJobs)
+    .filter(job => job.id.startsWith('industrial-maintenance-supply-haul:')
+      && ['to-source', 'to-destination', 'blocked'].includes(job.phase))
+    .map(job => queuedWorld.items[job.itemId]?.definitionId).filter(Boolean));
+  const afterDispatchQueue = maintenance.buildIndustrialMaintenanceSupplyPlan(queuedWorld);
+  verify(afterDispatchQueue.every(request => !inFlightDefinitions.has(queuedWorld.items[request.itemId]?.definitionId)),
+    'a split source stack already in transit is not requested again for the same definition');
+  valid(queuedWorld);
+
+  // Continue dispatching whenever a resident becomes free; the same source item
+  // must be visible in the repair-bench container before a mechanic can reserve it.
+  for (let tick = 0; tick < 240; tick += 1) {
+    queuedWorld = core.advancePhysicalWorldTick(queuedWorld, 1);
+    queuedWorld = hauling.advancePhysicalHaulingJobs(queuedWorld, context).state;
+    const pending = maintenance.buildIndustrialMaintenanceSupplyPlan(queuedWorld);
+    if (pending.length) {
+      const dispatched = scheduler.dispatchPhysicalHaulingRequests(
+        queuedWorld, factory.BASSE_RIVE_LOGISTICS_DISPATCHER_ID, pending, context,
+        Number.MAX_SAFE_INTEGER, unavailableMechanic,
+      );
+      queuedWorld = dispatched.state;
+    }
+    const bench = queuedWorld.containers[factory.REPAIR_BENCH_INPUT_ID];
+    const deliveredDefinitions = bench.itemIds.map(id => queuedWorld.items[id]?.definitionId).filter(Boolean);
+    if (['ferraille', ...Object.values(lime.PHYSICAL_LIME_MAINTENANCE_PARTS).map(part => part.definitionId)]
+      .every(definitionId => deliveredDefinitions.includes(definitionId))) break;
+  }
+  const queuedBench = queuedWorld.containers[factory.REPAIR_BENCH_INPUT_ID];
+  const queuedBenchItems = queuedBench.itemIds.map(id => queuedWorld.items[id]).filter(Boolean);
+  const requiredDefinitions = ['ferraille', ...Object.values(lime.PHYSICAL_LIME_MAINTENANCE_PARTS).map(part => part.definitionId)];
+  for (const definitionId of requiredDefinitions) {
+    equal(queuedBenchItems.filter(item => item.definitionId === definitionId && item.location.kind === 'container'
+      && item.location.containerId === factory.REPAIR_BENCH_INPUT_ID).length, 1,
+      `${definitionId} is physically delivered exactly once to the repair bench`);
+  }
+  equal(maintenance.buildIndustrialMaintenanceSupplyPlan(queuedWorld).length, 0,
+    'fully delivered maintenance queue creates no additional spare requests');
+  const savedQueue = JSON.parse(JSON.stringify(queuedWorld));
+  verify(factory.isValidPhysicalWorldState(savedQueue), 'multi-worker queue and in-flight/completed delivery state round-trip through JSON');
+  valid(queuedWorld);
+
+  // Delivery is concurrent, but the one authored specialist and shared PPE kit
+  // serialize the actual repair procedures. All four machines must recover in
+  // deterministic priority order with the exact same tools and stock.
+  queuedWorld = maintenance.startPhysicalIndustrialMaintenance(queuedWorld);
+  let maximumConcurrentRepairs = 0;
+  let completedMachineIds = new Set();
+  for (let tick = 0; tick < 1_200; tick += 1) {
+    queuedWorld = core.advancePhysicalWorldTick(queuedWorld, 1);
+    queuedWorld = maintenance.advancePhysicalIndustrialMaintenance(queuedWorld, context);
+    queuedWorld = maintenance.startPhysicalIndustrialMaintenance(queuedWorld);
+    const activeJobs = Object.values(queuedWorld.limeIndustry.maintenanceJobs ?? {})
+      .filter(job => ['to-supplies', 'acquiring-kit', 'to-machine', 'repairing', 'returning-tools', 'blocked'].includes(job.phase));
+    maximumConcurrentRepairs = Math.max(maximumConcurrentRepairs, activeJobs.length);
+    for (const job of Object.values(queuedWorld.limeIndustry.maintenanceJobs ?? {})) {
+      if (job.phase === 'completed') completedMachineIds.add(job.workstationId);
+    }
+    if (completedMachineIds.size === 4) break;
+  }
+  equal(maximumConcurrentRepairs, 1, 'one mechanic and one shared lockout kit serialize repair work without overlap');
+  equal(completedMachineIds.size, 4, 'the queued mechanic completes all four machine procedures sequentially');
+  for (const workstationId of machines) {
+    const incident = Object.values(queuedWorld.limeIndustry.equipmentIncidents)
+      .find(entry => entry.workstationId === workstationId);
+    equal(incident?.status, 'resolved', `${workstationId} incident resolves after its queued physical repair`);
+    verify(queuedWorld.workstations[workstationId].condition >= 85
+      && queuedWorld.workstations[workstationId].operationalStatus === 'ready',
+      `${workstationId} returns to a safe operational condition`);
+  }
+  verify(Object.values(queuedWorld.limeIndustry.maintenanceJobs ?? {}).every(job => job.phase === 'completed'),
+    'all queued maintenance jobs reach a terminal completed state');
+  valid(queuedWorld);
+
   // The real automation loop must not restart a due machine after its current order is absent.
   let autoWorld = factory.createBasseRivePhysicalWorld().state;
   const autoKiln = autoWorld.workstations[lime.PHYSICAL_LIME_KILN_ID];

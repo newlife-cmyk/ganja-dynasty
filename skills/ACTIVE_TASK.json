@@ -1,38 +1,74 @@
 {
   "schemaVersion": 1,
-  "taskId": "netlify-build-reliability",
-  "goal": "Preview.47 — corriger et fiabiliser le build Netlify avant toute nouvelle production gameplay. Verrouiller Node/npm et toutes les versions directes ; forcer les devDependencies ; générer un vrai package-lock par npm et le valider ; réparer une installation incomplète avec délai borné ; exécuter TypeScript + Vite puis un smoke test du vrai serveur preview. Ne pas inventer de lockfile et ne pas déclarer de compilation réussie sans installation réelle.",
+  "taskId": "lime-industrial-preventive-maintenance",
+  "goal": "Preview.48 — file industrielle multi-incidents : planifier et livrer en parallèle les pièces physiques de toutes les machines en maintenance avec plusieurs résidents libres, éviter les doublons de demande après split/in-transit et reprendre depuis sauvegarde ; conserver une seule mécanicienne et un seul kit EPI partagés donc réparer séquentiellement, sans créer de main-d’œuvre, outillage ou matière fictifs. SAVE_VERSION=14 et physicalWorld.schemaVersion=1 inchangés.",
   "selectedCanonicalSkills": [
     "project-onboarding",
+    "authoritative-gameplay-backend",
+    "physical-world-items-and-interactions",
+    "world-item-automation-and-simulation",
+    "persistence-and-transactions",
     "quality-engineering-and-release",
-    "asset-pipeline"
+    "autonomous-physical-logistics",
+    "npc-ai-and-navigation",
+    "recruitment-and-village-employment",
+    "adaptive-world-simulation",
+    "world-authoring-and-telemetry"
+  ],
+  "loadedCanonicalSkills": [
+    "project-onboarding",
+    "authoritative-gameplay-backend",
+    "physical-world-items-and-interactions",
+    "world-item-automation-and-simulation",
+    "persistence-and-transactions",
+    "quality-engineering-and-release",
+    "autonomous-physical-logistics",
+    "npc-ai-and-navigation",
+    "recruitment-and-village-employment",
+    "adaptive-world-simulation",
+    "world-authoring-and-telemetry"
   ],
   "selectedSourceModules": [
+    "architecture_jeu",
+    "data_driven_design",
     "tests_et_debug",
+    "persistance_monde",
+    "chaines_de_production",
+    "logistique_et_caravanes",
+    "simulation_stocks_et_entrepots",
+    "job_system_et_priorites",
+    "navmesh_et_pathfinding",
+    "utility_ai_goap",
+    "pathfinding_crowds",
+    "transport_ressources",
     "git_et_versioning",
-    "ci_cd",
     "documentation",
     "release_qa_et_telemetrie",
     "securite_privacy_et_supply_chain"
   ],
-  "loadedCanonicalSkills": [
-    "project-onboarding",
-    "quality-engineering-and-release",
-    "asset-pipeline"
-  ],
   "loadedSourceModules": [
+    "architecture_jeu",
+    "data_driven_design",
     "tests_et_debug",
+    "persistance_monde",
+    "chaines_de_production",
+    "logistique_et_caravanes",
+    "simulation_stocks_et_entrepots",
+    "job_system_et_priorites",
+    "navmesh_et_pathfinding",
+    "utility_ai_goap",
+    "pathfinding_crowds",
+    "transport_ressources",
     "git_et_versioning",
-    "ci_cd",
     "documentation",
     "release_qa_et_telemetrie",
     "securite_privacy_et_supply_chain"
   ],
   "selectionRationale": {
-    "install": "Netlify installe les dépendances avant la commande de build. La racine est explicite, Node/npm sont alignés et npm include=dev force les outils de compilation même si l’environnement omet les devDependencies.",
-    "lockfile": "Les versions directes sont exactes. Le build exige un package-lock npm v3 réel, vérifié contre les sections dependencies/devDependencies du manifeste. En absence de lock ou de paquets, une installation bornée est tentée sur Netlify.",
-    "build": "Le wrapper exécute tsc -b puis vite build, vérifie dist/index.html et lance vite preview pour contrôler les assets JS/CSS et une route SPA imbriquée.",
-    "honesty": "Le registre DNS est inaccessible dans cette session. Le contrat et le wrapper sont testables, mais le vrai npm install, npm ci, build Vite et démarrage navigateur restent non certifiés jusqu’à succès sur Netlify ou environnement avec accès npm."
+    "queue": "Les incidents actifs sont ordonnés par criticité/raison/tick/ID. Le planner émet des demandes pour les ItemEntity réels, en allouant d'abord les pièces au banc ou réservées en transport.",
+    "logistics": "Les résidents libres avec panier possédé sont affectés par le dispatcher A* existant via assign-haul-job ; source et capacité destination sont réservées atomiquement. Le planner agrège les quantités en transit par définition pour éviter les doublons après split.",
+    "repairs": "Une seule Mireille et un seul kit lockout/PPE restent la capacité réelle. Les livraisons peuvent être parallèles, mais beginMaintenanceJob préserve l'exclusivité du réparateur et de ses outils.",
+    "persistence": "Jobs, IDs, réservations, chemins et phases utilisent les schémas existants. SAVE_VERSION=14 et physicalWorld.schemaVersion=1 restent inchangés."
   },
-  "readReceipt": "Profil netlify-build-reliability chargé : 3 skills canoniques et 6 modules source avec leurs références et exemples. La documentation officielle Netlify sur NPM_FLAGS, NPM_VERSION, NODE_VERSION et la sélection de package manager a été consultée. Le vrai registre npm échoue EAI_AGAIN ; aucun package-lock artificiel ne sera livré."
+  "readReceipt": "Profil lime-industrial-preventive-maintenance chargé : 11 skills canoniques et 16 modules source. SKILL.md, references.md et exemple de chaque module lus ; contrats backend autoritaire, items physiques, multi-worker, persistance, A*, emplois PNJ et QA relus. Branche isolée issue de la build preview.47 certifiée ; renderer de production Three.js/R3F."
 }
