@@ -172,7 +172,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       const previousReceipt = commandId ? s.physicalWorld.receipts[commandId] : undefined;
       if (previousReceipt) {
         const matchingPickupEvent = s.physicalWorld.events.some(event =>
-          event.commandId === commandId
+          event.commandId === previousReceipt.commandId
           && event.type === 'ItemPickedUp'
           && event.itemId === itemId
           && previousReceipt.eventIds.includes(event.eventId),
@@ -182,7 +182,7 @@ export const useGameStore = create<GameState>((set, get) => ({
         }
         const replay = executeTransferItem(s.physicalWorld, {
           type: 'transfer-item',
-          commandId,
+          commandId: previousReceipt.commandId,
           actorId: BUD_ACTOR_ID,
           itemId,
           quantity: previousReceipt.movedQuantity ?? 1,
