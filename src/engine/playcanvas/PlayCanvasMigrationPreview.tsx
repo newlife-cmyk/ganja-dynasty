@@ -144,9 +144,21 @@ export function PlayCanvasMigrationPreview() {
       const request = detail as Record<string, unknown>;
       if (typeof request.itemId !== 'string' || typeof request.commandId !== 'string') return;
 
+      const state = useGameStore.getState();
+      const hasMatchingPickupReceipt = !!state.physicalWorld.receipts[request.commandId]
+        && state.physicalWorld.events.some(event =>
+          event.commandId === request.commandId
+          && event.type === 'ItemPickedUp'
+          && event.itemId === request.itemId,
+        );
       setPickupReplayCommandId(request.commandId);
       setPickupReplayStatus('pending');
-      const accepted = useGameStore.getState().collectWorldItem(request.itemId, undefined, request.commandId);
+      if (!hasMatchingPickupReceipt) {
+        setInteractionMessage('Aucun reçu de ramassage correspondant à rejouer.');
+        setPickupReplayStatus('rejected');
+        return;
+      }
+      const accepted = state.collectWorldItem(request.itemId, undefined, request.commandId);
       setInteractionMessage(useGameStore.getState().message);
       setPickupReplayStatus(accepted ? 'accepted' : 'rejected');
     };
