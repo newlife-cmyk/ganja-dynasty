@@ -100,7 +100,7 @@ function countPhysicalItems(world: PhysicalWorldState, containerId: string, defi
   }, 0);
 }
 
-interface GameState {
+export interface GameState {
   stress: number; satiety: number; currency: number; zone: ZoneId; economy: EconomyState; conquest: ConquestData; npcBonds: Record<NpcId, NpcBond>; activeNpc: NpcId | null; activeNpcMood: Mood | null; activeNpcLine: string; attributes: { densite: number; aura: number; vivacite: number; empathie: number; debrouillardise: number };
   inventory: { id: string; count: number }[]; physicalWorld: PhysicalWorldState; transactionReceipts: string[];
   quests: Record<string, QuestStatus>; reputation: Record<Faction, number>;
