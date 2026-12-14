@@ -12,7 +12,7 @@ import {
   readGamepadMove,
   type InputState,
 } from '../../systems/input/inputState';
-import { PLAYER_MOVEMENT } from '../../systems/assets/scaleContract';
+import { PLAYER_MOVEMENT } from '../../systems/assets/worldScaleConstants';
 
 export interface PlayCanvasPlayerVelocity {
   x: number;
