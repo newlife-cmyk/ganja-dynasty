@@ -1,77 +1,65 @@
 {
   "schemaVersion": 1,
-  "taskId": "shared-water-source-reserve",
-  "goal": "Centraliser et faire respecter le plancher de 1 500 ml sur le puits physique commun pour que les prélèvements manuels compost/papeterie ne bloquent jamais le réapprovisionnement autonome de la cour de chaux; tester les limites, l'atomicité, la reprise et conserver les ItemEntity et SAVE_VERSION=14.",
+  "taskId": "lime-industrial-status-documentation",
+  "goal": "Corriger les documents et le backlog obsolètes sur la quarantaine/traitement du combustible, la maintenance industrielle et le partage d'eau, en séparant précisément les flux implémentés et prouvés, les limites de Basse-Rive et les fonctions encore absentes.",
   "selectedCanonicalSkills": [
     "project-onboarding",
     "authoritative-gameplay-backend",
     "physical-world-items-and-interactions",
+    "world-item-automation-and-simulation",
     "physical-organic-compost-and-soil",
     "hemp-value-chain",
-    "world-item-automation-and-simulation",
     "autonomous-physical-logistics",
-    "simulation-economy",
     "persistence-and-transactions",
     "quality-engineering-and-release"
   ],
   "selectedSourceModules": [
-    "architecture_jeu",
-    "data_driven_design",
+    "documentation",
     "tests_et_debug",
-    "persistance_monde",
     "chaines_de_production",
-    "simulation_stocks_et_entrepots",
-    "logistique_et_caravanes",
-    "sauvegarde"
+    "job_system_et_priorites"
   ],
   "loadedCanonicalSkills": [
     "project-onboarding",
     "authoritative-gameplay-backend",
     "physical-world-items-and-interactions",
+    "world-item-automation-and-simulation",
     "physical-organic-compost-and-soil",
     "hemp-value-chain",
-    "world-item-automation-and-simulation",
     "autonomous-physical-logistics",
-    "simulation-economy",
     "persistence-and-transactions",
     "quality-engineering-and-release"
   ],
   "loadedSourceModules": [
-    "architecture_jeu",
-    "data_driven_design",
+    "documentation",
     "tests_et_debug",
-    "persistance_monde",
     "chaines_de_production",
-    "simulation_stocks_et_entrepots",
-    "logistique_et_caravanes",
-    "sauvegarde"
+    "job_system_et_priorites"
   ],
   "selectionRationale": {
-    "route": "Le profil shared-water-source-reserve couvre l'autorité des commandes, les items/containers physiques, le compost et les filières chanvre, les sources/reserves atelier, la logistique de l'eau, la persistance et les tests.",
-    "observedGap": "Le worker autonome de la cour de chaux appelle drawPhysicalCompostWater avec un plancher de 1 500 ml; l'action manuelle de BUD omet minimumRemainingMillilitres, ce qui laissait le noyau accepter un prélèvement épuisant la réserve prévue pour le worker.",
-    "downstream": "Le slaker dispose déjà d'un sourceReserveByDefinitionId de 500 ml dans le réservoir partagé eau/chaux, afin de laisser une quantité réelle disponible pour le mixer; ce plancher aval est distinct du plancher de 1 500 ml du puits.",
-    "persistence": "Aucun nouveau registre d'eau, ItemEntity synthétique ou schéma persistant ne sera introduit; le même ItemEntity d'eau et les transactions/reçus existants restent l'autorité. SAVE_VERSION=14 et physicalWorld.schemaVersion=1 inchangés."
+    "route": "Le profil est documentaire mais traverse quatre domaines métier: contrats item/commande, automation/logistique, compost et chanvre, maintenance industrielle et qualité. Les preuves du dernier commit sont prioritaires par rapport aux statuts historiques de backlog.",
+    "implementationEvidence": "PR #7 merge commit bcd988434dacb660a09e5b2462b27d426447e3c7. CI run 49316008638 success: water source floor, lime full chain, paper, hemp-lime construction, workstation supply, fuel quarantine/treatment, machine maintenance and preventive maintenance, full Vitest, strict TypeScript, Netlify build and HTTP/SPA smoke.",
+    "scopeBoundary": "La maintenance corrective couvre un scénario dédié du concasseur et les procédures multi-pièces du four, slaker et broyeur; les politiques préventives couvrent les quatre machines. Le fuel treatment sèche et re-mesure, dirige les lots acceptables au four, les lots compostables vers la recette réelle et les lots non conformes vers un bac de rebut; pas de lavage/regrading général.",
+    "waterBoundary": "Le plancher source de 1 500 ml est global au puisage du puits; le tampon de 500 ml pour le mélangeur est une réserve aval du réservoir de chaux. Aucun arbitrage hydrique multi-région ou circuit fermé n'est livré."
   },
-  "readReceipt": "Read AGENTS.md, MEMORY.md, NEXT_TASK.md, package.json and exact targeted scripts; read repository production orchestrator and project-onboarding, authoritative-gameplay-backend, physical-world-items-and-interactions, physical-organic-compost-and-soil, hemp-value-chain, world-item-automation-and-simulation, autonomous-physical-logistics, simulation-economy, persistence-and-transactions and quality-engineering-and-release Skills; read source modules architecture_jeu, data_driven_design, tests_et_debug, persistance_monde, chaines_de_production, simulation_stocks_et_entrepots, logistique_et_caravanes and sauvegarde with references and minimal examples; inspect authoritative backend/physical item/job automation/world-item matrix contracts, hemp paper processing and hemp-lime construction docs, physicalOrganicCompost.drawPhysicalCompostWater, its command replay and finite source node, physicalLimeIndustry water worker and 1,500 ml reserve, physicalLimeIndustry slaker auto-supply policy and 500 ml reserve for mixer, physicalHempConstruction mixer source allowlist, physicalHempIndustry papermill reservoir/store action, physicalWorkstationSupply source reserve calculation, current water and full-chain verification scripts, and SAVE v14 invariants.",
+  "readReceipt": "Read production orchestrator meta-skill, AGENTS.md, MEMORY.md, NEXT_TASK.md, active TASK_ROUTING/ACTIVE_TASK, package.json and relevant workflows. Read canonical Skills project-onboarding, authoritative-gameplay-backend, physical-world-items-and-interactions, world-item-automation-and-simulation, physical-organic-compost-and-soil, hemp-value-chain, autonomous-physical-logistics, persistence-and-transactions and quality-engineering-and-release. Read source modules documentation, tests_et_debug, chaines_de_production and job_system_et_priorites with references and minimal examples. Read installed agent Skills documentation-and-adrs, code-review-and-quality, test-driven-development, planning-and-task-breakdown and git-workflow-and-versioning. Reviewed actual test scripts and CI evidence for lime fuel quarantine/treatment (95/60 assertions), crusher maintenance recovery (79), kiln/slaker/grinder specialist procedures (190), four-machine preventive maintenance (76), shared water reserve (30), lime full chain (85), paper (19), hemp-lime cleaning/construction/wall/workers (27/30/24), workstation supply (27); CI run 49316008638 PASS on PR #7 merge target. Inspected current fuel quality/quarantine doc, industrial maintenance and preventive maintenance architecture docs, and living backlog to reconcile claims.",
   "currentSlice": {
-    "task": "Shared finite-well reserve protection",
+    "task": "Reconcile documentation and backlog for lime fuel quarantine/treatment, industrial maintenance and shared water reserves",
     "status": "in_progress",
-    "branch": "fix/shared-water-source-reserve",
-    "baseHead": "374f4a797a5a48496a1173c83b4b96827ed19e25",
+    "branch": "docs/reconcile-lime-fuel-and-maintenance-status",
+    "baseHead": "bcd988434dacb660a09e5b2462b27d426447e3c7",
     "changesInProgress": [
-      "Introduce a single shared natural-source reserve constant of 1,500 ml, reusing the existing lime-worker policy rather than inventing a competing value.",
-      "Make drawPhysicalCompostWater enforce at least that floor even when a caller omits or attempts to lower minimumRemainingMillilitres; callers may still request a stricter floor.",
-      "Add headless boundary and failure atomicity tests; extend the integrated lime/papermill water validation to prove the reserve floor is shared.",
-      "Document the source-level 1,500 ml floor separately from the downstream 500 ml slaker-to-mixer reserve."
+      "Rewrite the lime fuel-quality/quarantine architecture doc to document actual physical drying, remeasurement, conditional kiln release, compost and reject routing; explicitly state unsupported washing/regrading and source-container limits.",
+      "Reconcile BACKLOG.md top priority and duplicate legacy P0 claims against CI-proven implementation; preserve only genuinely open work.",
+      "Add run 49316008638 and exact assertion counts/limitations to CHECKS.md and current MEMORY.md.",
+      "Set NEXT_TASK.md to the next bounded gameplay slice after documentation reconciliation."
     ],
     "completionGates": [
-      "A manual/BUD draw without an explicit floor cannot reduce the natural spring below 1,500 ml.",
-      "A caller cannot override the source-wide minimum by passing a lower floor; a higher caller-requested floor still applies.",
-      "A draw leaving exactly 1,500 ml succeeds and conserves the exact water ItemEntity, provenance, receipt and event.",
-      "A rejected draw leaves the entire world unchanged and creates no ItemEntity, receipt or event.",
-      "Lime worker and all current callers use the centralized value; the lime slaker's existing 500 ml source reserve for the mixer remains intact.",
-      "Targeted water, paper, lime full-chain, supply, full Vitest, strict TypeScript, Netlify build and Skills/docs checks pass.",
-      "SAVE_VERSION=14 and physicalWorld.schemaVersion=1 remain unchanged."
+      "Documentation matches code and CI: no claims that tested drying/compost/reject/maintenance/water source floor are missing.",
+      "Do not overclaim region-wide water allocation, washing/regrading, closed-loop water, multiple mechanics, or global logistics.",
+      "Backlog separates completed Basse-Rive slices from remaining cross-region/global expansion.",
+      "check:docs and check:skills pass on the documentation PR; migration CI and full tests are still green.",
+      "SAVE_VERSION=14, physicalWorld.schemaVersion=1, renderer default and gameplay code unchanged by this documentation task."
     ]
   }
 }
