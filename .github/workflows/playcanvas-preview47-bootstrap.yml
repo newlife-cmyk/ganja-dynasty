@@ -183,9 +183,9 @@ jobs:
               const phase = document.querySelector('.pc-preview__state')?.textContent?.trim().toLowerCase() ?? 'missing';
               const message = document.querySelector('.pc-preview__message')?.textContent?.trim() ?? null;
               const progress = document.querySelector('.pc-preview__asset-progress div b')?.textContent?.trim() ?? 'missing';
-              const backend = [...document.querySelectorAll('.pc-preview__detail')]
-                .find(row => row.querySelector('span')?.textContent?.trim() === 'API')
-                ?.querySelector('b')?.textContent?.trim() ?? null;
+              const apiMetric = [...document.querySelectorAll('.pc-preview__metrics > div')]
+                .find(row => row.querySelector('small')?.textContent?.trim() === 'API');
+              const backend = apiMetric?.querySelector('b')?.textContent?.trim() ?? null;
               return {
                 phase, message, progress, backend,
                 width: canvas?.width ?? 0, height: canvas?.height ?? 0,
