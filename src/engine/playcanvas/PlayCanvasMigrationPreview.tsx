@@ -11,6 +11,7 @@ import { DiagnosticConsole } from '../../ui/DiagnosticConsole';
 import { saveGame, loadGame } from '../../systems/save/saveGame';
 import { WORLD_HOUR_SECONDS } from '../../simulation/simulationClock';
 import { getVillageArrival, type VillageDestination } from '../../world/travelRoutes';
+import { getPlayCanvasCameraYawForLocation } from './playCanvasCameraOrientation';
 import { isSafeSavedPosition } from '../../world/worldNavigation';
 import { PLAYER_ROOT_SPAWN_Y } from '../../systems/assets/worldScaleConstants';
 import { GREENHOUSE_CAPSULE_WORLD_ITEM_ID } from '../../simulation/physicalWorldFactory';
@@ -78,6 +79,10 @@ export function PlayCanvasMigrationPreview() {
         : [0, PLAYER_ROOT_SPAWN_Y, 2])
       : savedPosition;
     useGameStore.getState().setPlayerPosition(playerPosition.current);
+    runtimeRef.current?.setCameraYaw(getPlayCanvasCameraYawForLocation(data.zone, {
+      x: playerPosition.current[0],
+      z: playerPosition.current[2],
+    }));
     setSaved('PROGRESSION CHARGÉE');
     if (legacySpawnInsideTavern || unsafeSpawn) {
       useGameStore.getState().setMessage('Position ancienne ou invalide corrigée · Retour à un point sûr.');
