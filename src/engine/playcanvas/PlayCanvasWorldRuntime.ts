@@ -573,6 +573,9 @@ function addAuthoredRegionalWorld(
 function addAuthoredGreenhouseWorld(
   pc: RuntimePc,
   app: AppBase,
+  maps:function addAuthoredGreenhouseWorld(
+  pc: RuntimePc,
+  app: AppBase,
   maps: SurfaceMaps,
   staticBatchGroupId: number,
   sceneRoot: PlayCanvasEntity,
@@ -589,25 +592,26 @@ function addAuthoredGreenhouseWorld(
   const valveMetal = makeMaterial(pc, '#9baf9c', 0.65);
   const valveActive = makeMaterial(pc, '#78c879', 0.6);
 
+  const layout = PLAYCANVAS_GREENHOUSE_LAYOUT;
   addPrimitive(
     pc, app, 'Serre 7 · sol de culture', 'plane',
-    [0, WORLD_SURFACE_Y, 0], [22, 1, 22], soil,
+    [...layout.floor.center], [layout.bounds.width, 1, layout.bounds.depth], soil,
     { receive: true }, staticBatchGroupId, sceneRoot,
   );
   addStaticBoxCollider(
     pc, app, 'serre7-floor',
-    [0, WORLD_SURFACE_Y - 0.12, 0],
-    [11, 0.12, 11],
+    [layout.floor.center[0], layout.floor.center[1] - layout.floor.halfExtents[1], layout.floor.center[2]],
+    [...layout.floor.halfExtents],
     sceneRoot,
   );
 
-  // Trois parois physiques ; l'ouverture sud reste complètement libre pour le portail.
-  addStaticBoxCollider(pc, app, 'serre7-north-wall',
-    [0, WORLD_SURFACE_Y + 3, -8], [9, 3, 0.125], sceneRoot);
-  addStaticBoxCollider(pc, app, 'serre7-west-wall',
-    [-8, WORLD_SURFACE_Y + 2, 0], [0.125, 2, 9], sceneRoot);
-  addStaticBoxCollider(pc, app, 'serre7-east-wall',
-    [8, WORLD_SURFACE_Y + 2, 0], [0.125, 2, 9], sceneRoot);
+  // Three physical walls only; the south side stays open for the authored portal.
+  for (const wall of layout.walls) {
+    addStaticBoxCollider(
+      pc, app, `serre7-${wall.id}-wall`,
+      [...wall.position], [...wall.halfExtents], sceneRoot,
+    );
+  }
 
   addPrimitive(pc, app, 'Serre 7 · paroi nord', 'box',
     [0, WORLD_SURFACE_Y + 3, -8], [18, 6, 0.22], darkFrame,
@@ -630,19 +634,16 @@ function addAuthoredGreenhouseWorld(
     beam.setLocalEulerAngles(90, 0, 0);
   }
 
-  // The 34 planting positions match the tutorial layout in the original game.
-  // The meshes join the greenhouse spatial batch instead of creating R3F objects.
-  for (let index = 0; index < 34; index += 1) {
-    const x = (index % 9 - 4) * 1.25;
-    const z = Math.floor(index / 9) * -1.6 - 2;
-    const scale = 0.7 + (index % 4) * 0.13;
-    addPrimitive(pc, app, `Serre 7 · tige ${index + 1}`, 'cylinder',
+  // Plant positions are shared with the source greenhouse layout contract.
+  for (const plant of layout.plants) {
+    const { id, x, z, scale } = plant;
+    addPrimitive(pc, app, `Serre 7 · tige ${id}`, 'cylinder',
       [x, WORLD_SURFACE_Y + 0.005 + 0.42 * scale, z],
       [0.065 * scale, 0.85 * scale, 0.065 * scale], stem,
       { cast: true, receive: true }, staticBatchGroupId, sceneRoot);
     for (let leaf = 0; leaf < 5; leaf += 1) {
       const angle = leaf * 1.25;
-      const node = addPrimitive(pc, app, `Serre 7 · feuille ${index + 1}-${leaf + 1}`, 'sphere',
+      const node = addPrimitive(pc, app, `Serre 7 · feuille ${plant.index + 1}-${leaf + 1}`, 'sphere',
         [
           x + Math.cos(angle) * 0.22 * scale,
           WORLD_SURFACE_Y + 0.005 + (0.3 + leaf * 0.14) * scale,
@@ -655,10 +656,10 @@ function addAuthoredGreenhouseWorld(
   }
 
   const seedBed = addPrimitive(pc, app, 'Serre 7 · bac de culture',
-    'cylinder', [-2.8, WORLD_SURFACE_Y + 0.04, -2.2], [0.5, 0.08, 0.5],
+    'cylinder', [...layout.plantBed], [0.5, 0.08, 0.5],
     bedSoil, { cast: false, receive: true }, staticBatchGroupId, sceneRoot);
   const seedlingRoot = new pc.Entity('Serre 7 · pousse du tutoriel');
-  seedlingRoot.setLocalPosition(-2.8, WORLD_SURFACE_Y + 0.05, -2.2);
+  seedlingRoot.setLocalPosition(layout.plantBed[0], WORLD_SURFACE_Y + 0.05, layout.plantBed[2]);
   seedlingRoot.enabled = false;
   sceneRoot.addChild(seedlingRoot);
   addPrimitive(pc, app, 'Serre 7 · pousse principale', 'cone',
@@ -670,7 +671,7 @@ function addAuthoredGreenhouseWorld(
   }
 
   const valveRoot = new pc.Entity('entityId:greenhouse-valve:serre7');
-  valveRoot.setLocalPosition(4.1, 0.05, -4.9);
+  valveRoot.setLocalPosition(...layout.valve);
   valveRoot.addComponent('collision', {
     type: 'box',
     halfExtents: new pc.Vec3(0.42, 0.42, 0.42),
@@ -685,16 +686,18 @@ function addAuthoredGreenhouseWorld(
   valveHandle.setLocalEulerAngles(0, 0, 90);
 
   // The open south-facing exit uses the same portal coordinates as worldNavigation.ts.
-  for (const x of [-2.15, 2.15]) {
+  for (const x of layout.exit.pillarsX) {
     addPrimitive(pc, app, `Serre 7 · montant de sortie ${x}`, 'box',
-      [x, WORLD_SURFACE_Y + 2.05, 8.95], [0.28, 4.1, 0.32], frame,
-      { cast: true, receive: true }, staticBatchGroupId, sceneRoot);
+      [x, WORLD_SURFACE_Y + layout.exit.pillarY, layout.exit.center[2]],
+      [layout.exit.pillarHalfExtents[0] * 2, layout.exit.pillarHalfExtents[1] * 2, layout.exit.pillarHalfExtents[2] * 2],
+      frame, { cast: true, receive: true }, staticBatchGroupId, sceneRoot);
   }
   addPrimitive(pc, app, 'Serre 7 · linteau de sortie', 'box',
-    [0, WORLD_SURFACE_Y + 4, 8.95], [4.5, 0.28, 0.34], frame,
-    { cast: true, receive: true }, staticBatchGroupId, sceneRoot);
+    [layout.exit.center[0], WORLD_SURFACE_Y + layout.exit.lintelY, layout.exit.center[2]],
+    [layout.exit.lintelHalfExtents[0] * 2, layout.exit.lintelHalfExtents[1] * 2, layout.exit.lintelHalfExtents[2] * 2],
+    frame, { cast: true, receive: true }, staticBatchGroupId, sceneRoot);
   const exitRing = addPrimitive(pc, app, 'Serre 7 · arche lumineuse de sortie', 'torus',
-    [0, WORLD_SURFACE_Y + 0.035, 9.5], [1.28, 1.28, 0.06], capsuleGlow,
+    [layout.exit.center[0], WORLD_SURFACE_Y + 0.035, 9.5], [1.28, 1.28, 0.06], capsuleGlow,
     { cast: false, receive: true }, staticBatchGroupId, sceneRoot);
   exitRing.setLocalEulerAngles(90, 0, 0);
 
@@ -712,9 +715,6 @@ function addAuthoredGreenhouseWorld(
   return { seedBed, seedlingRoot, valveRoot, valveBody, valveHandle, valveMetal, valveActive, capsuleGlow };
 }
 
-function instantiateContainer(
-  container: RenderContainer,
-  app: AppBase,
   name: string,
   position: [number, number, number],
   scale = 1,
