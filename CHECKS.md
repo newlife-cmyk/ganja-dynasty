@@ -177,7 +177,7 @@ Branche : `feature/playcanvas-production-migration`. Les commandes ci-dessous on
 
 La dernière étape navigateur n'est pas à marquer PASS avant l'artefact du workflow `playcanvas-player-runtime`. Si elle échoue, garder la preuve, corriger la cause racine et relancer. Aucun changement de renderer par défaut sur `main` avant que les fonctions essentielles soient toutes PASS et que save/load, interactions, PNJ, véhicules et GPU hardware soient couverts.
 
-## PlayCanvas — certification CI de la tranche Bud / save-load — 14 décembre 2026
+## Historique — première certification CI Bud / save-load (état supersédé par la tranche du ramassage positif ci-dessous)
 
 Branche : `feature/playcanvas-production-migration`  
 HEAD : `3c281db700afb4a5eb8c3b982aab0fc19b73057b`
@@ -191,7 +191,7 @@ HEAD : `3c281db700afb4a5eb8c3b982aab0fc19b73057b`
 | Transitions | PASS | Serre 7 ↔ Basse-Rive, même ID d'acteur `bud` |
 | Save/load v14 | PASS | Retour à `(0, 0.65, 2)`, yaw dérivé 0, ItemEntity count inchangé à 3 |
 | JSON sauvegardé | PASS | `version=14`, aucun champ `cameraYaw` |
-| Raycast ItemEntity | PASS partiel | Sac de graines détecté ; commande hors portée refusée sans mutation. Ramassage positif à portée encore à faire |
+| Raycast ItemEntity (premier passage) | PASS partiel à ce HEAD historique | Sac de graines détecté ; commande hors portée refusée sans mutation. Le ramassage positif est ensuite certifié dans la section datée ci-dessus |
 | Console / réseau | PASS | Aucune erreur JS, requête échouée ou réponse HTTP >=400 |
 | Capture screenshots | Avertissement non bloquant | Délai de chargement des polices ; ne constitue pas une preuve visuelle |
 | GPU matériel / Netlify hébergé | NON CERTIFIÉ | CI SwiftShader WebGL2 + build/smoke HTTP local uniquement |
