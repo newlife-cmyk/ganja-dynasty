@@ -1,9 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PlayCanvasWorldHandle, RendererStatus, RenderQuality } from './PlayCanvasWorldRuntime';
 import { useGameStore } from '../../core/store';
 import { buildPlayCanvasWorldSnapshot } from './playCanvasWorldSnapshot';
 import './playcanvas-preview.css';
 import { GAME_VERSION } from '../../version';
+import { HUD } from '../../ui/HUD';
+import { Dialogue } from '../../ui/Dialogue';
+import { PerformanceOverlay } from '../../ui/PerformanceOverlay';
+import { DiagnosticConsole } from '../../ui/DiagnosticConsole';
+import { saveGame, loadGame } from '../../systems/save/saveGame';
+import { WORLD_HOUR_SECONDS } from '../../simulation/simulationClock';
+import { getVillageArrival, type VillageDestination } from '../../world/travelRoutes';
+import { isSafeSavedPosition } from '../../world/worldNavigation';
+import { PLAYER_ROOT_SPAWN_Y } from '../../systems/assets/scaleContract';
 
 const INITIAL_STATUS: RendererStatus = {
   phase: 'starting',
@@ -15,10 +24,94 @@ export function PlayCanvasMigrationPreview() {
   const runtimeRef = useRef<PlayCanvasWorldHandle | null>(null);
   const [status, setStatus] = useState<RendererStatus>(INITIAL_STATUS);
   const [quality, setQuality] = useState<RenderQuality>('balanced');
-  const [showInfo, setShowInfo] = useState(true);
+  const [showInfo, setShowInfo] = useState(false);
+  const [showPerformance, setShowPerformance] = useState(false);
+  const [showDiagnostics, setShowDiagnostics] = useState(false);
+  const [saved, setSaved] = useState('NON SAUVEGARDÉ');
   const [interactionMessage, setInteractionMessage] = useState('');
   const [worldSnapshot, setWorldSnapshot] = useState(() => buildPlayCanvasWorldSnapshot(useGameStore.getState()));
   const snapshotRef = useRef(worldSnapshot);
+  const initialPlayer = worldSnapshot.actors.find(actor => actor.kind === 'player');
+  const playerPosition = useRef<[number, number, number]>(initialPlayer
+    ? [initialPlayer.position.x, initialPlayer.position.y, initialPlayer.position.z]
+    : [0, PLAYER_ROOT_SPAWN_Y, 5.2]);
+
+  const save = useCallback(() => {
+    try {
+      saveGame(playerPosition.current);
+      setSaved('SAUVEGARDE OK');
+    } catch (error) {
+      useGameStore.getState().setMessage(error instanceof Error ? error.message : 'Échec de sauvegarde.');
+      setSaved('ÉCHEC DE SAUVEGARDE');
+    }
+  }, []);
+
+  const load = useCallback(() => {
+    const data = loadGame();
+    if (!data) {
+      setSaved('AUCUNE SAUVEGARDE VALIDE');
+      return;
+    }
+    useGameStore.getState().hydrate({
+      inventory: data.inventory,
+      quests: data.quests,
+      reputation: data.reputation,
+      flags: data.flags,
+      stress: data.player.stress,
+      satiety: data.player.satiety,
+      currency: data.currency,
+      zone: data.zone,
+      attributes: data.player.attributes,
+      economy: data.economy,
+      npcBonds: data.npcBonds,
+      conquest: data.conquest,
+      transactionReceipts: data.transactionReceipts,
+      physicalWorld: data.physicalWorld,
+    });
+    const savedPosition: [number, number, number] = [data.player.x, data.player.y, data.player.z];
+    const legacySpawnInsideTavern = data.zone === 'zone_verte' && Math.abs(data.player.x) < 2.4 && data.player.z < -6;
+    const unsafeSpawn = !isSafeSavedPosition(data.zone, savedPosition);
+    playerPosition.current = legacySpawnInsideTavern || unsafeSpawn
+      ? (data.zone === 'serre7'
+        ? [0, PLAYER_ROOT_SPAWN_Y, 5.2]
+        : [0, PLAYER_ROOT_SPAWN_Y, 2])
+      : savedPosition;
+    useGameStore.getState().setPlayerPosition(playerPosition.current);
+    setSaved('PROGRESSION CHARGÉE');
+    if (legacySpawnInsideTavern || unsafeSpawn) {
+      useGameStore.getState().setMessage('Position ancienne ou invalide corrigée · Retour à un point sûr.');
+    }
+  }, []);
+
+  const travelToVillage = useCallback((destination: VillageDestination) => {
+    const arrival = getVillageArrival(destination);
+    playerPosition.current = arrival.position;
+    const state = useGameStore.getState();
+    state.setZone('zone_verte');
+    state.setPlayerPosition(arrival.position);
+    const labels: Record<VillageDestination, string> = {
+      basse_rive: 'Basse-Rive · place artisanale',
+      val_morne: 'Val-Morne · champs, moulin et élevage',
+      hautes_tiges: 'Hautes-Tiges · ateliers et matériaux',
+    };
+    state.setMessage('Arrivée par la route des caravanes · ' + labels[destination] + '.');
+    setSaved('ZONE ACTUALISÉE');
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => useGameStore.getState().advanceWorldHour(), WORLD_HOUR_SECONDS * 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.code === 'Escape') useGameStore.getState().setDialogue(null);
+      if (event.code === 'F3' && !event.repeat) { event.preventDefault(); setShowPerformance(value => !value); }
+      if (event.code === 'F8' && !event.repeat) { event.preventDefault(); setShowDiagnostics(value => !value); }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   // Subscribe only to authoritative simulation inputs; HUD-only Zustand updates
   // do not rebuild the scene snapshot or create unnecessary GPU work.
@@ -49,6 +142,7 @@ export function PlayCanvasMigrationPreview() {
           if (next.quality) setQuality(next.quality);
         }
       }, snapshotRef.current, (position) => {
+        playerPosition.current = position;
         useGameStore.getState().setPlayerPosition(position);
       }, (itemId) => {
         const collected = useGameStore.getState().collectWorldItem(itemId);
@@ -126,8 +220,8 @@ export function PlayCanvasMigrationPreview() {
       {showInfo && (
         <aside className="pc-preview__panel">
           <div className="pc-preview__panel-eyebrow">MOTEUR CIBLE · PLAYCANVAS</div>
-          <h1>Le monde métier arrive dans PlayCanvas.</h1>
-          <p>Le moteur reçoit des snapshots réels de Zustand : acteurs physiques, items au sol, conteneurs, postes et activité régionale. Les règles métier, stocks, transports et sauvegardes restent autoritaires et indépendants du renderer.</p>
+          <h1>Le monde de Basse-Rive.</h1>
+          <p>Renderer PlayCanvas et simulation autoritaire partagée : inventaire, ateliers, économie, habitants, transport et sauvegardes v14 sont pilotés par les commandes du jeu.</p>
           <div className="pc-preview__metrics">
             <div><small>FPS</small><b>{status.fps ?? '—'}</b></div>
             <div><small>API</small><b>{status.backend?.toUpperCase() ?? '—'}</b></div>
@@ -160,8 +254,31 @@ export function PlayCanvasMigrationPreview() {
         </aside>
       )}
 
+      {status.phase === 'ready' && (
+        <>
+          <HUD
+            onSave={save}
+            onLoad={load}
+            onTravel={travelToVillage}
+            saved={saved}
+            playerPosition={playerPosition}
+          />
+          <Dialogue />
+          <div className="crosshair" aria-hidden="true">+</div>
+        </>
+      )}
+      <DiagnosticConsole open={showDiagnostics} onClose={() => setShowDiagnostics(false)} />
+      {!showDiagnostics && (
+        <button
+          type="button"
+          className="pc-preview__diagnostic-button"
+          onClick={() => setShowDiagnostics(true)}
+          title="Ouvrir le journal moteur (F8)"
+        >LOGS · F8</button>
+      )}
+      <PerformanceOverlay enabled={showPerformance} zone={worldSnapshot.zone} />
       <footer className="pc-preview__footer">
-        <span>PLAYCANVAS 2.24.4</span><span>WEBGPU → WEBGL 2</span><span>ZUSTAND SNAPSHOT · SAVE V14 · PBR</span>
+        <span>PLAYCANVAS 2.24.4</span><span>WEBGPU → WEBGL 2</span><span>GAMEPLAY · SAVE V14</span>
       </footer>
     </main>
   );
