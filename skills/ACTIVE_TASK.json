@@ -36,11 +36,11 @@
     "rendererBoundary": "PlayCanvas remains target under migration. Three/R3F/Rapier remain default/reference until every ADR 0004 parity gate is proven. SAVE_VERSION=14 and physicalWorld.schemaVersion=1 remain unchanged.",
     "nonDestructive": "No gameplay implementation, engine dependency, assets, default renderer or save schema are changed by this documentation/tooling integration."
   },
-  "readReceipt": "Read repository AGENTS, MEMORY, NEXT_TASK, package/scripts/lockfile, README/docs indexes, project architecture and ADR, Skills README/TASK_ROUTING/ACTIVE_TASK/SOURCE_SKILL_FUSION/PACK_SKILL_FUSION_MAP, PlayCanvas/rendering/onboarding/quality skills, resolver/validator, CI workflows, and source modules architecture_jeu, tests_et_debug, git_et_versioning, ci_cd, documentation, securite_privacy_et_supply_chain, gestion_projet_et_production (each SKILL.md, references.md and exemples/scenario_minimal.md). Read installed Skills context-engineering, documentation-and-adrs, source-driven-development, planning-and-task-breakdown, incremental-implementation, test-driven-development, git-workflow-and-versioning, code-review-and-quality, security-and-hardening, doubt-driven-development. ZIP v3 was independently verified in an isolated temp dir: 48 manifest files, JSON/frontmatter/internal links pass.",
+  "readReceipt": "Read repository AGENTS, MEMORY, NEXT_TASK, package/scripts/lockfile, README/docs indexes, project architecture and ADR, Skills README/TASK_ROUTING/ACTIVE_TASK/SOURCE_SKILL_FUSION/PACK_SKILL_FUSION_MAP, PlayCanvas/rendering/onboarding/quality skills, resolver/validator, CI workflows, and source modules architecture_jeu, tests_et_debug, git_et_versioning, ci_cd, documentation, securite_privacy_et_supply_chain, gestion_projet_et_production (each SKILL.md, references.md and exemples/scenario_minimal.md). Read installed Skills context-engineering, documentation-and-adrs, source-driven-development, planning-and-task-breakdown, incremental-implementation, test-driven-development, git-workflow-and-versioning, code-review-and-quality, security-and-hardening, doubt-driven-development. ZIP v3 was independently verified in an isolated temp dir: 48 manifest files, JSON/frontmatter/internal links pass. The repository meta-skills ganja-dynasty-production-orchestrator and ganja-dynasty-browser-playtest were integrated and read as operational references. Post-merge validation runs on PR head 249037fd812460a46c565198ece18fa594ab4a49 passed: migration run 49284604476 and browser runtime run 49284604663. Browser artifact 16750782120 inspected: actual PlayCanvas ready state, WebGL2 SwiftShader, Ammo physics, walk/jump/landing, positive in-range pickup of two scrap units, save v14 and same ItemEntity restored in new document, zero page/console/network errors. Merge commit f4b8f4482d4b4b3afca02e3209a215624024660c on feature/playcanvas-production-migration.",
   "currentSlice": {
     "task": "Integrate autonomous AI production-control kit v3 in Git and normalize project documentation/Skills",
-    "status": "in_progress",
-    "branch": "chore/integrate-autonomous-ai-control-v3",
+    "status": "completed",
+    "branch": "feature/playcanvas-production-migration",
     "baseHead": "a6374c7eb97c6e71c8f57af56460061001b99fb7",
     "noGameplayBehaviorChanges": true,
     "completionGates": [
@@ -51,6 +51,72 @@
       "stale docs normalized",
       "check:skills and docs links pass",
       "migration and browser CI green"
-    ]
+    ],
+    "mergeCommit": "f4b8f4482d4b4b3afca02e3209a215624024660c",
+    "integratedPullRequest": 5,
+    "validatedHead": "249037fd812460a46c565198ece18fa594ab4a49",
+    "ciRuns": {
+      "migration": {
+        "runId": 49284604476,
+        "status": "success"
+      },
+      "browser": {
+        "runId": 49284604663,
+        "status": "success",
+        "artifactId": 16750782120
+      }
+    },
+    "evidence": {
+      "sourceZip": {
+        "verified": true,
+        "manifestFiles": 48,
+        "frontmatterJsonInternalLinks": "pass"
+      },
+      "canonicalSkills": {
+        "total": 40,
+        "sourceFused": 39,
+        "projectSpecific": 1,
+        "sourceModulesPreserved": 60,
+        "hostMetaSkills": 2
+      },
+      "migration": {
+        "npmCi": "pass",
+        "npmAudit": "pass",
+        "doctorAgent": "pass",
+        "productionControl": "pass",
+        "skillsAudit": "pass",
+        "skillsValidation": "pass",
+        "vitest": "pass",
+        "strictTypeScript": "pass",
+        "netlifyBuild": "pass",
+        "httpSpaSmoke": "pass"
+      },
+      "browser": {
+        "chromium": "pass",
+        "renderer": "PlayCanvas ready",
+        "graphicsBackend": "WebGL2 SwiftShader",
+        "physicsBackend": "Ammo",
+        "sameBudActor": true,
+        "walk": true,
+        "jump": true,
+        "landing": true,
+        "pickupItem": "basse-rive-scrap-pile-01",
+        "pickupQuantity": 2,
+        "worldItemCountBefore": 3,
+        "worldItemCountAfter": 2,
+        "saveVersion": 14,
+        "freshDocumentReload": true,
+        "sameItemRestored": true,
+        "backpackCopies": 1,
+        "javascriptErrors": 0,
+        "failedRequests": 0,
+        "httpErrors": 0
+      },
+      "artifactId": 16750782120,
+      "screenshots": "Non bloquants : timeouts d'attente de fontes/rendu lors des captures ; assertions fonctionnelles PASS."
+    },
+    "noDefaultRendererSwitch": true,
+    "nextTask": "NEXT_TASK.md: explicit idempotent replay of the PlayCanvas pickup command.",
+    "lastValidatedHead": "249037fd812460a46c565198ece18fa594ab4a49"
   }
 }

@@ -233,15 +233,18 @@ Statut de code :
 | Vérification | État | Preuve |
 |---|---|---|
 | Validation du ZIP source | PASS | `VERIFY_PACK.py` dans le répertoire temporaire : 48 fichiers manifestés, JSON/frontmatter/liens internes valides |
-| Scripts intégrés | À exécuter sur la branche | `npm run doctor:agent`, `npm run audit:agent-skills`, `npm run check:production-control` |
-| Skills canoniques + routeur | À exécuter sur la branche | `npm run check:skills` |
-| Liens Markdown | À exécuter sur la branche | `npm run check:docs` |
-| TypeScript/Vitest/build Netlify | À exécuter sur la branche | CI après commit/PR |
-| Runtime navigateur | Non requis par cette tranche documentaire | Aucun comportement gameplay ou moteur modifié |
+| Capabilities/production-control | PASS | `doctor:agent`, `check:production-control`, `audit:agent-skills` dans migration CI `49284604476` |
+| Skills + fusion 60→39 + Skill moteur projet | PASS | `check:skills` dans migration CI `49284604476`; total 40 Skills métier |
+| TypeScript/Vitest/build Netlify + HTTP/SPA smoke | PASS | Migration CI `49284604476` |
+| PlayCanvas/Ammo navigateur | PASS | Browser CI `49284604663`; artefact `16750782120` |
+| Ramassage réel + save/load v14 | PASS | Même Bud, raycast ferraille, 2 unités prises, nouvel onglet, même ItemEntity restauré dans le sac |
+| Console/réseau | PASS | 0 console/page JS errors, 0 failed requests, 0 HTTP errors |
+| Screenshots | Avertissement non bloquant | Capture a expiré pendant l'attente fonts/render ; assertions fonctionnelles indépendantes PASS |
+| GPU matériel/WebGPU/Firefox/Netlify hébergé | NON CERTIFIÉ | SwiftShader WebGL2 ; build et smoke HTTP local seulement |
 
-Ne pas transformer l'état « intégré » en PASS CI tant que les commandes et le workflow de cette branche ne l'ont pas confirmé. La preuve PlayCanvas précédente reste attachée au commit `5cd7e1e03cb857a9ce1c05bcbb4476f19c082d92`, pas aux nouveaux documents.
+Les deux workflows ont passé sur la PR #5, head `249037fd812460a46c565198ece18fa594ab4a49`, fusionnée par squash dans `f4b8f4482d4b4b3afca02e3209a215624024660c`. Le nouveau workflow migration inclut aussi `npm run check:docs` et `doctor:agent`; ces ajouts seront vérifiés par le run post-merge déclenché par le commit de clôture.
 
 
 ## Portée actuelle de ce fichier
 
-Les tableaux de début décrivent le dernier audit du socle preview.47 **avant** l'intégration du système IA et ne doivent pas être lus comme une validation des nouveaux fichiers. Les résultats de la branche `chore/integrate-autonomous-ai-control-v3` sont listés dans la section datée « Intégration du système de production IA v3 ». La CI doit exécuter `npm run check:production-control`, `npm run check:skills` et `npm run check:docs` sur le commit de cette branche.
+Les tableaux de début décrivent le dernier audit du socle preview.47 **avant** l'intégration du système IA et ne doivent pas être lus comme une validation des nouveaux fichiers. Les résultats de l'intégration sont listés dans la section datée « Intégration du système de production IA v3 ». La migration CI exécute maintenant `doctor:agent`, `check:production-control`, `check:skills` et `check:docs` avant la suite gameplay.

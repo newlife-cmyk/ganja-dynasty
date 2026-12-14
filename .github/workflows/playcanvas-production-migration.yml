@@ -47,9 +47,12 @@ jobs:
 
       - name: Validate active skills and router
         run: |
+          npm run doctor:agent
           npm run context
           npm run check:production-control
+          npm run audit:agent-skills
           npm run check:skills
+          npm run check:docs
 
       - name: Run PlayCanvas world-snapshot regression tests
         run: npm run check:playcanvas-world-snapshot

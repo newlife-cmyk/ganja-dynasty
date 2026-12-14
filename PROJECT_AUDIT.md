@@ -128,7 +128,7 @@ La transaction testée conserve le backend métier comme seule autorité : PlayC
 
 ## Audit de l'outillage de production IA intégré — 14 décembre 2026
 
-Branche d'intégration : `chore/integrate-autonomous-ai-control-v3`, basée sur le HEAD certifié `a6374c7eb97c6e71c8f57af56460061001b99fb7`.
+PR #5 (`chore/integrate-autonomous-ai-control-v3` → `feature/playcanvas-production-migration`) fusionnée en `f4b8f4482d4b4b3afca02e3209a215624024660c`, sur la branche de migration.
 
 - Le kit v3 est traité comme procédure interne et intégré à `ai/production-control/`; il n'est pas conservé comme ZIP dans le Git.
 - Deux Skills méta structurent les sessions et les playtests sous `.agents/skills/`; la logique métier demeure dans les Skills canoniques de `skills/`.
@@ -138,4 +138,11 @@ Branche d'intégration : `chore/integrate-autonomous-ai-control-v3`, basée sur 
 - Les anciens fichiers racine AI/architecture/workflow/skills deviennent des index de compatibilité ; les contrats gameplay et les systèmes actifs ne sont pas supprimés.
 - Les anciens états de preview dans certains Skills de reprise/QA sont remplacés par une référence dynamique à MEMORY/CHECKS.
 
-**Aucun comportement gameplay, renderer par défaut, dépendance ou format de sauvegarde n'est changé par cette tranche.** L'état PlayCanvas reste partiel et la preuve positive de ramassage/reprise demeure celle du commit/runs cités dans MEMORY et CHECKS. Les résultats des nouvelles validations restent à obtenir sur la branche d'intégration.
+**Aucun comportement gameplay, renderer par défaut, dépendance ou format de sauvegarde n'est changé par cette tranche.** L'état PlayCanvas reste partiel et la preuve positive de ramassage/reprise demeure celle du commit/runs cités dans MEMORY et CHECKS. Validation effective sur le HEAD de PR `249037fd812460a46c565198ece18fa594ab4a49` : migration CI `49284604476` PASS et navigateur PlayCanvas/Ammo `49284604663` PASS (artefact `16750782120`). Le build, les tests et le test de runtime du jeu sont PASS ; les mesures sont SwiftShader WebGL2, pas GPU matériel. Le workflow migration inclut maintenant explicitement `doctor:agent` et `check:docs` ; les deux étapes feront l'objet du run post-merge ci-dessous.
+
+
+## CI post-fusion — vérification de la clôture documentaire
+
+- Merge : `f4b8f4482d4b4b3afca02e3209a215624024660c` (PR #5).
+- Les deux jobs PR ont passé sur `249037fd812460a46c565198ece18fa594ab4a49` : migration `49284604476`, navigateur `49284604663` et artefact `16750782120`.
+- Le workflow migration a été renforcé pour lancer `doctor:agent` et `check:docs`, en plus de `check:production-control`, `audit:agent-skills` et `check:skills`. La validation de ces ajouts est déclenchée par le commit final de mise à jour du reçu ci-dessous.

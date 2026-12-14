@@ -5,7 +5,7 @@
 ## État du dépôt
 
 - Application : `0.12.3-preview.47`.
-- Branche courante d'intégration du kit IA : `chore/integrate-autonomous-ai-control-v3` (base `a6374c7`); branche de migration moteur : `feature/playcanvas-production-migration`.
+- Branche courante : `feature/playcanvas-production-migration`; système de production IA v3 fusionné par PR #5 (`249037f` squashé en `f4b8f448`).
 - Décision moteur : **PlayCanvas Engine 2.24.4 est le renderer cible de production**.
 - `main` et le renderer par défaut ne sont pas encore basculés : Three.js/R3F/Drei/Rapier restent le moteur de référence/rollback tant que la matrice de parité n'est pas satisfaite. Aucun retrait de dépendances ni merge de migration avant validation.
 - Sauvegardes : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`, inchangées.
@@ -16,9 +16,9 @@
 
 Le kit autonome v3 est fusionné dans `ai/production-control/` ; le ZIP n'est pas une dépendance du dépôt. Deux Skills méta hôte vivent sous `.agents/skills/`; 40 Skills métier sont indexées sous `skills/` (39 fusionnées historiquement et une Skill moteur dédiée). Les 60 modules source sont conservés sous `references/skills-rpg-ganja-cbd/`.
 
-Branche d'intégration documentaire actuelle : `chore/integrate-autonomous-ai-control-v3`, créée depuis l'état certifié PlayCanvas. Le code moteur, le renderer par défaut et la sauvegarde n'ont pas été modifiés par cette intégration. Après clôture, la prochaine tranche gameplay unique est le rejeu idempotent du ramassage PlayCanvas dans `NEXT_TASK.md`.
+Le pack autonome v3 est fusionné dans la branche de migration par PR #5 : `249037fd812460a46c565198ece18fa594ab4a49` → `f4b8f4482d4b4b3afca02e3209a215624024660c`. Les workflows sur la PR sont PASS : migration `49284604476`, navigateur `49284604663`, artefact `16750782120`. Le système contient deux Skills méta sous `.agents/skills/`, 40 Skills métier (39 issues des 60 modules source + 1 Skill moteur/parité), et les outils/prompt/procédures sous `ai/production-control/`. Aucun ZIP, runtime dependency ou secret n'est ajouté. Aucune logique gameplay, dépendance moteur, renderer par défaut ou version de sauvegarde n'est changée.
 
-Le routeur unique est `skills/TASK_ROUTING.json`, le reçu unique `skills/ACTIVE_TASK.json`, la mémoire unique `MEMORY.md` et la tâche suivante unique `NEXT_TASK.md`. Commandes : `npm run doctor:agent`, `npm run audit:agent-skills`, `npm run check:production-control`, `npm run check:skills`, `npm run check:docs`. La CI de cette branche reste à valider.
+Le routeur unique est `skills/TASK_ROUTING.json`, le reçu unique `skills/ACTIVE_TASK.json`, la mémoire unique `MEMORY.md` et la tâche suivante unique `NEXT_TASK.md`. Commandes de contrôle : `npm run doctor:agent`, `npm run audit:agent-skills`, `npm run check:production-control`, `npm run check:skills`, `npm run check:docs`. Le workflow migration lance explicitement ces contrôles avant ses tests.
  
 ## État réel du portage PlayCanvas
 
