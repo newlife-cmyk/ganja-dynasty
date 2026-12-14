@@ -14,6 +14,7 @@ import {
   releaseInput,
 } from '../../systems/input/inputState';
 import { shortestAngleDelta } from '../../entities/player/movement';
+import { crossedPortal, WORLD_PORTALS } from '../../world/worldNavigation';
 import {
   calculatePlayCanvasPlayerVelocity,
   createPlayCanvasPlayerMotionState,
@@ -51,7 +52,8 @@ export type PlayCanvasInteractionTarget =
   | { kind: 'resident'; id: string }
   | { kind: 'container'; id: string }
   | { kind: 'workstation'; id: string }
-  | { kind: 'crop'; id: string; plotId: string; stage: PlayCanvasWorldSnapshot['crops'][number]['stage'] };
+  | { kind: 'crop'; id: string; plotId: string; stage: PlayCanvasWorldSnapshot['crops'][number]['stage'] }
+  | { kind: 'greenhouse-valve'; id: 'serre7-greenhouse-valve' };
 
 export type PlayCanvasWorldHandle = {
   app: AppBase;
@@ -742,6 +744,7 @@ export async function createPlayCanvasWorld(
   initialSnapshot: PlayCanvasWorldSnapshot,
   onPlayerPosition: (position: [number, number, number]) => void,
   onInteractTarget: (target: PlayCanvasInteractionTarget) => boolean,
+  onZoneTransition: (zone: PlayCanvasWorldSnapshot['zone'], position: [number, number, number]) => void,
 ): Promise<PlayCanvasWorldHandle> {
   const pc = await import('playcanvas');
   onStatus({ phase: 'starting', message: 'Chargement d’Ammo, puis initialisation du périphérique WebGPU / WebGL2…' });
@@ -806,8 +809,16 @@ export async function createPlayCanvasWorld(
   // These nodes are visual projections only. Their IDs always point back to
   // the authoritative PhysicalWorld records; no renderer entity owns stock,
   // position, jobs or resident schedules.
+  const regionalSceneRoot = new pc.Entity('Scene root · Zone Verte');
+  const greenhouseSceneRoot = new pc.Entity('Scene root · Serre 7');
+  regionalSceneRoot.enabled = initialSnapshot.zone === 'zone_verte';
+  greenhouseSceneRoot.enabled = initialSnapshot.zone === 'serre7';
+  app.root.addChild(regionalSceneRoot);
+  app.root.addChild(greenhouseSceneRoot);
   const projectionRoot = new pc.Entity('Authoritative gameplay projections');
   app.root.addChild(projectionRoot);
+  let greenhouseScene: ReturnType<typeof addAuthoredGreenhouseWorld> | null = null;
+  let activeZone: PlayCanvasWorldSnapshot['zone'] = initialSnapshot.zone;
   const playerMarkerMaterial = makeMaterial(pc, '#d5b17a', 0.12);
   const playerActor = initialSnapshot.actors.find(actor => actor.kind === 'player');
   if (!playerActor) {
@@ -918,10 +929,26 @@ export async function createPlayCanvasWorld(
     }
   };
 
-  let activeWorldItems: PlayCanvasWorldSnapshot['items'] = initialSnapshot.items;
+  let activeWorldItems: PlayCanvasWorldSnapshot['items'] = initialSnapshot.items
+    .filter(item => item.zoneId === initialSnapshot.zone);
 
   const updateWorld = (snapshot: PlayCanvasWorldSnapshot) => {
-    activeWorldItems = snapshot.items;
+    activeZone = snapshot.zone;
+    regionalSceneRoot.enabled = snapshot.zone === 'zone_verte';
+    greenhouseSceneRoot.enabled = snapshot.zone === 'serre7';
+    activeWorldItems = snapshot.items.filter(item => item.zoneId === snapshot.zone);
+    if (greenhouseScene) {
+      greenhouseScene.seedlingRoot.enabled = snapshot.greenhouse.seedPlanted;
+      const valveMaterial = snapshot.greenhouse.valveActivated
+        ? greenhouseScene.valveActive
+        : greenhouseScene.valveMetal;
+      if (greenhouseScene.valveBody.render) {
+        greenhouseScene.valveBody.render.material = valveMaterial;
+      }
+      if (greenhouseScene.valveHandle.render) {
+        greenhouseScene.valveHandle.render.material = valveMaterial;
+      }
+    }
     const playerSnapshot = snapshot.actors.find(actor => actor.kind === 'player');
     if (playerSnapshot) {
       const externalDisplacement = Math.hypot(
@@ -945,7 +972,7 @@ export async function createPlayCanvasWorld(
     }
     synchronizeProjection(
       actorNodes,
-      snapshot.actors.filter(actor => actor.kind !== 'player'),
+      snapshot.zone === 'zone_verte' ? snapshot.actors.filter(actor => actor.kind !== 'player') : [],
       actor => addPrimitive(
         pc, app, `Gameplay actor · ${actor.id}`, 'sphere',
         [actor.position.x, actor.position.y + 0.78, actor.position.z],
@@ -991,7 +1018,7 @@ export async function createPlayCanvasWorld(
 
     synchronizeProjection(
       containerNodes,
-      snapshot.containers,
+      snapshot.zone === 'zone_verte' ? snapshot.containers : [],
       container => {
         const entity = addPrimitive(
           pc, app, `Physical container · ${container.id}`, 'box',
@@ -1012,7 +1039,7 @@ export async function createPlayCanvasWorld(
 
     synchronizeProjection(
       workstationNodes,
-      snapshot.workstations,
+      snapshot.zone === 'zone_verte' ? snapshot.workstations : [],
       station => {
         const entity = addPrimitive(
           pc, app, `Physical workstation · ${station.id}`, 'cylinder',
@@ -1034,7 +1061,7 @@ export async function createPlayCanvasWorld(
 
     synchronizeProjection(
       residentNodes,
-      snapshot.residents,
+      snapshot.zone === 'zone_verte' ? snapshot.residents : [],
       resident => {
         const root = new pc.Entity(`Resident · ${resident.id}`);
         projectionRoot.addChild(root);
@@ -1061,7 +1088,7 @@ export async function createPlayCanvasWorld(
 
     synchronizeProjection(
       cropNodes,
-      snapshot.crops.filter(crop => crop.stage !== 'harvested'),
+      snapshot.zone === 'zone_verte' ? snapshot.crops.filter(crop => crop.stage !== 'harvested') : [],
       crop => {
         const root = new pc.Entity(`Crop · ${crop.id}`);
         projectionRoot.addChild(root);
