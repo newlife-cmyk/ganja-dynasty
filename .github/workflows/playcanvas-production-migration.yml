@@ -58,6 +58,10 @@ jobs:
 
       - name: Run PlayCanvas world-snapshot regression tests
         run: npm run check:playcanvas-world-snapshot
+      - name: Run PlayCanvas regional layout and Bud movement contracts
+        run: |
+          npm run check:playcanvas-world-layout
+          npm run check:playcanvas-player-movement
 
       - name: Run all unit and integration tests
         run: npm test -- --reporter=dot
