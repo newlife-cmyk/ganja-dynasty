@@ -44,6 +44,10 @@ jobs:
         run: npm install --include=dev --package-lock=true --no-audit --no-fund --fetch-retries=2 --fetch-timeout=120000
       - name: Validate agent skills
         run: npm run check:skills
+      - name: Validate PlayCanvas standalone BatchManager registration
+        run: npm run check:playcanvas-preview
+      - name: Build TypeScript and Vite production bundle
+        run: npm run build
       - name: Validate the physical maintenance queue
         run: npm run check:physical-industrial-preventive-maintenance
       - name: Validate physical hauling scheduler
@@ -52,5 +56,3 @@ jobs:
         run: npm run check:simulation-types
       - name: Run Vitest suite
         run: npm test
-      - name: Build production Vite bundle
-        run: npm run build
