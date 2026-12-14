@@ -332,7 +332,19 @@ jobs:
               motionAxes: canvas.dataset.playcanvasMotionAxes ?? '',
               motionVelocity: canvas.dataset.playcanvasMotionVelocity ?? '',
               bodyVelocity: canvas.dataset.playcanvasBodyVelocity ?? '',
-              grounded: canvas.dataset.playcanvasGrounded ?? ''
+              grounded: canvas.dataset.playcanvasGrounded ?? '',
+              frameEndCount: Number(canvas.dataset.playcanvasFrameEndCount ?? 0),
+              lastFrameEndAt: Number(canvas.dataset.playcanvasLastFrameEndAt ?? 0),
+              runtimeStarted: canvas.dataset.playcanvasRuntimeStarted ?? '',
+              runtimeStartedAt: Number(canvas.dataset.playcanvasRuntimeStartedAt ?? 0),
+              runtimeDestroyed: canvas.dataset.playcanvasRuntimeDestroyed ?? '',
+              runtimeDestroyedAt: Number(canvas.dataset.playcanvasRuntimeDestroyedAt ?? 0),
+              reactSetupCount: Number(canvas.dataset.playcanvasReactSetupCount ?? 0),
+              reactCleanupCount: Number(canvas.dataset.playcanvasReactCleanupCount ?? 0),
+              reactCleanedUp: canvas.dataset.playcanvasReactCleanedUp ?? '',
+              reactCleanupAt: Number(canvas.dataset.playcanvasReactCleanupAt ?? 0),
+              visibility: canvas.dataset.playcanvasDocumentVisibility ?? '',
+              windowFocused: canvas.dataset.playcanvasWindowFocused ?? ''
             }));
             evidence.stages.keyboardAfterHold = finalKeyboardState;
             await page.keyboard.up('w');
