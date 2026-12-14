@@ -61,6 +61,9 @@ jobs:
           npm run check:playcanvas-world-layout
           npm run check:playcanvas-player-movement
 
+      - name: Verify deterministic player and autonomous water-source contention
+        run: npm run check:physical-water-contention
+
       - name: Verify shared water, industrial fuel treatment and maintenance contracts
         run: |
           npm run check:physical-organic-compost-water

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "taskId": "lime-industrial-status-documentation",
-  "goal": "Corriger les documents et le backlog obsolètes sur la quarantaine/traitement du combustible, la maintenance industrielle et le partage d'eau, en séparant précisément les flux implémentés et prouvés, les limites de Basse-Rive et les fonctions encore absentes.",
+  "taskId": "shared-water-source-contention",
+  "goal": "Prouver l'arbitrage déterministe entre un prélèvement manuel BUD et le worker autonome de la cour de chaux sur la même source finie, avec contrôle de version, réserve source de 1 500 ml, reprise du job bloqué après recharge naturelle, identité des ItemEntity et reçus idempotents.",
   "selectedCanonicalSkills": [
     "project-onboarding",
     "authoritative-gameplay-backend",
@@ -11,13 +11,17 @@
     "hemp-value-chain",
     "autonomous-physical-logistics",
     "persistence-and-transactions",
+    "simulation-economy",
     "quality-engineering-and-release"
   ],
   "selectedSourceModules": [
-    "documentation",
+    "architecture_jeu",
     "tests_et_debug",
+    "simulation_stocks_et_entrepots",
     "chaines_de_production",
-    "job_system_et_priorites"
+    "logistique_et_caravanes",
+    "job_system_et_priorites",
+    "sauvegarde"
   ],
   "loadedCanonicalSkills": [
     "project-onboarding",
@@ -28,38 +32,45 @@
     "hemp-value-chain",
     "autonomous-physical-logistics",
     "persistence-and-transactions",
+    "simulation-economy",
     "quality-engineering-and-release"
   ],
   "loadedSourceModules": [
-    "documentation",
+    "architecture_jeu",
     "tests_et_debug",
+    "simulation_stocks_et_entrepots",
     "chaines_de_production",
-    "job_system_et_priorites"
+    "logistique_et_caravanes",
+    "job_system_et_priorites",
+    "sauvegarde"
   ],
   "selectionRationale": {
-    "route": "Le profil est documentaire mais traverse quatre domaines métier: contrats item/commande, automation/logistique, compost et chanvre, maintenance industrielle et qualité. Les preuves du dernier commit sont prioritaires par rapport aux statuts historiques de backlog.",
-    "implementationEvidence": "PR #7 merge commit bcd988434dacb660a09e5b2462b27d426447e3c7. CI run 49316008638 success: water source floor, lime full chain, paper, hemp-lime construction, workstation supply, fuel quarantine/treatment, machine maintenance and preventive maintenance, full Vitest, strict TypeScript, Netlify build and HTTP/SPA smoke.",
-    "scopeBoundary": "La maintenance corrective couvre un scénario dédié du concasseur et les procédures multi-pièces du four, slaker et broyeur; les politiques préventives couvrent les quatre machines. Le fuel treatment sèche et re-mesure, dirige les lots acceptables au four, les lots compostables vers la recette réelle et les lots non conformes vers un bac de rebut; pas de lavage/regrading général.",
-    "waterBoundary": "Le plancher source de 1 500 ml est global au puisage du puits; le tampon de 500 ml pour le mélangeur est une réserve aval du réservoir de chaux. Aucun arbitrage hydrique multi-région ou circuit fermé n'est livré."
+    "route": "Le profil shared-water-source-contention couvre la simulation autoritaire, ItemEntity/containers, compost/eau, chaîne chaux/chanvre, emplois/logistique, réservations, économie et sauvegarde.",
+    "concurrencyModel": "Le monde est un snapshot TypeScript local sérialisé par worldVersion. Deux commandes construites depuis la même version ne peuvent pas toutes deux commit; le second doit recevoir STALE_WORLD_VERSION, puis revalider son intention sur le dernier snapshot.",
+    "reserveModel": "drawPhysicalCompostWater impose le plancher global de 1 500 ml dans la transaction. Le worker est censé garder son job bloqué lorsque la source atteint ce seuil et reprendre lorsque l'infiltration naturelle augmente la réserve.",
+    "scopeBoundary": "Pas de gestionnaire global, mutex asynchrone, service réseau ni nouveau ledger; tester le contrat existant au niveau domaine et job worker. Pas de modification des quantités de recettes, de recharge source, de seuils ou de save schema."
   },
-  "readReceipt": "Read production orchestrator meta-skill, AGENTS.md, MEMORY.md, NEXT_TASK.md, active TASK_ROUTING/ACTIVE_TASK, package.json and relevant workflows. Read canonical Skills project-onboarding, authoritative-gameplay-backend, physical-world-items-and-interactions, world-item-automation-and-simulation, physical-organic-compost-and-soil, hemp-value-chain, autonomous-physical-logistics, persistence-and-transactions and quality-engineering-and-release. Read source modules documentation, tests_et_debug, chaines_de_production and job_system_et_priorites with references and minimal examples. Read installed agent Skills documentation-and-adrs, code-review-and-quality, test-driven-development, planning-and-task-breakdown and git-workflow-and-versioning. Reviewed actual test scripts and CI evidence for lime fuel quarantine/treatment (95/60 assertions), crusher maintenance recovery (79), kiln/slaker/grinder specialist procedures (190), four-machine preventive maintenance (76), shared water reserve (30), lime full chain (85), paper (19), hemp-lime cleaning/construction/wall/workers (27/30/24), workstation supply (27); CI run 49316008638 PASS on PR #7 merge target. Inspected current fuel quality/quarantine doc, industrial maintenance and preventive maintenance architecture docs, and living backlog to reconcile claims. Additional reconciliation after initial profile load: inspected exact current implementation in physicalLimeIndustry.classifyPhysicalLimeFuelForKiln/buildPhysicalLimeFuelQuarantinePlan/buildPhysicalLimeFuelTreatmentPlan/registerPhysicalLimeFuelTreatmentAssignments/advancePhysicalLimeFuelTreatments; reviewed the 95-assertion quarantine and 60-assertion treatment scripts (including same-item drying, remeasurement, kiln release, compost completion and retained reject bay). Rewrote docs/architecture/physical-lime-fuel-quality-quarantine.md; updated docs/architecture/physical-industrial-maintenance-resilience.md and physical-industrial-preventive-maintenance.md with test separation and current CI evidence; reconciled BACKLOG.md's preview.39/40/37 summaries; updated MEMORY.md and CHECKS.md from migration run 49316008638; corrected skills/hemp-value-chain stale statements on water reserve, fuel quarantine and maintenance; set NEXT_TASK.md to shared-water-source-contention and added that profile to TASK_ROUTING.json.",
+  "readReceipt": "Read project production orchestrator, browser-playtest meta-skill, AGENTS.md, MEMORY.md, NEXT_TASK.md, package.json, TASK_ROUTING/ACTIVE_TASK, migration workflow and exact branch/head. Read all canonical Skills required by shared-water-source-contention: project-onboarding, authoritative-gameplay-backend, physical-world-items-and-interactions, world-item-automation-and-simulation, physical-organic-compost-and-soil, hemp-value-chain, autonomous-physical-logistics, persistence-and-transactions, simulation-economy and quality-engineering-and-release. Read source modules architecture_jeu, tests_et_debug, sauvegarde, data_driven_design, chaines_de_production, simulation_stocks_et_entrepots, logistique_et_caravanes and job_system_et_priorites including each SKILL.md, references.md and minimal example. Read source contracts physical-water-resource-allocation, authoritative-gameplay-backend, physical-items-and-interactions, world-automation-and-job-runtime, world-item-automation-matrix. Read drawPhysicalCompostWater exact command fingerprint/replay, expectedWorldVersion check, source floor and ItemEntity/event/receipt transaction; read moveActor pattern and current verify-physical-organic-compost-water tests; read physicalLimeIndustry.advanceWaterWorkerJob and advancePhysicalLimeWaterWorkers blocked→to-well retry path, same vessel/bag/ItemEntity, stable job command ID and finite 1,000 ml draw; read existing autonomous lime water test block in verify-physical-lime-industry.mjs including JSON checkpoint and normal completion; read automation scheduler integration. Installed agent Skills read: TDD, incremental-implementation, planning-and-task-breakdown, Git workflow, debugging/error-recovery, doubt-driven development.",
   "currentSlice": {
-    "task": "Reconcile documentation and backlog for lime fuel quarantine/treatment, industrial maintenance and shared water reserves",
+    "task": "Deterministic same-tick contention for the Basse-Rive finite natural well",
     "status": "in_progress",
-    "branch": "docs/reconcile-lime-fuel-and-maintenance-status",
-    "baseHead": "bcd988434dacb660a09e5b2462b27d426447e3c7",
+    "branch": "fix/shared-water-source-contention",
+    "baseHead": "80cdee61e6e892133d2f20649d45e13ca0c664fb",
     "changesInProgress": [
-      "Rewrite the lime fuel-quality/quarantine architecture doc to document actual physical drying, remeasurement, conditional kiln release, compost and reject routing; explicitly state unsupported washing/regrading and source-container limits.",
-      "Reconcile BACKLOG.md top priority and duplicate legacy P0 claims against CI-proven implementation; preserve only genuinely open work.",
-      "Add run 49316008638 and exact assertion counts/limitations to CHECKS.md and current MEMORY.md.",
-      "Set NEXT_TASK.md to the next bounded gameplay slice after documentation reconciliation."
+      "Add a deterministic domain test for two draw intents based on the same worldVersion: one commit wins, the other is rejected as stale with no mutation.",
+      "Revalidate the second intent against the latest snapshot and prove the global 1,500 ml floor rejects it atomically when only the protected reserve remains.",
+      "Advance an actual lime-water worker to the physical well, let BUD consume the final 1,000 ml above the reserve, and verify the worker retains its job/vessel without creating water.",
+      "Round-trip the blocked worker snapshot, advance the natural seep tick, and verify the same worker retries and draws only the newly available amount.",
+      "Verify water identity/provenance, one receipt/event per command, replay no-op, reservoir delivery and tool return."
     ],
     "completionGates": [
-      "Documentation matches code and CI: no claims that tested drying/compost/reject/maintenance/water source floor are missing.",
-      "Do not overclaim region-wide water allocation, washing/regrading, closed-loop water, multiple mechanics, or global logistics.",
-      "Backlog separates completed Basse-Rive slices from remaining cross-region/global expansion.",
-      "check:docs and check:skills pass on the documentation PR; migration CI and full tests are still green.",
-      "SAVE_VERSION=14, physicalWorld.schemaVersion=1, renderer default and gameplay code unchanged by this documentation task."
+      "First concurrent-intent command commits once and creates one real water ItemEntity with source provenance.",
+      "Second command on the old expectedWorldVersion returns STALE_WORLD_VERSION and leaves the latest world unchanged.",
+      "Second command revalidated against the latest version returns reserve insufficiency and leaves items/events/receipts/worldVersion unchanged.",
+      "The real lime water worker becomes blocked at the spring with its active job, vessel and ownership retained; no water ItemEntity is spawned for the failed attempt.",
+      "Worker block state survives JSON round-trip and resumes after a natural +125 ml source tick, drawing exactly the available amount above 1,500 ml.",
+      "The worker delivers the same water ItemEntity to the lime reservoir, returns the same vessel to the rack, and emits unique events/receipts.",
+      "SAVE_VERSION=14 and physicalWorld.schemaVersion=1 unchanged; no new allocator, ledger, dependency or renderer-default change."
     ]
   }
 }
