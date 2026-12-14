@@ -1,4 +1,4 @@
-import { WORLD_SURFACE_Y } from '../../systems/assets/scaleContract';
+import { WORLD_SURFACE_Y } from '../../systems/assets/worldScaleConstants';
 
 export interface PlayCanvasGreenhousePlantLayout {
   id: string;
