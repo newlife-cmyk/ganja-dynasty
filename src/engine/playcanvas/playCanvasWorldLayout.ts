@@ -7,7 +7,7 @@ import {
   VILLAGE_PLOTS,
 } from '../../simulation/villageLayout';
 import { OPEN_WORLD_BOUNDS, WORLD_REGIONS } from '../../simulation/worldRegions';
-import { WORLD_SURFACE_Y } from '../../systems/assets/scaleContract';
+import { WORLD_SURFACE_Y } from '../../systems/assets/worldScaleConstants';
 
 export interface PlayCanvasRoadRibbon {
   id: string;
