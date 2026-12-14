@@ -1,12 +1,14 @@
-# Physical lime-kiln fuel quality and quarantine
+# Physical lime-kiln fuel quality, quarantine and corrective treatment
 
-## Scope
+## Scope and current status
 
-The lime fuel quality workflow adds a persistent quality gate for hemp-decortication dust offered to the Basse-Rive hydraulic-lime kiln. The quarantine system does not repair, relabel, dry, compost, or destroy an item. It records a recommended next action and physically isolates a nonconforming lot.
+The Basse-Rive hydraulic-lime kiln applies a persistent quality gate to hemp-decortication dust. Nonconforming lots are isolated in a finite physical quarantine bay, then routed by real A* hauling to one of three implemented dispositions: drying and remeasurement, the organic-compost recipe, or a finite reject bay.
+
+This is a Basse-Rive vertical, not a global biomass-quality service. It does not wash or generically regrade lots, and the reject bay retains rejected items rather than destroying them. The planner currently watches only the authored decorticator output and kiln input containers.
 
 ## Quality contract
 
-The kiln fuel recipe remains the authority for acceptance limits:
+The kiln recipe is the authority for acceptance:
 
 - fuel type: `hemp-decortication-dust`;
 - minimum dry matter: 24 g;
@@ -14,46 +16,59 @@ The kiln fuel recipe remains the authority for acceptance limits:
 - maximum contamination: 5,000 ppm;
 - minimum lower heating value: 12 MJ/kg.
 
-`classifyPhysicalLimeFuelForKiln` returns no quarantine decision for a compliant measured profile. It classifies missing/invalid profiles, a foreign fuel type, excess moisture, excess contamination, insufficient dry matter, or low heating value. Recommended dispositions are `dry`, `reject`, or `compost`; they are recommendations only in this release.
+`classifyPhysicalLimeFuelForKiln` checks the persisted `biogenicFuelProfile`. A compliant profile returns no quarantine decision. Missing/invalid profiles and a foreign fuel type are rejected; excessive contamination is rejected; excess moisture recommends drying; insufficient dry matter or lower heating value recommends composting. These are game recipe parameters, not industrial certification values or operational advice.
 
-## Physical routing and identity
+## Physical quarantine and identity
 
-`buildPhysicalLimeFuelQuarantinePlan` considers off-spec dust in the physical decorticator output and kiln input containers. It creates normal physical-hauling requests to `basse-rive-lime-fuel-quarantine`, using the existing logistics dispatcher and destination capacity reservations. It does not create a replacement item or alter the item's fuel profile.
+`buildPhysicalLimeFuelQuarantinePlan` scans only:
 
-The quarantine buffer is an empty, finite `ContainerEntity` (24 kg / 24 L / 48 slots) authored in the lime-industry yard. `physicalLimeIndustryLayout.ts` supplies its interaction point and collision obstacle. The same `ItemEntity` (or the ordinary scheduler-created split child when a partial stack is hauled) and its provenance are preserved by hauling.
+- the physical hemp decorticator output buffer;
+- the physical lime-kiln input buffer.
 
-## Persistent audit records
+For each off-spec ItemEntity it requests a normal hauling job into `basse-rive-lime-fuel-quarantine`. The dispatcher reserves source quantity and destination capacity and follows the existing A* route. A compliant lot is excluded and remains available to the kiln. The quarantine ContainerEntity has finite capacity (24 kg / 24 L / 48 slots) and is authored with a physical interaction point and collision obstacle.
 
-`PhysicalLimeFuelQuarantineRecord` stores:
+The full ItemEntity is preserved across transfers. A partial-stack haul follows the scheduler's ordinary child ID from an explicit split, with provenance preserved; the remainder stays at the source. No substitute fuel item or free stock is created.
 
-- hauling job and item IDs, original source item ID, source and quarantine container IDs;
-- quality reason and recommended action;
-- status (`reserved`, `in-transit`, `quarantined`, `blocked`, or `cancelled`);
-- optional owner, detected/updated ticks, record version and a bounded blocked reason.
+## Corrective treatment lifecycle
 
-The authoritative automation tick synchronizes records from hauling-job state. Registration, successful quarantine delivery and blocked transitions emit idempotent domain events. Replaying the synchronizer or loading a JSON save does not create duplicate records/events.
+`buildPhysicalLimeFuelTreatmentPlan` schedules the next physical move from the audit record and current item location. It uses the existing logistics dispatcher and same-item transfer rules.
 
-## UI and world projection
+| Disposition | Implemented behavior | Completion evidence |
+|---|---|---|
+| `dry` | The same lot is hauled to the physical dryer. On arrival, drying advances on authoritative world ticks. Moisture falls to the configured target; wet mass and lower heating value are recalculated from conserved dry matter, and evaporated water is recorded. | A fresh `BiogenicFuelRemeasured` event records the profile and whether it passes the kiln recipe. |
+| Re-measured, now compliant | The same ItemEntity is hauled from the dryer to the kiln input and marked released only when the new measurement passes all kiln limits. | `BiogenicFuelReleased`; the kiln can then use that physical lot through its normal recipe input validation. |
+| Re-measured, still insufficient dry matter / heating value | The same lot is routed to the real compost input container and remains there until the dedicated decortication-dust compost recipe completes. | `BiogenicFuelComposted` is emitted only after the actual `RecipeCompleted` event consumes that item; compost output is created by the normal recipe. |
+| `reject` | Missing/invalid profile or contamination sends the same lot to the physical, finite reject bay. | `BiogenicFuelRejected`; the rejected ItemEntity remains stored in the isolated bay. |
 
-The HUD reports the quarantined/departing lot counts and recent quality reason, recommendation, status, item and source. `GreenDistrict` projects the quarantine container as a physical yard buffer and decorates its stored item stack from persisted quarantine records. These are read-only projections; they do not mutate simulation state.
+A dry recommendation is therefore not merely a HUD instruction: the dryer, tick-based moisture change, remeasurement, follow-up transport and disposition are implemented. Compost is not a direct credit: it requires the real compost recipe and its input/output containers. Rejection is not silent deletion: the original item remains physically inspectable in the reject bay.
+
+The current drying model is a deterministic gameplay process. It records the evaporated water in the job/event record and updates the item's wet mass, but it does not implement a wash plant, generic contaminant removal, or a universal material-regrading pipeline.
+
+## Persistent audit and idempotency
+
+`PhysicalLimeFuelQuarantineRecord` stores the hauling job and item IDs, original source item ID, source/quarantine container IDs, quality reason, recommended disposition, lifecycle status, owner, ticks, version and bounded blocked reason.
+
+`PhysicalLimeFuelTreatmentJob` stores the same item and quarantine record IDs, current phase, physical destination, hauling job, drying ticks, initial/final moisture, evaporated water and remeasurement result. The synchronizers and treatment tick append domain events with receipts and stable command IDs. Replaying after a tick or JSON load does not create duplicate records/events.
+
+The lifecycle is visible through the existing HUD and read-only `GreenDistrict` projection. Neither presentation layer mutates the item, the quality profile or the treatment job.
 
 ## Migration and validation
 
-The migration is additive. New worlds start with an empty quarantine container and an empty record map. Existing worlds retain their `SAVE_VERSION=14` and `physicalWorld.schemaVersion=1`; infrastructure creation is idempotent.
+Infrastructure migration is additive and idempotent. New worlds and migrated saves receive empty quarantine, dryer and reject containers; no fuel is seeded. `SAVE_VERSION=14` and `physicalWorld.schemaVersion=1` remain unchanged.
 
 Run:
 
-```bash
-npm run check:physical-lime-fuel-quarantine
-npm run check:project-regressions
-npm run check:skills
-```
+- `npm run check:physical-lime-fuel-quarantine` — 95 assertions: quality classification, accepted-lot exclusion, finite capacity, A* route, same identity/provenance, records/events, replay and JSON round-trip.
+- `npm run check:physical-lime-fuel-treatment` — 60 assertions: physical drying, conserved dry matter, remeasurement, kiln release, compost recipe completion, reject retention, event uniqueness and save/replay.
+- `npm run check:physical-lime-full-chain-integration` — 85 assertions: authored field/decortication, finite quarry, crushing, kiln, real water, slaking, grinding and binder delivery without injected intermediate ItemEntity fixtures.
 
-The quarantine contract covers A* routing, off-spec classification, accepted-lot exclusion, identity/provenance, finite destination capacity, event idempotency, JSON round-trip and world invariants.
+CI evidence on 14 December 2026: migration run `49316008638` passed all three validators alongside full Vitest (60 files, 357 passed, 4 skipped), strict TypeScript, Netlify production build and HTTP/SPA smoke. This evidence is tied to PR #7's merged base commit `bcd988434dacb660a09e5b2462b27d426447e3c7`; future code changes must rerun the checks on their own commit.
 
-## Explicit limitations
+## Explicit limits — not implemented
 
-- Drying, washing, regrading, rejection, composting and reintroduction workflows are not implemented; the displayed disposition is guidance only.
-- The current planner watches the authored decorticator-output and kiln-input containers, not every biomass container in every village.
-- A full bay refuses new reservations and leaves the source item untouched; blocked haul records apply when an assigned haul later becomes blocked.
-- Moisture, contamination and heating-value thresholds are gameplay recipe parameters, not industrial certification or operational instructions.
+- No washing, generic regrading, universal contaminant-removal process or quality-lab workflow.
+- Quarantine source discovery is limited to the decorticator output and kiln input in Basse-Rive; other biomass containers, settlements and regions are not scanned.
+- The reject bay retains rejected items; there is no destructive disposal or waste contractor.
+- Drying is a deterministic tick simulation, not an energy-metered or weather-coupled dryer.
+- No general purpose fuel market, multi-region fuel scheduler or global material ledger migration is implied.
+- The moisture, contamination and lower-heating-value thresholds are in-game recipe constraints, not real-world fuel standards.
