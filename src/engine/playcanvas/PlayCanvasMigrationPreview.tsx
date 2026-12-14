@@ -90,6 +90,7 @@ export function PlayCanvasMigrationPreview() {
     const state = useGameStore.getState();
     state.setZone('zone_verte');
     state.setPlayerPosition(arrival.position);
+    runtimeRef.current?.setCameraYaw(arrival.cameraYaw);
     const labels: Record<VillageDestination, string> = {
       basse_rive: 'Basse-Rive · place artisanale',
       val_morne: 'Val-Morne · champs, moulin et élevage',
@@ -105,6 +106,7 @@ export function PlayCanvasMigrationPreview() {
     const state = useGameStore.getState();
     state.setZone('serre7');
     state.setPlayerPosition(arrival);
+    runtimeRef.current?.setCameraYaw(Math.PI);
     state.setMessage('Retour à Serre 7 · le bac de culture et la vanne sont accessibles.');
     setSaved('SERRE 7');
   }, []);
