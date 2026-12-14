@@ -654,7 +654,51 @@ export async function createPlayCanvasWorld(
   // position, jobs or resident schedules.
   const projectionRoot = new pc.Entity('Authoritative gameplay projections');
   app.root.addChild(projectionRoot);
-  const playerMarkerMaterial = makeMaterial(pc, '#d5b17a', 0.12);
+  const playerActor = initialSnapshot.actors.find(actor => actor.kind === 'player');
+  if (!playerActor) {
+    app.destroy();
+    throw new Error('Le snapshot du monde ne contient pas l’acteur joueur persistant bud.');
+  }
+  const playerEntity = new pc.Entity('entityId:actor:bud · Ammo capsule');
+  playerEntity.setLocalPosition(playerActor.position.x, playerActor.position.y, playerActor.position.z);
+  playerEntity.addComponent('collision', {
+    type: 'capsule',
+    axis: 1,
+    radius: PLAYER_COLLIDER.radius,
+    height: PLAYER_COLLIDER.halfHeight * 2 + PLAYER_COLLIDER.radius * 2,
+    linearOffset: new pc.Vec3(0, PLAYER_COLLIDER.centerY, 0),
+  });
+  playerEntity.addComponent('rigidbody', {
+    type: 'dynamic',
+    mass: 74,
+    friction: 0.12,
+    restitution: 0,
+    linearDamping: 0.04,
+    angularDamping: 1,
+  });
+  if (!playerEntity.rigidbody) {
+    app.destroy();
+    throw new Error('Le corps physique Ammo de Bud n’a pas pu être créé.');
+  }
+  playerEntity.rigidbody.angularFactor = new pc.Vec3(0, 0, 0);
+  playerEntity.rigidbody.gravityScale = PLAYER_MOVEMENT.gravity / 18;
+  app.root.addChild(playerEntity);
+
+  // Temporary PlayCanvas-native body silhouette. The final BudCharacter rig,
+  // clothing, tools and animation state are a separate parity milestone.
+  const budVisual = new pc.Entity('Bud visual proxy · rig migration pending');
+  budVisual.setLocalPosition(0, PLAYER_MOVEMENT.visualRootOffset, 0);
+  playerEntity.addChild(budVisual);
+  const budCloth = makeMaterial(pc, '#657652', 0.08);
+  const budLeather = makeMaterial(pc, '#785d43', 0.06);
+  const budSkin = makeMaterial(pc, '#bd8b69', 0.05);
+  addPrimitive(pc, app, 'Bud · tunic proxy', 'cylinder', [0, 0.68, 0], [0.34, 0.67, 0.27], budCloth, { cast: true }, undefined, budVisual);
+  addPrimitive(pc, app, 'Bud · head proxy', 'sphere', [0, 1.18, 0], [0.22, 0.24, 0.21], budSkin, { cast: true }, undefined, budVisual);
+  addPrimitive(pc, app, 'Bud · left leg proxy', 'cylinder', [-0.12, 0.18, 0], [0.12, 0.38, 0.13], budLeather, { cast: true }, undefined, budVisual);
+  addPrimitive(pc, app, 'Bud · right leg proxy', 'cylinder', [0.12, 0.18, 0], [0.12, 0.38, 0.13], budLeather, { cast: true }, undefined, budVisual);
+  let lastReportedPlayerPosition: [number, number, number] = [
+    playerActor.position.x, playerActor.position.y, playerActor.position.z,
+  ];
   const actorMarkerMaterial = makeMaterial(pc, '#9a8060', 0.1);
   const itemMarkerMaterial = makeMaterial(pc, '#d3bd7c', 0.14);
   const containerMarkerMaterial = makeMaterial(pc, '#70543b', 0.12);
@@ -718,9 +762,30 @@ export async function createPlayCanvasWorld(
   };
 
   const updateWorld = (snapshot: PlayCanvasWorldSnapshot) => {
+    const playerSnapshot = snapshot.actors.find(actor => actor.kind === 'player');
+    if (playerSnapshot) {
+      const externalDisplacement = Math.hypot(
+        playerSnapshot.position.x - lastReportedPlayerPosition[0],
+        playerSnapshot.position.y - lastReportedPlayerPosition[1],
+        playerSnapshot.position.z - lastReportedPlayerPosition[2],
+      );
+      // Large out-of-band moves represent a save load, zone transition or
+      // authoritative recovery. Normal physics samples are never teleported.
+      if (externalDisplacement > 0.45) {
+        playerEntity.rigidbody?.teleport(
+          playerSnapshot.position.x,
+          playerSnapshot.position.y,
+          playerSnapshot.position.z,
+        );
+        lastReportedPlayerPosition = [playerSnapshot.position.x, playerSnapshot.position.y, playerSnapshot.position.z];
+      }
+      if (playerSnapshot.heading !== undefined) {
+        budVisual.setLocalEulerAngles(0, playerSnapshot.heading * 180 / Math.PI, 0);
+      }
+    }
     synchronizeProjection(
       actorNodes,
-      snapshot.actors,
+      snapshot.actors.filter(actor => actor.kind !== 'player'),
       actor => addPrimitive(
         pc, app, `Gameplay actor · ${actor.id}`, 'sphere',
         [actor.position.x, actor.position.y + 0.78, actor.position.z],
