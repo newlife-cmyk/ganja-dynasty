@@ -4,6 +4,8 @@ import { buildPlayCanvasRegionalWorldLayout } from './playCanvasWorldLayout';
 import { PLAYCANVAS_GREENHOUSE_LAYOUT } from './playCanvasGreenhouseLayout';
 import { getPlayCanvasShipmentPose } from './playCanvasShipmentPath';
 import { createWorldForestLayout } from '../../world/forestLayout';
+import { getVillageArrival } from '../../world/travelRoutes';
+import { getPlayCanvasCameraYawForLocation } from './playCanvasCameraOrientation';
 import {
   PLAYER_COLLIDER,
   BUD_VISUAL_SCALE,
@@ -63,6 +65,7 @@ export type PlayCanvasInteractionTarget =
 export type PlayCanvasWorldHandle = {
   app: AppBase;
   setQuality: (quality: RenderQuality) => void;
+  setCameraYaw: (yawRadians: number) => void;
   updateWorld: (snapshot: PlayCanvasWorldSnapshot) => void;
   destroy: () => void;
 };
@@ -1474,8 +1477,8 @@ export async function createPlayCanvasWorld(
     };
     applyQuality(quality);
 
-    // Compile/allocate the engine only once all map and model resources exist.
-    app.start();
+    // Prepare the canvas now, but do not start the RAF/update loop until every
+    // runtime callback (including player input and physics updates) is attached.
     app.resizeCanvas();
     const resize = () => app.resizeCanvas();
     window.addEventListener('resize', resize);
@@ -1488,10 +1491,20 @@ export async function createPlayCanvasWorld(
     const frameSamplesMs: number[] = [];
     let warmupFrames = 0;
     let warmupComplete = false;
+    let frameEndCount = 0;
+    canvas.dataset.playcanvasFrameEndCount = '0';
+    canvas.dataset.playcanvasRuntimeStarted = 'false';
+    canvas.dataset.playcanvasRuntimeDestroyed = 'false';
+    canvas.dataset.playcanvasDocumentVisibility = document.visibilityState;
     // frameend is emitted after the application has completed its render.
     // Counting update() callbacks would unlock the game even if the canvas had
     // not produced a single visible frame (e.g. background tab / lost context).
     const onFrameEnd = () => {
+      frameEndCount += 1;
+      canvas.dataset.playcanvasFrameEndCount = String(frameEndCount);
+      canvas.dataset.playcanvasLastFrameEndAt = performance.now().toFixed(1);
+      canvas.dataset.playcanvasDocumentVisibility = document.visibilityState;
+      canvas.dataset.playcanvasWindowFocused = String(document.hasFocus());
       warmupFrames += 1;
       renderedFramesInWindow += 1;
       const now = performance.now();
@@ -1572,7 +1585,7 @@ export async function createPlayCanvasWorld(
     cleanupListeners.push(() => device.off('devicerestored', onDeviceRestored));
     cleanupListeners.push(() => device.off('devicerestorefailed', onDeviceRestoreFailed));
 
-    let yaw = Math.PI;
+    let yaw = getPlayCanvasCameraYawForLocation(initialSnapshot.zone, playerActor.position);
     let pitch = 0.32;
     let distance = 5.2;
     let playerFacingYaw = playerActor.heading ?? 0;
@@ -1600,7 +1613,11 @@ export async function createPlayCanvasWorld(
       );
     };
     const keyDown = (event: KeyboardEvent) => {
-      if (isEditableTarget(event.target)) return;
+      canvas.dataset.playcanvasLastKeyDown = event.code;
+      canvas.dataset.playcanvasLastKeyTarget = (event.target as HTMLElement | null)?.tagName ?? 'unknown';
+      const editableTarget = isEditableTarget(event.target);
+      canvas.dataset.playcanvasLastKeyBlocked = String(editableTarget);
+      if (editableTarget) return;
       if (event.code === 'KeyE') {
         event.preventDefault();
         if (!event.repeat) interactAtCenter?.();
@@ -1609,12 +1626,18 @@ export async function createPlayCanvasWorld(
       if (!controlledKeys.has(event.code)) return;
       if (event.code === 'Space' || event.code.startsWith('Arrow')) event.preventDefault();
       pressInput(input, event.code, event.repeat);
+      canvas.dataset.playcanvasPressedKeys = [...input.pressed].sort().join(',');
     };
     const keyUp = (event: KeyboardEvent) => {
       if (controlledKeys.has(event.code)) releaseInput(input, event.code);
+      canvas.dataset.playcanvasPressedKeys = [...input.pressed].sort().join(',');
     };
-    const resetInput = () => clearInput(input);
+    const resetInput = () => {
+      clearInput(input);
+      canvas.dataset.playcanvasPressedKeys = '';
+    };
     const visibilityChanged = () => {
+      canvas.dataset.playcanvasDocumentVisibility = document.visibilityState;
       if (document.visibilityState !== 'visible') resetInput();
     };
     window.addEventListener('keydown', keyDown, { passive: false });
@@ -1681,10 +1704,21 @@ export async function createPlayCanvasWorld(
         ? Math.max(0.85, distance * cameraHit.hitFraction - 0.18)
         : distance;
       updateCameraOrbit(camera, yaw, pitch, actualDistance, position.x, targetY, position.z);
+      canvas.dataset.playcanvasCameraYaw = yaw.toFixed(4);
       updatePickTargetTelemetry();
     };
 
+    const setCameraYaw = (nextYaw: number) => {
+      if (!Number.isFinite(nextYaw)) return;
+      yaw = nextYaw;
+      updateCamera();
+    };
+
+    let playerUpdateCount = 0;
     const playerUpdate = (deltaSeconds: number) => {
+      playerUpdateCount += 1;
+      canvas.dataset.playcanvasPlayerUpdateCount = String(playerUpdateCount);
+      canvas.dataset.playcanvasLastPlayerUpdateAt = performance.now().toFixed(1);
       const body = playerEntity.rigidbody;
       if (!body) return;
       const position = playerEntity.getPosition();
@@ -1713,6 +1747,19 @@ export async function createPlayCanvasWorld(
         grounded,
       );
       body.linearVelocity = new pc.Vec3(velocity.x, velocity.y, velocity.z);
+      canvas.dataset.playcanvasMotionAxes = [
+        Number(playerMotionState.movementInput.forward),
+        Number(playerMotionState.movementInput.backward),
+        Number(playerMotionState.movementInput.left),
+        Number(playerMotionState.movementInput.right),
+      ].join(',');
+      canvas.dataset.playcanvasMotionVelocity = [velocity.x, velocity.y, velocity.z].map(value => value.toFixed(4)).join(',');
+      canvas.dataset.playcanvasGrounded = String(grounded);
+      canvas.dataset.playcanvasJumpBufferSeconds = playerMotionState.jumpBufferSeconds.toFixed(3);
+      canvas.dataset.playcanvasJumpTriggered = String(velocity.y >= PLAYER_MOVEMENT.jumpSpeed - 0.001);
+      canvas.dataset.playcanvasBodyVelocity = [body.linearVelocity.x, body.linearVelocity.y, body.linearVelocity.z]
+        .map(value => value.toFixed(4)).join(',');
+      canvas.dataset.playcanvasPlayerUpdatePressedKeys = [...input.pressed].sort().join(',');
 
       if (Math.hypot(velocity.x, velocity.z) > 0.045) {
         const desiredFacingYaw = Math.atan2(velocity.x, velocity.z);
@@ -1754,6 +1801,7 @@ export async function createPlayCanvasWorld(
         body.teleport(arrival[0], arrival[1], arrival[2]);
         lastReportedPlayerPosition = arrival;
         activeZone = 'zone_verte';
+        yaw = getVillageArrival('basse_rive').cameraYaw;
         onZoneTransition('zone_verte', arrival);
         updateCamera();
         return;
@@ -1765,6 +1813,7 @@ export async function createPlayCanvasWorld(
         body.teleport(arrival[0], arrival[1], arrival[2]);
         lastReportedPlayerPosition = arrival;
         activeZone = 'serre7';
+        yaw = Math.PI;
         onZoneTransition('serre7', arrival);
         updateCamera();
         return;
@@ -1859,11 +1908,22 @@ export async function createPlayCanvasWorld(
       totalAssets,
     });
 
+    // Every update/frame callback and DOM input listener is now registered.
+    // Starting earlier let the preview begin rendering before the gameplay
+    // update callback was guaranteed to be wired to the active app loop.
+    app.start();
+    canvas.dataset.playcanvasRuntimeStarted = 'true';
+    canvas.dataset.playcanvasRuntimeStartedAt = performance.now().toFixed(1);
+
     return {
       app,
       setQuality: applyQuality,
+      setCameraYaw,
       updateWorld,
       destroy: () => {
+        canvas.dataset.playcanvasRuntimeDestroyed = 'true';
+        canvas.dataset.playcanvasRuntimeDestroyedAt = performance.now().toFixed(1);
+        canvas.dataset.playcanvasRuntimeFrameEndAtDestroy = canvas.dataset.playcanvasFrameEndCount ?? '';
         cleanupListeners.forEach(remove => remove());
         cameraFrame?.destroy();
         dynamicSky?.destroy();

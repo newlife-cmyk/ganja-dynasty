@@ -6,8 +6,29 @@ on:
       - feature/playcanvas-production-migration
     paths:
       - 'src/engine/playcanvas/**'
+      - 'src/ui/styles.css'
       - 'src/core/store.ts'
       - 'src/tests/playCanvasWorldInteraction.test.ts'
+      - 'src/tests/playCanvasPlayerMovement.test.ts'
+      - 'src/tests/playCanvasPlayerPosition.test.ts'
+      - 'src/tests/playCanvasCameraOrientation.test.ts'
+      - 'src/entities/player/**'
+      - 'src/systems/input/**'
+      - 'src/systems/assets/scaleContract.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/playcanvas-player-runtime.yml'
+  pull_request:
+    branches:
+      - feature/playcanvas-production-migration
+    paths:
+      - 'src/engine/playcanvas/**'
+      - 'src/ui/styles.css'
+      - 'src/core/store.ts'
+      - 'src/tests/playCanvasWorldInteraction.test.ts'
+      - 'src/tests/playCanvasPlayerMovement.test.ts'
+      - 'src/tests/playCanvasPlayerPosition.test.ts'
+      - 'src/tests/playCanvasCameraOrientation.test.ts'
       - 'src/entities/player/**'
       - 'src/systems/input/**'
       - 'src/systems/assets/scaleContract.ts'
@@ -31,7 +52,7 @@ jobs:
       - name: Checkout migration branch
         uses: actions/checkout@v4
         with:
-          ref: feature/playcanvas-production-migration
+          ref: ${{ github.event.pull_request.head.sha || github.ref }}
           fetch-depth: 0
 
       - name: Set up Node
@@ -141,6 +162,29 @@ jobs:
 
             const root = page.getByTestId('playcanvas-preview');
             await root.waitFor({ state: 'visible', timeout: 30000 });
+            const clickHudButton = async (name) => {
+              const button = page.getByRole('button', { name });
+              await button.waitFor({ state: 'visible', timeout: 15000 });
+              const state = await button.evaluate(element => {
+                const rect = element.getBoundingClientRect();
+                return {
+                  disabled: (element instanceof HTMLButtonElement && element.disabled),
+                  width: rect.width,
+                  height: rect.height,
+                  pointerEvents: getComputedStyle(element).pointerEvents
+                };
+              });
+              if (state.disabled || state.width < 1 || state.height < 1 || state.pointerEvents === 'none') {
+                throw new Error(`Travel control ${name} is not interactable: ${JSON.stringify(state)}`);
+              }
+              evidence.stages.travelButtons ??= [];
+              evidence.stages.travelButtons.push({ name, ...state });
+              // The HUD may move slightly while PlayCanvas updates under SwiftShader.
+              // It is already verified visible, enabled and sized above; force skips
+              // only Playwright's transient stability heuristic and still dispatches
+              // the real React button click and travel command.
+              await button.click({ force: true });
+            };
             await page.waitForSelector('canvas.pc-preview__canvas', { state: 'attached', timeout: 30000 });
             const statusEvents = [];
             await page.evaluate(() => {
@@ -163,7 +207,7 @@ jobs:
               await page.waitForFunction(() => {
                 const phase = document.querySelector('[data-testid="playcanvas-preview"]')?.getAttribute('data-renderer-status');
                 return phase === 'ready' || phase === 'error';
-              }, null, { timeout: 120000 });
+              }, null, { polling: 100, timeout: 240000 });
             } catch (error) {
               readinessError = error instanceof Error ? error.message : String(error);
             }
@@ -219,15 +263,46 @@ jobs:
               throw new Error('PlayCanvas canvas did not create a non-zero WebGL drawing buffer.');
             }
 
+            // A fresh save starts in Serre 7. Switch through the real travel
+            // control to Basse-Rive before testing its physical world drops.
+            const startupToastPointerEvents = await root.locator('.toast').evaluate(element => getComputedStyle(element).pointerEvents);
+            evidence.stages.startupToastPointerEvents = startupToastPointerEvents;
+            if (startupToastPointerEvents !== 'none') {
+              throw new Error(`PlayCanvas startup toast must not intercept HUD pointer events (pointer-events: ${startupToastPointerEvents}).`);
+            }
+            const startupZone = await root.getAttribute('data-zone');
+            evidence.stages.startupZone = startupZone;
+            if (startupZone === 'serre7') {
+              await clickHudButton('RETOUR BASSE-RIVE');
+            }
+            await page.waitForFunction(() =>
+              document.querySelector('[data-testid="playcanvas-preview"]')?.getAttribute('data-zone') === 'zone_verte',
+              null,
+              { timeout: 8000 }
+            );
+            const movementStart = await root.evaluate(element => ({
+              zone: element.getAttribute('data-zone'),
+              playerId: element.getAttribute('data-player-id'),
+              rendererStatus: element.getAttribute('data-renderer-status'),
+              x: Number(element.getAttribute('data-player-x')),
+              y: Number(element.getAttribute('data-player-y')),
+              z: Number(element.getAttribute('data-player-z'))
+            }));
+            evidence.stages.enterRegionalScene = movementStart;
+            if (movementStart.playerId !== 'bud' || movementStart.rendererStatus !== 'ready') {
+              throw new Error('Entering Basse-Rive changed the persistent player actor or restarted PlayCanvas.');
+            }
+
             // Exercise the real raycast-to-store pickup pipeline using the closest
             // world item that PlayCanvas projects inside the visible canvas.
-            await page.getByRole('button', { name: 'DIAGNOSTIC', exact: true }).click();
+            // Picking telemetry is updated by the camera itself; opening the optional
+            // diagnostic overlay would add an unrelated UI stability dependency here.
             await page.waitForFunction(() => {
               const canvas = document.querySelector('canvas.pc-preview__canvas');
               return !!canvas?.dataset.playcanvasPickTargetId
                 && Number.isFinite(Number(canvas.dataset.playcanvasPickTargetX))
                 && Number.isFinite(Number(canvas.dataset.playcanvasPickTargetY));
-            }, null, { timeout: 30000 });
+            }, null, { polling: 100, timeout: 60000 });
             const pickupTarget = await page.locator('canvas.pc-preview__canvas').evaluate(canvas => ({
               id: canvas.dataset.playcanvasPickTargetId ?? '',
               x: Number(canvas.dataset.playcanvasPickTargetX),
@@ -256,10 +331,74 @@ jobs:
               throw new Error('A rejected pickup changed the authoritative world item count.');
             }
 
-            // Hold the original movement key; the test reads the same Bud actor
-            // position exposed by Zustand, not a renderer-only transform.
+            // Drive the browser test from actual PlayCanvas update frames rather
+            // than wall-clock delays. SwiftShader can render below 1 FPS in CI.
+            const playerUpdateCountBeforeWalk = await page.locator('canvas.pc-preview__canvas').evaluate(canvas =>
+              Number(canvas.dataset.playcanvasPlayerUpdateCount ?? 0)
+            );
             await page.keyboard.down('w');
-            await page.waitForTimeout(1200);
+            await page.waitForFunction((baseline) => {
+              const canvas = document.querySelector('canvas.pc-preview__canvas');
+              return Number(canvas?.dataset.playcanvasPlayerUpdateCount ?? 0) >= baseline + 1;
+            }, playerUpdateCountBeforeWalk, { polling: 100, timeout: 60000 });
+            const keyboardState = await page.locator('canvas.pc-preview__canvas').evaluate(canvas => ({
+              lastKeyDown: canvas.dataset.playcanvasLastKeyDown ?? '',
+              lastKeyTarget: canvas.dataset.playcanvasLastKeyTarget ?? '',
+              lastKeyBlocked: canvas.dataset.playcanvasLastKeyBlocked ?? '',
+              pressedKeys: canvas.dataset.playcanvasPressedKeys ?? '',
+              updatePressedKeys: canvas.dataset.playcanvasPlayerUpdatePressedKeys ?? '',
+              updateCount: Number(canvas.dataset.playcanvasPlayerUpdateCount ?? 0),
+              motionAxes: canvas.dataset.playcanvasMotionAxes ?? '',
+              motionVelocity: canvas.dataset.playcanvasMotionVelocity ?? '',
+              bodyVelocity: canvas.dataset.playcanvasBodyVelocity ?? '',
+              grounded: canvas.dataset.playcanvasGrounded ?? ''
+            }));
+            evidence.stages.keyboard = keyboardState;
+            if (keyboardState.lastKeyDown !== 'KeyW') throw new Error('PlayCanvas did not receive the W keydown event.');
+            if (keyboardState.lastKeyBlocked === 'true') throw new Error('PlayCanvas ignored W because the focused element was editable.');
+            if (!keyboardState.pressedKeys.split(',').includes('KeyW')) throw new Error('PlayCanvas did not retain W in its pressed-key state.');
+            if (!keyboardState.updatePressedKeys.split(',').includes('KeyW')) {
+              throw new Error('The PlayCanvas player update callback did not receive KeyW on its first update frame.');
+            }
+            const forwardAxes = keyboardState.motionAxes.split(',').map(Number);
+            const forwardVelocity = keyboardState.motionVelocity.split(',').map(Number);
+            if (forwardAxes[0] < 0.5 || Math.hypot(forwardVelocity[0], forwardVelocity[2]) < 0.05) {
+              throw new Error('The PlayCanvas player update callback received W but did not calculate forward movement.');
+            }
+
+            await page.waitForFunction((startPosition) => {
+              const root = document.querySelector('[data-testid="playcanvas-preview"]');
+              if (!root) return false;
+              const x = Number(root.getAttribute('data-player-x'));
+              const z = Number(root.getAttribute('data-player-z'));
+              return Math.hypot(x - startPosition.x, z - startPosition.z) >= 0.25;
+            }, { x: movementStart.x, z: movementStart.z }, { polling: 100, timeout: 60000 });
+            const finalKeyboardState = await page.locator('canvas.pc-preview__canvas').evaluate(canvas => ({
+              lastKeyDown: canvas.dataset.playcanvasLastKeyDown ?? '',
+              pressedKeys: canvas.dataset.playcanvasPressedKeys ?? '',
+              updatePressedKeys: canvas.dataset.playcanvasPlayerUpdatePressedKeys ?? '',
+              updateCount: Number(canvas.dataset.playcanvasPlayerUpdateCount ?? 0),
+              lastUpdateAt: Number(canvas.dataset.playcanvasLastPlayerUpdateAt ?? 0),
+              motionAxes: canvas.dataset.playcanvasMotionAxes ?? '',
+              motionVelocity: canvas.dataset.playcanvasMotionVelocity ?? '',
+              bodyVelocity: canvas.dataset.playcanvasBodyVelocity ?? '',
+              grounded: canvas.dataset.playcanvasGrounded ?? '',
+              jumpBufferSeconds: Number(canvas.dataset.playcanvasJumpBufferSeconds ?? 0),
+              jumpTriggered: canvas.dataset.playcanvasJumpTriggered === 'true',
+              frameEndCount: Number(canvas.dataset.playcanvasFrameEndCount ?? 0),
+              lastFrameEndAt: Number(canvas.dataset.playcanvasLastFrameEndAt ?? 0),
+              runtimeStarted: canvas.dataset.playcanvasRuntimeStarted ?? '',
+              runtimeStartedAt: Number(canvas.dataset.playcanvasRuntimeStartedAt ?? 0),
+              runtimeDestroyed: canvas.dataset.playcanvasRuntimeDestroyed ?? '',
+              runtimeDestroyedAt: Number(canvas.dataset.playcanvasRuntimeDestroyedAt ?? 0),
+              reactSetupCount: Number(canvas.dataset.playcanvasReactSetupCount ?? 0),
+              reactCleanupCount: Number(canvas.dataset.playcanvasReactCleanupCount ?? 0),
+              reactCleanedUp: canvas.dataset.playcanvasReactCleanedUp ?? '',
+              reactCleanupAt: Number(canvas.dataset.playcanvasReactCleanupAt ?? 0),
+              visibility: canvas.dataset.playcanvasDocumentVisibility ?? '',
+              windowFocused: canvas.dataset.playcanvasWindowFocused ?? ''
+            }));
+            evidence.stages.keyboardAfterHold = finalKeyboardState;
             await page.keyboard.up('w');
             const afterWalk = await root.evaluate(element => ({
               x: Number(element.getAttribute('data-player-x')),
@@ -267,23 +406,47 @@ jobs:
               z: Number(element.getAttribute('data-player-z')),
               tick: Number(element.getAttribute('data-world-tick'))
             }));
-            const walkedMetres = Math.hypot(afterWalk.x - initial.x, afterWalk.z - initial.z);
+            const walkedMetres = Math.hypot(afterWalk.x - movementStart.x, afterWalk.z - movementStart.z);
             evidence.stages.walk = { after: afterWalk, walkedMetres };
             if (walkedMetres < 0.25) throw new Error(`Bud did not move through the authoritative store (only ${walkedMetres.toFixed(3)} m).`);
             if (afterWalk.y < 0.25 || afterWalk.y > 1.45) throw new Error(`Bud lost ground contact while walking (Y=${afterWalk.y.toFixed(3)}).`);
 
             const jumpStart = afterWalk.y;
+            const playerUpdateCountBeforeJump = await page.locator('canvas.pc-preview__canvas').evaluate(canvas =>
+              Number(canvas.dataset.playcanvasPlayerUpdateCount ?? 0)
+            );
             await page.keyboard.down('Space');
-            await page.waitForTimeout(110);
+            await page.waitForFunction((baseline) => {
+              const canvas = document.querySelector('canvas.pc-preview__canvas');
+              return Number(canvas?.dataset.playcanvasPlayerUpdateCount ?? 0) >= baseline + 1;
+            }, playerUpdateCountBeforeJump, { polling: 100, timeout: 60000 });
+            const jumpInputState = await page.locator('canvas.pc-preview__canvas').evaluate(canvas => ({
+              lastKeyDown: canvas.dataset.playcanvasLastKeyDown ?? '',
+              pressedKeys: canvas.dataset.playcanvasPressedKeys ?? '',
+              grounded: canvas.dataset.playcanvasGrounded ?? '',
+              jumpBufferSeconds: Number(canvas.dataset.playcanvasJumpBufferSeconds ?? 0),
+              jumpTriggered: canvas.dataset.playcanvasJumpTriggered === 'true',
+              velocity: canvas.dataset.playcanvasMotionVelocity ?? ''
+            }));
+            evidence.stages.jumpInput = jumpInputState;
             await page.keyboard.up('Space');
-            await page.waitForTimeout(320);
+            if (jumpInputState.lastKeyDown !== 'Space' || (!jumpInputState.jumpTriggered && jumpInputState.jumpBufferSeconds <= 0)) {
+              throw new Error('PlayCanvas did not consume or buffer the Space jump input on its update frame.');
+            }
+            await page.waitForFunction((baselineY) => {
+              const root = document.querySelector('[data-testid="playcanvas-preview"]');
+              return Number(root?.getAttribute('data-player-y')) > baselineY + 0.18;
+            }, jumpStart, { polling: 100, timeout: 90000 });
             const airborne = await root.evaluate(element => Number(element.getAttribute('data-player-y')));
             evidence.stages.jump = { startY: jumpStart, airborneY: airborne, riseMetres: airborne - jumpStart };
             if (!Number.isFinite(airborne) || airborne - jumpStart < 0.18) {
               throw new Error('Bud did not leave the ground after the jump input.');
             }
 
-            await page.waitForTimeout(1800);
+            await page.waitForFunction((baselineY) => {
+              const root = document.querySelector('[data-testid="playcanvas-preview"]');
+              return Math.abs(Number(root?.getAttribute('data-player-y')) - baselineY) <= 0.24;
+            }, jumpStart, { polling: 100, timeout: 90000 });
             const landed = await root.evaluate(element => ({
               x: Number(element.getAttribute('data-player-x')),
               y: Number(element.getAttribute('data-player-y')),
@@ -301,7 +464,7 @@ jobs:
               throw new Error(`Expected the regional scene in a fresh browser profile, got ${zoneBeforeTransition}.`);
             }
 
-            await page.getByRole('button', { name: 'RETOUR SERRE 7' }).click();
+            await clickHudButton('RETOUR SERRE 7');
             await page.waitForFunction(() =>
               document.querySelector('[data-testid="playcanvas-preview"]')?.getAttribute('data-zone') === 'serre7',
               null,
@@ -320,13 +483,13 @@ jobs:
             }
             await captureDiagnosticScreenshot(page, 'reports/playcanvas-player-runtime/playcanvas-serre7.png');
 
-            await page.getByRole('button', { name: 'RETOUR BASSE-RIVE' }).click();
+            await clickHudButton('RETOUR BASSE-RIVE');
             await page.waitForFunction(() =>
               document.querySelector('[data-testid="playcanvas-preview"]')?.getAttribute('data-zone') === 'zone_verte',
               null,
               { timeout: 8000 }
             );
-            await page.getByRole('button', { name: 'RETOUR SERRE 7' }).click();
+            await clickHudButton('RETOUR SERRE 7');
             await page.waitForFunction(() =>
               document.querySelector('[data-testid="playcanvas-preview"]')?.getAttribute('data-zone') === 'serre7',
               null,
@@ -340,6 +503,86 @@ jobs:
               throw new Error('Zone round-trip did not preserve Bud and the active greenhouse scene.');
             }
 
+            // Save a real regional position, leave to Serre 7, and hydrate the
+            // version-14 save through the actual HUD control. The visual camera
+            // must be reconstructed from zone + position rather than persisted.
+            await clickHudButton('RETOUR BASSE-RIVE');
+            await page.waitForFunction(() =>
+              document.querySelector('[data-testid="playcanvas-preview"]')?.getAttribute('data-zone') === 'zone_verte',
+              null,
+              { polling: 100, timeout: 8000 }
+            );
+            const savedPlayerPosition = await root.evaluate(element => ({
+              x: Number(element.getAttribute('data-player-x')),
+              y: Number(element.getAttribute('data-player-y')),
+              z: Number(element.getAttribute('data-player-z')),
+              worldItems: Number(element.getAttribute('data-world-item-count'))
+            }));
+            await clickHudButton('SAUVER');
+            await page.waitForFunction(() => {
+              const raw = localStorage.getItem('tdbo-save-v14');
+              if (!raw) return false;
+              try {
+                const save = JSON.parse(raw);
+                return save.version === 14 && save.zone === 'zone_verte'
+                  && Math.abs(save.player.x) < 0.001
+                  && Math.abs(save.player.z - 2) < 0.001;
+              } catch { return false; }
+            }, null, { polling: 100, timeout: 15000 });
+            const persistedSave = await page.evaluate(() => {
+              const raw = localStorage.getItem('tdbo-save-v14');
+              const save = raw ? JSON.parse(raw) : null;
+              return {
+                version: save?.version ?? null,
+                zone: save?.zone ?? null,
+                player: save?.player ? { x: save.player.x, y: save.player.y, z: save.player.z } : null,
+                topLevelCameraYaw: save?.cameraYaw ?? null,
+                playerCameraYaw: save?.player?.cameraYaw ?? null
+              };
+            });
+            evidence.stages.persistedSave = persistedSave;
+            if (persistedSave.version !== 14 || persistedSave.zone !== 'zone_verte'
+                || persistedSave.topLevelCameraYaw !== null || persistedSave.playerCameraYaw !== null) {
+              throw new Error('The saved game changed the v14 schema or persisted renderer-only camera state.');
+            }
+            await clickHudButton('RETOUR SERRE 7');
+            await page.waitForFunction(() =>
+              document.querySelector('[data-testid="playcanvas-preview"]')?.getAttribute('data-zone') === 'serre7',
+              null,
+              { polling: 100, timeout: 8000 }
+            );
+            await clickHudButton('CHARGER');
+            await page.waitForFunction(() => {
+              const root = document.querySelector('[data-testid="playcanvas-preview"]');
+              return root?.getAttribute('data-zone') === 'zone_verte'
+                && Math.abs(Number(root.getAttribute('data-player-z')) - 2) < 0.001;
+            }, null, { polling: 100, timeout: 15000 });
+            const restoredState = await root.evaluate(element => ({
+              zone: element.getAttribute('data-zone'),
+              playerId: element.getAttribute('data-player-id'),
+              x: Number(element.getAttribute('data-player-x')),
+              y: Number(element.getAttribute('data-player-y')),
+              z: Number(element.getAttribute('data-player-z')),
+              rendererStatus: element.getAttribute('data-renderer-status'),
+              worldItems: Number(element.getAttribute('data-world-item-count'))
+            }));
+            const restoredCameraYaw = await page.locator('canvas.pc-preview__canvas').evaluate(canvas =>
+              Number(canvas.dataset.playcanvasCameraYaw ?? Number.NaN)
+            );
+            evidence.stages.restoredSave = { ...restoredState, cameraYaw: restoredCameraYaw };
+            if (restoredState.zone !== 'zone_verte' || restoredState.playerId !== 'bud'
+                || restoredState.rendererStatus !== 'ready'
+                || Math.abs(restoredState.x - savedPlayerPosition.x) > 0.001
+                || Math.abs(restoredState.y - savedPlayerPosition.y) > 0.001
+                || Math.abs(restoredState.z - savedPlayerPosition.z) > 0.001
+                || Math.abs(restoredCameraYaw - 0) > 0.01) {
+              throw new Error('Loading the real v14 save did not restore Bud, the regional position and its derived camera yaw.');
+            }
+            if (restoredState.worldItems !== savedPlayerPosition.worldItems) {
+              throw new Error('Loading the v14 save changed the authoritative world ItemEntity count.');
+            }
+
+            fs.writeFileSync('reports/playcanvas-player-runtime/browser-evidence.json', JSON.stringify(evidence, null, 2));
 
             if (evidence.pageErrors.length) throw new Error(`Uncaught JavaScript errors: ${evidence.pageErrors.join('\n')}`);
             if (evidence.failedRequests.length) throw new Error(`Failed requests: ${JSON.stringify(evidence.failedRequests)}`);

@@ -11,6 +11,7 @@ import { DiagnosticConsole } from '../../ui/DiagnosticConsole';
 import { saveGame, loadGame } from '../../systems/save/saveGame';
 import { WORLD_HOUR_SECONDS } from '../../simulation/simulationClock';
 import { getVillageArrival, type VillageDestination } from '../../world/travelRoutes';
+import { getPlayCanvasCameraYawForLocation } from './playCanvasCameraOrientation';
 import { isSafeSavedPosition } from '../../world/worldNavigation';
 import { PLAYER_ROOT_SPAWN_Y } from '../../systems/assets/worldScaleConstants';
 import { GREENHOUSE_CAPSULE_WORLD_ITEM_ID } from '../../simulation/physicalWorldFactory';
@@ -78,6 +79,10 @@ export function PlayCanvasMigrationPreview() {
         : [0, PLAYER_ROOT_SPAWN_Y, 2])
       : savedPosition;
     useGameStore.getState().setPlayerPosition(playerPosition.current);
+    runtimeRef.current?.setCameraYaw(getPlayCanvasCameraYawForLocation(data.zone, {
+      x: playerPosition.current[0],
+      z: playerPosition.current[2],
+    }));
     setSaved('PROGRESSION CHARGÉE');
     if (legacySpawnInsideTavern || unsafeSpawn) {
       useGameStore.getState().setMessage('Position ancienne ou invalide corrigée · Retour à un point sûr.');
@@ -90,6 +95,7 @@ export function PlayCanvasMigrationPreview() {
     const state = useGameStore.getState();
     state.setZone('zone_verte');
     state.setPlayerPosition(arrival.position);
+    runtimeRef.current?.setCameraYaw(arrival.cameraYaw);
     const labels: Record<VillageDestination, string> = {
       basse_rive: 'Basse-Rive · place artisanale',
       val_morne: 'Val-Morne · champs, moulin et élevage',
@@ -105,6 +111,7 @@ export function PlayCanvasMigrationPreview() {
     const state = useGameStore.getState();
     state.setZone('serre7');
     state.setPlayerPosition(arrival);
+    runtimeRef.current?.setCameraYaw(Math.PI);
     state.setMessage('Retour à Serre 7 · le bac de culture et la vanne sont accessibles.');
     setSaved('SERRE 7');
   }, []);
@@ -144,6 +151,9 @@ export function PlayCanvasMigrationPreview() {
     let runtime: PlayCanvasWorldHandle | null = null;
     const canvas = canvasRef.current;
     if (!canvas) return;
+    const reactSetupCount = Number(canvas.dataset.playcanvasReactSetupCount ?? 0) + 1;
+    canvas.dataset.playcanvasReactSetupCount = String(reactSetupCount);
+    canvas.dataset.playcanvasReactCleanedUp = 'false';
 
     void import('./PlayCanvasWorldRuntime').then(({ createPlayCanvasWorld }) => {
       if (!mounted) return undefined;
@@ -241,6 +251,10 @@ export function PlayCanvasMigrationPreview() {
 
     return () => {
       mounted = false;
+      const cleanupCount = Number(canvas.dataset.playcanvasReactCleanupCount ?? 0) + 1;
+      canvas.dataset.playcanvasReactCleanupCount = String(cleanupCount);
+      canvas.dataset.playcanvasReactCleanedUp = 'true';
+      canvas.dataset.playcanvasReactCleanupAt = performance.now().toFixed(1);
       runtime?.destroy();
       runtimeRef.current = null;
     };
