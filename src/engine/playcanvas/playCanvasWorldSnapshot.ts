@@ -8,6 +8,8 @@ import type {
   WorldVector3,
 } from '../../simulation/physicalWorldCore';
 import type { Profession, Resident, ResidentWorkforceState, Shipment, VillageKey } from '../../simulation/villages';
+import { getResidentStation } from '../../simulation/villageLayout';
+import { assignResidentWorkSlots, getResidentDestination, getResidentHomePoint } from '../../simulation/residentTravel';
 
 /**
  * Renderer-only projection of authoritative gameplay state.
@@ -71,6 +73,17 @@ export interface PlayCanvasWorkstationSnapshot {
   outputItemCount: number;
 }
 
+export interface PlayCanvasCropSnapshot {
+  id: string;
+  plotId: string;
+  cultivarId: string;
+  stage: 'seedling' | 'vegetative' | 'flowering' | 'mature' | 'withered' | 'harvested';
+  position: WorldVector3;
+  quality: number;
+  yieldQuantity: number;
+  seedYieldQuantity: number;
+}
+
 export interface PlayCanvasResidentSnapshot {
   id: string;
   name: string;
@@ -85,6 +98,11 @@ export interface PlayCanvasResidentSnapshot {
   workforceReason?: string;
   needs: Readonly<Resident['needs']>;
   professionLevel?: number;
+  destination: 'home' | 'work';
+  position: WorldVector3;
+  homePosition: WorldVector3;
+  workPosition: WorldVector3;
+  heading: number;
 }
 
 export interface PlayCanvasShipmentSnapshot {
@@ -112,6 +130,7 @@ export interface PlayCanvasWorldSnapshot {
   items: readonly PlayCanvasWorldItemSnapshot[];
   containers: readonly PlayCanvasContainerSnapshot[];
   workstations: readonly PlayCanvasWorkstationSnapshot[];
+  crops: readonly PlayCanvasCropSnapshot[];
   residents: readonly PlayCanvasResidentSnapshot[];
   shipments: readonly PlayCanvasShipmentSnapshot[];
   metrics: {
@@ -119,6 +138,7 @@ export interface PlayCanvasWorldSnapshot {
     worldItemCount: number;
     positionedContainerCount: number;
     workstationCount: number;
+    cropCount: number;
     activeWorkOrderCount: number;
     residentCount: number;
     shipmentCount: number;
@@ -239,21 +259,75 @@ function workstations(state: GameState): PlayCanvasWorkstationSnapshot[] {
 }
 
 function residents(source: readonly Resident[]): PlayCanvasResidentSnapshot[] {
-  return source.map(resident => ({
-    id: resident.id,
-    name: resident.name,
-    village: resident.village,
-    profession: resident.profession,
-    lifeStage: resident.lifeStage,
-    workplace: resident.workplace,
-    home: resident.home,
-    activity: resident.activity,
-    mood: resident.mood,
-    ...(resident.workforceState ? { workforceState: resident.workforceState } : {}),
-    ...(resident.workforceReason ? { workforceReason: resident.workforceReason } : {}),
-    needs: { ...resident.needs },
-    ...(resident.professionLevel !== undefined ? { professionLevel: resident.professionLevel } : {}),
-  })).sort(byId);
+  const byVillage = new Map<VillageKey, Resident[]>();
+  for (const resident of source) {
+    const group = byVillage.get(resident.village) ?? [];
+    group.push(resident);
+    byVillage.set(resident.village, group);
+  }
+
+  const output: PlayCanvasResidentSnapshot[] = [];
+  for (const [village, group] of [...byVillage.entries()].sort(([a], [b]) => a.localeCompare(b, 'en'))) {
+    group.sort(byId);
+    // Match GreenDistrict/RegionalVillages: stable roster order -> authored fallback
+    // station -> validated workplace slot allocation. These are real simulation
+    // placement contracts, not renderer-generated offsets.
+    const fallbackStations = new Map(group.map((resident, index) => [
+      resident.id,
+      getResidentStation(village, index).position,
+    ] as const));
+    const assignments = assignResidentWorkSlots(group, fallbackStations);
+
+    for (let index = 0; index < group.length; index += 1) {
+      const resident = group[index];
+      const station = getResidentStation(village, index);
+      const home = getResidentHomePoint(resident);
+      const assignment = assignments.get(resident.id);
+      const work = assignment?.position ?? fallbackStations.get(resident.id) ?? station.position;
+      const destination = getResidentDestination(resident.activity, resident.lifeStage);
+      const active = destination === 'home' ? home : work;
+      output.push({
+        id: resident.id,
+        name: resident.name,
+        village: resident.village,
+        profession: resident.profession,
+        lifeStage: resident.lifeStage,
+        workplace: resident.workplace,
+        home: resident.home,
+        activity: resident.activity,
+        mood: resident.mood,
+        ...(resident.workforceState ? { workforceState: resident.workforceState } : {}),
+        ...(resident.workforceReason ? { workforceReason: resident.workforceReason } : {}),
+        needs: { ...resident.needs },
+        ...(resident.professionLevel !== undefined ? { professionLevel: resident.professionLevel } : {}),
+        destination,
+        position: { x: active[0], y: 0, z: active[1] },
+        homePosition: { x: home[0], y: 0, z: home[1] },
+        workPosition: { x: work[0], y: 0, z: work[1] },
+        heading: station.heading,
+      });
+    }
+  }
+  return output.sort(byId);
+}
+
+function crops(world: GameState['physicalWorld']): PlayCanvasCropSnapshot[] {
+  const agriculture = world.agriculture;
+  if (!agriculture) return [];
+  return Object.values(agriculture.crops).flatMap(crop => {
+    const plot = agriculture.plots[crop.plotId];
+    if (!plot) return [];
+    return [{
+      id: crop.id,
+      plotId: crop.plotId,
+      cultivarId: crop.cultivarId,
+      stage: crop.stage,
+      position: cloneVector(plot.position),
+      quality: crop.quality,
+      yieldQuantity: crop.yieldQuantity,
+      seedYieldQuantity: crop.seedYieldQuantity,
+    }];
+  }).sort(byId);
 }
 
 function shipments(source: readonly Shipment[]): PlayCanvasShipmentSnapshot[] {
@@ -279,6 +353,7 @@ export function buildPlayCanvasWorldSnapshot(state: GameState): PlayCanvasWorldS
   const items = worldItems(world.items);
   const containers = positionedContainers(world.containers, world.items, world.reservations);
   const positionedWorkstations = workstations(state);
+  const cropSnapshots = crops(world);
   const residentSnapshots = residents(state.economy.community.residents);
   const shipmentSnapshots = shipments(state.economy.community.shipments);
   const activeWorkOrderCount = Object.values(world.workOrders ?? {}).filter(order => order.status === 'running').length;
@@ -291,6 +366,7 @@ export function buildPlayCanvasWorldSnapshot(state: GameState): PlayCanvasWorldS
     items,
     containers,
     workstations: positionedWorkstations,
+    crops: cropSnapshots,
     residents: residentSnapshots,
     shipments: shipmentSnapshots,
     metrics: {
@@ -298,6 +374,7 @@ export function buildPlayCanvasWorldSnapshot(state: GameState): PlayCanvasWorldS
       worldItemCount: items.length,
       positionedContainerCount: containers.length,
       workstationCount: positionedWorkstations.length,
+      cropCount: cropSnapshots.length,
       activeWorkOrderCount,
       residentCount: residentSnapshots.length,
       shipmentCount: shipmentSnapshots.length,
