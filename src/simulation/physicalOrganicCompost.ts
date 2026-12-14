@@ -41,8 +41,10 @@ export const PHYSICAL_COMPOST_EQUIPMENT_CONTAINER_ID = 'basse-rive-compost-equip
 export const PHYSICAL_COMPOST_EQUIPMENT_POSITION: WorldVector3 = { x: 7.0, y: -0.08, z: -29.1 };
 export const PHYSICAL_COMPOST_EQUIPMENT_INTERACTION_POSITION: WorldVector3 = { x: 7.0, y: -0.08, z: -28.35 };
 export const PHYSICAL_COMPOST_WATER_DRAW_MILLILITRES = 1000;
-/** Shared natural-well reserve protects compost and the industrial lime/paper draw loop from exhausting the source. */
+/** Base process reserve retained for the compost/paper water route. */
 export const PHYSICAL_COMPOST_WATER_SHARED_RESERVE_ML = 500;
+/** Non-negotiable source-wide floor: the automated lime-yard worker must retain 1.5 L in the natural spring. */
+export const PHYSICAL_COMPOST_WATER_SOURCE_RESERVE_ML = 1_500;
 export const PHYSICAL_COMPOST_TARGET_MOISTURE_PERCENT = 58;
 export const PHYSICAL_COMPOST_WATER_SOURCE_POSITION: WorldVector3 = { x: 5.7, y: -0.08, z: -27.45 };
 export const PHYSICAL_COMPOST_WATER_INTERACTION_POSITION: WorldVector3 = { x: 5.7, y: -0.08, z: -26.48 };
@@ -548,7 +550,14 @@ export function drawPhysicalCompostWater(
   if (distance(actor.position, waterSource.interactionPosition) > actor.interactionRangeMetres + 0.035) return fail(source, command.commandId, 'OUT_OF_RANGE', 'Approche-toi du puits pour prélever de l’eau.');
   if (!context.hasLineOfSightToPosition(actor, waterSource.interactionPosition)) return fail(source, command.commandId, 'NO_LINE_OF_SIGHT', 'Le puits est masqué ou inaccessible.');
   const remainingAfterDraw = waterSource.availableMillilitres - command.quantityMillilitres;
-  const minimumRemaining = command.minimumRemainingMillilitres ?? 0;
+  // The domain-wide floor is enforced by the transaction boundary, not trusted
+  // to each caller. A specialized consumer may request an even higher reserve,
+  // but no caller (including the player UI) can lower the shared spring floor.
+  const minimumRemaining = Math.max(
+    PHYSICAL_COMPOST_WATER_SOURCE_RESERVE_ML,
+    PHYSICAL_COMPOST_WATER_SHARED_RESERVE_ML,
+    command.minimumRemainingMillilitres ?? 0,
+  );
   if (waterSource.availableMillilitres < command.quantityMillilitres || remainingAfterDraw < minimumRemaining) {
     return fail(source, command.commandId, 'WORKSTATION_UNAVAILABLE', `Réserve d’eau partagée insuffisante · ${waterSource.availableMillilitres} ml disponibles, ${minimumRemaining} ml à préserver.`);
   }
