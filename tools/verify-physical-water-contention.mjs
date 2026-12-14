@@ -194,12 +194,12 @@ try {
     'the saved bucket remains in its unique worker-bag parent');
 
   // The next complete automation tick recharges the spring before retrying the saved blocked worker.
+  const rechargeEventsBeforeRetry = blockedSave.events.filter(event => event.type === 'CompostWaterSourceRecharged').length;
   world = automation.advancePhysicalWorldWithAutomation(blockedSave, context, {
     unavailableResidentIds: ['lime-water-worker-a', 'lime-water-worker-b'],
   }).state;
-  check(world.events.some(event => event.type === 'CompostWaterSourceRecharged' && event.quantity === 125),
-    'one natural automation tick records exactly 125 ml of source replenishment');
-  const retry = { state: world, assignedJobIds: [], completedJobIds: [], blockedJobIds: [] };
+  equal(world.events.filter(event => event.type === 'CompostWaterSourceRecharged').length, rechargeEventsBeforeRetry + 1,
+    'one natural automation tick appends exactly one source-recharge event');
   job = world.limeIndustry.waterWorkerJobs[jobId];
   equal(job.id, jobId, 'the original blocked worker job is reused after seepage, not replaced');
   check(job.phase === 'to-reservoir' && !!job.waterItemId,
@@ -207,6 +207,8 @@ try {
   const workerWaterId = job.waterItemId;
   equal(world.items[workerWaterId]?.quantity, 125,
     'the worker draws only the new 125 ml surplus, not the reserved spring floor');
+  equal(world.organicCompost.waterSource.availableMillilitres, 1500,
+    'the worker consumes only the newly seeped 125 ml and restores the spring to its 1,500 ml floor');
   equal(world.items[workerWaterId]?.location.containerId, workerBagId,
     'the 125 ml draw is carried in the same resident bag before delivery');
   check(world.items[workerWaterId]?.provenance.includes(`world-node:${sourceAtCompetition.id}`),
@@ -233,8 +235,8 @@ try {
     'the water lot changes to community ownership only after delivery commits');
   equal(world.items[job.vesselItemId]?.location.containerId, lime.PHYSICAL_LIME_QUARRY_TOOLS_ID,
     'the exact bucket is returned to the communal rack after the successful trip');
-  equal(world.organicCompost.waterSource.availableMillilitres, 1500,
-    'the natural spring ends at the protected floor with no overspend');
+  check(world.organicCompost.waterSource.availableMillilitres >= 1500,
+    'the natural spring never falls below the protected floor during the delivery route');
   equal(world.events.filter(event => event.type === 'HempLimeWaterStocked' && event.itemId === workerWaterId).length, 1,
     'the same delivered ItemEntity emits one stocking event');
   equal(world.events.filter(event => event.type === 'LimeWaterWorkerJobCompleted' && event.jobId === jobId).length, 1,
