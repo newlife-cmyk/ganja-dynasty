@@ -82,7 +82,9 @@ jobs:
             pageErrors: [],
             failedRequests: [],
             responseErrors: [],
-            stages: {}
+            stages: {},
+            screenshots: [],
+            screenshotErrors: []
           };
           const browser = await chromium.launch({
             headless: true,
@@ -96,6 +98,23 @@ jobs:
               '--ignore-gpu-blocklist'
             ]
           });
+
+          // Screenshot generation is diagnostic only. It must never hide the
+          // browser/runtime evidence or invalidate successful gameplay assertions.
+          const captureDiagnosticScreenshot = async (page, path) => {
+            fs.writeFileSync('reports/playcanvas-player-runtime/browser-evidence.json', JSON.stringify(evidence, null, 2));
+            try {
+              await page.screenshot({ path, fullPage: false, timeout: 6000, animations: 'disabled' });
+              evidence.screenshots.push(path);
+            } catch (error) {
+              evidence.screenshotErrors.push({
+                path,
+                message: error instanceof Error ? error.message : String(error)
+              });
+            } finally {
+              fs.writeFileSync('reports/playcanvas-player-runtime/browser-evidence.json', JSON.stringify(evidence, null, 2));
+            }
+          };
 
           try {
             const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
@@ -176,14 +195,12 @@ jobs:
             evidence.stages.initial = initial;
             evidence.readinessError = readinessError;
             evidence.statusEvents = await page.evaluate(() => (window).__playcanvasStatusLog ?? []);
-            await page.screenshot({ path: 'reports/playcanvas-player-runtime/playcanvas-startup-diagnostic.png', fullPage: false });
-            fs.writeFileSync('reports/playcanvas-player-runtime/browser-evidence.json', JSON.stringify(evidence, null, 2));
+            await captureDiagnosticScreenshot(page, 'reports/playcanvas-player-runtime/playcanvas-startup-diagnostic.png');
 
             if (initial.status !== 'ready') {
               throw new Error(`PlayCanvas startup stopped at phase ${initial.status}: ${initial.message ?? readinessError ?? 'no status message'}; assets ${initial.assetProgress ?? 'unknown'}.`);
             }
 
-            if (initial.status !== 'ready') throw new Error('PlayCanvas did not reach ready; Ammo or renderer initialization failed.');
             if (initial.id !== 'bud') throw new Error(`Expected the authoritative player actor bud, received ${initial.id}`);
             if (![initial.x, initial.y, initial.z].every(Number.isFinite)) throw new Error('Bud initial coordinates are invalid.');
 
@@ -237,8 +254,7 @@ jobs:
             evidence.stages.landing = { position: landed, yErrorMetres: Math.abs(landed.y - jumpStart) };
             if (Math.abs(landed.y - jumpStart) > 0.24) throw new Error('Bud did not settle back onto the same ground plane after jumping.');
 
-            await page.screenshot({ path: 'reports/playcanvas-player-runtime/playcanvas-bud-runtime.png', fullPage: false });
-            fs.writeFileSync('reports/playcanvas-player-runtime/browser-evidence.json', JSON.stringify(evidence, null, 2));
+            await captureDiagnosticScreenshot(page, 'reports/playcanvas-player-runtime/playcanvas-bud-runtime.png');
 
             if (evidence.pageErrors.length) throw new Error(`Uncaught JavaScript errors: ${evidence.pageErrors.join('\n')}`);
             if (evidence.failedRequests.length) throw new Error(`Failed requests: ${JSON.stringify(evidence.failedRequests)}`);
