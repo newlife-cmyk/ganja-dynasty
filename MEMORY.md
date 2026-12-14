@@ -14,11 +14,12 @@
 
 ## Incident renderer PlayCanvas — bootstrap et asset PBR
 
-- Diagnostic du crash `can't access property "addGroup", d.batcher is null` : le runtime utilise `new AppBase(canvas)`. Dans ce mode standalone, `BatchManager` est optionnel et n'est pas installé implicitement. Le correctif lui passe `options.batchManager = pc.BatchManager` avant `app.init(options)`, puis vérifie `app.batcher` avant de créer le groupe statique de 128 m.
-- Le préchargement PlayCanvas comporte 27 cartes PBR et 4 GLB (31 ressources). Une validation Chromium antérieure a révélé que `gravel-normal.png` était indécodable ; sa régénération doit être committée, pas simplement effectuée dans le workspace CI.
-- Générateur déterministe : `tools/generate-gravel-normal.py`, source `gravel-color.png`, sortie 1024×1024 RGB, dépendances Python épinglées dans `requirements-playcanvas-assets.txt`.
-- Test navigateur : API WebGL2 réelle, canvas non nul, progression 31/31, absence d'état `error`/exceptions/HTTP 5xx. Le statut UI `warming up` (45 frameend) n'est pas équivalent au statut littéral `ready`.
-- Branche de correctif isolée : `fix/preview47-playcanvas-bootstrap-recovery`. Le renderer Three.js/R3F reste le chemin de jeu par défaut jusqu'à validation complète de la matrice ADR 0004. Ne pas présenter le laboratoire PlayCanvas comme ayant la parité gameplay complète.
+- Crash corrigé : le runtime initialise `new AppBase(canvas)`; en mode standalone, `BatchManager` est optionnel. Le code passe maintenant `options.batchManager = pc.BatchManager` avant `app.init(options)` et vérifie `app.batcher` avant le premier `addGroup`.
+- Asset corrigé et versionné : `public/textures/village/roads/gravel-normal.png`, généré depuis `gravel-color.png` par `tools/generate-gravel-normal.py`, vérifié comme PNG RGB 1024×1024. Le workflow committe le résultat pour les prochains builds.
+- CI réussie : run GitHub Actions **49350914107** sur `fix/preview47-playcanvas-bootstrap-recovery`, commit HEAD `e76e05f1715dd16ae6fce8d5ad0e51298c375a34`. Validateur PlayCanvas 45/45, packageur 17 assertions, TypeScript strict, Vitest 51 fichiers / 317 tests passés / 4 ignorés, build Netlify/Vite et smoke Vite preview tous verts.
+- Chromium : renderer opt-in lancé en WebGL2, canvas 1440×900, 31/31 ressources chargées, aucune console error, exception non capturée, requête échouée ou réponse HTTP en erreur. La capture est prise en phase shader `warming up` à 1/45 `frameend` : le téléchargement des assets et le bootstrap sont vérifiés, mais le préchauffage complet 45/45 et le rendu sur GPU matériel restent à mesurer.
+- Livrables vérifiés : ZIP Netlify PlayCanvas et ZIP Three.js, chacun 74 fichiers, `unzip -t` sans erreur. SHA-256 dans `GANJA_DYNASTY_RENDERER_SHA256SUMS.txt`. Run : https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49350914107
+- Branche hotfix isolée : `fix/preview47-playcanvas-bootstrap-recovery`. Le renderer Three.js/R3F reste le chemin production par défaut ; PlayCanvas demeure opt-in et aucune parité gameplay complète n’est revendiquée.
 
 ## Systèmes majeurs à préserver
 

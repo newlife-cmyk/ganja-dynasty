@@ -29,23 +29,23 @@ Le DNS du registre `registry.npmjs.org` échoue (`EAI_AGAIN`) dans l'environneme
 4. Une fois le pipeline fiable, reprendre la tranche hydraulique/chaleur du slaker/four, instrumentation du concasseur et concurrence multi-machines.
 
 
-## Correctif prioritaire — PlayCanvas preview.47
+## Correctif PlayCanvas preview.47 — terminé
 
-Branche isolée : `fix/preview47-playcanvas-bootstrap-recovery` (base `e7942880bfe5c81bac0478b8d34276fec68dd212`).
+Branche livrable : `fix/preview47-playcanvas-bootstrap-recovery`.
+Commit : `e76e05f1715dd16ae6fce8d5ad0e51298c375a34`.
+CI : <https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49350914107> — succès.
 
-1. Fournir `pc.BatchManager` dans `AppOptions` avant `AppBase.init`, puis rejeter explicitement le bootstrap si `app.batcher` demeure absent.
-2. Générer et committer `public/textures/village/roads/gravel-normal.png` à partir de `gravel-color.png`, car le PNG a échoué au décodage dans un test Chromium PlayCanvas antérieur.
-3. Exécuter le validateur PlayCanvas, `npm run build:netlify`, le smoke test Chromium du renderer opt-in, puis packager PlayCanvas/Three.js et vérifier les ZIPs.
-4. Garder `?renderer=playcanvas-preview` en opt-in. Three.js reste production; aucune parité gameplay complète ni promotion de renderer ne peut être déclarée sur la seule base du boot graphique.
-5. Maintenance industrielle multi-machine de la branche expérimentale `feat/preview47-industrial-maintenance-queue` : non validée (la simulation de réparation séquentielle n'achève pas les quatre incidents). Ne pas fusionner cette branche avec le hotfix PlayCanvas.
+- `BatchManager` transmis à `AppOptions` avant l’initialisation standalone `AppBase`; assertion défensive avant `addGroup`.
+- `gravel-normal.png` régénéré, vérifié et committé dans Git.
+- Validateur PlayCanvas 45/45 ; TypeScript strict ; Vitest 317 passés / 4 ignorés ; build Netlify/Vite + smoke preview ; Chromium WebGL2, 31/31 assets, canvas 1440×900, aucune erreur console/réseau.
+- ZIPs PlayCanvas et Three.js créés et vérifiés. La phase de préchauffage shader n’était qu’à 1/45 dans la capture ; terminer le profiling GPU et la validation visuelle sur GPU matériel avant de considérer le renderer entièrement prêt.
+- Three.js demeure le renderer production. PlayCanvas reste opt-in ; ne pas prétendre à la parité gameplay.
 
-## Critères de fin du hotfix PlayCanvas
+## Prochaine tranche
 
-- `check:playcanvas-preview` valide BatchManager optionnel et présence de l'asset gravel normal.
-- Le PNG généré est décodable, RGB 1024×1024 et présent dans le commit de source.
-- Chromium WebGL2 crée le canvas, atteint 31/31 ressources, ne passe pas en `error`, ne signale pas d'exception non capturée ni de HTTP 5xx.
-- `npm run build:netlify` et le packageur des deux variantes réussissent.
-- Les archives finales passent `unzip -t` et contiennent `index.html`.
+1. Reprendre le développement gameplay sur une branche propre issue du hotfix vérifié, sans fusionner la branche expérimentale `feat/preview47-industrial-maintenance-queue` : son test multi-machine n’achève pas les quatre réparations.
+2. Corriger séparément la file de maintenance industrielle pour qu’une mécanicienne et un kit EPI partagés puissent traiter les quatre incidents en séquence, sans créer de stock, d’outils ou de workers fictifs.
+3. Mesurer le préchauffage PlayCanvas complet 45/45 sur un GPU matériel et vérifier visuellement les matériaux, l’éclairage, les ombres, la caméra et le chargement de Basse-Rive.
 
 ## Skills
 

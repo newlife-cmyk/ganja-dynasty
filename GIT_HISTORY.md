@@ -2858,3 +2858,32 @@ e224f6c618fb39ec6ac471c70e2b3d8e37aa93b6 refs/heads/main
  18 files changed, 834 insertions(+), 169 deletions(-)
 ```
 
+
+
+## Hotfix PlayCanvas preview.47 — 2026-12-14
+
+### f529ab5 — fix: restore standalone PlayCanvas batching and PBR asset preload
+- SHA : `f529ab5379eb27816fc28db67cfe57618e6077f7`
+- Base : `e7942880bfe5c81bac0478b8d34276fec68dd212`
+- Enregistre le BatchManager facultatif dans AppOptions avant AppBase.init, ajoute une garde avant addGroup, un générateur déterministe du normal gravel, et documente le contrat standalone/asset.
+- Ajoute un workflow de build, test Chromium et packaging comparatif.
+
+### f318c27 — ci: install dependencies before any npm cache lookup
+- SHA : `f318c27470936ace7064603eb70beb20ba05d61c`
+- Corrige l'ordre de bootstrap CI : pas de restauration du cache npm lorsque package-lock.json n'existe pas encore.
+
+### befb6e7 — fix(asset): regenerate valid PlayCanvas gravel normal map
+- SHA : `befb6e7bddbd0ec147e992613e1ebb2e9a34bb76`
+- Commit du PNG gravel normal généré depuis gravel-color, RGB 1024×1024 et validé par Pillow.
+
+### e76e05f — test: read PlayCanvas backend from its HUD metric
+- SHA : `e76e05f1715dd16ae6fce8d5ad0e51298c375a34`
+- Corrige le sélecteur du backend API dans le smoke test Chromium.
+
+### Certification du hotfix
+- Workflow : [49350914107](https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49350914107) — success.
+- PlayCanvas migration validation : 45/45 ; packageur : 17 assertions ; types simulation stricts : PASS.
+- Vitest : 51 fichiers et 317 tests passés, 4 ignorés.
+- Build Netlify/Vite et smoke server : PASS.
+- Chromium : WebGL2, 31/31 assets, canvas 1440×900, zéro erreur navigateur/réseau. Capture à `warming up 1/45` ; le warm-up complet et la validation sur GPU matériel restent à faire.
+- Deux archives Netlify Drop (PlayCanvas/Three.js), 74 fichiers chacune, unzip -t PASS ; SHA-256 livrés dans `GANJA_DYNASTY_RENDERER_SHA256SUMS.txt`.

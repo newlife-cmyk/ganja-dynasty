@@ -42,5 +42,33 @@
     "browser": "Le smoke test Chromium distingue la progression des 31 ressources du préchauffage 45 frameend, contrôle le backend WebGL2 réel, le canvas et les erreurs fatales.",
     "release": "Typecheck/build/Netlify, Playwright, manifestes et SHA256 sont exécutés sur un runner clean avant d'émettre les ZIPs."
   },
-  "readReceipt": "Skills canoniques project-onboarding, PlayCanvas migration, renderer/performance, asset pipeline et QA chargés. Modules source architecture, tests, pipeline 3D, CI/CD, Git/versioning, docs et release lus avec références et exemples. Contrat standalone AppBase/BatchManager et reproduction du crash documentés."
+  "readReceipt": "Skills canoniques project-onboarding, PlayCanvas migration, renderer/performance, asset pipeline et QA chargés. Modules source architecture, tests, pipeline 3D, CI/CD, Git/versioning, docs et release lus avec références et exemples. Contrat standalone AppBase/BatchManager et reproduction du crash documentés. CI 49350914107 réussie : validation 45/45, Vitest 317/4, build Netlify, Chromium WebGL2/31 assets et deux ZIPs vérifiés. Phase warm-up 1/45 au point de capture, GPU matériel restant à profiler.",
+  "completionEvidence": {
+    "status": "verified",
+    "branch": "fix/preview47-playcanvas-bootstrap-recovery",
+    "head": "e76e05f1715dd16ae6fce8d5ad0e51298c375a34",
+    "workflowRun": 49350914107,
+    "browser": {
+      "backend": "WEBGL 2",
+      "canvas": "1440x900",
+      "assets": "31/31",
+      "consoleErrors": 0,
+      "pageErrors": 0,
+      "failedRequests": 0,
+      "httpErrors": 0,
+      "shaderWarmup": "warming up 1/45 at capture"
+    },
+    "checks": {
+      "playcanvas": "45/45",
+      "packager": "17 assertions",
+      "vitest": "51 files; 317 passed; 4 skipped",
+      "simulationTypecheck": "passed",
+      "netlifyBuild": "passed"
+    },
+    "artifacts": {
+      "playcanvas": "GANJA_DYNASTY_PLAYCANVAS_NETLIFY_DROP_FIXED.zip",
+      "threejs": "GANJA_DYNASTY_THREEJS_NETLIFY_DROP_FIXED.zip",
+      "sha256": "GANJA_DYNASTY_RENDERER_SHA256SUMS.txt"
+    }
+  }
 }

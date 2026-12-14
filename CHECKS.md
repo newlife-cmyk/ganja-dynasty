@@ -159,9 +159,16 @@ Le contrat et l'orchestration Netlify sont testés, mais le build du jeu n'est *
 ## Correctif PlayCanvas preview.47 — bootstrap et asset PBR
 
 | Contrôle | Résultat | Portée |
-|---|---|---|
-| Enregistrement explicite `AppOptions.batchManager` | AJOUTÉ — CI en attente | Le gestionnaire optionnel est transmis à AppBase avant init et vérifié avant `addGroup`; batching 128 m conservé. |
-| Générateur gravel normal déterministe | AJOUTÉ — CI en attente | Sortie PNG RGB 1024×1024, validation Pillow, source gravel color suivie par Git. |
-| Validateur PlayCanvas | À RELANCER | Vérifie le contrat AppBase/BatchManager et les 31 assets. |
-| Chromium WebGL2 PlayCanvas | À RELANCER | Doit atteindre 31/31 ressources, canvas non nul, aucun état error ni exception fatale. Le préchauffage 45 frameend est un statut séparé. |
-| Build Netlify + ZIPs PlayCanvas/Three.js | À RELANCER | Aucun nouveau ZIP n'est certifié tant que l'action CI n'a pas passé et que les deux archives n'ont pas été testées. |
+|---|---:|---|
+| Bootstrap AppBase / BatchManager | PASS | BatchManager fourni dans AppOptions avant init ; garde explicite avant addGroup ; batching statique 128 m conservé. |
+| Génération gravel normal | PASS | Asset committé ; PNG décodable RGB 1024×1024 depuis gravel-color. |
+| Skills et contrat PlayCanvas | PASS | check:skills ; validateur PlayCanvas 45/45. |
+| Packageur comparatif | PASS · 17 | Les deux packages sont construits avec fallback SPA et assets validés. |
+| Types simulation stricts | PASS | tsc --strict, noUnusedLocals/noUnusedParameters. |
+| Vitest | PASS | 51 fichiers ; 317 passés, 4 ignorés. |
+| Build Netlify/Vite | PASS | Lockfile npm v3 cohérent généré sur runner ; TypeScript + Vite ; dist/index.html et Vite preview root/route SPA validés. |
+| Chromium PlayCanvas | PASS | WebGL 2, canvas 1440×900, 31/31 assets, aucune console error, exception, requête échouée ou HTTP 5xx. Capture au démarrage du shader warm-up (1/45), pas une certification du warm-up complet. |
+| Netlify Drop PlayCanvas / Three.js | PASS | 74 fichiers chacun ; deux archives passées avec unzip -t ; SHA-256 consignés dans le fichier joint. |
+
+Run GitHub Actions : https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49350914107
+HEAD hotfix : `e76e05f1715dd16ae6fce8d5ad0e51298c375a34`.
