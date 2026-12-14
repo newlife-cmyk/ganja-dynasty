@@ -1,94 +1,133 @@
-# ADR 0004 — Migration progressive du renderer 3D vers PlayCanvas
+# ADR 0004 — PlayCanvas comme moteur graphique cible de production
 
-- **Statut :** accepté pour migration progressive; laboratoire expérimental, non validé en production.
-- **Version source :** `0.12.3-preview.14`.
-- **Date :** 11 décembre 2026.
-- **Candidat :** PlayCanvas Engine `2.24.4` (pin exact).
-- **Route :** `?renderer=playcanvas-preview`.
-- **Décision de sécurité :** l'ancien renderer Three.js/R3F demeure le chemin de jeu par défaut jusqu'à passage de la matrice d'acceptation.
+- **Statut :** décision cible acceptée. PlayCanvas remplace Three.js comme moteur graphique de production après parité complète. Portage en cours; bascule du renderer par défaut NON AUTORISÉE tant que tous les critères d'acceptation ne sont pas PASS.
+- **Version courante :** 0.12.3-preview.47 (décision initiale établie en preview.14).
+- **Candidat :** PlayCanvas Engine 2.24.4, version épinglée.
+- **Branche de migration :** feature/playcanvas-production-migration.
+- **Route actuelle de test :** ?renderer=playcanvas-preview.
+- **Sauvegarde :** SAVE_VERSION=14 et physicalWorld.schemaVersion=1, inchangées.
 
 ## Décision
 
-Migrer progressivement la couche de rendu vers PlayCanvas Engine, plutôt que réécrire en une seule fois les systèmes du jeu. React reste propriétaire de l'interface et Zustand/TypeScript des règles métier. Le nouveau moteur possède uniquement le canvas, la scène visible et le cycle de vie GPU. Les sauvegardes restent `SAVE_VERSION=14`.
+Faire de PlayCanvas Engine 2.24.4 le renderer de production et porter l'intégralité du runtime visuel et interactif aujourd'hui associé à Three.js/R3F. La migration est progressive et pilotée par une matrice de parité, des tests automatisés et des tests en navigateur.
 
-Le premier laboratoire charge le cottage GLB existant, des arbres et une parcelle de chanvre et une charrette de présentation, plus un atelier d'essai et les surfaces régionales PBR. Cette scène est un test de renderer et de matériaux, pas encore le monde complet avec colliders, navigation, économie, jobs, animation des 40 PNJ ou transitions métier.
+React reste propriétaire de l'interface et Zustand/TypeScript des règles métier. PlayCanvas prend en charge le canvas, la scène visible, les contrôles, la caméra, les avatars, les colliders, l'animation, le picking, les interactions graphiques et le cycle de vie GPU. Les transactions, jobs, stocks, transports, économie, navigation A*, ItemEntity et sauvegardes restent autoritaires et indépendants du renderer.
+
+Three.js/R3F/Drei/Rapier restent temporairement présents pour comparaison, validation et rollback. Aucun retrait de dépendances ni changement de renderer par défaut sur main avant parité validée. La version de sauvegarde ne change pas : la migration moteur ne doit pas créer de nouveau schéma gameplay.
+
+## Évolution depuis le laboratoire initial
+
+Le laboratoire initial chargeait un cottage GLB, des arbres, un champ et une charrette de présentation. Il ne représentait pas le monde complet. La branche de migration actuelle projette les routes A*, placements des bâtiments, ateliers, parcelles, forêt déterministe, acteurs physiques, items, conteneurs, postes, cultures, habitants et transports depuis les données autoritaires réelles.
+
+Bud possède maintenant une capsule dynamique Ammo, les contrôles clavier/gamepad, sprint/saut et une caméra orbitale troisième personne. La position physique est renvoyée dans le même acteur persistant bud du GameState. Cette étape reste incomplète : le rig final, les animations, les interactions, les portes/colliders détaillés, les véhicules, l'UI complète, les transitions de zones et le save/load doivent encore être portés et validés.
 
 ## Pourquoi PlayCanvas
 
-- Moteur web intégré : ECS, composants caméra/lumière/rendu, gestion des assets, animation, audio et outillage d'optimisation.
-- WebGPU et WebGL2; la création du device tente WebGPU puis WebGL2 et le runtime rapporte l'API effectivement utilisée.
-- PBR metallic/roughness et specular/gloss, IBL, clustered lighting, HDR, tone mapping, cascades de shadow mapping, TAA, SSAO, bloom, batching et hardware instancing.
-- Intégration React officielle disponible; le projet utilise volontairement le runtime direct pour limiter l'indirection et contrôler le cycle de vie GPU.
-- Licence MIT. Le pin `2.24.4` est fixé dans `package.json`; toute montée de version exige validation API, shader, build et benchmark.
-- Le benchmark public `mvaligursky/web-engines-compare` montre un coût de soumission CPU par draw call compétitif sur un scénario synthétique. Il ne prouve pas à lui seul un meilleur FPS dans Ganja Dynasty et ne prédit pas la performance sur la GTX 980 utilisée pour les mesures précédentes.
+- Moteur web intégré : ECS, composants caméra/lumière/rendu, gestion des assets, animation, audio et outils d'optimisation.
+- WebGPU et WebGL2; le runtime demande WebGPU en premier et conserve un repli WebGL2.
+- PBR metallic/roughness et specular/gloss, IBL, clustered lighting, HDR, tone mapping, cascades de shadow mapping, TAA, SSAO, bloom, batching et instancing.
+- Intégration React officielle disponible; le projet conserve un runtime direct pour contrôler le cycle de vie GPU et limiter l'indirection.
+- Licence MIT. Le pin 2.24.4 est fixé dans package.json; toute montée exige validation des APIs, shaders, build et benchmarks.
+- Les comparatifs publics de moteurs web sont synthétiques : ils ne prouvent pas un gain FPS sur la carte complète ni sur la GTX 980 des mesures précédentes.
 
 ## Frontières à préserver
 
 | Sous-système | Décision |
 |---|---|
-| React UI / HUD / dialogues | Conserver; superposer sur le canvas PlayCanvas. |
-| Zustand / commandes | Conserver; adapter les entrées, pas les règles métier. |
-| Simulation économique / emplois / stocks | Conserver intégralement; indépendant du framerate et du renderer. |
-| Sauvegarde v14 | Conserver; aucune migration de schéma dans cette tranche. |
-| Routes et A* | Conserver comme oracle et fallback; le renderer ne possède pas le pathfinding métier. |
-| Physique Rapier | `@react-three/rapier` est couplé à R3F. Étudier Rapier standalone avant tout choix Ammo/Havok; ne pas basculer au hasard. |
-| Assets GLB | Conserver les sources; contrôler échelle, pivots, matériaux, animations et colliders séparément. |
-| Diagnostics | Conserver les rapports communs; ajouter backend/device/GPU/DPR/draws/triangles/ressources. |
+| React UI / HUD / dialogues | Conserver; superposer et connecter au canvas PlayCanvas. |
+| Zustand / commandes métier | Conserver; adapter les inputs, ne pas réécrire les règles métier. |
+| Simulation économique / emplois / stocks | Conserver intégralement; indépendante du framerate et du renderer. |
+| Sauvegarde v14 | Conserver; aucune migration de schéma dans la tranche renderer. |
+| Routes et A* | Conserver comme oracle et fallback; pas de pathfinding métier dans la boucle graphique. |
+| Physique | PlayCanvas utilise Ammo via Collision/RigidBody pour la tranche de migration. R3F Rapier reste le comparatif/rollback. Évaluer un backend Rapier standalone ou autre backend compatible uniquement si des exigences de déterminisme, véhicules ou performance le justifient. |
+| Assets GLB | Conserver les sources; contrôler échelle, pivots, matériaux, rigs, animations et colliders séparément. |
+| Diagnostics | Ajouter backend/device/GPU/DPR/draws/triangles/ressources/VRAM et erreurs de device. |
 
-## Pipeline graphique preview.14
+## Pipeline graphique
 
-1. Device WebGPU prioritaire, WebGL2 fallback. Afficher le backend réel; aucun moteur ne doit prétendre WebGPU sur une simple détection d'API navigateur.
-2. DynamicSkyEffect requis : ciel atmosphérique analytique, soleil, IBL/env atlas, nuages et haze. L'absence de cette API fait échouer explicitement la route preview plutôt que de présenter un ciel incomplet comme actif.
-3. Caméra `CameraFrame`, tone mapping AGX et gamma sRGB. TAA actif; SSAO désactivé sur Low et activé sur Balanced/High; bloom discret, vignette légère.
-4. Dynamic sky : atlas 256/384/512; résolution de génération IBL 512/768/1024; nuages plats sur Low/Balanced et volumétriques uniquement sur High.
-5. Ombres directionnelles solaires conservées pour les trois profils compatibles : Low 1 cascade/1024/PCF1; Balanced 2/2048/PCF3; High 4/2048/PCF5. Réduire les casters distants avant de supprimer la lumière.
-6. PBR : albedo en sRGB; normal et roughness en data linéaire. PlayCanvas utilise `glossMap` avec `glossInvert=true` pour interpréter une texture de roughness. Les matériaux importés glTF conservent leurs matériaux PBR importés.
-7. Les 36 textures PNG PBR + 4 GLB containers sont préchargés avant `app.start()`. Le runtime attend 45 événements `frameend` avant `ready`, donc des images terminées et non des callbacks `update`. L'upload GPU reste distinct du téléchargement/décodage CPU.
-8. Les maillages statiques du quartier utilisent le `BatchManager` avec des groupes spatiaux de 128 m; la charrette reste hors batch afin de pouvoir devenir dynamique.
-9. Les profils ajustent DPR, résolution de rendu, cascades, SSAO, nuages, IBL et bloom; la télémétrie publie DPR réel/cible, draw calls, CPU render, GPU frame time si disponible et VRAM estimée. Le runtime signale perte/restauration de device. Le plafond `GraphicsDevice.maxPixelRatio` est défini après `AppBase.init`, puis la taille du canvas est recalculée; le rapport mesure le ratio réel depuis `GraphicsDevice.width / canvas.clientWidth`.
+1. Device WebGPU prioritaire avec fallback WebGL2. Afficher le backend réellement utilisé; ne pas prétendre WebGPU sur la seule base de sa présence dans le navigateur.
+2. DynamicSkyEffect : ciel atmosphérique analytique, soleil, IBL/env atlas, nuages et haze. Toute absence d'API obligatoire doit faire échouer la route de test plutôt que de présenter un ciel incomplet comme actif.
+3. CameraFrame, tone mapping AGX, gamma sRGB; TAA principal, SSAO adaptatif et bloom discret.
+4. Ombres directionnelles avec profils qualité. Réduire le nombre de casters distants avant de retirer la lumière.
+5. Albedo en sRGB; normal/roughness en data linéaire. Vérifier les propriétés glossMap/glossInvert et l'import des matériaux PBR glTF.
+6. Précharger textures/modèles avant app.start; attendre des événements frameend réels avant le statut ready. Distinguer download, décodage CPU, upload GPU et shader warm-up.
+7. Les maillages statiques sont groupés spatialement; objets dynamiques et véhicules restent hors batching statique.
+8. La télémétrie publie DPR réel/cible, draw calls, CPU render, GPU frame time si disponible, mémoire estimée et état de perte/restauration de device.
+
+## Physique PlayCanvas
+
+La physique est opt-in dans l'AppBase minimal : CollisionComponentSystem et RigidBodyComponentSystem sont explicitement ajoutés à AppOptions. Ammo doit être chargé avant app.start et le rigidbody system doit confirmer que le physicsWorld existe. Un composant Collision/RigidBody sans backend initialisé est considéré comme un échec bloquant, jamais comme une simulation valide.
+
+Le joueur utilise un corps dynamique avec capsule. Le sol, les limites régionales et les obstacles authorés utilisent des corps statiques. La collision détaillée des maisons, portes, ateliers, charrettes, roues et cargos reste à porter. L'autorité de l'itinéraire et de l'état joueur demeure dans le backend gameplay.
 
 ## Art direction et limites
 
-Objectif : village médiéval rural riche, atmosphérique et lisible, identité chanvre/CBD/fibres/graines/matériaux, avec ambitions visuelles comparables en direction aux jeux de référence. Un moteur ne transforme pas des modèles ou textures existants en assets AAA.
+Objectif : village médiéval rural riche et atmosphérique, identité chanvre/CBD/fibres/graines/matériaux, ambitions comparables aux références visuelles du projet. Changer de moteur ne transforme pas des modèles ou textures existants en contenu AAA.
 
 Le niveau final dépend aussi de :
 - terrain heightfield détaillé, chunks et transitions;
-- bâtiments modulaires haute qualité avec intérieur, ouvertures, charpente et variantes;
+- bâtiments modulaires haute qualité avec intérieurs, ouvertures, charpente et variantes;
 - végétation haute qualité, saisons, transparence, wind shader et LOD/HLOD;
-- personnages riggés, animations locomotion/travail, vêtements/atlas et morphs;
+- personnages riggés, animations locomotion/travail, vêtements/atlas, IK et poses d'outils;
 - météo, eau, VFX, particules, audio spatial et éclairage intérieur;
-- lightmaps/bakes pour structures statiques et streaming spatial propre.
+- lightmaps/bakes pour les structures statiques et streaming spatial.
 
-Les trois GLB supplémentaires du laboratoire sont des assets procéduraux de présentation, non des assets finaux haute fidélité.
+Les silhouettes actuelles de Bud/PNJ/cultures/workstations sont des proxies temporaires. Elles ne sont pas des assets finals et ne constituent pas une preuve de parité.
+
+## État de portage constaté au 14 décembre 2026
+
+### Présent sur feature/playcanvas-production-migration
+
+- AppBase, GraphicsDevice WebGPU->WebGL2, BatchManager, chaîne PBR/IBL/ombres/post-process.
+- Snapshot read-only Zustand/PhysicalWorld des acteurs, items, containers, workstations, crops, résidents et transports.
+- Adaptateur du layout régional depuis ROAD_EDGES, VILLAGE_BUILDINGS, BASSE_RIVE_WORKSHOPS, VILLAGE_PLOTS, BASSE_RIVE_SOLID_OBSTACLES, WORLD_REGIONS et OPEN_WORLD_BOUNDS.
+- Forêt déterministe via createWorldForestLayout.
+- Bud : capsule Ammo dynamique, clavier/gamepad, sprint/saut et caméra troisième personne; la position est écrite dans le même acteur persistant bud.
+- Tests ciblés de snapshot, layout, obstacles, mouvement et persistance de position.
+
+### Encore incomplet / non certifié
+
+- Rig final de Bud, vêtements/outils et animations locomotion/idle/jump/interactions.
+- Avatars PNJ complets, animations de travail, conversations, crowd avoidance et interpolation des trajets A*.
+- Colliders détaillés de tous les murs, portes/ouvertures, bâtiments et intérieurs; shells de bâtiments encore proxies.
+- Picking/interactions reliés aux commandes métier, HUD/dialogues/inventaire/menus.
+- Charrettes, roues, cargo ItemEntity et logistique physique; parité véhicules/physique non faite.
+- Terrain heightfield, chunks, HLOD/streaming, végétation finale, météo/VFX/audio spatial.
+- Transitions de zones, save/load et récupération device vérifiés de bout en bout.
+- WebGPU et WebGL2 sur GPU matériels, Firefox/Chrome hardware et benchmarks reproductibles sur les GPUs cibles.
+- Parité fonctionnelle du monde complet : la migration actuelle n'autorise pas le switch par défaut.
 
 ## Critères d'acceptation avant bascule principale
 
-1. Build TypeScript/Vite, tests et déploiement Netlify reproductibles.
-2. Matrice Firefox/Chrome, WebGPU, WebGL2, création de device refusée, perte/restauration de contexte et écran de récupération.
-3. Cottage GLB, 24 images incorporées, matériaux PBR, 36 cartes PBR externes et trois GLB d'essai sans texture noire/manquante.
-4. Soleil, ciel, IBL et ombres visibles sur terrain, cottages, arbres et chariot dans Low/Balanced/High.
-5. Comparatif de la scène gameplay identique à la preview.10 : mêmes 40 PNJ, routes, bâtiments, caméra, viewport, durée et GPU; FPS, p50/p95 frame, draw calls, triangles, ressources, DPR, backend et mémoire estimée.
-6. Terrain régional et cellules/chunks streamés; culling et LOD sans disparition d'entités métier.
-7. Portage des colliders, pivots, charrettes, portes et navmesh/crowd sans régression de trajets ou transactions.
-8. HUD, input, caméra, sauvegardes et récupération runtime complets.
+1. npm ci, npm audit, TypeScript strict, Vitest, npm run build:netlify et smoke HTTP reproductibles.
+2. Test navigateur PlayCanvas : Ammo non nul, acteur bud présent, déplacement écrit dans Zustand, saut/atterrissage et collisions vérifiés.
+3. Contrôles clavier/gamepad, capsule, mouvement, caméra, colliders et interactions équivalents au runtime actuel, sans mutation locale des stocks/jobs.
+4. Roster PNJ complet, animations, routines, destinations, A*, crowd, horaires et emplois sans duplication ni position artificielle.
+5. Monde complet : maisons, ateliers, routes, parcelles, bâtiments, colliders, portes, végétation, intérieurs, LOD/chunks.
+6. Interactions, dialogues, HUD, inventaires, menus, transitions, charrettes/cargo, physique, économie et commandes métier vérifiés de bout en bout.
+7. Save/load v14, zones, état joueur, ItemEntity, réservations et work orders préservés après rechargement, perte/restauration device.
+8. Firefox/Chrome, WebGPU/WebGL2, GPU hardware, refus/perte/restauration device.
+9. Benchmarks scènes/caméras identiques : FPS, p50/p95 frame, draw calls, triangles, assets, DPR, backend, VRAM et CPU/GPU timings.
+10. Rapport de comparaison visuelle et fonctionnelle validé. Aucun switch tant que les systèmes essentiels ne sont pas tous PASS.
 
 ## Risques assumés
 
-- Le prototype ne prouve pas encore une hausse de FPS ni l'équivalence gameplay.
-- L'intégration physique et les nombreux composants R3F devront être portés en étapes séparées.
-- La scène de test utilise quelques primitives d'atelier et assets temporaires; elle ne représente pas encore un quartier complet.
-- Un WebGPU refusé par un pilote ou un navigateur doit pouvoir basculer vers WebGL2 sans perdre le jeu.
-- Aucun gain de FPS ni qualité AAA ne sera déclaré sans captures et contrôle visuel sur matériel cible.
+- Le portage courant ne prouve pas encore une hausse FPS ni l'équivalence gameplay.
+- L'intégration physique et les composants R3F doivent être portés séparément.
+- Les silhouettes temporaires ne représentent pas le niveau de contenu final.
+- Un WebGPU refusé par un pilote doit pouvoir basculer vers WebGL2 sans perte de partie.
+- Aucun gain FPS ni qualité AAA ne sera déclaré sans captures et contrôle sur matériel cible.
 
 ## Références techniques officielles
 
-- [PlayCanvas Engine](https://github.com/playcanvas/engine)
-- [Graphics / PBR / WebGPU / WebGL2](https://developer.playcanvas.com/user-manual/graphics/)
-- [Dynamic Sky](https://developer.playcanvas.com/user-manual/graphics/posteffects/cameraframe/dynamic-sky/)
-- [DynamicSkyEffect API](https://api.playcanvas.com/engine/classes/DynamicSkyEffect.html)
-- [CameraFrame API](https://api.playcanvas.com/engine/classes/CameraFrame.html)
-- [StandardMaterial API](https://api.playcanvas.com/engine/classes/StandardMaterial.html)
-- [Physical Materials: roughness and glossiness](https://developer.playcanvas.com/user-manual/graphics/physical-rendering/physical-materials/)
-- [Standalone Engine](https://developer.playcanvas.com/user-manual/engine/standalone/)
-- [GLB assets](https://developer.playcanvas.com/user-manual/assets/supported-formats/)
-- [Public browser engine benchmark](https://github.com/mvaligursky/web-engines-compare)
+- PlayCanvas Engine : https://github.com/playcanvas/engine
+- Graphics / PBR / WebGPU / WebGL2 : https://developer.playcanvas.com/user-manual/graphics/
+- Physics basics : https://developer.playcanvas.com/user-manual/physics/physics-basics/
+- RigidBody/Collision : https://developer.playcanvas.com/user-manual/physics/
+- Dynamic Sky : https://developer.playcanvas.com/user-manual/graphics/posteffects/cameraframe/dynamic-sky/
+- DynamicSkyEffect API : https://api.playcanvas.com/engine/classes/DynamicSkyEffect.html
+- CameraFrame API : https://api.playcanvas.com/engine/classes/CameraFrame.html
+- StandardMaterial API : https://api.playcanvas.com/engine/classes/StandardMaterial.html
+- Standalone Engine : https://developer.playcanvas.com/user-manual/engine/standalone/
+- GLB assets : https://developer.playcanvas.com/user-manual/assets/supported-formats/
+- Browser engine benchmark : https://github.com/mvaligursky/web-engines-compare
