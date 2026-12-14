@@ -1,0 +1,81 @@
+name: PlayCanvas production migration
+
+on:
+  push:
+    branches:
+      - feature/playcanvas-production-migration
+    paths-ignore:
+      - '**/*.md'
+      - 'reports/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: playcanvas-production-migration
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout migration branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/playcanvas-production-migration
+          fetch-depth: 0
+
+      - name: Set up pinned Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.16.0
+          cache: npm
+
+      - name: Reproduce lockfile install
+        run: npm ci --include=dev --no-audit --no-fund
+
+      - name: Audit dependency advisories
+        run: npm audit --audit-level=low
+
+      - name: Validate active skills and router
+        run: |
+          npm run context
+          npm run check:skills
+
+      - name: Run PlayCanvas world-snapshot regression tests
+        run: npm run check:playcanvas-world-snapshot
+
+      - name: Run all unit and integration tests
+        run: npm test -- --reporter=dot
+
+      - name: Strict TypeScript project build
+        run: npx tsc -b --pretty false
+
+      - name: Production Netlify build and HTTP smoke
+        run: npm run build:netlify
+
+      - name: Store build and test metadata
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p reports/playcanvas-migration
+          {
+            echo "Version: $(node -p "require('./package.json').version")"
+            echo "Branch: $(git branch --show-current)"
+            echo "HEAD: $(git rev-parse HEAD)"
+            echo "Node: $(node --version)"
+            echo "npm: $(npm --version)"
+            echo "Lockfile SHA256: $(sha256sum package-lock.json | cut -d' ' -f1)"
+            if [[ -f dist/index.html ]]; then echo "dist/index.html: PASS"; else echo "dist/index.html: NOT RUN/ABSENT"; fi
+          } > reports/playcanvas-migration/ci-state.txt
+
+      - name: Upload PlayCanvas migration CI evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ganja-dynasty-playcanvas-production-migration-ci
+          path: reports/playcanvas-migration/
+          if-no-files-found: warn
+          retention-days: 30
