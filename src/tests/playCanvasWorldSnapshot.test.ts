@@ -79,7 +79,7 @@ describe('PlayCanvas authoritative world snapshot', () => {
     }).length);
   });
 
-  it('projects residents as simulation data without inventing world positions', () => {
+  it('projects residents at the same validated home/work stations used by the world renderer', () => {
     const state = useGameStore.getState();
     const snapshot = buildPlayCanvasWorldSnapshot(state);
 
@@ -91,8 +91,59 @@ describe('PlayCanvas authoritative world snapshot', () => {
         name: expect.any(String),
         profession: expect.any(String),
       });
-      expect('position' in resident).toBe(false);
+      const chosen = resident.destination === 'home' ? resident.homePosition : resident.workPosition;
+      expect(resident.position).toEqual(chosen);
+      expect(Number.isFinite(resident.position.x)).toBe(true);
+      expect(Number.isFinite(resident.position.z)).toBe(true);
+      expect(resident.position.y).toBe(0);
     }
+  });
+
+  it('projects crop entities only from their real persisted plot positions', () => {
+    const state = useGameStore.getState();
+    const agriculture = state.physicalWorld.agriculture;
+    expect(agriculture).toBeDefined();
+    if (!agriculture) return;
+    const plot = Object.values(agriculture.plots)[0];
+    expect(plot).toBeDefined();
+    if (!plot) return;
+
+    const crop = {
+      id: 'playcanvas-snapshot-crop-test',
+      plotId: plot.id,
+      cultivarId: 'hemp-dual-purpose',
+      seedItemId: agriculture.seedSourceItemId,
+      plantedByActorId: 'bud',
+      plantedTick: state.physicalWorld.worldTick,
+      lastGrowthTick: state.physicalWorld.worldTick,
+      growthTicks: 12,
+      stressTicks: 0,
+      stage: 'vegetative' as const,
+      quality: 76,
+      yieldQuantity: 5,
+      seedYieldQuantity: 3,
+      version: 1,
+    };
+    const snapshot = buildPlayCanvasWorldSnapshot({
+      ...state,
+      physicalWorld: {
+        ...state.physicalWorld,
+        agriculture: {
+          ...agriculture,
+          crops: { ...agriculture.crops, [crop.id]: crop },
+        },
+      },
+    });
+    expect(snapshot.crops.find(item => item.id === crop.id)).toMatchObject({
+      id: crop.id,
+      plotId: plot.id,
+      cultivarId: crop.cultivarId,
+      stage: 'vegetative',
+      position: plot.position,
+      quality: 76,
+      yieldQuantity: 5,
+      seedYieldQuantity: 3,
+    });
   });
 
   it('sorts entity collections deterministically by stable ID', () => {
