@@ -29,6 +29,7 @@ try {
   const goods = require(join(sim, 'physicalHouseholdGoods.js'));
   const spatial = require(join(sim, 'physicalWorldSpatial.js'));
   const lime = require(join(sim, 'physicalLimeIndustry.js'));
+  const automation = require(join(sim, 'physicalWorldAutomation.js'));
   const compost = require(join(sim, 'physicalOrganicCompost.js'));
   const construction = require(join(sim, 'physicalHempConstruction.js'));
 
@@ -47,10 +48,14 @@ try {
       },
     };
   };
-  const moveActor = (state, actorId, position) => ({
+  const moveActorAndBag = (state, actorId, bagId, position) => ({
     ...state,
     worldVersion: state.worldVersion + 1,
     actors: { ...state.actors, [actorId]: { ...state.actors[actorId], position: { ...position } } },
+    containers: { ...state.containers, [bagId]: {
+      ...state.containers[bagId], position: { ...position }, interactionPosition: { ...position },
+      version: state.containers[bagId].version + 1,
+    } },
   });
 
   const context = spatial.createBasseRivePhysicalCommandContext();
@@ -64,26 +69,40 @@ try {
   equal(world.items[lime.PHYSICAL_LIME_WATER_VESSEL_ITEM_ID]?.location.containerId, lime.PHYSICAL_LIME_QUARRY_TOOLS_ID,
     'the autonomous water vessel begins in its physical tool rack');
 
-  // Assign one real resident, retrieve the bucket and begin the A* route to the spring.
-  const assigned = lime.advancePhysicalLimeWaterWorkers(world, context);
-  world = assigned.state;
-  equal(assigned.assignedJobIds.length, 1, 'the finite well assigns one real resident water-courier job');
-  const jobId = assigned.assignedJobIds[0];
-  let job = world.limeIndustry.waterWorkerJobs[jobId];
-  for (let tick = 0; tick < 20 && job.phase !== 'to-well'; tick += 1) {
-    world = core.advancePhysicalWorldTick(world, 1);
-    world = lime.advancePhysicalLimeWaterWorkers(world, context).state;
-    job = world.limeIndustry.waterWorkerJobs[jobId];
+  // Run real logical ticks until a resident has collected the bucket and is travelling to the spring.
+  const unavailableSecondWorker = ['lime-water-worker-b'];
+  let jobId = '';
+  let job;
+  for (let tick = 0; tick < 20 && (!job || job.phase !== 'to-well'); tick += 1) {
+    world = automation.advancePhysicalWorldWithAutomation(world, context, {
+      unavailableResidentIds: unavailableSecondWorker,
+    }).state;
+    job = Object.values(world.limeIndustry.waterWorkerJobs ?? {}).find(candidate => candidate.phase !== 'completed');
+    if (job) jobId = job.id;
   }
+  check(!!jobId, 'the complete automation tick assigns a real resident water-courier job');
   equal(job.phase, 'to-well', 'the resident has collected the same bucket and started travelling to the natural well');
   const workerBagId = job.workerContainerId;
   equal(world.items[job.vesselItemId]?.location.containerId, workerBagId,
     'the exact physical bucket is in the courier bag before the player draws water');
+  equal(world.organicCompost.waterSource.lastRechargeTick, world.worldTick,
+    'the natural spring is synchronized to the current logical tick before contention');
 
-  // Put the spring at the exact point where one manual draw consumes only the free 1 L.
+  // Prepare the instant of arrival as a deterministic interaction precondition.
+  // Route traversal is covered by the normal autonomous-worker integration test;
+  // this verifier isolates the shared-source transaction ordering at the well.
   world = setSpringQuantity(world, 2500);
   const sourceAtCompetition = world.organicCompost.waterSource;
-  world = moveActor(world, factory.BUD_ACTOR_ID, sourceAtCompetition.interactionPosition);
+  const workerPosition = { ...sourceAtCompetition.interactionPosition, z: sourceAtCompetition.interactionPosition.z + 0.5 };
+  world = moveActorAndBag(world, job.actorId, workerBagId, workerPosition);
+  job = world.limeIndustry.waterWorkerJobs[jobId];
+  const arrivedJob = { ...job, path: [], pathIndex: 0, updatedTick: world.worldTick, version: job.version + 1 };
+  world = {
+    ...world,
+    worldVersion: world.worldVersion + 1,
+    limeIndustry: { ...world.limeIndustry, waterWorkerJobs: { ...world.limeIndustry.waterWorkerJobs, [jobId]: arrivedJob } },
+  };
+  world = moveActorAndBag(world, factory.BUD_ACTOR_ID, factory.BUD_BACKPACK_ID, sourceAtCompetition.interactionPosition);
   const staleExpectedWorldVersion = world.worldVersion;
   const manualCommand = {
     type: 'draw-physical-compost-water',
@@ -140,16 +159,11 @@ try {
     && Object.keys(world.receipts).length === latestReceiptsBefore,
     'reserve refusal is atomic: no item, receipt, event or world version is added');
 
-  // The in-flight resident reaches the well on the newer snapshot and blocks without losing the vessel/job.
-  let blockedJobIds = [];
-  for (let tick = 0; tick < 12; tick += 1) {
-    world = core.advancePhysicalWorldTick(world, 1);
-    const result = lime.advancePhysicalLimeWaterWorkers(world, context);
-    world = result.state;
-    blockedJobIds = result.blockedJobIds;
-    job = world.limeIndustry.waterWorkerJobs[jobId];
-    if (job.phase === 'blocked') break;
-  }
+  // The courier is at the well in this same logical tick; its draw must see BUD's committed reserve.
+  const sameTickWorkerAttempt = lime.advancePhysicalLimeWaterWorkers(world, context);
+  world = sameTickWorkerAttempt.state;
+  const blockedJobIds = sameTickWorkerAttempt.blockedJobIds;
+  job = world.limeIndustry.waterWorkerJobs[jobId];
   equal(job.phase, 'blocked', 'the real water worker blocks when it reaches a spring at the protected floor');
   equal(job.blockedReason, 'shared-natural-water-reserve-low',
     'the blocked job exposes the source-reserve reason instead of silently completing');
@@ -179,14 +193,13 @@ try {
   equal(blockedSave.items[job.vesselItemId].location.containerId, workerBagId,
     'the saved bucket remains in its unique worker-bag parent');
 
-  // One natural logical tick replenishes exactly 125 ml; the same worker can resume and draw only that surplus.
-  world = compost.advancePhysicalOrganicCompostBatches(core.advancePhysicalWorldTick(blockedSave, 1));
-  equal(world.organicCompost.waterSource.availableMillilitres, 1625,
-    'one natural source tick restores exactly 125 ml above the protected floor');
+  // The next complete automation tick recharges the spring before retrying the saved blocked worker.
+  world = automation.advancePhysicalWorldWithAutomation(blockedSave, context, {
+    unavailableResidentIds: ['lime-water-worker-a', 'lime-water-worker-b'],
+  }).state;
   check(world.events.some(event => event.type === 'CompostWaterSourceRecharged' && event.quantity === 125),
-    'natural replenishment is recorded as its own domain event');
-  const retry = lime.advancePhysicalLimeWaterWorkers(world, context);
-  world = retry.state;
+    'one natural automation tick records exactly 125 ml of source replenishment');
+  const retry = { state: world, assignedJobIds: [], completedJobIds: [], blockedJobIds: [] };
   job = world.limeIndustry.waterWorkerJobs[jobId];
   equal(job.id, jobId, 'the original blocked worker job is reused after seepage, not replaced');
   check(job.phase === 'to-reservoir' && !!job.waterItemId,
@@ -206,8 +219,9 @@ try {
 
   // The courier delivers the exact carried ItemEntity and returns the exact bucket.
   for (let tick = 0; tick < 20 && job.phase !== 'completed'; tick += 1) {
-    world = core.advancePhysicalWorldTick(world, 1);
-    world = lime.advancePhysicalLimeWaterWorkers(world, context).state;
+    world = automation.advancePhysicalWorldWithAutomation(world, context, {
+      unavailableResidentIds: ['lime-water-worker-a', 'lime-water-worker-b'],
+    }).state;
     job = world.limeIndustry.waterWorkerJobs[jobId];
   }
   equal(job.phase, 'completed', 'the resident finishes delivery and returns the bucket after the reserve recovers');
