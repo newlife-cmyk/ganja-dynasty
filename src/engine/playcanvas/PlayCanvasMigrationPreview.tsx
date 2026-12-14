@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { PlayCanvasWorldHandle, RendererStatus, RenderQuality } from './PlayCanvasWorldRuntime';
+import type { PlayCanvasInteractionTarget, PlayCanvasWorldHandle, RendererStatus, RenderQuality } from './PlayCanvasWorldRuntime';
 import { useGameStore } from '../../core/store';
 import { buildPlayCanvasWorldSnapshot } from './playCanvasWorldSnapshot';
 import './playcanvas-preview.css';
@@ -144,10 +144,60 @@ export function PlayCanvasMigrationPreview() {
       }, snapshotRef.current, (position) => {
         playerPosition.current = position;
         useGameStore.getState().setPlayerPosition(position);
-      }, (itemId) => {
-        const collected = useGameStore.getState().collectWorldItem(itemId);
+      }, (target: PlayCanvasInteractionTarget) => {
+        const state = useGameStore.getState();
+        let changed = false;
+
+        switch (target.kind) {
+          case 'item':
+            changed = state.collectWorldItem(target.id, playerPosition.current);
+            break;
+          case 'resident': {
+            const resident = snapshotRef.current.residents.find(entry => entry.id === target.id);
+            const actor = state.physicalWorld.actors.bud;
+            if (!resident || !actor) {
+              state.setMessage('Cet habitant n’est plus disponible dans le quartier.');
+              break;
+            }
+            const distance = Math.hypot(
+              resident.position.x - actor.position.x,
+              resident.position.y - actor.position.y,
+              resident.position.z - actor.position.z,
+            );
+            if (distance > actor.interactionRangeMetres + 0.05) {
+              state.setMessage('Approche-toi de l’habitant pour engager la conversation.');
+              break;
+            }
+            state.meetResident(target.id);
+            changed = true;
+            break;
+          }
+          case 'container':
+            changed = state.openPhysicalHouseholdPantry(target.id, playerPosition.current);
+            break;
+          case 'workstation': {
+            const station = state.physicalWorld.workstations?.[target.id];
+            if (!station) {
+              state.setMessage('Ce poste de travail n’est plus disponible.');
+              break;
+            }
+            const output = state.physicalWorld.containers[station.outputContainerId];
+            changed = output?.itemIds.length
+              ? state.collectHempIndustryProduct(target.id, playerPosition.current)
+              : state.depositHempIndustryInput(target.id, playerPosition.current);
+            break;
+          }
+          case 'crop':
+            changed = target.stage === 'mature'
+              ? state.harvestHempCropAtPlot(target.plotId, playerPosition.current)
+              : (state.setMessage(target.stage === 'withered'
+                ? 'Cette plante est desséchée et ne peut plus être récoltée.'
+                : 'La plante doit arriver à maturité avant la récolte.'), false);
+            break;
+        }
+
         setInteractionMessage(useGameStore.getState().message);
-        return collected;
+        return changed;
       });
     }).then((handle) => {
       if (!handle) return;
@@ -251,7 +301,7 @@ export function PlayCanvasMigrationPreview() {
           <div className="pc-preview__detail"><span>OMBRES</span><b>SOLAIRE · CASCADES · ON</b></div>
           <div className="pc-preview__asset-progress"><div><span>ASSETS GPU</span><b>{status.loadedAssets ?? 0}/{status.totalAssets ?? 29}</b></div><i><em style={{ width: `${Math.min(100, ((status.loadedAssets ?? 0) / Math.max(1, status.totalAssets ?? 31)) * 100)}%` }} /></i></div>
           <div className="pc-preview__message" role="status">{status.message}</div>
-          <small className="pc-preview__controls">ZQSD / FLÈCHES : BOUGER · SHIFT : COURIR · ESPACE : SAUTER · CLIC SUR UN OBJET : RAMASSER · SOURIS : ORBITER · MOLETTE : ZOOM</small>
+          <small className="pc-preview__controls">ZQSD / FLÈCHES : BOUGER · SHIFT : COURIR · ESPACE : SAUTER · CLIC : INTERAGIR · ITEMS, HABITANTS, COFFRES, POSTES ET CULTURES · SOURIS : ORBITER · MOLETTE : ZOOM</small>
         </aside>
       )}
 
