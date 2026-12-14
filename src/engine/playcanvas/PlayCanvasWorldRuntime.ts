@@ -451,7 +451,7 @@ function addAuthoredRegionalWorld(
         pc, app, `Road ${road.id} · segment ${index}`, 'plane',
         [(from[0] + to[0]) / 2, -0.052 + (road.surface === 'stone' ? 0.004 : 0), (from[1] + to[1]) / 2],
         [road.width, 1, length + 0.03], material,
-        { receive: true }, staticBatchGroupId,
+        { receive: true }, staticBatchGroupId, sceneRoot,
       );
       segment.setLocalEulerAngles(0, Math.atan2(dx, dz) * 180 / Math.PI, 0);
     }
@@ -463,7 +463,7 @@ function addAuthoredRegionalWorld(
     addPrimitive(
       pc, app, `Crop plot · ${plot.id}`, 'plane',
       [plot.x, -0.038, plot.z], [plot.columns * 0.82, 1, plot.rows * 0.9],
-      plotSoil, { receive: true }, staticBatchGroupId,
+      plotSoil, { receive: true }, staticBatchGroupId, sceneRoot,
     );
   }
 
@@ -499,14 +499,14 @@ function addAuthoredRegionalWorld(
     const walls = addPrimitive(
       pc, app, `Industrial yard shell · ${building.id}`, 'box',
       [building.x, baseY + 1.55, building.z], [Math.max(1, width - 0.35), 2.45, Math.max(1, depth - 0.35)],
-      plaster, { cast: true, receive: true }, staticBatchGroupId,
+      plaster, { cast: true, receive: true }, staticBatchGroupId, sceneRoot,
     );
     walls.setLocalEulerAngles(0, building.yaw * 180 / Math.PI, 0);
     const roof = addPrimitive(
       pc, app, `Industrial yard roof · ${building.id}`, 'box',
       [building.x, baseY + 2.88, building.z], [width + 0.22, 0.28, depth + 0.22],
       building.kind === 'teilleuse' ? timber : thatch,
-      { cast: true, receive: true }, staticBatchGroupId,
+      { cast: true, receive: true }, staticBatchGroupId, sceneRoot,
     );
     roof.setLocalEulerAngles(0, building.yaw * 180 / Math.PI, 0);
   }
@@ -520,19 +520,19 @@ function addAuthoredRegionalWorld(
     const base = addPrimitive(
       pc, app, `Workshop footing · ${workshop.id}`, 'box',
       [workshop.x, 0.18, workshop.z], [width, 0.36, depth], stone,
-      { cast: true, receive: true }, staticBatchGroupId,
+      { cast: true, receive: true }, staticBatchGroupId, sceneRoot,
     );
     base.setLocalEulerAngles(0, workshop.yaw * 180 / Math.PI, 0);
     const shell = addPrimitive(
       pc, app, `Workshop shell · ${workshop.id}`, 'box',
       [workshop.x, 1.7, workshop.z], [width - 0.32, 2.65, depth - 0.32], plaster,
-      { cast: true, receive: true }, staticBatchGroupId,
+      { cast: true, receive: true }, staticBatchGroupId, sceneRoot,
     );
     shell.setLocalEulerAngles(0, workshop.yaw * 180 / Math.PI, 0);
     const roof = addPrimitive(
       pc, app, `Workshop roof · ${workshop.id}`, 'box',
       [workshop.x, 3.15, workshop.z], [width + 0.12, 0.25, depth + 0.12], thatch,
-      { cast: true, receive: true }, staticBatchGroupId,
+      { cast: true, receive: true }, staticBatchGroupId, sceneRoot,
     );
     roof.setLocalEulerAngles(0, workshop.yaw * 180 / Math.PI, 0);
   }
@@ -562,6 +562,138 @@ function addAuthoredRegionalWorld(
     obstacleCount: layout.obstacles.length,
     forestCount: forestTrees.length,
   };
+}
+
+
+function addAuthoredGreenhouseWorld(
+  pc: RuntimePc,
+  app: AppBase,
+  maps: SurfaceMaps,
+  staticBatchGroupId: number,
+  sceneRoot: PlayCanvasEntity,
+) {
+  const soil = makeMappedMaterial(
+    pc, '#80694b', maps.packedEarthColor, maps.packedEarthNormal, maps.packedEarthRoughness, [6, 6],
+  );
+  const frame = makeMaterial(pc, '#53675a', 0.11);
+  const darkFrame = makeMaterial(pc, '#34483a', 0.07);
+  const stem = makeMaterial(pc, '#526b38', 0.04);
+  const foliage = makeMaterial(pc, '#668747', 0.08);
+  const bedSoil = makeMaterial(pc, '#68796a', 0.03);
+  const capsuleGlow = makeMaterial(pc, '#b8e99a', 0.22);
+  const valveMetal = makeMaterial(pc, '#9baf9c', 0.65);
+  const valveActive = makeMaterial(pc, '#78c879', 0.6);
+
+  addPrimitive(
+    pc, app, 'Serre 7 · sol de culture', 'plane',
+    [0, WORLD_SURFACE_Y, 0], [22, 1, 22], soil,
+    { receive: true }, staticBatchGroupId, sceneRoot,
+  );
+  addStaticBoxCollider(
+    pc, app, 'serre7-floor',
+    [0, WORLD_SURFACE_Y - 0.12, 0],
+    [11, 0.12, 11],
+    sceneRoot,
+  );
+
+  // Trois parois physiques ; l'ouverture sud reste complètement libre pour le portail.
+  addStaticBoxCollider(pc, app, 'serre7-north-wall',
+    [0, WORLD_SURFACE_Y + 3, -8], [9, 3, 0.125], sceneRoot);
+  addStaticBoxCollider(pc, app, 'serre7-west-wall',
+    [-8, WORLD_SURFACE_Y + 2, 0], [0.125, 2, 9], sceneRoot);
+  addStaticBoxCollider(pc, app, 'serre7-east-wall',
+    [8, WORLD_SURFACE_Y + 2, 0], [0.125, 2, 9], sceneRoot);
+
+  addPrimitive(pc, app, 'Serre 7 · paroi nord', 'box',
+    [0, WORLD_SURFACE_Y + 3, -8], [18, 6, 0.22], darkFrame,
+    { cast: false, receive: true }, staticBatchGroupId, sceneRoot);
+  for (const x of [-8, 8]) {
+    addPrimitive(pc, app, `Serre 7 · paroi latérale ${x}`, 'box',
+      [x, WORLD_SURFACE_Y + 2, 0], [0.22, 4, 18], frame,
+      { cast: false, receive: true }, staticBatchGroupId, sceneRoot);
+  }
+
+  // Structure tubulaire et traverses métalliques de la serre.
+  for (const z of [-7, -3, 1, 5]) {
+    const beam = addPrimitive(pc, app, `Serre 7 · arceau longitudinal ${z}`, 'cylinder',
+      [0, 4.25, z], [0.08, 8, 0.08], frame, { cast: true }, staticBatchGroupId, sceneRoot);
+    beam.setLocalEulerAngles(0, 0, 90);
+  }
+  for (const x of [-6, -2, 2, 6]) {
+    const beam = addPrimitive(pc, app, `Serre 7 · traverse ${x}`, 'cylinder',
+      [x, 4.55, 0], [0.06, 18, 0.06], frame, { cast: true }, staticBatchGroupId, sceneRoot);
+    beam.setLocalEulerAngles(0, 0, 90);
+  }
+
+  // The 34 planting positions match the tutorial layout in the original game.
+  // The meshes join the greenhouse spatial batch instead of creating R3F objects.
+  for (let index = 0; index < 34; index += 1) {
+    const x = (index % 9 - 4) * 1.25;
+    const z = Math.floor(index / 9) * -1.6 - 2;
+    const scale = 0.7 + (index % 4) * 0.13;
+    addPrimitive(pc, app, `Serre 7 · tige ${index + 1}`, 'cylinder',
+      [x, WORLD_SURFACE_Y + 0.005 + 0.42 * scale, z],
+      [0.065 * scale, 0.85 * scale, 0.065 * scale], stem,
+      { cast: true, receive: true }, staticBatchGroupId, sceneRoot);
+    for (let leaf = 0; leaf < 5; leaf += 1) {
+      const angle = leaf * 1.25;
+      const node = addPrimitive(pc, app, `Serre 7 · feuille ${index + 1}-${leaf + 1}`, 'sphere',
+        [
+          x + Math.cos(angle) * 0.22 * scale,
+          WORLD_SURFACE_Y + 0.005 + (0.3 + leaf * 0.14) * scale,
+          z + Math.sin(angle) * 0.22 * scale,
+        ],
+        [0.22 * scale, 0.055 * scale, 0.095 * scale],
+        foliage, { cast: true, receive: true }, staticBatchGroupId, sceneRoot);
+      node.setLocalEulerAngles(0, angle * 180 / Math.PI, leaf % 2 ? -40 : 40);
+    }
+  }
+
+  const seedBed = addPrimitive(pc, app, 'Serre 7 · bac de culture',
+    'cylinder', [-2.8, WORLD_SURFACE_Y + 0.04, -2.2], [0.5, 0.08, 0.5],
+    bedSoil, { cast: false, receive: true }, staticBatchGroupId, sceneRoot);
+
+  const valveRoot = new pc.Entity('entityId:greenhouse-valve:serre7');
+  valveRoot.setLocalPosition(4.1, 0.05, -4.9);
+  valveRoot.addComponent('collision', {
+    type: 'box',
+    halfExtents: new pc.Vec3(0.42, 0.42, 0.42),
+  });
+  valveRoot.addComponent('rigidbody', { type: 'kinematic', friction: 0.5, restitution: 0 });
+  sceneRoot.addChild(valveRoot);
+  const valveBody = addPrimitive(pc, app, 'Serre 7 · corps de vanne', 'cylinder',
+    [0, 0, 0], [0.13, 0.42, 0.13], valveMetal, { cast: true }, undefined, valveRoot);
+  valveBody.setLocalEulerAngles(0, 0, 90);
+  const valveHandle = addPrimitive(pc, app, 'Serre 7 · poignée de vanne', 'box',
+    [0, 0, 0], [0.09, 0.72, 0.09], valveMetal, { cast: true }, undefined, valveRoot);
+  valveHandle.setLocalEulerAngles(0, 0, 90);
+
+  // The open south-facing exit uses the same portal coordinates as worldNavigation.ts.
+  for (const x of [-2.15, 2.15]) {
+    addPrimitive(pc, app, `Serre 7 · montant de sortie ${x}`, 'box',
+      [x, WORLD_SURFACE_Y + 2.05, 8.95], [0.28, 4.1, 0.32], frame,
+      { cast: true, receive: true }, staticBatchGroupId, sceneRoot);
+  }
+  addPrimitive(pc, app, 'Serre 7 · linteau de sortie', 'box',
+    [0, WORLD_SURFACE_Y + 4, 8.95], [4.5, 0.28, 0.34], frame,
+    { cast: true, receive: true }, staticBatchGroupId, sceneRoot);
+  const exitRing = addPrimitive(pc, app, 'Serre 7 · arche lumineuse de sortie', 'torus',
+    [0, WORLD_SURFACE_Y + 0.035, 9.5], [1.28, 1.28, 0.06], capsuleGlow,
+    { cast: false, receive: true }, staticBatchGroupId, sceneRoot);
+  exitRing.setLocalEulerAngles(90, 0, 0);
+
+  const pointLight = new pc.Entity('Serre 7 · lumière horticole');
+  pointLight.setLocalPosition(0, 3, -5);
+  pointLight.addComponent('light', {
+    type: 'point',
+    color: new pc.Color(0.60, 0.86, 0.60),
+    intensity: 4.2,
+    range: 14,
+    castShadows: false,
+  });
+  sceneRoot.addChild(pointLight);
+
+  return { seedBed, valveRoot, valveMetal, valveActive, capsuleGlow };
 }
 
 function instantiateContainer(
