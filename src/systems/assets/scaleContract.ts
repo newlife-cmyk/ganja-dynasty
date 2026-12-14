@@ -1,17 +1,6 @@
 import { Box3, Vector3 } from 'three';
 import type { Object3D } from 'three';
-import {
-  BUD_VISUAL_GROUND_Y,
-  BUD_VISUAL_SCALE,
-  PHYSICS_STEP_SECONDS,
-  PLAYER_COLLIDER,
-  PLAYER_MOVEMENT,
-  PLAYER_ROOT_SPAWN_Y,
-  REFERENCE_DIMENSIONS,
-  WORLD_SURFACE_Y,
-  WORLD_UNITS_PER_METER,
-  type AssetScaleReport,
-} from './worldScaleConstants';
+import type { AssetScaleReport } from './worldScaleConstants';
 
 export {
   BUD_VISUAL_GROUND_Y,
