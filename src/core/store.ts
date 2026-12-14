@@ -171,6 +171,15 @@ export const useGameStore = create<GameState>((set, get) => ({
       // before checking the item's current location or moving Bud again.
       const previousReceipt = commandId ? s.physicalWorld.receipts[commandId] : undefined;
       if (previousReceipt) {
+        const matchingPickupEvent = s.physicalWorld.events.some(event =>
+          event.commandId === commandId
+          && event.type === 'ItemPickedUp'
+          && event.itemId === itemId
+          && previousReceipt.eventIds.includes(event.eventId),
+        );
+        if (!matchingPickupEvent) {
+          return { message: 'Cette clé ne correspond pas à un reçu de ramassage pour cet objet.' };
+        }
         const replay = executeTransferItem(s.physicalWorld, {
           type: 'transfer-item',
           commandId,
