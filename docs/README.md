@@ -18,6 +18,7 @@
 - [`architecture/regulatory-science-and-biotech.md`](architecture/regulatory-science-and-biotech.md) — conformité territoriale, analyse qualité et biotech abstraite.
 - [`architecture/regional-economy-and-contracts.md`](architecture/regional-economy-and-contracts.md) — marchés, contrats et transferts.
 - [`architecture/material-lots-and-traceability.md`](architecture/material-lots-and-traceability.md) — cible de lots, ledger et traçabilité.
+- [`architecture/physical-water-resource-allocation.md`](architecture/physical-water-resource-allocation.md) — source finie, plancher de 1,5 L et réserves aval de la chaux.
 - [`architecture/regional-exports.md`](architecture/regional-exports.md) — portée réelle des exports physiques actuels.
 - [`architecture/visual-world-and-assets.md`](architecture/visual-world-and-assets.md) — rendu, bâtiments, PBR et ressources.
 - [`architecture/simulation-world-bridge.md`](architecture/simulation-world-bridge.md) — frontière simulation / projection 3D.
