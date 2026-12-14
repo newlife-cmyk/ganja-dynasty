@@ -456,14 +456,22 @@ export async function createPlayCanvasWorld(
   const options = new pc.AppOptions();
   options.graphicsDevice = device;
   // AppBase is initialized without the full Application convenience bootstrap.
-  // BatchManager is therefore opt-in; register it before init so app.batcher
-  // exists when the regional static batch group is created below.
+  // BatchManager is optional in the standalone Engine bootstrap. This renderer
+  // requires static batching, so fail with a useful diagnostic rather than letting
+  // the first app.batcher.addGroup call fail with an opaque null-property error.
+  if (typeof pc.BatchManager !== 'function') {
+    throw new Error('BatchManager absent du package PlayCanvas : le batching statique régional ne peut pas être initialisé.');
+  }
   options.batchManager = pc.BatchManager;
   options.componentSystems = [pc.RenderComponentSystem, pc.CameraComponentSystem, pc.LightComponentSystem];
   options.resourceHandlers = [pc.TextureHandler, pc.ContainerHandler];
 
   const app = new pc.AppBase(canvas);
   app.init(options);
+  if (!app.batcher) {
+    app.destroy();
+    throw new Error('AppBase n’a pas initialisé le BatchManager malgré sa déclaration dans AppOptions.');
+  }
   // AppBase initialization applies its own default canvas settings. Set the
   // adaptive DPR only after init, then resize the back buffer so the first
   // rendered frame cannot inherit the browser's uncapped devicePixelRatio.
