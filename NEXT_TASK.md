@@ -1,33 +1,39 @@
-# NEXT TASK — Réserve physique partagée du puits de Basse-Rive
+# NEXT TASK — Compétition déterministe pour le puits partagé de Basse-Rive
 
 ## Décision actuelle
 - Projet : `0.12.3-preview.47`.
 - Branche de production : `feature/playcanvas-production-migration`.
-- Branche de travail : `fix/shared-water-source-reserve`.
+- Branche de travail prévue : `fix/shared-water-source-contention`.
 - Renderer par défaut : Three.js/R3F/Rapier ; PlayCanvas reste en migration.
 - Sauvegarde : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`.
 
-## État observé
-- Le puits `basse-rive-compost-well` est fini, avec 4 000 ml initiaux, capacité 12 000 ml et recharge de 125 ml/tick.
-- Le worker autonome de la cour de chaux appelle déjà le puisage avec un plancher de 1 500 ml.
-- Le puisage manuel de BUD appelle la même commande sans `minimumRemainingMillilitres`; le noyau utilisait alors 0 ml et pouvait donc réduire le puits sous le plancher nécessaire au worker.
-- Le réservoir physique de chaux est partagé par le slaker et le mixer ; le planner du slaker préserve déjà 500 ml pour le mixer via `sourceReserveByDefinitionId`. Ce seuil aval est distinct du plancher naturel du puits.
-- Le réservoir de papeterie est séparé et doit être rempli avec le même ItemEntity d'eau puisée au puits ; aucun stock ne doit apparaître magiquement.
+## État déjà implémenté et certifié
+- Le puits `basse-rive-compost-well` est une ressource finie et se recharge de 125 ml par tick logique.
+- La transaction `drawPhysicalCompostWater` impose maintenant 1 500 ml de réserve source à tous les appelants; aucun appel manuel ne peut contourner la réserve avec zéro.
+- Le worker de chaux partage la même constante et transporte le même ItemEntity d'eau. Le slaker réserve en plus 500 ml dans le réservoir chaux pour le mélangeur.
+- PR #7, merge `bcd988434dacb660a09e5b2462b27d426447e3c7`, CI run `49316008638` PASS : 30 assertions sur le puits et 85 sur la chaîne minérale, avec full Vitest, TypeScript strict et Netlify build/smoke.
 
 ## Objectif
-Centraliser le plancher source de 1 500 ml à l'endroit où le puisage est commis. Toute commande respecte au minimum cette quantité, même si l'appelant omet le paramètre ou demande un plancher plus faible. Un appelant peut exiger un plancher plus élevé. Un puisage accepté crée/transfère uniquement un ItemEntity réel; un refus n'a aucun effet.
+Ajouter une preuve ciblée de concurrence logique au même tick entre un puisage manuel BUD et le worker autonome de la cour de chaux, tous deux consommateurs du même nœud source.
+
+Le test doit démontrer, dans les deux ordres pertinents :
+1. Une commande commise en premier débite le puits et crée/transfère le même ItemEntity d'eau avec provenance et reçu.
+2. Une seconde commande construite depuis une version devenue obsolète est rejetée par la version attendue sans mutation.
+3. Une seconde commande revalidée depuis la dernière version peut réussir seulement si elle conserve encore les 1 500 ml de réserve; sinon elle est refusée atomiquement.
+4. Le worker de chaux garde son job/état de demande si le prélèvement ne peut pas être effectué et réessaie à un tick ultérieur, sans perdre sa réservation ni créer d'eau.
+5. Les retries du même commandId ne débitent jamais une seconde fois; les événements et reçus restent uniques après JSON round-trip.
+
+## Hors périmètre et invariants
+- Pas de gestionnaire global de ressources, mutex asynchrone, service réseau ou second ledger : le monde TypeScript local est transactionnel et sérialisé par version attendue.
+- Ne pas modifier les quantités des recettes, la recharge du puits, le plancher 1 500 ml ou le tampon aval 500 ml du mélangeur.
+- Pas de circuit fermé, filtration, pluie, ruissellement ou réseau multi-région.
+- Aucun ItemEntity d'eau magique; les transferts gardent IDs, quantité et provenance.
+- Aucun changement de `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` ou du renderer par défaut.
 
 ## Skills et sources
-Résoudre `shared-water-source-reserve` via `npm run skills:resolve -- --task=shared-water-source-reserve`. Profil actif dans `skills/TASK_ROUTING.json` et lectures dans `skills/ACTIVE_TASK.json`.
+Profil à résoudre : `shared-water-source-contention`. Charger tous les Skills canoniques et modules source listés dans `skills/TASK_ROUTING.json` ; inscrire les lectures dans `skills/ACTIVE_TASK.json`.
 
-## Invariants / hors périmètre
-- Garder les mêmes IDs ItemEntity d'eau et la provenance du puits.
-- Pas de stock d'eau parallèle ni de compteur d'eau synthétique.
-- Ne pas modifier les recettes, quantités par batch, recharge naturelle ou les 500 ml réservés au mixer sans preuve séparée.
-- Aucune modification de `SAVE_VERSION=14` ou `physicalWorld.schemaVersion=1`.
-- Ne pas modifier le renderer par défaut.
-
-## Validation et Done
-- Test de refus au voisinage du plancher, test d'acceptation laissant exactement 1 500 ml, test du plancher caller plus strict, atomicité du refus, reçu/rejeu et JSON round-trip.
-- `check:physical-organic-compost-water`, `check:physical-lime-full-chain-integration`, `check:physical-hemp-paper`, `check:physical-hemp-construction`, `check:physical-workstation-supply`, tests pertinents, Skills/docs, TypeScript strict et Netlify build.
-- Workflow GitHub complet et preuve commit exacte avant fusion.
+## Validation / Done
+- Test RED du double appel même snapshot, test du stale `expectedWorldVersion`, test du dernier volume autorisé, test du job eau du worker qui reprend, et test save/replay.
+- `check:physical-organic-compost-water`, `check:physical-lime-full-chain-integration`, `check:physical-lime-industry`, `check:physical-organic-compost-workers`, `check:skills`, `check:docs`, Vitest pertinent, TypeScript strict et Netlify build.
+- CI complète sur le commit exact avant merge.

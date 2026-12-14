@@ -269,3 +269,30 @@ Merge commit : `7e5ca3ade4389aa2ddf70400a5b8945d8c4f1b15`
 | GPU matériel / Firefox / WebGPU matériel / Netlify hébergé | NON CERTIFIÉ | CI utilise SwiftShader; build et smoke HTTP locaux seulement |
 
 La clé de rejeu n'ajoute pas de second ledger : elle réutilise `PhysicalWorldState.receipts` et l'événement du domaine, et refuse une clé qui ne correspond pas à la cible ramassée. `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` et renderer par défaut inchangés.
+
+
+## Eau partagée, traitement du combustible et maintenance physique Basse-Rive — 14 décembre 2026
+
+PR #7 fusionnée dans `feature/playcanvas-production-migration` : `bcd988434dacb660a09e5b2462b27d426447e3c7`. Validation CI du commit de la PR `0ad1db5a0ca040cd4db5294b8eebed3aab50f3c5`, run migration `49316008638` : **success**.
+
+| Domaine / commande | Assertions | Résultat |
+|---|---:|---|
+| `check:physical-organic-compost-water` | 30 | PASS — plancher 1 500 ml, bypass à 0 refusé, exact boundary, plus stricte réserve caller, atomicité, provenance/receipt/replay, save JSON |
+| `check:physical-lime-full-chain-integration` | 85 | PASS — carrière finie, concassage, combustible réel profilé, four, eau, slaker, broyeur, livraison liant |
+| `check:physical-hemp-paper` | 19 | PASS |
+| `check:physical-hemp-construction` — nettoyage/mixer | 27 | PASS |
+| `check:physical-hemp-construction` — mur | 30 | PASS |
+| `check:physical-hemp-construction` — bâtisseurs | 24 | PASS |
+| `check:physical-workstation-supply` | 27 | PASS |
+| `check:physical-lime-fuel-quarantine` | 95 | PASS — classification, dispatch, identity/provenance, capacité finie, records/events, JSON round-trip |
+| `check:physical-lime-fuel-treatment` | 60 | PASS — séchage tick, re-mesure, kiln release, compost via recette, reject bay physique, event replay/save |
+| `check:physical-lime-machine-maintenance` | 79 | PASS — incident concasseur, pause/reprise de work order |
+| `check:physical-industrial-maintenance-procedures` | 190 | PASS — procédures multipièces four/slaker/broyeur, outils/EPI, transport, save/load, consommations et reprise |
+| `check:physical-industrial-preventive-maintenance` | 76 | PASS — seuils des quatre machines, priorité, safe window, readiness, réparation physique du four |
+| **Total validateurs ciblés** | **742** | **PASS** |
+
+La même migration CI a passé `npm test -- --reporter=dot` : 60 fichiers Vitest, 357 tests réussis, 4 ignorés (361 au total), puis `npx tsc -b --pretty false`, build de production Netlify et smoke HTTP/SPA. Audit npm : 0 vulnérabilités; Skills : 40 canoniques et routeur actif complet; documentation sur le commit PR #7 : 495 liens locaux sur 372 fichiers Markdown, 0 cassé.
+
+**Portée et limites :** le plancher de 1 500 ml s'applique au puits physique de la verticale Basse-Rive; les 500 ml réservés au mélangeur sont un tampon aval distinct. Le séchage, la re-mesure, le compostage et le rejet physique du combustible sont implémentés pour les deux buffers source authorés; aucun lavage/regrading générique n'est fourni. Les procédures de maintenance corrective testées couvrent le concasseur d'une part, four/slaker/broyeur d'autre part; le préventif couvre les quatre machines. Un mécanicien et un stock fini seulement. Aucun planificateur multi-région, circuit fermé d'eau, GPU matériel, Firefox ou déploiement Netlify hébergé n'est certifié par ce run.
+
+La PR documentaire #8 (branche `docs/reconcile-lime-fuel-and-maintenance-status`) met à jour les statuts d'architecture, `BACKLOG.md`, `MEMORY.md` et les limites ci-dessus. Ses validations `check:docs` et `check:skills` sont encore à exécuter sur son head; ne pas les considérer comme PASS avant la CI de cette PR.
