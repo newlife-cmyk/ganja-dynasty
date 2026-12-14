@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PlayCanvasWorldHandle, RendererStatus, RenderQuality } from './PlayCanvasWorldRuntime';
+import { useGameStore } from '../../core/store';
+import { buildPlayCanvasWorldSnapshot } from './playCanvasWorldSnapshot';
 import './playcanvas-preview.css';
 import { GAME_VERSION } from '../../version';
 
@@ -14,6 +16,23 @@ export function PlayCanvasMigrationPreview() {
   const [status, setStatus] = useState<RendererStatus>(INITIAL_STATUS);
   const [quality, setQuality] = useState<RenderQuality>('balanced');
   const [showInfo, setShowInfo] = useState(true);
+  const [worldSnapshot, setWorldSnapshot] = useState(() => buildPlayCanvasWorldSnapshot(useGameStore.getState()));
+  const snapshotRef = useRef(worldSnapshot);
+
+  // Subscribe only to authoritative simulation inputs; HUD-only Zustand updates
+  // do not rebuild the scene snapshot or create unnecessary GPU work.
+  useEffect(() => {
+    const unsubscribe = useGameStore.subscribe((nextState, previousState) => {
+      if (nextState.physicalWorld === previousState.physicalWorld
+          && nextState.economy.community === previousState.economy.community
+          && nextState.zone === previousState.zone) return;
+      const nextSnapshot = buildPlayCanvasWorldSnapshot(nextState);
+      snapshotRef.current = nextSnapshot;
+      setWorldSnapshot(nextSnapshot);
+      runtimeRef.current?.updateWorld(nextSnapshot);
+    });
+    return unsubscribe;
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -28,7 +47,7 @@ export function PlayCanvasMigrationPreview() {
           setStatus(next);
           if (next.quality) setQuality(next.quality);
         }
-      });
+      }, snapshotRef.current);
     }).then((handle) => {
       if (!handle) return;
       if (!mounted) {
@@ -37,6 +56,7 @@ export function PlayCanvasMigrationPreview() {
       }
       runtime = handle;
       runtimeRef.current = handle;
+      handle.updateWorld(snapshotRef.current);
     }).catch((error: unknown) => {
       if (!mounted) return;
       const message = error instanceof Error ? error.message : String(error);
@@ -63,12 +83,12 @@ export function PlayCanvasMigrationPreview() {
       <header className="pc-preview__topbar">
         <a className="pc-preview__brand" href="/" aria-label="Retour à Ganja Dynasty">
           <span className="pc-preview__sigil">G</span>
-          <span><b>GANJA DYNASTY</b><small>ENGINE MIGRATION LAB · BUILD {GAME_VERSION.toUpperCase()}</small></span>
+          <span><b>GANJA DYNASTY</b><small>PLAYCANVAS PRODUCTION PORT · BUILD {GAME_VERSION.toUpperCase()}</small></span>
         </a>
         <div className="pc-preview__top-actions">
           <span className={`pc-preview__state pc-preview__state--${status.phase}`}>{status.phase.replace('-', ' ')}</span>
           <button type="button" className="pc-preview__button" onClick={() => setShowInfo(value => !value)}>{showInfo ? 'MASQUER' : 'DIAGNOSTIC'}</button>
-          <a className="pc-preview__button" href={window.location.pathname}>ANCIEN MOTEUR</a>
+          <a className="pc-preview__button" href={window.location.pathname}>COMPARER THREE</a>
         </div>
       </header>
 
@@ -81,15 +101,24 @@ export function PlayCanvasMigrationPreview() {
 
       {showInfo && (
         <aside className="pc-preview__panel">
-          <div className="pc-preview__panel-eyebrow">NOUVELLE BASE DE RENDU</div>
-          <h1>Le monde reprend vie.</h1>
-          <p>Nouveau pipeline temps réel : ciel atmosphérique dynamique, éclairage indirect IBL, soleil synchronisé, ombres en cascades, matériaux PBR, anti-aliasing temporel et ambiance rurale.</p>
+          <div className="pc-preview__panel-eyebrow">MOTEUR CIBLE · PLAYCANVAS</div>
+          <h1>Le monde métier arrive dans PlayCanvas.</h1>
+          <p>Le moteur reçoit des snapshots réels de Zustand : acteurs physiques, items au sol, conteneurs, postes et activité régionale. Les règles métier, stocks, transports et sauvegardes restent autoritaires et indépendants du renderer.</p>
           <div className="pc-preview__metrics">
             <div><small>FPS</small><b>{status.fps ?? '—'}</b></div>
             <div><small>API</small><b>{status.backend?.toUpperCase() ?? '—'}</b></div>
             <div><small>DPR RÉEL</small><b>{status.pixelRatio?.toFixed(2) ?? '—'}</b></div>
             <div><small>DRAW CALLS</small><b>{status.drawCalls ?? '—'}</b></div>
           </div>
+          <div className="pc-preview__detail"><span>ACTEURS PHYSIQUES</span><b>{worldSnapshot.metrics.actorCount}</b></div>
+          <div className="pc-preview__detail"><span>ITEMS AU SOL</span><b>{worldSnapshot.metrics.worldItemCount}</b></div>
+          <div className="pc-preview__detail"><span>CONTENEURS POSITIONNÉS</span><b>{worldSnapshot.metrics.positionedContainerCount}</b></div>
+          <div className="pc-preview__detail"><span>POSTES DE TRAVAIL</span><b>{worldSnapshot.metrics.workstationCount}</b></div>
+          <div className="pc-preview__detail"><span>ORDRES EN COURS</span><b>{worldSnapshot.metrics.activeWorkOrderCount}</b></div>
+          <div className="pc-preview__detail"><span>HABITANTS SIMULÉS</span><b>{worldSnapshot.metrics.residentCount}</b></div>
+          <div className="pc-preview__detail"><span>TRANSPORTS RÉGIONAUX</span><b>{worldSnapshot.metrics.shipmentCount}</b></div>
+          <div className="pc-preview__detail"><span>TICK SIMULATION</span><b>{worldSnapshot.world.tick} · v{worldSnapshot.world.version}</b></div>
+          <div className="pc-preview__detail"><span>ZONE ACTIVE</span><b>{worldSnapshot.zone}</b></div>
           <div className="pc-preview__detail"><span>GPU</span><b>{status.gpu ?? 'Détection…'}</b></div>
           <div className="pc-preview__detail"><span>DPR CIBLE</span><b>{status.targetPixelRatio?.toFixed(2) ?? '—'}</b></div>
           <div className="pc-preview__detail"><span>PRIMITIFS</span><b>{status.primitiveCount?.toLocaleString('fr-FR') ?? 'non exposé par ce build'}</b></div>
@@ -102,12 +131,12 @@ export function PlayCanvasMigrationPreview() {
           <div className="pc-preview__detail"><span>OMBRES</span><b>SOLAIRE · CASCADES · ON</b></div>
           <div className="pc-preview__asset-progress"><div><span>ASSETS GPU</span><b>{status.loadedAssets ?? 0}/{status.totalAssets ?? 31}</b></div><i><em style={{ width: `${Math.min(100, ((status.loadedAssets ?? 0) / Math.max(1, status.totalAssets ?? 31)) * 100)}%` }} /></i></div>
           <div className="pc-preview__message" role="status">{status.message}</div>
-          <small className="pc-preview__controls">GLISSER : ORBITER · MOLETTE : ZOOM</small>
+          <small className="pc-preview__controls">GLISSER : ORBITER · MOLETTE : ZOOM · PROXIES : IDs MÉTIER CONSERVÉS</small>
         </aside>
       )}
 
       <footer className="pc-preview__footer">
-        <span>PLAYCANVAS 2.24.4</span><span>WEBGPU → WEBGL 2</span><span>DYNAMIC SKY / IBL / PBR / SHADOWS</span>
+        <span>PLAYCANVAS 2.24.4</span><span>WEBGPU → WEBGL 2</span><span>ZUSTAND SNAPSHOT · SAVE V14 · PBR
       </footer>
     </main>
   );
