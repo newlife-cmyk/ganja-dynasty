@@ -54,7 +54,7 @@ describe('PlayCanvas authoritative world snapshot', () => {
       definitionId: 'capsule_graines',
       zoneId: 'serre7',
     });
-    expect(regional.items.some(item => item.id === 'serre7-seed-capsule-01')).toBe(false);
+    expect(regional.items.find(item => item.id === 'serre7-seed-capsule-01')?.zoneId).toBe('serre7');
   });
 
   it('keeps world item identity, quantity, zone and interaction position', () => {
