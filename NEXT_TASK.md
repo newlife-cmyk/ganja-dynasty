@@ -1,33 +1,28 @@
-# NEXT TASK — Réserve physique partagée du puits de Basse-Rive
+# NEXT TASK — Réconcilier la documentation des filières chaux, combustible et maintenance
 
 ## Décision actuelle
 - Projet : `0.12.3-preview.47`.
 - Branche de production : `feature/playcanvas-production-migration`.
-- Branche de travail : `fix/shared-water-source-reserve`.
+- Branche de travail : `docs/reconcile-lime-fuel-and-maintenance-status`.
 - Renderer par défaut : Three.js/R3F/Rapier ; PlayCanvas reste en migration.
 - Sauvegarde : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`.
 
-## État observé
-- Le puits `basse-rive-compost-well` est fini, avec 4 000 ml initiaux, capacité 12 000 ml et recharge de 125 ml/tick.
-- Le worker autonome de la cour de chaux appelle déjà le puisage avec un plancher de 1 500 ml.
-- Le puisage manuel de BUD appelle la même commande sans `minimumRemainingMillilitres`; le noyau utilisait alors 0 ml et pouvait donc réduire le puits sous le plancher nécessaire au worker.
-- Le réservoir physique de chaux est partagé par le slaker et le mixer ; le planner du slaker préserve déjà 500 ml pour le mixer via `sourceReserveByDefinitionId`. Ce seuil aval est distinct du plancher naturel du puits.
-- Le réservoir de papeterie est séparé et doit être rempli avec le même ItemEntity d'eau puisée au puits ; aucun stock ne doit apparaître magiquement.
+## État réel validé
+- PR #7, commit de merge `bcd988434dacb660a09e5b2462b27d426447e3c7`, enforce un plancher de 1 500 ml au puisage de tout le puits partagé; le tampon aval de 500 ml pour le mélangeur reste séparé.
+- Run CI `49316008638` PASS : réserve d'eau (30 assertions), chaîne minérale (85), papeterie (19), construction chanvre-chaux/nettoyage/mur/ouvriers (27 + 30 + 24), supply (27), quarantaine (95), traitement correctif du combustible (60), réparation du concasseur (79), procédures four/slaker/broyeur (190), préventif quatre machines (76), Vitest complet, TypeScript strict, build Netlify et HTTP/SPA smoke.
+- La fonction de traitement du combustible réalise séchage au tick, re-mesure, relâche au four si le profil satisfait encore le kiln; les lots compatibles vont au compost réel; les profils absents/contaminés sont physiquement mis au rebut. Pas de lavage ni regrading générique.
+- La maintenance préventive couvre les quatre machines; la réparation corrective a un scénario concasseur dédié et des procédures spécialisées multipièces pour four, slaker et broyeur. Le dispatcher/mécanicien restent limités à Basse-Rive et à un mécanicien.
 
-## Objectif
-Centraliser le plancher source de 1 500 ml à l'endroit où le puisage est commis. Toute commande respecte au minimum cette quantité, même si l'appelant omet le paramètre ou demande un plancher plus faible. Un appelant peut exiger un plancher plus élevé. Un puisage accepté crée/transfère uniquement un ItemEntity réel; un refus n'a aucun effet.
+## Objectif de cette tranche documentaire
+Mettre à jour le guide de quarantaine, les guides maintenance et le backlog sans présenter un prototype local comme système global. Marquer ce qui est actif et testé, et les limites suivantes : pas de lavage/regrading général, pas de source hydrique multi-région, pas de circuit fermé de récupération d'eau, pas de plusieurs mécaniciens, pas de filières de maintenance globales.
 
 ## Skills et sources
-Résoudre `shared-water-source-reserve` via `npm run skills:resolve -- --task=shared-water-source-reserve`. Profil actif dans `skills/TASK_ROUTING.json` et lectures dans `skills/ACTIVE_TASK.json`.
+Profil résolu : `lime-industrial-status-documentation`. Les Skills canoniques et modules source lus sont consignés dans `skills/ACTIVE_TASK.json`.
 
-## Invariants / hors périmètre
-- Garder les mêmes IDs ItemEntity d'eau et la provenance du puits.
-- Pas de stock d'eau parallèle ni de compteur d'eau synthétique.
-- Ne pas modifier les recettes, quantités par batch, recharge naturelle ou les 500 ml réservés au mixer sans preuve séparée.
-- Aucune modification de `SAVE_VERSION=14` ou `physicalWorld.schemaVersion=1`.
-- Ne pas modifier le renderer par défaut.
+## Invariants
+Aucun changement de code gameplay, de dépendance, de renderer par défaut, ni de schéma de sauvegarde dans cette tranche.
 
-## Validation et Done
-- Test de refus au voisinage du plancher, test d'acceptation laissant exactement 1 500 ml, test du plancher caller plus strict, atomicité du refus, reçu/rejeu et JSON round-trip.
-- `check:physical-organic-compost-water`, `check:physical-lime-full-chain-integration`, `check:physical-hemp-paper`, `check:physical-hemp-construction`, `check:physical-workstation-supply`, tests pertinents, Skills/docs, TypeScript strict et Netlify build.
-- Workflow GitHub complet et preuve commit exacte avant fusion.
+## Validation
+- `npm run check:docs`
+- `npm run check:skills`
+- CI migration complet sur le commit exact; aucun test non exécuté ne doit être indiqué PASS.
