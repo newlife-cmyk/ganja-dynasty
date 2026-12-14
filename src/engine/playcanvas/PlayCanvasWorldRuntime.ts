@@ -5,6 +5,7 @@ import { PLAYCANVAS_GREENHOUSE_LAYOUT } from './playCanvasGreenhouseLayout';
 import { getPlayCanvasShipmentPose } from './playCanvasShipmentPath';
 import { createWorldForestLayout } from '../../world/forestLayout';
 import { getVillageArrival } from '../../world/travelRoutes';
+import { getPlayCanvasCameraYawForLocation } from './playCanvasCameraOrientation';
 import {
   PLAYER_COLLIDER,
   BUD_VISUAL_SCALE,
@@ -1584,9 +1585,7 @@ export async function createPlayCanvasWorld(
     cleanupListeners.push(() => device.off('devicerestored', onDeviceRestored));
     cleanupListeners.push(() => device.off('devicerestorefailed', onDeviceRestoreFailed));
 
-    let yaw = initialSnapshot.zone === 'zone_verte'
-      ? getVillageArrival('basse_rive').cameraYaw
-      : Math.PI;
+    let yaw = getPlayCanvasCameraYawForLocation(initialSnapshot.zone, playerActor.position);
     let pitch = 0.32;
     let distance = 5.2;
     let playerFacingYaw = playerActor.heading ?? 0;
