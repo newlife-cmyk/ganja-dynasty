@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ROAD_EDGES } from '../simulation/roadNetwork';
-import { BASSE_RIVE_WORKSHOPS, VILLAGE_BUILDINGS, VILLAGE_PLOTS } from '../simulation/villageLayout';
+import { BASSE_RIVE_SOLID_OBSTACLES, BASSE_RIVE_WORKSHOPS, VILLAGE_BUILDINGS, VILLAGE_PLOTS } from '../simulation/villageLayout';
 import { OPEN_WORLD_BOUNDS, WORLD_REGIONS } from '../simulation/worldRegions';
 import { buildPlayCanvasRegionalWorldLayout } from '../engine/playcanvas/playCanvasWorldLayout';
 
@@ -63,6 +63,23 @@ describe('PlayCanvas production regional layout adapter', () => {
         halfDepth: workshop.halfDepth,
       });
       expect(workshop.frontage).not.toBeNull();
+    }
+  });
+
+  it('projects every authored Basse-Rive collision obstacle with the same half extents and ground offset', () => {
+    const layout = buildPlayCanvasRegionalWorldLayout();
+    const source = BASSE_RIVE_SOLID_OBSTACLES;
+    expect(layout.obstacles).toHaveLength(source.length);
+    for (const obstacle of source) {
+      const projected = layout.obstacles.find(item => item.id === obstacle.id);
+      expect(projected).toMatchObject({
+        x: obstacle.position[0],
+        y: -0.08 + obstacle.centerYOffset,
+        z: obstacle.position[1],
+        halfWidth: obstacle.halfWidth,
+        halfHeight: obstacle.halfHeight,
+        halfDepth: obstacle.halfDepth,
+      });
     }
   });
 
