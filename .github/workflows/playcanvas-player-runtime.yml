@@ -6,6 +6,7 @@ on:
       - feature/playcanvas-production-migration
     paths:
       - 'src/engine/playcanvas/**'
+      - 'src/ui/styles.css'
       - 'src/core/store.ts'
       - 'src/tests/playCanvasWorldInteraction.test.ts'
       - 'src/entities/player/**'
@@ -19,6 +20,7 @@ on:
       - feature/playcanvas-production-migration
     paths:
       - 'src/engine/playcanvas/**'
+      - 'src/ui/styles.css'
       - 'src/core/store.ts'
       - 'src/tests/playCanvasWorldInteraction.test.ts'
       - 'src/entities/player/**'
