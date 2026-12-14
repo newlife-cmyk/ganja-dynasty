@@ -83,7 +83,7 @@ async function captureRenderer(name, route, verify) {
 const results = [];
 try {
   results.push(await captureRenderer('playcanvas', '/?renderer=playcanvas-preview', async (page, evidence) => {
-    await page.waitForSelector('canvas.pc-preview__canvas', undefined, { timeout: 30000 });
+    await page.waitForSelector('canvas.pc-preview__canvas', { timeout: 30000 });
     await page.waitForFunction(() => {
       const progress = document.querySelector('.pc-preview__asset-progress')?.innerText ?? '';
       const status = document.querySelector('.pc-preview__state')?.textContent?.trim() ?? '';
@@ -107,15 +107,15 @@ try {
     await page.waitForFunction(() =>
       document.querySelector('.game-shell')?.getAttribute('data-world-zone') === 'serre7',
     undefined, { timeout: 45000 });
-    await page.waitForSelector('.game-shell canvas', undefined, { timeout: 30000 });
+    await page.waitForSelector('.game-shell canvas', { timeout: 30000 });
     await page.waitForTimeout(3000);
-    await page.keyboard.down('KeyS');
+    await page.keyboard.down('s');
     try {
       await page.waitForFunction(() =>
         document.querySelector('.game-shell')?.getAttribute('data-world-zone') === 'zone_verte',
       undefined, { timeout: 30000 });
     } finally {
-      await page.keyboard.up('KeyS');
+      await page.keyboard.up('s');
     }
     await page.waitForTimeout(6000);
     evidence.zone = await page.locator('.game-shell').getAttribute('data-world-zone');
