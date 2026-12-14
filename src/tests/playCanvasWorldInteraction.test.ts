@@ -57,6 +57,20 @@ describe('PlayCanvas world-item interaction command', () => {
     expect(useGameStore.getState().physicalWorld).toBe(committedWorld);
   });
 
+  it('rejects a click on an unknown crop plot without harvesting a different nearby plot', () => {
+    const world = useGameStore.getState().physicalWorld;
+    const beforeItemIds = Object.keys(world.items).sort();
+    const plot = world.agriculture?.plots[HEMP_PLOT_ID];
+    const playerPosition = plot?.interactionPosition
+      ? [plot.interactionPosition.x, plot.interactionPosition.y, plot.interactionPosition.z] as const
+      : [0, 0.12, 0] as const;
+
+    expect(useGameStore.getState().harvestHempCropAtPlot('plot:not-in-this-world', playerPosition)).toBe(false);
+    expect(Object.keys(useGameStore.getState().physicalWorld.items).sort()).toEqual(beforeItemIds);
+    expect(useGameStore.getState().physicalWorld.agriculture?.plots[HEMP_PLOT_ID]?.cropId).toBe(plot?.cropId);
+    expect(useGameStore.getState().message).toContain('Aucune plante vivante');
+  });
+
   it('does not create a second item when the pickup command is replayed by ID', () => {
     const initialWorld = useGameStore.getState().physicalWorld;
     const item = initialWorld.items[HEMP_SEED_WORLD_ITEM_ID];
