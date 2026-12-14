@@ -1,5 +1,7 @@
 import { getUnmaskedRenderer } from './deviceInfo';
 import type { PlayCanvasWorldSnapshot } from './playCanvasWorldSnapshot';
+import { buildPlayCanvasRegionalWorldLayout } from './playCanvasWorldLayout';
+import { createWorldForestLayout } from '../../world/forestLayout';
 import type {
   AppBase,
   Entity as PlayCanvasEntity,
@@ -80,20 +82,7 @@ const QUALITY = {
   },
 } as const;
 
-const WORLD = {
-  groundSize: 360,
-  cottageScale: 1,
-  cottagePositions: [
-    [-12, -8, 0.08], [-4.5, -12, -0.12], [4.5, -10, 0.22], [13, -5, -0.18],
-    [-15, 3, 0.14], [-5, 6, -0.08], [8, 8, 0.12], [17, 7, -0.2],
-  ] as const,
-  treePositions: [
-    [-34, -25, 0.92], [-27, -34, 1.03], [-17, -36, 0.86], [-5, -34, 0.95],
-    [9, -36, 1.02], [23, -32, 0.91], [35, -24, 1.08], [41, -9, 0.9],
-    [-40, -8, 1.02], [-38, 9, 0.88], [-34, 25, 0.96], [-22, 33, 1.04],
-    [-8, 37, 0.9], [9, 35, 1.02], [25, 33, 0.94], [38, 23, 1.04],
-  ] as const,
-};
+
 
 type RuntimePc = typeof import('playcanvas');
 type DynamicSkyRuntime = {
@@ -331,64 +320,163 @@ function createSun(pc: RuntimePc, app: AppBase) {
   return sun;
 }
 
-function addSettlementProps(pc: RuntimePc, app: AppBase, maps: SurfaceMaps, staticBatchGroupId: number) {
-  const stone = makeMappedMaterial(pc, '#b7b2a1', maps.stoneColor, maps.stoneNormal, maps.stoneRoughness, [2.4, 2.4]);
-  const timber = makeMappedMaterial(pc, '#d4c0a1', maps.timberColor, maps.timberNormal, maps.timberRoughness, [2.2, 1.5]);
-  const hempcrete = makeMappedMaterial(pc, '#ded0ae', maps.hempPlasterColor, maps.hempPlasterNormal, maps.hempPlasterRoughness, [2.8, 2]);
-  const thatch = makeMappedMaterial(pc, '#c6a96d', maps.thatchColor, maps.thatchNormal, maps.thatchRoughness, [2.1, 2]);
-  const soil = makeMappedMaterial(pc, '#9b8662', maps.packedEarthColor, maps.packedEarthNormal, maps.packedEarthRoughness, [18, 18]);
-  const road = makeMappedMaterial(pc, '#b6a58a', maps.packedEarthColor, maps.packedEarthNormal, maps.packedEarthRoughness, [2.8, 18]);
-  const cobble = makeMappedMaterial(pc, '#d0c8b7', maps.cobbleColor, maps.cobbleNormal, maps.cobbleRoughness, [5, 4]);
-  const gravel = makeMappedMaterial(pc, '#b8aa90', maps.gravelColor, maps.gravelNormal, maps.gravelRoughness, [3, 2]);
-  const serviceTrack = makeMappedMaterial(pc, '#a08a6b', maps.serviceTrackColor, maps.serviceTrackNormal, maps.serviceTrackRoughness, [3, 16]);
-  const iron = makeMappedMaterial(pc, '#77766e', maps.ironColor, maps.ironNormal, maps.ironRoughness, [1.2, 1.2], 0.82);
+function addAuthoredRegionalWorld(
+  pc: RuntimePc,
+  app: AppBase,
+  maps: SurfaceMaps,
+  staticBatchGroupId: number,
+  cottageModel: RenderContainer,
+  treeModel: RenderContainer,
+) {
+  const layout = buildPlayCanvasRegionalWorldLayout();
+  const bounds = layout.bounds;
+  const minX = bounds.minX;
+  const maxX = bounds.maxX;
+  const minZ = bounds.minZ;
+  const maxZ = bounds.maxZ;
+  const centreX = (minX + maxX) / 2;
+  const centreZ = (minZ + maxZ) / 2;
+
   const grass = makeMaterial(pc, '#536d42', 0.035);
-  const meadow = makeMaterial(pc, '#647a52', 0.03);
-  const darkStone = makeMaterial(pc, '#555a50', 0.04);
+  const packedEarth = makeMappedMaterial(pc, '#a18c6c', maps.packedEarthColor, maps.packedEarthNormal, maps.packedEarthRoughness, [24, 20]);
+  const cobble = makeMappedMaterial(pc, '#c4bba9', maps.cobbleColor, maps.cobbleNormal, maps.cobbleRoughness, [5, 4]);
+  const serviceTrack = makeMappedMaterial(pc, '#9c896d', maps.serviceTrackColor, maps.serviceTrackNormal, maps.serviceTrackRoughness, [3, 16]);
+  const stone = makeMappedMaterial(pc, '#aaa596', maps.stoneColor, maps.stoneNormal, maps.stoneRoughness, [2.4, 2.4]);
+  const timber = makeMappedMaterial(pc, '#b89d78', maps.timberColor, maps.timberNormal, maps.timberRoughness, [2.2, 1.5]);
+  const plaster = makeMappedMaterial(pc, '#d5c7a9', maps.hempPlasterColor, maps.hempPlasterNormal, maps.hempPlasterRoughness, [2.8, 2]);
+  const thatch = makeMappedMaterial(pc, '#bfa36e', maps.thatchColor, maps.thatchNormal, maps.thatchRoughness, [2.1, 2]);
+  const plotSoil = makeMappedMaterial(pc, '#80694b', maps.packedEarthColor, maps.packedEarthNormal, maps.packedEarthRoughness, [2.1, 2.1]);
 
-  // Rolling ground is staged as a large receiver; the real regional heightfield
-  // will replace this preview plane once the terrain tile exporter is connected.
-  addPrimitive(pc, app, 'Regional terrain', 'plane', [0, -0.08, 0], [WORLD.groundSize, 1, WORLD.groundSize], grass, { receive: true }, staticBatchGroupId);
-  addPrimitive(pc, app, 'Village green · soil detail', 'plane', [0, -0.035, 0], [95, 1, 95], soil, { receive: true }, staticBatchGroupId);
-  addPrimitive(pc, app, 'Village meadow overlay', 'plane', [0, -0.026, 0], [76, 1, 76], grass, { receive: true }, staticBatchGroupId);
+  // One regional ground plane covers the authored world bounds. The current
+  // source terrain is deliberately flat; heightfield chunks are a later port.
+  addPrimitive(
+    pc, app, 'Open world terrain · authored bounds', 'plane',
+    [centreX, -0.08, centreZ], [bounds.width, 1, bounds.depth], grass,
+    { receive: true }, staticBatchGroupId,
+  );
 
-  // Physically textured roads and market apron.
-  addPrimitive(pc, app, 'Main village road', 'plane', [0, 0.004, -1.5], [6.8, 1, 88], road, { receive: true }, staticBatchGroupId);
-  addPrimitive(pc, app, 'Cross village road', 'plane', [2, 0.006, -2], [62, 1, 5.2], road, { receive: true }, staticBatchGroupId);
-  addPrimitive(pc, app, 'Market square', 'plane', [-1.5, 0.009, -1.5], [19, 1, 16], cobble, { receive: true }, staticBatchGroupId);
-  addPrimitive(pc, app, 'Workshop loading apron', 'plane', [21, 0.016, -2], [13, 1, 5.2], gravel, { receive: true }, staticBatchGroupId);
-  addPrimitive(pc, app, 'Hemp field service track', 'plane', [31, 0.018, 6.6], [6.8, 1, 18], serviceTrack, { receive: true }, staticBatchGroupId);
-  addPrimitive(pc, app, 'West road verge', 'plane', [-4.1, 0.012, -1.5], [0.22, 1, 86], darkStone, {}, staticBatchGroupId);
-  addPrimitive(pc, app, 'East road verge', 'plane', [4.1, 0.012, -1.5], [0.22, 1, 86], darkStone, {}, staticBatchGroupId);
-
-  // A timber-and-hemp service workshop. Each face uses the shared PBR material
-  // set; collision is intentionally not created by this render-only prototype.
-  addPrimitive(pc, app, 'Workshop stone footing', 'box', [21, 0.22, -9], [9.6, 0.44, 7.8], stone, { cast: true, receive: true }, staticBatchGroupId);
-  addPrimitive(pc, app, 'Workshop body', 'box', [21, 2.1, -9], [8.8, 3.35, 7.1], hempcrete, { cast: true, receive: true }, staticBatchGroupId);
-  addPrimitive(pc, app, 'Workshop timber beam', 'box', [21, 3.9, -9], [9.3, 0.25, 7.5], timber, { cast: true }, staticBatchGroupId);
-  addPrimitive(pc, app, 'Workshop roof', 'box', [21, 4.3, -9], [9.8, 0.35, 8], thatch, { cast: true }, staticBatchGroupId);
-  for (const x of [17.2, 24.8]) addPrimitive(pc, app, 'Loading bay post', 'box', [x, 1.75, -5.35], [0.24, 3.5, 0.24], timber, { cast: true }, staticBatchGroupId);
-  addPrimitive(pc, app, 'Loading bay header', 'box', [21, 3.45, -5.35], [7.9, 0.28, 0.28], timber, { cast: true }, staticBatchGroupId);
-
-  // Fence the field edge; the 3D hemp model itself is loaded as one material batch.
-  for (const x of [20.8, 41.2]) {
-    addPrimitive(pc, app, 'Field fence post', 'box', [x, 0.62, 8.6], [0.18, 1.24, 0.18], timber, { cast: true }, staticBatchGroupId);
-    addPrimitive(pc, app, 'Field fence post', 'box', [x, 0.62, 23.4], [0.18, 1.24, 0.18], timber, { cast: true }, staticBatchGroupId);
+  // Draw every authoritative road polyline, preserving its source ID, width,
+  // material class and world-space control points from the gameplay road graph.
+  for (const road of layout.roads) {
+    const material = road.surface === 'stone' ? cobble : road.surface === 'service' ? serviceTrack : packedEarth;
+    for (let index = 1; index < road.points.length; index += 1) {
+      const from = road.points[index - 1];
+      const to = road.points[index];
+      const dx = to[0] - from[0];
+      const dz = to[1] - from[1];
+      const length = Math.hypot(dx, dz);
+      if (length < 0.05) continue;
+      const segment = addPrimitive(
+        pc, app, `Road ${road.id} · segment ${index}`, 'plane',
+        [(from[0] + to[0]) / 2, -0.052 + (road.surface === 'stone' ? 0.004 : 0), (from[1] + to[1]) / 2],
+        [road.width, 1, length + 0.03], material,
+        { receive: true }, staticBatchGroupId,
+      );
+      segment.setLocalEulerAngles(0, Math.atan2(dx, dz) * 180 / Math.PI, 0);
+    }
   }
-  for (const z of [8.6, 23.4]) addPrimitive(pc, app, 'Field fence rail', 'box', [31, 0.8, z], [20.4, 0.12, 0.12], timber, { cast: true }, staticBatchGroupId);
 
-  // Low-cost set dressing to give the imported assets scale and contact context.
-  for (const [x, z, size] of [[-21, 8, 1.1], [27, -18, 0.8], [-30, -10, 0.95], [42, 16, 1.15]] as const) {
-    const boulder = addPrimitive(pc, app, 'Weathered field boulder', 'sphere', [x, size * 0.48, z], [size * 1.3, size * 0.9, size], stone, { cast: true, receive: true }, staticBatchGroupId);
-    boulder.setLocalEulerAngles(14, (x * 9 + z * 3) % 360, 12);
+  // Actual authored agricultural parcels: visible soil fields use the same
+  // plot IDs and dimensions as the simulation/navigation layout.
+  for (const plot of layout.cropPlots) {
+    addPrimitive(
+      pc, app, `Crop plot · ${plot.id}`, 'plane',
+      [plot.x, -0.038, plot.z], [plot.columns * 0.82, 1, plot.rows * 0.9],
+      plotSoil, { receive: true }, staticBatchGroupId,
+    );
   }
-  for (let i = 0; i < 7; i += 1) {
-    const hill = addPrimitive(pc, app, 'Distant wooded ridge', 'sphere', [-70 + i * 22, 3 + (i % 3) * 2, -78 - (i % 2) * 11], [30, 11 + (i % 2) * 5, 19], meadow, { cast: false }, staticBatchGroupId);
-    hill.setLocalEulerAngles(0, i * 19, 0);
+
+  // All 13 homes are instances of the existing cottage asset at their actual
+  // validated world placements, including scale and authored road-facing yaw.
+  for (const building of layout.buildings) {
+    if (building.kind === 'home') {
+      instantiateContainer(
+        cottageModel,
+        app,
+        `Home · ${building.id}`,
+        [building.x, 0, building.z],
+        building.scale,
+        building.yaw * 180 / Math.PI,
+        staticBatchGroupId,
+      );
+      continue;
+    }
+
+    // Specialized yards use dimensioned visual shells at the real placement;
+    // their machines, buffers and physical equipment are projected separately
+    // from PhysicalWorkstation / ContainerEntity snapshots.
+    const width = building.halfWidth * 2;
+    const depth = building.halfDepth * 2;
+    const baseY = -0.02;
+    const yardFooting = addPrimitive(
+      pc, app, `Industrial yard footing · ${building.id}`, 'box',
+      [building.x, baseY + 0.18, building.z], [width, 0.36, depth],
+      stone, { cast: true, receive: true }, staticBatchGroupId,
+    );
+    yardFooting.setLocalEulerAngles(0, building.yaw * 180 / Math.PI, 0);
+    const walls = addPrimitive(
+      pc, app, `Industrial yard shell · ${building.id}`, 'box',
+      [building.x, baseY + 1.55, building.z], [Math.max(1, width - 0.35), 2.45, Math.max(1, depth - 0.35)],
+      plaster, { cast: true, receive: true }, staticBatchGroupId,
+    );
+    walls.setLocalEulerAngles(0, building.yaw * 180 / Math.PI, 0);
+    const roof = addPrimitive(
+      pc, app, `Industrial yard roof · ${building.id}`, 'box',
+      [building.x, baseY + 2.88, building.z], [width + 0.22, 0.28, depth + 0.22],
+      building.kind === 'teilleuse' ? timber : thatch,
+      { cast: true, receive: true }, staticBatchGroupId,
+    );
+    roof.setLocalEulerAngles(0, building.yaw * 180 / Math.PI, 0);
   }
-  // Reuse a single iron material as a small visual accent; no per-prop material
-  // clones are made in the preview scene.
-  addPrimitive(pc, app, 'Market sign iron base', 'box', [-8.7, 0.8, -5], [0.16, 1.6, 0.16], iron, { cast: true }, staticBatchGroupId);
+
+  // The four staffed Basse-Rive workshops use their measured footprints and
+  // loading-frontage yaw; the corresponding physical workstation snapshots
+  // supply live condition and buffer proxies.
+  for (const workshop of layout.workshops) {
+    const width = workshop.halfWidth * 2;
+    const depth = workshop.halfDepth * 2;
+    const base = addPrimitive(
+      pc, app, `Workshop footing · ${workshop.id}`, 'box',
+      [workshop.x, 0.18, workshop.z], [width, 0.36, depth], stone,
+      { cast: true, receive: true }, staticBatchGroupId,
+    );
+    base.setLocalEulerAngles(0, workshop.yaw * 180 / Math.PI, 0);
+    const shell = addPrimitive(
+      pc, app, `Workshop shell · ${workshop.id}`, 'box',
+      [workshop.x, 1.7, workshop.z], [width - 0.32, 2.65, depth - 0.32], plaster,
+      { cast: true, receive: true }, staticBatchGroupId,
+    );
+    shell.setLocalEulerAngles(0, workshop.yaw * 180 / Math.PI, 0);
+    const roof = addPrimitive(
+      pc, app, `Workshop roof · ${workshop.id}`, 'box',
+      [workshop.x, 3.15, workshop.z], [width + 0.12, 0.25, depth + 0.12], thatch,
+      { cast: true, receive: true }, staticBatchGroupId,
+    );
+    roof.setLocalEulerAngles(0, workshop.yaw * 180 / Math.PI, 0);
+  }
+
+  // The forest belt is generated by the same deterministic layout used by the
+  // Three renderer and navigation spacing contract. It avoids road corridors
+  // and the 3 settlement centres; the visual LOD may change, its coordinates do not.
+  for (const tree of createWorldForestLayout()) {
+    instantiateContainer(
+      treeModel,
+      app,
+      `Forest tree · ${tree.id} · species ${tree.species}`,
+      [tree.x, 0, tree.z],
+      tree.scale,
+      tree.yaw * 180 / Math.PI,
+      staticBatchGroupId,
+    );
+  }
+
+  return {
+    buildingCount: layout.buildings.length,
+    workshopCount: layout.workshops.length,
+    plotCount: layout.cropPlots.length,
+    roadCount: layout.roads.length,
+    forestCount: createWorldForestLayout().length,
+  };
 }
 
 function instantiateContainer(
@@ -589,7 +677,7 @@ export async function createPlayCanvasWorld(
   app.scene.exposure = 1.0;
   app.scene.fog.type = pc.FOG_NONE; // DynamicSkyEffect provides height-aware aerial haze.
 
-  const totalAssets = 31; // 27 used PBR texture maps + 4 GLB containers.
+  const totalAssets = 29; // 27 used PBR texture maps + 2 GLB containers for homes and regional forest.
   onStatus({ phase: 'device-ready', message: 'Périphérique prêt. Préchargement du quartier et des matériaux PBR…', backend, gpu, quality, pixelRatio: device.maxPixelRatio, loadedAssets: 0, totalAssets });
   onStatus({ phase: 'loading-world', message: 'Préchargement des 27 cartes PBR utilisées et des 4 modèles GLB…', backend, gpu, quality, pixelRatio: device.maxPixelRatio, loadedAssets: 0, totalAssets });
 
@@ -622,31 +710,25 @@ export async function createPlayCanvasWorld(
     const modelUrls = [
       ['/models/hemp-village-cottage.glb', 'hemp-village-cottage.glb'],
       ['/models/engine-preview/oak-tree.glb', 'oak-tree.glb'],
-      ['/models/engine-preview/hemp-field.glb', 'hemp-field.glb'],
-      ['/models/engine-preview/medieval-cart.glb', 'medieval-cart.glb'],
     ] as const;
     const modelPromises = modelUrls.map(async ([url, name]) => {
       const model = await loadContainer(app, url, name);
       reportAsset();
       return model;
     });
-    const [maps, [cottageModel, treeModel, hempFieldModel, cartModel]] = await Promise.all([
+    const [maps, [cottageModel, treeModel]] = await Promise.all([
       texturePromise,
       Promise.all(modelPromises),
     ]);
 
     const camera = createCamera(pc, app);
     const sun = createSun(pc, app);
-    addSettlementProps(pc, app, maps, staticBatchGroup.id);
-
-    for (const [index, [x, z, yaw]] of WORLD.cottagePositions.entries()) {
-      instantiateContainer(cottageModel, app, `Hemp cottage ${index + 1}`, [x, 0, z], WORLD.cottageScale, yaw * 180 / Math.PI, staticBatchGroup.id);
-    }
-    for (const [index, [x, z, scale]] of WORLD.treePositions.entries()) {
-      instantiateContainer(treeModel, app, `Oak tree ${index + 1}`, [x, 0, z], scale, (index * 37) % 360, staticBatchGroup.id);
-    }
-    instantiateContainer(hempFieldModel, app, 'Industrial hemp cultivation plot', [31, 0.02, 16], 1, 0, staticBatchGroup.id);
-    instantiateContainer(cartModel, app, 'Regional freight cart', [9.5, 0, 5.8], 0.78, -8);
+    const authoredWorld = addAuthoredRegionalWorld(pc, app, maps, staticBatchGroup.id, cottageModel, treeModel);
+    onStatus({
+      phase: 'loading-world',
+      message: `Monde régional réel : ${authoredWorld.buildingCount} bâtiments, ${authoredWorld.workshopCount} ateliers, ${authoredWorld.plotCount} parcelles, ${authoredWorld.roadCount} routes, ${authoredWorld.forestCount} arbres.`,
+      backend, gpu, quality, loadedAssets, totalAssets,
+    });
     app.batcher.generate([staticBatchGroup.id]);
 
     camera.camera!.gammaCorrection = pc.GAMMA_SRGB;
