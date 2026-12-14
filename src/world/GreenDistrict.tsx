@@ -3,6 +3,14 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
 import { useGameStore } from '../core/store';
+import { useShallow } from 'zustand/react/shallow';
+import {
+  selectCompostWorkerVisual,
+  selectConstructionWorkerVisual,
+  selectLimeQuarryWorkerVisual,
+  selectResidentMealTrayItem,
+  selectResidentCarriedItem,
+} from './residentVisualSelectors';
 import type { Resident, Shipment } from '../simulation/villages';
 import { pointOnRoadPath, type RoadPoint } from '../simulation/roadNetwork';
 import { createShipmentMotionState, sampleShipmentVisualProgress } from '../simulation/shipmentMotion';
@@ -202,6 +210,10 @@ function HempWorkshopProps(){return <group>
  {[-1,0,1].map((x,i)=><group key={x} position={[10+x*.5,.22,3.5]} rotation={[0,0,.1*i]}><mesh rotation={[0,0,Math.PI/2]}><cylinderGeometry args={[.22,.22,.85,10]}/><primitive object={agedWoodMaterial} attach="material"/></mesh><mesh rotation={[0,0,Math.PI/2]}><torusGeometry args={[.22,.035,6,12]}/><primitive object={agedWoodMaterial} attach="material"/></mesh><mesh position={[0,-.26,0]}><boxGeometry args={[.9,.08,.56]}/><primitive object={agedWoodMaterial} attach="material"/></mesh></group>)}
  </group>;}
 
+function toAvatarCarriedItem(item: { id: string; definitionId: string; quantity: number } | null | undefined) {
+  return item ? { itemId: item.id, definitionId: item.definitionId, quantity: item.quantity } : undefined;
+}
+
 function AnimatedVillager({ resident, index, workPoint, playerPosition }: { resident: Resident; index: number; workPoint: RoadPoint; playerPosition: MutableRefObject<[number, number, number]> }) {
   const ref = useRef<THREE.Group>(null);
   const locomotion = useRef(0);
@@ -219,56 +231,13 @@ function AnimatedVillager({ resident, index, workPoint, playerPosition }: { resi
   const mealJourney = useGameStore(state => state.physicalWorld.householdFood?.residents[resident.id]?.mealJourney ?? null);
   const mealSeat = mealJourney ? getPhysicalHouseholdDiningSeat(mealJourney.seatId) : undefined;
   const mealActor = useGameStore(state => state.physicalWorld.actors[`resident:${resident.id}`] ?? null);
-  const compostWorker = useGameStore(state => {
-    const job = Object.values(state.physicalWorld.organicCompost?.workerJobs ?? {}).find(candidate =>
-      candidate.residentId === resident.id && ['to-equipment', 'to-well', 'to-compost', 'return-equipment'].includes(candidate.phase));
-    if (!job) return null;
-    const actor = state.physicalWorld.actors[job.actorId];
-    const bag = state.physicalWorld.containers[job.workerContainerId];
-    const carried = bag?.itemIds.map(id => state.physicalWorld.items[id]).find(item =>
-      !!item && (item.id === job.toolItemId || item.id === job.waterVesselItemId || item.id === job.waterItemId));
-    return actor ? { job, actor, carriedItem: carried ? {
-      itemId: carried.id, definitionId: carried.definitionId, quantity: carried.quantity,
-    } : null } : null;
-  });
-  const constructionWorker = useGameStore(state => {
-    const job = Object.values(state.physicalWorld.constructionWorkerJobs ?? {}).find(candidate =>
-      candidate.residentId === resident.id && ['to-staging', 'to-site'].includes(candidate.phase));
-    if (!job) return null;
-    const actor = state.physicalWorld.actors[job.actorId];
-    const bag = state.physicalWorld.containers[job.workerContainerId];
-    const carried = bag?.itemIds.map(id => state.physicalWorld.items[id]).find(item => item?.id === job.itemId);
-    return actor ? { job, actor, carriedItem: carried ? {
-      itemId: carried.id, definitionId: carried.definitionId, quantity: carried.quantity,
-    } : null } : null;
-  });
-  const limeQuarryWorker = useGameStore(state => {
-    const job = Object.values(state.physicalWorld.limeIndustry?.workerJobs ?? {}).find(candidate =>
-      candidate.residentId === resident.id && ['to-tools', 'to-face', 'mining', 'return-tools', 'blocked'].includes(candidate.phase));
-    if (!job) return null;
-    const actor = state.physicalWorld.actors[job.actorId];
-    const bag = state.physicalWorld.containers[job.workerContainerId];
-    const carried = bag?.itemIds.map(id => state.physicalWorld.items[id]).find(item => item?.id === job.toolItemId
-      && item.definitionId === PHYSICAL_LIME_QUARRY_PICKAXE_ID);
-    return actor ? { job, actor, carriedItem: carried ? {
-      itemId: carried.id, definitionId: carried.definitionId, quantity: carried.quantity,
-    } : null } : null;
-  });
-  const mealTrayItem = useGameStore(state => {
-    const journey = state.physicalWorld.householdFood?.residents[resident.id]?.mealJourney;
-    if (!journey) return null;
-    const tray = state.physicalWorld.containers[journey.trayContainerId];
-    const item = tray?.itemIds.map(id => state.physicalWorld.items[id]).find(candidate => !!candidate);
-    return item ? { itemId: item.id, definitionId: item.definitionId, quantity: item.quantity } : null;
-  });
-  const carriedItem = useGameStore(state => {
-    if (resident.id !== 'mireille-mendiante') return null;
-    const job = state.physicalWorld.haulingJobs?.[BASSE_RIVE_SCRAP_HAUL_JOB_ID];
-    const item = job ? state.physicalWorld.items[job.itemId] : undefined;
-    return item?.location.kind === 'container' && item.location.containerId === BASSE_RIVE_COURIER_BASKET_ID
-      ? { itemId: item.id, definitionId: item.definitionId, quantity: item.quantity }
-      : null;
-  });
+  // Keep the subscribed snapshots shallow-stable. Returning newly-created
+  // view objects directly from a Zustand 5 selector can trigger React #185.
+  const compostWorker = useGameStore(useShallow(state => selectCompostWorkerVisual(state, resident.id)));
+  const constructionWorker = useGameStore(useShallow(state => selectConstructionWorkerVisual(state, resident.id)));
+  const limeQuarryWorker = useGameStore(useShallow(state => selectLimeQuarryWorkerVisual(state, resident.id)));
+  const mealTrayItem = useGameStore(useShallow(state => selectResidentMealTrayItem(state, resident.id)));
+  const carriedItem = useGameStore(useShallow(state => selectResidentCarriedItem(state, resident.id)));
   const initialCourierPosition = useRef<[number, number] | null>(null);
   if (courierActor && initialCourierPosition.current === null) initialCourierPosition.current = [courierActor.position.x, courierActor.position.z];
   useEffect(() => () => releaseResidentCrowdActor(resident.id), [resident.id]);
@@ -415,7 +384,7 @@ function AnimatedVillager({ resident, index, workPoint, playerPosition }: { resi
     <VillagerAvatar profession={resident.profession} activity={limeQuarryWorker ? (limeQuarryWorker.job.phase === 'mining' ? 'extrait du calcaire' : 'travaille à la carrière') : constructionWorker ? (constructionWorker.job.phase === 'to-site' ? 'transporte un bloc chanvre-chaux' : 'va chercher un bloc au dépôt') : compostWorker ? 'entretient le compost' : mealJourney?.status === 'eating' ? 'mange à la table commune' : mealJourney ? 'rejoint la table commune avec son repas' : resident.activity}
       seed={resident.id} movementSpeed={locomotion} workActive={workActive} carrying={carrying}
       eating={eatingPose} seated={eatingPose} sittingForwardOffset={mealSeat?.sittingForwardOffset ?? 0}
-      carriedItem={limeQuarryWorker?.carriedItem ?? constructionWorker?.carriedItem ?? compostWorker?.carriedItem ?? (mealJourney?.status === 'eating' ? undefined : mealTrayItem ?? carriedItem ?? undefined)}
+      carriedItem={toAvatarCarriedItem(limeQuarryWorker?.carriedItem) ?? toAvatarCarriedItem(constructionWorker?.carriedItem) ?? toAvatarCarriedItem(compostWorker?.carriedItem) ?? (mealJourney?.status === 'eating' ? undefined : toAvatarCarriedItem(mealTrayItem ?? carriedItem))}
       playerPosition={playerPosition} />
   </group>;
 }
