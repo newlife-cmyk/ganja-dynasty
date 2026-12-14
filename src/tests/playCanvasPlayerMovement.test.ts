@@ -90,6 +90,14 @@ describe('PlayCanvas Bud jump input', () => {
       0.05,
       false,
     );
+    calculatePlayCanvasPlayerVelocity(
+      input,
+      motion,
+      CAMERA_FORWARD,
+      { x: 0, y: 0, z: 0 },
+      0.05,
+      false,
+    );
     const expired = calculatePlayCanvasPlayerVelocity(
       input,
       motion,
