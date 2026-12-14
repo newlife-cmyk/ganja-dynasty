@@ -625,7 +625,7 @@ function addAuthoredGreenhouseWorld(
   for (const x of [-6, -2, 2, 6]) {
     const beam = addPrimitive(pc, app, `Serre 7 · traverse ${x}`, 'cylinder',
       [x, 4.55, 0], [0.06, 18, 0.06], frame, { cast: true }, staticBatchGroupId, sceneRoot);
-    beam.setLocalEulerAngles(0, 0, 90);
+    beam.setLocalEulerAngles(90, 0, 0);
   }
 
   // The 34 planting positions match the tutorial layout in the original game.
@@ -1001,7 +1001,7 @@ export async function createPlayCanvasWorld(
 
     synchronizeProjection(
       itemNodes,
-      snapshot.items,
+      activeWorldItems,
       item => {
         const entity = addPrimitive(
           pc, app, `World item · ${item.id}`, 'box',
