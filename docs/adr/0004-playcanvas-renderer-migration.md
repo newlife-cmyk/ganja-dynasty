@@ -82,7 +82,7 @@ Les silhouettes actuelles de Bud/PNJ/cultures/workstations sont des proxies temp
 - Snapshot read-only Zustand/PhysicalWorld des acteurs, items, containers, workstations, crops, résidents et transports.
 - Adaptateur du layout régional depuis ROAD_EDGES, VILLAGE_BUILDINGS, BASSE_RIVE_WORKSHOPS, VILLAGE_PLOTS, BASSE_RIVE_SOLID_OBSTACLES, WORLD_REGIONS et OPEN_WORLD_BOUNDS.
 - Forêt déterministe via createWorldForestLayout.
-- Bud : capsule Ammo dynamique, clavier/gamepad, sprint/saut et caméra troisième personne; la position est écrite dans le même acteur persistant bud.
+- Bud : capsule Ammo dynamique, déplacement clavier, sprint/saut tamponné, caméra troisième personne et retour de position dans le même acteur persistant. Chromium/WebGL2 SwiftShader a validé marche (0,3573 m), saut (+0,7327 m), atterrissage (erreur 0,1084 m), transitions Serre 7/Basse-Rive et reprise v14.
 - Tests ciblés de snapshot, layout, obstacles, mouvement et persistance de position.
 
 ### Encore incomplet / non certifié
@@ -90,10 +90,10 @@ Les silhouettes actuelles de Bud/PNJ/cultures/workstations sont des proxies temp
 - Rig final de Bud, vêtements/outils et animations locomotion/idle/jump/interactions.
 - Avatars PNJ complets, animations de travail, conversations, crowd avoidance et interpolation des trajets A*.
 - Colliders détaillés de tous les murs, portes/ouvertures, bâtiments et intérieurs; shells de bâtiments encore proxies.
-- Picking/interactions reliés aux commandes métier, HUD/dialogues/inventaire/menus.
+- Le raycast identifie un vrai ItemEntity et appelle la commande store ; le test du sac de graines hors portée confirme un refus sans mutation. Un ramassage réussi à portée, la preuve d'unicité ID après transfert et la parité complète HUD/dialogues/inventaire/menus restent à valider.
 - Charrettes, roues, cargo ItemEntity et logistique physique; parité véhicules/physique non faite.
 - Terrain heightfield, chunks, HLOD/streaming, végétation finale, météo/VFX/audio spatial.
-- Transitions de zones, save/load et récupération device vérifiés de bout en bout.
+- Transitions de zones et cycle save/load v14 validés sur Chromium : position Bud restaurée, yaw caméra dérivé et nombre d'ItemEntity préservé. Récupération après perte/restauration device encore à tester.
 - WebGPU et WebGL2 sur GPU matériels, Firefox/Chrome hardware et benchmarks reproductibles sur les GPUs cibles.
 - Parité fonctionnelle du monde complet : la migration actuelle n'autorise pas le switch par défaut.
 
@@ -131,3 +131,10 @@ Les silhouettes actuelles de Bud/PNJ/cultures/workstations sont des proxies temp
 - Standalone Engine : https://developer.playcanvas.com/user-manual/engine/standalone/
 - GLB assets : https://developer.playcanvas.com/user-manual/assets/supported-formats/
 - Browser engine benchmark : https://github.com/mvaligursky/web-engines-compare
+
+## Preuves CI mises à jour — 14 décembre 2026
+
+Sur le HEAD `3c281db700afb4a5eb8c3b982aab0fc19b73057b`, la suite complète de migration `49251089896` et le navigateur `49251089912` sont PASS : tests unitaires/intégration, TypeScript strict, build Netlify + smoke HTTP/SPA, puis Chromium/WebGL2 SwiftShader avec Ammo, marche, saut, atterrissage, transitions et sauvegarde/reprise v14.
+
+La sauvegarde reste sans champ caméra ; l'orientation visuelle est recalculée depuis la zone et le point d'arrivée authoré. L'item count physique reste inchangé après reprise. Le test a ciblé le sac de graines réel mais le refus hors portée est attendu et non-mutant ; un ramassage positif à portée reste une condition d'acceptation à venir. Aucune validation GPU matériel, benchmark FPS comparable ni bascule du renderer par défaut n'est revendiquée.
+
