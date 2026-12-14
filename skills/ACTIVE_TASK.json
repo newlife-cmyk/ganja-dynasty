@@ -50,27 +50,93 @@
     "reserveModel": "drawPhysicalCompostWater impose le plancher global de 1 500 ml dans la transaction. Le worker est censé garder son job bloqué lorsque la source atteint ce seuil et reprendre lorsque l'infiltration naturelle augmente la réserve.",
     "scopeBoundary": "Pas de gestionnaire global, mutex asynchrone, service réseau ni nouveau ledger; tester le contrat existant au niveau domaine et job worker. Pas de modification des quantités de recettes, de recharge source, de seuils ou de save schema."
   },
-  "readReceipt": "Read project production orchestrator, browser-playtest meta-skill, AGENTS.md, MEMORY.md, NEXT_TASK.md, package.json, TASK_ROUTING/ACTIVE_TASK, migration workflow and exact branch/head. Read all canonical Skills required by shared-water-source-contention: project-onboarding, authoritative-gameplay-backend, physical-world-items-and-interactions, world-item-automation-and-simulation, physical-organic-compost-and-soil, hemp-value-chain, autonomous-physical-logistics, persistence-and-transactions, simulation-economy and quality-engineering-and-release. Read source modules architecture_jeu, tests_et_debug, sauvegarde, data_driven_design, chaines_de_production, simulation_stocks_et_entrepots, logistique_et_caravanes and job_system_et_priorites including each SKILL.md, references.md and minimal example. Read source contracts physical-water-resource-allocation, authoritative-gameplay-backend, physical-items-and-interactions, world-automation-and-job-runtime, world-item-automation-matrix. Read drawPhysicalCompostWater exact command fingerprint/replay, expectedWorldVersion check, source floor and ItemEntity/event/receipt transaction; read moveActor pattern and current verify-physical-organic-compost-water tests; read physicalLimeIndustry.advanceWaterWorkerJob and advancePhysicalLimeWaterWorkers blocked→to-well retry path, same vessel/bag/ItemEntity, stable job command ID and finite 1,000 ml draw; read existing autonomous lime water test block in verify-physical-lime-industry.mjs including JSON checkpoint and normal completion; read automation scheduler integration. Installed agent Skills read: TDD, incremental-implementation, planning-and-task-breakdown, Git workflow, debugging/error-recovery, doubt-driven development.",
+  "readReceipt": "Read project production orchestrator, browser-playtest meta-skill, AGENTS.md, MEMORY.md, NEXT_TASK.md, package.json, TASK_ROUTING/ACTIVE_TASK, migration workflow and exact branch/head. Read all canonical Skills required by shared-water-source-contention: project-onboarding, authoritative-gameplay-backend, physical-world-items-and-interactions, world-item-automation-and-simulation, physical-organic-compost-and-soil, hemp-value-chain, autonomous-physical-logistics, persistence-and-transactions, simulation-economy and quality-engineering-and-release. Read source modules architecture_jeu, tests_et_debug, sauvegarde, data_driven_design, chaines_de_production, simulation_stocks_et_entrepots, logistique_et_caravanes and job_system_et_priorites including each SKILL.md, references.md and minimal example. Read source contracts physical-water-resource-allocation, authoritative-gameplay-backend, physical-items-and-interactions, world-automation-and-job-runtime, world-item-automation-matrix. Read drawPhysicalCompostWater exact command fingerprint/replay, expectedWorldVersion check, source floor and ItemEntity/event/receipt transaction; read moveActor pattern and current verify-physical-organic-compost-water tests; read physicalLimeIndustry.advanceWaterWorkerJob and advancePhysicalLimeWaterWorkers blocked→to-well retry path, same vessel/bag/ItemEntity, stable job command ID and finite 1,000 ml draw; read existing autonomous lime water test block in verify-physical-lime-industry.mjs including JSON checkpoint and normal completion; read automation scheduler integration. Installed agent Skills read: TDD, incremental-implementation, planning-and-task-breakdown, Git workflow, debugging/error-recovery, doubt-driven development. Closed the shared water source contention slice after merge PR #9 commit 951b4bd0530a0e58c4909668be1fed23dd725236. Workflow migration 49322525565 and browser 49322525591 both PASS on head 7276186d4b45106f31ff7ba4fd3fed77200ef704; browser artifact 16773293135 inspected. New verifier check:physical-water-contention PASS, 48 assertions: BUD draws 1,000 ml from 2,500 leaving 1,500; stale concurrent intent rejected STALE_WORLD_VERSION; latest intent refused atomically by global floor; resident water-worker job and exact bucket persist in JSON while blocked; one full automation tick recharges exactly 125 ml, same worker retries and draws/delivers exactly 125 ml to lime cistern, exact bucket returns to rack; receipts/events and item provenance/unique parentage valid, SAVE v14/schema1 unchanged. Final spring is 1,750 ml due natural 125 ml/tick seep during subsequent delivery travel; the test proves the source never falls below 1,500 ml. Full Vitest 60 files/357 passed/4 skipped; strict TS; Netlify build/HTTP-SPA; Skills40; docs496/372/0; npm audit0. Browser evidence: WebGL2 SwiftShader/Ammo, Bud walk .4094 m, jump .3751 m, landing error .0108 m, real scrap pickup and exact command replay after fresh v14 reload, zero JS/network/HTTP errors. Limits: no hardware GPU/WebGPU, Firefox or hosted Netlify.",
   "currentSlice": {
     "task": "Deterministic same-tick contention for the Basse-Rive finite natural well",
-    "status": "in_progress",
+    "status": "completed",
     "branch": "fix/shared-water-source-contention",
     "baseHead": "80cdee61e6e892133d2f20649d45e13ca0c664fb",
-    "changesInProgress": [
-      "Add a deterministic domain test for two draw intents based on the same worldVersion: one commit wins, the other is rejected as stale with no mutation.",
-      "Revalidate the second intent against the latest snapshot and prove the global 1,500 ml floor rejects it atomically when only the protected reserve remains.",
-      "Advance an actual lime-water worker to the physical well, let BUD consume the final 1,000 ml above the reserve, and verify the worker retains its job/vessel without creating water.",
-      "Round-trip the blocked worker snapshot, advance the natural seep tick, and verify the same worker retries and draws only the newly available amount.",
-      "Verify water identity/provenance, one receipt/event per command, replay no-op, reservoir delivery and tool return."
-    ],
+    "changesInProgress": [],
     "completionGates": [
-      "First concurrent-intent command commits once and creates one real water ItemEntity with source provenance.",
-      "Second command on the old expectedWorldVersion returns STALE_WORLD_VERSION and leaves the latest world unchanged.",
-      "Second command revalidated against the latest version returns reserve insufficiency and leaves items/events/receipts/worldVersion unchanged.",
-      "The real lime water worker becomes blocked at the spring with its active job, vessel and ownership retained; no water ItemEntity is spawned for the failed attempt.",
-      "Worker block state survives JSON round-trip and resumes after a natural +125 ml source tick, drawing exactly the available amount above 1,500 ml.",
-      "The worker delivers the same water ItemEntity to the lime reservoir, returns the same vessel to the rack, and emits unique events/receipts.",
-      "SAVE_VERSION=14 and physicalWorld.schemaVersion=1 unchanged; no new allocator, ledger, dependency or renderer-default change."
-    ]
+      "All acceptance gates passed on PR #9 head; full migration and PlayCanvas browser workflows succeeded."
+    ],
+    "mergeCommit": "951b4bd0530a0e58c4909668be1fed23dd725236",
+    "pullRequest": 9,
+    "pullRequestUrl": "https://github.com/newlife-cmyk/ganja-dynasty/pull/9",
+    "implementationCommits": [
+      "d0b80708c6f4774c271868e9fb702e11d9527d6e",
+      "7d6377fa6b325709118916ff7c8dc81afb518840",
+      "4bf51e1aeb113a8cd289b4d778d9921b2d01863d",
+      "54d710dc5c5f4ba73627e4979476c9d688bd4390",
+      "7276186d4b45106f31ff7ba4fd3fed77200ef704"
+    ],
+    "validation": {
+      "migrationWorkflow": {
+        "runId": 49322525565,
+        "status": "success"
+      },
+      "browserWorkflow": {
+        "runId": 49322525591,
+        "status": "success",
+        "artifactId": 16773293135
+      },
+      "contentionVerifier": {
+        "command": "npm run check:physical-water-contention",
+        "assertions": 48,
+        "status": "pass"
+      },
+      "fullVitest": {
+        "files": 60,
+        "passed": 357,
+        "skipped": 4
+      },
+      "strictTypeScript": "pass",
+      "netlifyBuildAndHttpSmoke": "pass",
+      "skills": "40 canonical skills and active profile/read receipt valid",
+      "docs": "496 local links / 372 Markdown files / 0 broken",
+      "dependencyAudit": "0 vulnerabilities"
+    },
+    "evidence": {
+      "contention": {
+        "staleCommand": "STALE_WORLD_VERSION",
+        "manualDrawMillilitres": 1000,
+        "workerDrawMillilitres": 125,
+        "protectedSpringFloorMillilitres": 1500,
+        "finalSpringMillilitres": 1750,
+        "naturalRechargePerTickMillilitres": 125,
+        "jobId": "lime-water-worker:0:lime-water-worker-a",
+        "blockedJobSavedAndReloaded": true,
+        "sameWorkerJobResumed": true,
+        "sameWaterItemDeliveredToLimeReservoir": true,
+        "sameBucketReturnedToRack": true,
+        "eventsAndReceiptsUnique": true,
+        "physicalWorldInvariants": "valid",
+        "saveVersion": 14,
+        "physicalWorldSchemaVersion": 1
+      },
+      "browser": {
+        "artifactId": 16773293135,
+        "backend": "Chromium WebGL2 SwiftShader",
+        "renderer": "WebKit WebGL",
+        "ammoPhysics": true,
+        "budWalkMetres": 0.4093895,
+        "jumpRiseMetres": 0.3750679,
+        "landingErrorMetres": 0.0108032,
+        "pickupItemId": "basse-rive-scrap-pile-01",
+        "pickupQuantity": 2,
+        "worldItemCountBefore": 3,
+        "worldItemCountAfter": 2,
+        "exactCommandReplayBeforeAndAfterFreshPage": true,
+        "uniqueReceipt": true,
+        "uniquePickupEvent": true,
+        "backpackParentCount": 1,
+        "v14FreshPageRestore": true,
+        "consoleErrors": 0,
+        "pageErrors": 0,
+        "failedRequests": 0,
+        "httpErrors": 0
+      },
+      "limits": "No hardware GPU, hardware WebGPU, Firefox or hosted Netlify deployment certification; PlayCanvas remains the target renderer, not the default."
+    }
   }
 }
