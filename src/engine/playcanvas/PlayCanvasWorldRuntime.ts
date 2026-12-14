@@ -591,6 +591,7 @@ export async function createPlayCanvasWorld(
   onStatus: (status: RendererStatus) => void,
   initialSnapshot: PlayCanvasWorldSnapshot,
   onPlayerPosition: (position: [number, number, number]) => void,
+  onPickUpItem: (itemId: string) => boolean,
 ): Promise<PlayCanvasWorldHandle> {
   const pc = await import('playcanvas');
   onStatus({ phase: 'starting', message: 'Chargement d’Ammo, puis initialisation du périphérique WebGPU / WebGL2…' });
@@ -710,6 +711,7 @@ export async function createPlayCanvasWorld(
   const failedWorkstationMarkerMaterial = makeMaterial(pc, '#8d4d42', 0.12);
   const actorNodes = new Map<string, PlayCanvasEntity>();
   const itemNodes = new Map<string, PlayCanvasEntity>();
+  const itemEntityIds = new WeakMap<PlayCanvasEntity, string>();
   const containerNodes = new Map<string, PlayCanvasEntity>();
   const workstationNodes = new Map<string, PlayCanvasEntity>();
   const residentNodes = new Map<string, PlayCanvasEntity>();
@@ -807,12 +809,25 @@ export async function createPlayCanvasWorld(
     synchronizeProjection(
       itemNodes,
       snapshot.items,
-      item => addPrimitive(
-        pc, app, `World item · ${item.id}`, 'box',
-        [item.position.x, item.position.y + 0.16, item.position.z],
-        [0.28, 0.28, 0.28], itemMarkerMaterial,
-        { cast: true, receive: true }, undefined, projectionRoot,
-      ),
+      item => {
+        const entity = addPrimitive(
+          pc, app, `World item · ${item.id}`, 'box',
+          [item.position.x, item.position.y + 0.16, item.position.z],
+          [0.28, 0.28, 0.28], itemMarkerMaterial,
+          { cast: true, receive: true }, undefined, projectionRoot,
+        );
+        entity.addComponent('collision', {
+          type: 'box',
+          halfExtents: new pc.Vec3(0.18, 0.18, 0.18),
+        });
+        entity.addComponent('rigidbody', {
+          type: 'kinematic',
+          friction: 0.45,
+          restitution: 0,
+        });
+        itemEntityIds.set(entity, item.id);
+        return entity;
+      },
       (entity, item) => {
         entity.name = `entityId:item:${item.id} · ${item.definitionId} × ${item.quantity}`;
         entity.setLocalPosition(item.position.x, item.position.y + 0.16, item.position.z);
@@ -1155,6 +1170,9 @@ export async function createPlayCanvasWorld(
     let distance = 5.2;
     let playerFacingYaw = playerActor.heading ?? 0;
     let dragging = false;
+    let pointerStartX = 0;
+    let pointerStartY = 0;
+    let pointerMoved = false;
     let lastX = 0;
     let lastY = 0;
     const input = createInputState();
@@ -1258,22 +1276,56 @@ export async function createPlayCanvasWorld(
     app.on('update', playerUpdate);
     cleanupListeners.push(() => app.off('update', playerUpdate));
 
+    const pickWorldItem = (clientX: number, clientY: number): string | null => {
+      const rect = canvas.getBoundingClientRect();
+      const screenX = clientX - rect.left;
+      const screenY = clientY - rect.top;
+      if (screenX < 0 || screenY < 0 || screenX > rect.width || screenY > rect.height) return null;
+      const cameraComponent = camera.camera;
+      if (!cameraComponent) return null;
+      const from = camera.getPosition();
+      const to = cameraComponent.screenToWorld(
+        screenX,
+        screenY,
+        cameraComponent.farClip,
+        undefined,
+        rect.width,
+        rect.height,
+      );
+      const hits = physicsSystem.raycastAll(from, to, {
+        filterCallback: (entity: PlayCanvasEntity) => entity !== playerEntity && itemEntityIds.has(entity),
+        sort: true,
+      });
+      const hit = hits[0];
+      return hit ? itemEntityIds.get(hit.entity) ?? null : null;
+    };
+
     const pointerDown = (event: PointerEvent) => {
       if (event.button !== 0) return;
       dragging = true;
+      pointerMoved = false;
+      pointerStartX = event.clientX;
+      pointerStartY = event.clientY;
       lastX = event.clientX;
       lastY = event.clientY;
       canvas.setPointerCapture?.(event.pointerId);
     };
     const pointerMove = (event: PointerEvent) => {
       if (!dragging) return;
+      if (Math.hypot(event.clientX - pointerStartX, event.clientY - pointerStartY) > 8) pointerMoved = true;
       yaw -= (event.clientX - lastX) * 0.004;
       pitch = Math.max(0.12, Math.min(1.05, pitch + (event.clientY - lastY) * 0.003));
       lastX = event.clientX;
       lastY = event.clientY;
       updateCamera();
     };
-    const pointerUp = () => { dragging = false; };
+    const pointerUp = (event: PointerEvent) => {
+      if (dragging && !pointerMoved && event.button === 0) {
+        const itemId = pickWorldItem(event.clientX, event.clientY);
+        if (itemId) onPickUpItem(itemId);
+      }
+      dragging = false;
+    };
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
       distance = Math.max(2.8, Math.min(8.5, distance + event.deltaY * 0.0035));
