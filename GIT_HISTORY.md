@@ -2887,3 +2887,26 @@ e224f6c618fb39ec6ac471c70e2b3d8e37aa93b6 refs/heads/main
 - Build Netlify/Vite et smoke server : PASS.
 - Chromium : WebGL2, 31/31 assets, canvas 1440×900, zéro erreur navigateur/réseau. Capture à `warming up 1/45` ; le warm-up complet et la validation sur GPU matériel restent à faire.
 - Deux archives Netlify Drop (PlayCanvas/Three.js), 74 fichiers chacune, unzip -t PASS ; SHA-256 livrés dans `GANJA_DYNASTY_RENDERER_SHA256SUMS.txt`.
+
+## Audit moteur / React / direction visuelle — 2026-12-14
+
+Branche isolée : feat/preview48-engine-audit-react-recovery, base 8c290bdcd65289a0fd08934e51b01a0672b0a804.
+
+- 4f8326b — extraction des sélecteurs de projection des travailleurs physiques.
+- 1344f43 — utilisation des constantes canoniques pour IDs items/paniers/jobs.
+- 6bf334e — remplacement des cinq sélecteurs Zustand instables d'AnimatedVillager par useShallow sur références physiques.
+- a7b7f04 — tests identité d'entités, stabilité shallow et changement réel d'acteur.
+- c94661c — activation du profil skills open-world-rendering.
+- ce967b1 — smoke Playwright Three + PlayCanvas.
+- e9ac911 — workflow CI Netlify, Vitest, navigateur et preuves assets.
+- 4104f72 — ADR 0005 : moteur non tranché, benchmark Three/PlayCanvas/Babylon à contenu égal, économie indépendante du renderer et refonte graphique.
+- b4fec73 — correction API waitForFunction Playwright et capture du readiness PlayCanvas.
+- 87404a3 — recherche historique corrigée : PlayCanvas est un candidat benchmark, pas un moteur production élu.
+- 705849d — première passe ciel Three : CanvasTexture atmosphérique équirectangulaire PBR, retrait du dôme géométrique et éclairage fill sans ombres.
+- c27372f, 2377831 — skill Three et bible visuelle complétés.
+- a93899e — fixture de test indexé par vrai ID ItemEntity après échec du premier essai CI.
+- f0aadbc — NEXT_TASK réécrit autour de l'audit moteur et du reset graphique.
+- 6688b6d — mémoire courante mise à jour.
+- db87d36 — CHECKS mis à jour avec le premier échec et la validation en cours.
+
+Première CI 49360481436 a passé les validations skills/docs/imports/dependencies/PlayCanvas et le typage simulation strict, puis a échoué sur le fixture ; build et navigateur n'ont donc pas été lancés. Le fixture a été corrigé ; run 49360988903 sur le HEAD du premier essai est en attente de certification. Ne pas conclure à un fix React confirmé avant que le parcours navigateur passe.
