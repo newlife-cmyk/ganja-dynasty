@@ -206,6 +206,7 @@ export function PlayCanvasMigrationPreview() {
         <div className="pc-preview__top-actions">
           <span className={`pc-preview__state pc-preview__state--${status.phase}`}>{status.phase.replace('-', ' ')}</span>
           <button type="button" className="pc-preview__button" onClick={() => setShowInfo(value => !value)}>{showInfo ? 'MASQUER' : 'DIAGNOSTIC'}</button>
+          <button type="button" className="pc-preview__button" onClick={() => setShowDiagnostics(value => !value)}>LOGS · F8</button>
           <a className="pc-preview__button" href={window.location.pathname}>COMPARER THREE</a>
         </div>
       </header>
@@ -268,14 +269,6 @@ export function PlayCanvasMigrationPreview() {
         </>
       )}
       <DiagnosticConsole open={showDiagnostics} onClose={() => setShowDiagnostics(false)} />
-      {!showDiagnostics && (
-        <button
-          type="button"
-          className="pc-preview__diagnostic-button"
-          onClick={() => setShowDiagnostics(true)}
-          title="Ouvrir le journal moteur (F8)"
-        >LOGS · F8</button>
-      )}
       <PerformanceOverlay enabled={showPerformance} zone={worldSnapshot.zone} />
       <footer className="pc-preview__footer">
         <span>PLAYCANVAS 2.24.4</span><span>WEBGPU → WEBGL 2</span><span>GAMEPLAY · SAVE V14</span>
