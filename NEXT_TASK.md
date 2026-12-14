@@ -4,6 +4,7 @@
 
 - Projet : `0.12.3-preview.47`.
 - Branche de migration renderer : `feature/playcanvas-production-migration`.
+- Branche de travail de cette tranche : `fix/playcanvas-pickup-command-replay` (PR vers la branche de migration).
 - Moteur cible : PlayCanvas Engine 2.24.4 ; migration partielle.
 - Renderer de production par défaut : Three.js/R3F/Rapier jusqu'à preuve complète de parité.
 - Sauvegarde : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`.
@@ -32,7 +33,7 @@ Ne pas inventer une deuxième API ou une clé de déduplication sans lire le con
 
 ## Skills et sources
 
-Résoudre le profil `playcanvas-production-migration` via `npm run skills:resolve -- --task=playcanvas-production-migration`. Charger le nouveau `engine-runtime-device-and-renderer-parity` avec les Skills du profil, ainsi que le socle obligatoire :
+Résoudre le profil ciblé `playcanvas-pickup-command-replay` via `npm run skills:resolve -- --task=playcanvas-pickup-command-replay`. Ce profil charge `project-onboarding`, `playcanvas-engine-migration`, `engine-runtime-device-and-renderer-parity`, `authoritative-gameplay-backend`, `physical-world-items-and-interactions`, `world-item-automation-and-simulation`, `persistence-and-transactions`, `gameplay-ui-and-progression` et `quality-engineering-and-release`, plus les modules source `architecture_jeu`, `tests_et_debug`, `persistance_monde`, `interaction_3d_et_inspection` et `sauvegarde`.
 - `authoritative-gameplay-backend`
 - `physical-world-items-and-interactions`
 - `world-item-automation-and-simulation`

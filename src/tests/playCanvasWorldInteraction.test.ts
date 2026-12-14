@@ -116,18 +116,60 @@ describe('PlayCanvas world-item interaction command', () => {
     expect(useGameStore.getState().message).toContain('Aucune plante vivante');
   });
 
-  it('does not create a second item when the pickup command is replayed by ID', () => {
+  it('replays the exact pickup command once without duplicating events, inventory or save state', () => {
     const initialWorld = useGameStore.getState().physicalWorld;
-    const item = initialWorld.items[HEMP_SEED_WORLD_ITEM_ID];
+    const item = initialWorld.items[SCRAP_WORLD_ITEM_ID];
     if (!item || item.location.kind !== 'world') return;
 
-    const target = item.location.position;
-    useGameStore.getState().setPlayerPosition([target.x, target.y, target.z]);
+    useGameStore.getState().setPlayerPosition([
+      item.location.position.x,
+      item.location.position.y,
+      item.location.position.z,
+    ]);
     expect(useGameStore.getState().collectWorldItem(item.id)).toBe(true);
 
-    const afterPickup = useGameStore.getState().physicalWorld;
-    const itemIds = Object.keys(afterPickup.items);
-    expect(useGameStore.getState().collectWorldItem(item.id)).toBe(false);
-    expect(Object.keys(useGameStore.getState().physicalWorld.items)).toEqual(itemIds);
+    const committed = useGameStore.getState().physicalWorld;
+    const pickupEvents = committed.events.filter(event => event.type === 'ItemPickedUp' && event.itemId === item.id);
+    expect(pickupEvents).toHaveLength(1);
+    const commandId = pickupEvents[0]?.commandId;
+    expect(commandId).toBeTruthy();
+    if (!commandId) return;
+
+    const receipt = committed.receipts[commandId];
+    expect(receipt).toMatchObject({
+      commandId,
+      success: true,
+      movedItemId: item.id,
+      movedQuantity: item.quantity,
+      resultingWorldVersion: committed.worldVersion,
+    });
+    const backpackCopies = committed.containers[BUD_BACKPACK_ID]?.itemIds.filter(id => id === item.id);
+    expect(backpackCopies).toHaveLength(1);
+    expect(Object.values(committed.containers).filter(container => container.itemIds.includes(item.id))).toHaveLength(1);
+
+    // Replay the exact command ID through the public store boundary.
+    const collectWithCommandId = useGameStore.getState().collectWorldItem;
+    expect(collectWithCommandId(item.id, undefined, commandId)).toBe(true);
+    expect(useGameStore.getState().physicalWorld).toBe(committed);
+    expect(useGameStore.getState().message).toContain('déjà appliquée');
+
+    const afterReplay = useGameStore.getState().physicalWorld;
+    expect(afterReplay.events.filter(event => event.commandId === commandId)).toHaveLength(1);
+    expect(afterReplay.receipts[commandId]).toEqual(receipt);
+    expect(afterReplay.containers[BUD_BACKPACK_ID]?.itemIds.filter(id => id === item.id)).toHaveLength(1);
+    expect(Object.values(afterReplay.items).filter(candidate => candidate.id === item.id)).toHaveLength(1);
+
+    // A world save/load boundary retains the command receipt; replay remains a no-op.
+    const restoredWorld = JSON.parse(JSON.stringify(afterReplay)) as typeof afterReplay;
+    useGameStore.setState({ physicalWorld: restoredWorld });
+    expect(collectWithCommandId(item.id, undefined, commandId)).toBe(true);
+    expect(useGameStore.getState().physicalWorld).toBe(restoredWorld);
+    expect(restoredWorld.events.filter(event => event.commandId === commandId)).toHaveLength(1);
+    expect(restoredWorld.containers[BUD_BACKPACK_ID]?.itemIds.filter(id => id === item.id)).toHaveLength(1);
+
+    // Reusing the same command ID with a different target is rejected without mutation.
+    expect(collectWithCommandId(HEMP_SEED_WORLD_ITEM_ID, undefined, commandId)).toBe(false);
+    expect(useGameStore.getState().physicalWorld).toBe(restoredWorld);
+    expect(restoredWorld.events.filter(event => event.commandId === commandId)).toHaveLength(1);
   });
 });

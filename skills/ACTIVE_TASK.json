@@ -1,129 +1,78 @@
 {
   "schemaVersion": 1,
-  "taskId": "ai-production-control-integration",
-  "goal": "Fusionner le kit autonome v3 directement dans le Git Ganja Dynasty, organiser le système de production IA, améliorer les Skills moteur/QA, conserver une seule source de vérité mémoire/routeur et corriger les contradictions documentaires.",
+  "taskId": "playcanvas-pickup-command-replay",
+  "goal": "Rendre le ramassage physique PlayCanvas rejouable par son commandId existant, sans mutation supplémentaire, et démontrer l'unicité des événements, du parent ItemEntity et de la sauvegarde v14 avant/après rechargement navigateur.",
   "selectedCanonicalSkills": [
     "project-onboarding",
+    "playcanvas-engine-migration",
+    "engine-runtime-device-and-renderer-parity",
+    "authoritative-gameplay-backend",
+    "physical-world-items-and-interactions",
+    "world-item-automation-and-simulation",
+    "persistence-and-transactions",
+    "gameplay-ui-and-progression",
     "quality-engineering-and-release"
   ],
   "selectedSourceModules": [
     "architecture_jeu",
     "tests_et_debug",
-    "git_et_versioning",
-    "ci_cd",
-    "documentation",
-    "securite_privacy_et_supply_chain",
-    "gestion_projet_et_production"
+    "persistance_monde",
+    "interaction_3d_et_inspection",
+    "sauvegarde"
   ],
   "loadedCanonicalSkills": [
     "project-onboarding",
+    "playcanvas-engine-migration",
+    "engine-runtime-device-and-renderer-parity",
+    "authoritative-gameplay-backend",
+    "physical-world-items-and-interactions",
+    "world-item-automation-and-simulation",
+    "persistence-and-transactions",
+    "gameplay-ui-and-progression",
     "quality-engineering-and-release"
   ],
   "loadedSourceModules": [
     "architecture_jeu",
     "tests_et_debug",
-    "git_et_versioning",
-    "ci_cd",
-    "documentation",
-    "securite_privacy_et_supply_chain",
-    "gestion_projet_et_production"
+    "persistance_monde",
+    "interaction_3d_et_inspection",
+    "sauvegarde"
   ],
   "selectionRationale": {
-    "route": "ai-production-control-integration is an exact domain profile covering architecture, tests, Git/versioning, CI/CD, documentation, security/supply-chain and production governance.",
-    "mergePolicy": "Keep the existing 39 source-fused gameplay Skills and all 60 source modules; add one project-specific engine lifecycle/parity Skill plus two host meta-skills. Do not duplicate memory, task ledger or route registry.",
-    "sourceVerification": "The uploaded v3 ZIP was extracted to an isolated temporary directory and its verifier passed 48 manifest files, frontmatter, JSON and internal links. Its procedures are integrated directly into Git; the ZIP is not a build or runtime dependency.",
-    "skillMethod": "Selected and read canonical project-onboarding and quality-engineering skills; source modules architecture_jeu, tests_et_debug, git_et_versioning, ci_cd, documentation, securite_privacy_et_supply_chain and gestion_projet_et_production including SKILL.md, references.md and minimal examples. Read relevant installed agent skills for context engineering, documentation/ADR, source-driven development, planning, incremental implementation, TDD, Git, code review, security and doubt-driven review.",
-    "rendererBoundary": "PlayCanvas remains target under migration. Three/R3F/Rapier remain default/reference until every ADR 0004 parity gate is proven. SAVE_VERSION=14 and physicalWorld.schemaVersion=1 remain unchanged.",
-    "nonDestructive": "No gameplay implementation, engine dependency, assets, default renderer or save schema are changed by this documentation/tooling integration."
+    "route": "playcanvas-pickup-command-replay est un profil focalisé sur le raycast, l'adaptateur store, les commandes autoritaires, les reçus idempotents, les ItemEntity et leur sauvegarde, plus les tests navigateur PlayCanvas.",
+    "existingContract": "executeTransferItem vérifie déjà PhysicalWorldState.receipts avant les validations d'état courant et renvoie le reçu antérieur en replay; le correctif rend ce contrat accessible à collectWorldItem sans créer de deuxième clé ou de transaction.",
+    "rendererBoundary": "React déclenche une commande du store; PlayCanvas demeure une projection/raycast et ne mute pas les données métier. Three/R3F/Rapier restent le renderer par défaut jusqu'aux critères complets ADR 0004.",
+    "persistenceBoundary": "Le reçu et ses événements restent dans physicalWorld.schemaVersion=1; SAVE_VERSION=14 ne change pas."
   },
-  "readReceipt": "Read repository AGENTS, MEMORY, NEXT_TASK, package/scripts/lockfile, README/docs indexes, project architecture and ADR, Skills README/TASK_ROUTING/ACTIVE_TASK/SOURCE_SKILL_FUSION/PACK_SKILL_FUSION_MAP, PlayCanvas/rendering/onboarding/quality skills, resolver/validator, CI workflows, and source modules architecture_jeu, tests_et_debug, git_et_versioning, ci_cd, documentation, securite_privacy_et_supply_chain, gestion_projet_et_production (each SKILL.md, references.md and exemples/scenario_minimal.md). Read installed Skills context-engineering, documentation-and-adrs, source-driven-development, planning-and-task-breakdown, incremental-implementation, test-driven-development, git-workflow-and-versioning, code-review-and-quality, security-and-hardening, doubt-driven-development. ZIP v3 was independently verified in an isolated temp dir: 48 manifest files, JSON/frontmatter/internal links pass. The repository meta-skills ganja-dynasty-production-orchestrator and ganja-dynasty-browser-playtest were integrated and read as operational references. Post-merge validation runs on PR head 249037fd812460a46c565198ece18fa594ab4a49 passed: migration run 49284604476 and browser runtime run 49284604663. Browser artifact 16750782120 inspected: actual PlayCanvas ready state, WebGL2 SwiftShader, Ammo physics, walk/jump/landing, positive in-range pickup of two scrap units, save v14 and same ItemEntity restored in new document, zero page/console/network errors. Merge commit f4b8f4482d4b4b3afca02e3209a215624024660c on feature/playcanvas-production-migration. Final post-merge evidence: migration CI 49286027524 PASS (doctor:agent, production-control, static Skills audit, check:skills, check:docs 491/371/0 broken, Vitest, strict TS, Netlify build and HTTP smoke); browser runtime 49285669344 PASS on squash commit f4b8f448, artifact 16750888075 inspected: ready PlayCanvas/Ammo WebGL2 SwiftShader, Bud walk/jump/landing, real scrap pickup at 3.258m, two units, save v14 and fresh document restores the same ItemEntity to bud-backpack, zero JS/HTTP/network errors.",
+  "readReceipt": "Read AGENTS.md, MEMORY.md, NEXT_TASK.md, package.json/scripts/lockfile, skills/TASK_ROUTING.json and ACTIVE_TASK.json; project orchestrator and browser playtest meta-skills; project-onboarding, PlayCanvas engine migration, engine runtime/device parity, authoritative gameplay backend, physical-world-items, world-item automation, persistence/transactions, gameplay UI/progression, quality engineering/release Skills; architecture_jeu, tests_et_debug, persistance_monde, interaction_3d_et_inspection and sauvegarde source modules including each SKILL.md, references.md and minimal example; authoritative gameplay, physical items, world automation and universal item matrix contracts; ADR 0004; physicalWorldCore executeTransferItem/CommandReceipt/events; store collectWorldItem and move actor; save v14 implementation; PlayCanvas pickup UI adapter, existing interaction Vitest tests and browser runtime workflow. Installed agent Skills: test-driven-development, incremental-implementation and git-workflow-and-versioning. Existing CI evidence was read from prior CHECKS/MEMORY only as historical baseline; this slice has not yet been run locally.",
   "currentSlice": {
-    "task": "Integrate autonomous AI production-control kit v3 in Git and normalize project documentation/Skills",
-    "status": "completed",
-    "branch": "feature/playcanvas-production-migration",
-    "baseHead": "a6374c7eb97c6e71c8f57af56460061001b99fb7",
-    "noGameplayBehaviorChanges": true,
-    "completionGates": [
-      "control files integrated",
-      "two meta-skills indexed",
-      "engine lifecycle/parity Skill indexed and routed",
-      "npm scripts wired",
-      "stale docs normalized",
-      "check:skills and docs links pass",
-      "migration and browser CI green"
+    "task": "Idempotent replay of the PlayCanvas physical world-item pickup command",
+    "status": "in_progress",
+    "branch": "fix/playcanvas-pickup-command-replay",
+    "baseHead": "034f5924c381c0fb07da76e0b0dc67e3b2309d97",
+    "implementationCommits": [
+      "b70a1ec06fa8ff55ed91939ea1f5f0cb0953b988",
+      "35b305f8f1b0158fa48434849b1de4987abaaa97",
+      "6ef48ffdad483254205d0609e07d6cd8e22f6a0b",
+      "8ffca9674a913834a70de6d5bbb03fdab02a0207",
+      "c5dc997dd70cade6258d0ec4aea4480773fe9762",
+      "ccfac02a91757b1dcf8704d6b62855449cc19f2f",
+      "23d5d88af0e102491bf4b1e652ac973730198525",
+      "8ccdb7edda5c1bbf17d766150978fa80f1ae357b",
+      "0ed8ac8cc9e58595bf5ba9d81de5a407c10c4982"
     ],
-    "mergeCommit": "f4b8f4482d4b4b3afca02e3209a215624024660c",
-    "integratedPullRequest": 5,
-    "validatedHead": "a911faaee00db1c5ea4bacaa490bc9632bd6c5db",
-    "ciRuns": {
-      "pullRequestMigration": {
-        "runId": 49284604476,
-        "status": "success"
-      },
-      "pullRequestBrowser": {
-        "runId": 49284604663,
-        "status": "success",
-        "artifactId": 16750782120
-      },
-      "postMergeMigration": {
-        "runId": 49286027524,
-        "status": "success"
-      },
-      "postMergeBrowser": {
-        "runId": 49285669344,
-        "status": "success",
-        "artifactId": 16750888075
-      }
-    },
-    "evidence": {
-      "sourceZip": {
-        "verified": true,
-        "manifestFiles": 48
-      },
-      "canonicalSkills": {
-        "total": 40,
-        "sourceFused": 39,
-        "projectSpecific": 1,
-        "sourceModulesPreserved": 60,
-        "hostMetaSkills": 2
-      },
-      "controls": {
-        "doctorAgent": "pass",
-        "productionControl": "pass",
-        "skillAudit": "pass",
-        "skillRouter": "pass",
-        "markdownLinks": "491 local links / 371 Markdown / 0 broken",
-        "fullVitest": "pass",
-        "strictTypeScript": "pass",
-        "netlifyBuild": "pass",
-        "httpSpaSmoke": "pass"
-      },
-      "browser": {
-        "backend": "WebGL2 SwiftShader",
-        "physics": "Ammo",
-        "rendererReady": true,
-        "budMovementMetres": 0.357,
-        "budJumpRiseMetres": 0.552,
-        "landingVerticalErrorMetres": 0.107,
-        "scrapApproachDistanceMetres": 3.258,
-        "pickupItem": "basse-rive-scrap-pile-01",
-        "pickupQuantity": 2,
-        "worldCountBefore": 3,
-        "worldCountAfter": 2,
-        "saveVersion": 14,
-        "freshPageRestore": true,
-        "sameItemRestored": true,
-        "backpackCopies": 1,
-        "jsErrors": 0,
-        "failedRequests": 0,
-        "httpErrors": 0
-      },
-      "browserArtifact": 16750888075,
-      "screenshots": "Timeouts de capture pendant l'attente fonts/render, non bloquants."
-    },
-    "noDefaultRendererSwitch": true,
-    "nextTask": "NEXT_TASK.md: explicit idempotent replay of the PlayCanvas pickup command.",
-    "lastValidatedHead": "a911faaee00db1c5ea4bacaa490bc9632bd6c5db",
-    "pullRequest": 5
+    "changesInProgress": [
+      "Expose optional commandId on collectWorldItem without changing existing two-argument callers.",
+      "When a matching persisted ItemPickedUp event and receipt exist, submit the exact same transfer fingerprint to executeTransferItem and return a no-op replay.",
+      "Reject a command ID that is not a receipt for the requested pickup; retain failed-state immutability.",
+      "Add a store replay/save-round-trip test and a query-gated browser replay harness for the existing real pickup."
+    ],
+    "completionGates": [
+      "Vitest pickup interaction tests pass including first application, same-ID retry, restored-world retry and mismatched target rejection.",
+      "Strict TypeScript and Netlify build pass.",
+      "Playwright browser workflow proves the real raycast pickup, replay no-op, single receipt/event, unique backpack parent and fresh-document v14 retry.",
+      "Migration checks and Skills/doc validation pass.",
+      "No SAVE_VERSION/schema/default-renderer/dependency changes."
+    ]
   }
 }
