@@ -1703,7 +1703,11 @@ export async function createPlayCanvasWorld(
       updateCamera();
     };
 
+    let playerUpdateCount = 0;
     const playerUpdate = (deltaSeconds: number) => {
+      playerUpdateCount += 1;
+      canvas.dataset.playcanvasPlayerUpdateCount = String(playerUpdateCount);
+      canvas.dataset.playcanvasLastPlayerUpdateAt = performance.now().toFixed(1);
       const body = playerEntity.rigidbody;
       if (!body) return;
       const position = playerEntity.getPosition();
@@ -1742,6 +1746,7 @@ export async function createPlayCanvasWorld(
       canvas.dataset.playcanvasGrounded = String(grounded);
       canvas.dataset.playcanvasBodyVelocity = [body.linearVelocity.x, body.linearVelocity.y, body.linearVelocity.z]
         .map(value => value.toFixed(4)).join(',');
+      canvas.dataset.playcanvasPlayerUpdatePressedKeys = [...input.pressed].sort().join(',');
 
       if (Math.hypot(velocity.x, velocity.z) > 0.045) {
         const desiredFacingYaw = Math.atan2(velocity.x, velocity.z);
