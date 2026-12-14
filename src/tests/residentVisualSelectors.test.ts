@@ -26,11 +26,11 @@ function createState() {
     location: { kind: 'container' as const, containerId },
   });
   const items = {
-    compostTool: makeItem('compost-tool', 'outil_compost', 'compost-bag'),
-    constructionBlock: makeItem('construction-block', 'bloc_chanvre_chaux', 'construction-bag'),
-    quarryPickaxe: makeItem('quarry-pickaxe', PHYSICAL_LIME_QUARRY_PICKAXE_ID, 'quarry-bag'),
-    meal: makeItem('meal-item', 'repas', 'meal-tray'),
-    courierScrap: makeItem('courier-scrap', 'ferraille', BASSE_RIVE_COURIER_BASKET_ID),
+    'compost-tool': makeItem('compost-tool', 'outil_compost', 'compost-bag'),
+    'construction-block': makeItem('construction-block', 'bloc_chanvre_chaux', 'construction-bag'),
+    'quarry-pickaxe': makeItem('quarry-pickaxe', PHYSICAL_LIME_QUARRY_PICKAXE_ID, 'quarry-bag'),
+    'meal-item': makeItem('meal-item', 'repas', 'meal-tray'),
+    'courier-scrap': makeItem('courier-scrap', 'ferraille', BASSE_RIVE_COURIER_BASKET_ID),
   };
   const makeActor = (id: string) => ({ id, position: { x: 1, y: 0, z: 2 }, heading: 0 });
   const actors = {
@@ -40,16 +40,16 @@ function createState() {
   };
   const compostJob = {
     residentId: residents.compost, phase: 'to-compost', actorId: 'actor-compost',
-    workerContainerId: 'compost-bag', toolItemId: items.compostTool.id,
+    workerContainerId: 'compost-bag', toolItemId: items['compost-tool'].id,
     waterVesselItemId: 'not-carried', waterItemId: 'not-carried',
   };
   const constructionJob = {
     residentId: residents.construction, phase: 'to-site', actorId: 'actor-construction',
-    workerContainerId: 'construction-bag', itemId: items.constructionBlock.id,
+    workerContainerId: 'construction-bag', itemId: items['construction-block'].id,
   };
   const quarryJob = {
     residentId: residents.quarry, phase: 'mining', actorId: 'actor-quarry',
-    workerContainerId: 'quarry-bag', toolItemId: items.quarryPickaxe.id,
+    workerContainerId: 'quarry-bag', toolItemId: items['quarry-pickaxe'].id,
   };
   const state = {
     message: 'initial',
@@ -58,14 +58,14 @@ function createState() {
       constructionWorkerJobs: { 'construction-job': constructionJob },
       limeIndustry: { workerJobs: { 'quarry-job': quarryJob } },
       householdFood: { residents: { [residents.meal]: { mealJourney: { trayContainerId: 'meal-tray' } } } },
-      haulingJobs: { [BASSE_RIVE_SCRAP_HAUL_JOB_ID]: { itemId: items.courierScrap.id } },
+      haulingJobs: { [BASSE_RIVE_SCRAP_HAUL_JOB_ID]: { itemId: items['courier-scrap'].id } },
       actors,
       containers: {
-        'compost-bag': { id: 'compost-bag', itemIds: [items.compostTool.id] },
-        'construction-bag': { id: 'construction-bag', itemIds: [items.constructionBlock.id] },
-        'quarry-bag': { id: 'quarry-bag', itemIds: [items.quarryPickaxe.id] },
-        'meal-tray': { id: 'meal-tray', itemIds: [items.meal.id] },
-        [BASSE_RIVE_COURIER_BASKET_ID]: { id: BASSE_RIVE_COURIER_BASKET_ID, itemIds: [items.courierScrap.id] },
+        'compost-bag': { id: 'compost-bag', itemIds: [items['compost-tool'].id] },
+        'construction-bag': { id: 'construction-bag', itemIds: [items['construction-block'].id] },
+        'quarry-bag': { id: 'quarry-bag', itemIds: [items['quarry-pickaxe'].id] },
+        'meal-tray': { id: 'meal-tray', itemIds: [items['meal-item'].id] },
+        [BASSE_RIVE_COURIER_BASKET_ID]: { id: BASSE_RIVE_COURIER_BASKET_ID, itemIds: [items['courier-scrap'].id] },
       },
       items,
     },
@@ -81,12 +81,12 @@ describe('physical resident visual selectors', () => {
     expect(selectCompostWorkerVisual(state, residents.compost)).toEqual({
       job: expect.any(Object),
       actor: actors['actor-compost'],
-      carriedItem: items.compostTool,
+      carriedItem: items['compost-tool'],
     });
-    expect(selectConstructionWorkerVisual(state, residents.construction)?.carriedItem).toBe(items.constructionBlock);
-    expect(selectLimeQuarryWorkerVisual(state, residents.quarry)?.carriedItem).toBe(items.quarryPickaxe);
-    expect(selectResidentMealTrayItem(state, residents.meal)).toBe(items.meal);
-    expect(selectResidentCarriedItem(state, residents.courier)).toBe(items.courierScrap);
+    expect(selectConstructionWorkerVisual(state, residents.construction)?.carriedItem).toBe(items['construction-block']);
+    expect(selectLimeQuarryWorkerVisual(state, residents.quarry)?.carriedItem).toBe(items['quarry-pickaxe']);
+    expect(selectResidentMealTrayItem(state, residents.meal)).toBe(items['meal-item']);
+    expect(selectResidentCarriedItem(state, residents.courier)).toBe(items['courier-scrap']);
   });
 
   it('is shallow-equal after unrelated Zustand state updates', () => {
