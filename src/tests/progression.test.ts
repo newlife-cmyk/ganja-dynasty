@@ -321,6 +321,8 @@ describe('économie chanvrière et vie quotidienne',()=>{
   expect(returning?.progress).toBe(0);
   expect(returning?.duration).toBe(Math.max(2,Math.ceil((returning?.roadDistance??0)/7)));
   expect(tick.settlements.basse_rive.stock.ble).toBe(stockBeforeDelivery+(shipment?.amount??0));
+  // Event history is intentionally capped; assert the delivery while it is still in the retained window.
+  expect(tick.events.filter(event=>event.text.includes('Livraison à Basse-Rive : 8 ble')).length).toBe(1);
   const returnDuration=returning?.duration??0;
   let day=1; let hour=deliveryHour;
   for(let step=0;step<returnDuration;step++){
@@ -328,7 +330,6 @@ describe('économie chanvrière et vie quotidienne',()=>{
    tick=advanceVillageWorld(tick,day,hour);
   }
   expect(tick.shipments.some(s=>s.id===shipment?.id)).toBe(false);
-  expect(tick.events.filter(event=>event.text.includes('Livraison à Basse-Rive : 8 ble')).length).toBe(1);
   expect(isVillageWorld(tick)).toBe(true);
  });
  it('expose des indicateurs de réserve et de population exacts',()=>{
