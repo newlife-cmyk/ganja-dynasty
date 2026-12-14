@@ -154,3 +154,25 @@ Avec accès au registre npm : `npm install` pour générer un lockfile officiel,
 ### Interprétation
 
 Le contrat et l'orchestration Netlify sont testés, mais le build du jeu n'est **pas** déclaré réussi. Le déploiement Netlify ne peut être garanti tant qu'une vraie installation npm ne génère pas le lockfile et tant que TypeScript, Vite, Vitest et le smoke test du navigateur n'ont pas passé.
+
+## PlayCanvas production migration — CI 14 décembre 2026
+
+Branche : `feature/playcanvas-production-migration`. Les commandes ci-dessous ont été réellement exécutées par GitHub Actions Linux.
+
+| Contrôle | Résultat |
+|---|---|
+| npm ci / lockfile v3 | PASS |
+| npm audit | PASS |
+| context + check:skills | PASS |
+| snapshots PlayCanvas | PASS |
+| layout, routes, obstacles, parcelles et placements | PASS |
+| Bud mouvement/persistance (Vitest) | PASS |
+| suite Vitest | PASS — 55 fichiers, 336 PASS, 4 SKIPPED |
+| TypeScript strict | PASS |
+| build:netlify / Vite production | PASS |
+| dist/index.html et smoke HTTP/SPA | PASS |
+| Chromium runtime PlayCanvas Ammo, déplacement, saut, atterrissage | NOT RUN / en cours dans le workflow dédié au moment de cette mise à jour |
+
+### Limite de certification
+
+La dernière étape navigateur n'est pas à marquer PASS avant l'artefact du workflow `playcanvas-player-runtime`. Si elle échoue, garder la preuve, corriger la cause racine et relancer. Aucun changement de renderer par défaut sur `main` avant que les fonctions essentielles soient toutes PASS et que save/load, interactions, PNJ, véhicules et GPU hardware soient couverts.
