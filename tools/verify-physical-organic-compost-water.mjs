@@ -104,7 +104,7 @@ try {
   check(!!exactWaterId && exactReserveDraw.state.items[exactWaterId].quantity === 1000
     && exactReserveDraw.state.items[exactWaterId].provenance.includes(`world-node:${source.id}`),
     'a boundary draw creates one real source-provenanced water ItemEntity');
-  const exactReplay = compost.drawPhysicalCompostWater(exactReserveWorld, {
+  const exactReplay = compost.drawPhysicalCompostWater(exactReserveDraw.state, {
     type: 'draw-physical-compost-water', commandId: 'compost-water:source-floor-exact', actorId: factory.BUD_ACTOR_ID,
     destinationContainerId: factory.BUD_BACKPACK_ID, quantityMillilitres: 1000,
     expectedWorldVersion: exactReserveWorld.worldVersion,
