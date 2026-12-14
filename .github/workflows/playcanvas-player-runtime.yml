@@ -892,11 +892,12 @@ jobs:
                   && backpack?.itemIds?.filter(id => id === 'basse-rive-scrap-pile-01').length === 1;
               } catch { return false; }
             }, saveTimestampBeforeReload, { polling: 100, timeout: 15000 });
-            const restoredScrap = await page.evaluate(() => {
+            const restoredScrap = await page.evaluate((expectedCommandId) => {
               const raw = localStorage.getItem('tdbo-save-v14');
               const save = raw ? JSON.parse(raw) : null;
-              const item = save?.physicalWorld?.items?.['basse-rive-scrap-pile-01'];
-              const backpack = save?.physicalWorld?.containers?.['bud-backpack'];
+              const world = save?.physicalWorld;
+              const item = world?.items?.['basse-rive-scrap-pile-01'];
+              const backpack = world?.containers?.['bud-backpack'];
               return {
                 version: save?.version ?? null,
                 id: item?.id ?? null,
@@ -907,10 +908,10 @@ jobs:
                 location: item?.location ?? null,
                 versionOfItem: item?.version ?? null,
                 backpackCopies: backpack?.itemIds?.filter(id => id === 'basse-rive-scrap-pile-01').length ?? 0,
-                pickupReceipt: world?.receipts?.[evidence.stages.pickupCommandId] ?? null,
-                pickupEventCount: (world?.events ?? []).filter(event => event.commandId === evidence.stages.pickupCommandId).length
+                pickupReceipt: world?.receipts?.[expectedCommandId] ?? null,
+                pickupEventCount: (world?.events ?? []).filter(event => event.commandId === expectedCommandId).length
               };
-            });
+            }, evidence.stages.pickupCommandId);
             evidence.stages.restoredScrap = restoredScrap;
             if (restoredScrap.version !== 14
                 || restoredScrap.id !== persistedScrap.id
