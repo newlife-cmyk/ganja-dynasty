@@ -1,9 +1,16 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useGameStore } from '../core/store';
-import { BUD_ACTOR_ID, BUD_BACKPACK_ID, HEMP_SEED_WORLD_ITEM_ID } from '../simulation/physicalWorldFactory';
+import { BUD_ACTOR_ID, BUD_BACKPACK_ID, HEMP_SEED_WORLD_ITEM_ID, createBasseRivePhysicalWorld } from '../simulation/physicalWorldFactory';
 
 describe('PlayCanvas world-item interaction command', () => {
   const originalState = useGameStore.getState();
+
+  beforeEach(() => {
+    useGameStore.setState({
+      physicalWorld: createBasseRivePhysicalWorld().state,
+      message: '',
+    });
+  });
 
   afterEach(() => {
     useGameStore.setState({
@@ -26,8 +33,6 @@ describe('PlayCanvas world-item interaction command', () => {
     const itemId = item.id;
     const quantity = item.quantity;
     const target = item.location.position;
-    const originalPosition = [actor.position.x, actor.position.y, actor.position.z] as const;
-
     // A distant player must be rejected without changing the physical world.
     useGameStore.getState().setPlayerPosition([target.x + 30, target.y, target.z]);
     const outOfRangeWorld = useGameStore.getState().physicalWorld;
