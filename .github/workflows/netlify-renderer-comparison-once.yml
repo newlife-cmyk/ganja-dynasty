@@ -8,6 +8,7 @@ on:
       - .github/workflows/netlify-renderer-comparison-once.yml
       - scripts/build-netlify-comparison.mjs
       - tools/verify-netlify-comparison-packager.mjs
+      - src/**
 
 permissions:
   contents: read
