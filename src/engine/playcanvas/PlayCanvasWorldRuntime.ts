@@ -572,6 +572,35 @@ export async function createPlayCanvasWorld(
   const itemNodes = new Map<string, PlayCanvasEntity>();
   const containerNodes = new Map<string, PlayCanvasEntity>();
   const workstationNodes = new Map<string, PlayCanvasEntity>();
+  const residentNodes = new Map<string, PlayCanvasEntity>();
+  const cropNodes = new Map<string, PlayCanvasEntity>();
+  const residentSkinMaterial = makeMaterial(pc, '#bd8b69', 0.06);
+  const residentProfessionMaterials = new Map<string, PcStandardMaterial>();
+  const residentProfessionColors: Readonly<Record<string, string>> = {
+    cultivateur: '#6f8553', teilleur: '#82905a', papetier: '#a18c67', meunier: '#8b7757',
+    boulanger: '#9a6848', fileuse: '#8b7660', tisserand: '#586e60', cordier: '#8b815e',
+    tailleur: '#76677a', carrier: '#70695b', macon: '#827a69', tavernier: '#76513e',
+    marchand: '#65796a', herboriste: '#647a55', pressier: '#a28a62', artisan: '#566b61',
+    mendiant: '#796d5d',
+  };
+  const cropStageMaterials = new Map<string, PcStandardMaterial>();
+  const getResidentMaterial = (profession: string) => {
+    let material = residentProfessionMaterials.get(profession);
+    if (!material) {
+      material = makeMaterial(pc, residentProfessionColors[profession] ?? '#6b765d', 0.04);
+      residentProfessionMaterials.set(profession, material);
+    }
+    return material;
+  };
+  const getCropStageMaterial = (stage: string) => {
+    let material = cropStageMaterials.get(stage);
+    if (!material) {
+      const color = stage === 'withered' ? '#897650' : stage === 'mature' ? '#b6a25e' : stage === 'flowering' ? '#8fa55e' : '#637d49';
+      material = makeMaterial(pc, color, 0.02);
+      cropStageMaterials.set(stage, material);
+    }
+    return material;
+  };
 
   const synchronizeProjection = <T extends { id: string }>(
     existing: Map<string, PlayCanvasEntity>,
@@ -659,8 +688,60 @@ export async function createPlayCanvasWorld(
         entity.setLocalPosition(station.position.x, station.position.y + 0.48, station.position.z);
       },
     );
+
+    synchronizeProjection(
+      residentNodes,
+      snapshot.residents,
+      resident => {
+        const root = new pc.Entity(`Resident · ${resident.id}`);
+        projectionRoot.addChild(root);
+        addPrimitive(pc, app, `Resident body · ${resident.profession}`, 'cylinder',
+          [0, 0.72, 0], [0.30, 0.72, 0.27], getResidentMaterial(resident.profession),
+          { cast: true, receive: true }, undefined, root);
+        addPrimitive(pc, app, 'Resident head', 'sphere',
+          [0, 1.20, 0], [0.21, 0.23, 0.20], residentSkinMaterial,
+          { cast: true, receive: true }, undefined, root);
+        addPrimitive(pc, app, 'Resident belt', 'box',
+          [0, 0.47, 0], [0.34, 0.075, 0.29], actorMarkerMaterial,
+          { cast: false }, undefined, root);
+        return root;
+      },
+      (entity, resident) => {
+        entity.name = `entityId:resident:${resident.id} · ${resident.profession} · ${resident.activity}`;
+        entity.setLocalPosition(resident.position.x, resident.position.y, resident.position.z);
+        entity.setLocalEulerAngles(0, resident.heading * 180 / Math.PI, 0);
+      },
+    );
+
+    synchronizeProjection(
+      cropNodes,
+      snapshot.crops.filter(crop => crop.stage !== 'harvested'),
+      crop => {
+        const root = new pc.Entity(`Crop · ${crop.id}`);
+        projectionRoot.addChild(root);
+        const height = crop.stage === 'seedling' ? 0.22
+          : crop.stage === 'vegetative' ? 0.48
+          : crop.stage === 'flowering' ? 0.70
+          : crop.stage === 'mature' ? 0.82 : 0.34;
+        for (const offset of [-0.12, 0, 0.12]) {
+          addPrimitive(pc, app, `Hemp stalk · ${crop.id}`, 'cone',
+            [offset, height * 0.5, Math.abs(offset) * 0.5],
+            [0.10, height, 0.10], getCropStageMaterial(crop.stage),
+            { cast: true, receive: true }, undefined, root);
+        }
+        return root;
+      },
+      (entity, crop) => {
+        entity.name = `entityId:crop:${crop.id} · ${crop.cultivarId} · ${crop.stage} · qualité ${Math.round(crop.quality)}%`;
+        entity.setLocalPosition(crop.position.x, crop.position.y, crop.position.z);
+        const height = crop.stage === 'seedling' ? 0.70
+          : crop.stage === 'vegetative' ? 1.0
+          : crop.stage === 'flowering' ? 1.25
+          : crop.stage === 'mature' ? 1.42 : 0.55;
+        entity.setLocalScale(1, height, 1);
+      },
+    );
   };
-  updateWorld(initialSnapshot);
   // AppBase initialization applies its own default canvas settings. Set the
   // adaptive DPR only after init, then resize the back buffer so the first
   // rendered frame cannot inherit the browser's uncapped devicePixelRatio.
@@ -679,7 +760,7 @@ export async function createPlayCanvasWorld(
 
   const totalAssets = 29; // 27 used PBR texture maps + 2 GLB containers for homes and regional forest.
   onStatus({ phase: 'device-ready', message: 'Périphérique prêt. Préchargement du quartier et des matériaux PBR…', backend, gpu, quality, pixelRatio: device.maxPixelRatio, loadedAssets: 0, totalAssets });
-  onStatus({ phase: 'loading-world', message: 'Préchargement des 27 cartes PBR utilisées et des 4 modèles GLB…', backend, gpu, quality, pixelRatio: device.maxPixelRatio, loadedAssets: 0, totalAssets });
+  onStatus({ phase: 'loading-world', message: 'Préchargement des 27 cartes PBR utilisées et des 2 modèles GLB…', backend, gpu, quality, pixelRatio: device.maxPixelRatio, loadedAssets: 0, totalAssets });
 
   let loadedAssets = 0;
   const reportAsset = () => {
@@ -700,6 +781,7 @@ export async function createPlayCanvasWorld(
   let cameraFrame: InstanceType<typeof pc.CameraFrame> | null = null;
   let dynamicSky: DynamicSkyRuntime | null = null;
   try {
+    updateWorld(initialSnapshot);
     // All regional source assets are decoded before the scene is started. The
     // previous Three.js renderer remains the production fallback until this
     // PlayCanvas scene passes the browser and gameplay migration gates.
