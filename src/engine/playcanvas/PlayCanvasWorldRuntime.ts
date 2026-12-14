@@ -865,6 +865,7 @@ export async function createPlayCanvasWorld(
 
   // PlayCanvas-native Bud avatar: metre-based botanical head, fabric hoodie,
   // articulated arms/legs, face, headset, hands and layered sneakers.
+  const armRigs: { shoulder: PlayCanvasEntity; elbow: PlayCanvasEntity }[] = [];
   const budVisual = new pc.Entity('Bud · PlayCanvas botanical character rig');
   budVisual.setLocalPosition(0, PLAYER_MOVEMENT.visualRootOffset, 0);
   playerEntity.addChild(budVisual);
@@ -903,7 +904,7 @@ export async function createPlayCanvasWorld(
     addPrimitive(pc, app, `Bud · drawcord tip ${side}`, 'sphere',
       [side * 0.095, 0.775, 0.274], [0.022, 0.025, 0.022], budMetal, { cast: true }, undefined, torso);
   }
-  addPrimitive(pc, app, 'Bud · hoodie chest badge', 'leaf' as never,
+  addPrimitive(pc, app, 'Bud · hoodie chest badge', 'sphere',
     [0, 0.79, 0.291], [0.075, 0.075, 0.025], budNeon, { cast: true }, undefined, torso);
 
   // Articulated upper/lower limbs: joint transforms are updated from the shared gait model.
@@ -1013,7 +1014,6 @@ export async function createPlayCanvasWorld(
       [Math.cos(angle) * radius, 0.13 + (trichome % 5) * 0.009, Math.sin(angle) * radius],
       [0.009, 0.014, 0.009], budFlower, { cast: true }, undefined, crown);
   }
-  const armRigs: { shoulder: PlayCanvasEntity; elbow: PlayCanvasEntity }[] = [];
   let lastReportedPlayerPosition: [number, number, number] = [
     playerActor.position.x, playerActor.position.y, playerActor.position.z,
   ];
