@@ -46,6 +46,13 @@ export type RendererStatus = {
   totalAssets?: number;
 };
 
+export type PlayCanvasInteractionTarget =
+  | { kind: 'item'; id: string }
+  | { kind: 'resident'; id: string }
+  | { kind: 'container'; id: string }
+  | { kind: 'workstation'; id: string }
+  | { kind: 'crop'; id: string; plotId: string; stage: PlayCanvasWorldSnapshot['crops'][number]['stage'] };
+
 export type PlayCanvasWorldHandle = {
   app: AppBase;
   setQuality: (quality: RenderQuality) => void;
@@ -591,7 +598,7 @@ export async function createPlayCanvasWorld(
   onStatus: (status: RendererStatus) => void,
   initialSnapshot: PlayCanvasWorldSnapshot,
   onPlayerPosition: (position: [number, number, number]) => void,
-  onPickUpItem: (itemId: string) => boolean,
+  onInteractTarget: (target: PlayCanvasInteractionTarget) => boolean,
 ): Promise<PlayCanvasWorldHandle> {
   const pc = await import('playcanvas');
   onStatus({ phase: 'starting', message: 'Chargement d’Ammo, puis initialisation du périphérique WebGPU / WebGL2…' });
@@ -712,6 +719,7 @@ export async function createPlayCanvasWorld(
   const actorNodes = new Map<string, PlayCanvasEntity>();
   const itemNodes = new Map<string, PlayCanvasEntity>();
   const itemEntityIds = new WeakMap<PlayCanvasEntity, string>();
+  const worldEntityTargets = new WeakMap<PlayCanvasEntity, PlayCanvasInteractionTarget>();
   const containerNodes = new Map<string, PlayCanvasEntity>();
   const workstationNodes = new Map<string, PlayCanvasEntity>();
   const residentNodes = new Map<string, PlayCanvasEntity>();
@@ -829,6 +837,7 @@ export async function createPlayCanvasWorld(
           restitution: 0,
         });
         itemEntityIds.set(entity, item.id);
+        worldEntityTargets.set(entity, { kind: 'item', id: item.id });
         return entity;
       },
       (entity, item) => {
@@ -840,12 +849,18 @@ export async function createPlayCanvasWorld(
     synchronizeProjection(
       containerNodes,
       snapshot.containers,
-      container => addPrimitive(
-        pc, app, `Physical container · ${container.id}`, 'box',
-        [container.position.x, container.position.y + 0.34, container.position.z],
-        [0.72, 0.68, 0.58], containerMarkerMaterial,
-        { cast: true, receive: true }, undefined, projectionRoot,
-      ),
+      container => {
+        const entity = addPrimitive(
+          pc, app, `Physical container · ${container.id}`, 'box',
+          [container.position.x, container.position.y + 0.34, container.position.z],
+          [0.72, 0.68, 0.58], containerMarkerMaterial,
+          { cast: true, receive: true }, undefined, projectionRoot,
+        );
+        entity.addComponent('collision', { type: 'box', halfExtents: new pc.Vec3(0.38, 0.36, 0.30) });
+        entity.addComponent('rigidbody', { type: 'kinematic' });
+        worldEntityTargets.set(entity, { kind: 'container', id: container.id });
+        return entity;
+      },
       (entity, container) => {
         entity.name = `entityId:container:${container.id} · ${container.itemCount} stacks`;
         entity.setLocalPosition(container.position.x, container.position.y + 0.34, container.position.z);
@@ -855,13 +870,19 @@ export async function createPlayCanvasWorld(
     synchronizeProjection(
       workstationNodes,
       snapshot.workstations,
-      station => addPrimitive(
-        pc, app, `Physical workstation · ${station.id}`, 'cylinder',
-        [station.position.x, station.position.y + 0.48, station.position.z],
-        [0.52, 0.96, 0.52],
-        station.operationalStatus === 'failed' ? failedWorkstationMarkerMaterial : workstationMarkerMaterial,
-        { cast: true, receive: true }, undefined, projectionRoot,
-      ),
+      station => {
+        const entity = addPrimitive(
+          pc, app, `Physical workstation · ${station.id}`, 'cylinder',
+          [station.position.x, station.position.y + 0.48, station.position.z],
+          [0.52, 0.96, 0.52],
+          station.operationalStatus === 'failed' ? failedWorkstationMarkerMaterial : workstationMarkerMaterial,
+          { cast: true, receive: true }, undefined, projectionRoot,
+        );
+        entity.addComponent('collision', { type: 'box', halfExtents: new pc.Vec3(0.30, 0.50, 0.30) });
+        entity.addComponent('rigidbody', { type: 'kinematic' });
+        worldEntityTargets.set(entity, { kind: 'workstation', id: station.id });
+        return entity;
+      },
       (entity, station) => {
         entity.name = `entityId:workstation:${station.id} · ${station.operationalStatus ?? 'legacy'} · ${Math.round(station.condition)}%`;
         entity.setLocalPosition(station.position.x, station.position.y + 0.48, station.position.z);
@@ -874,6 +895,9 @@ export async function createPlayCanvasWorld(
       resident => {
         const root = new pc.Entity(`Resident · ${resident.id}`);
         projectionRoot.addChild(root);
+        root.addComponent('collision', { type: 'box', halfExtents: new pc.Vec3(0.18, 0.68, 0.18) });
+        root.addComponent('rigidbody', { type: 'kinematic' });
+        worldEntityTargets.set(root, { kind: 'resident', id: resident.id });
         addPrimitive(pc, app, `Resident body · ${resident.profession}`, 'cylinder',
           [0, 0.72, 0], [0.30, 0.72, 0.27], getResidentMaterial(resident.profession),
           { cast: true, receive: true }, undefined, root);
@@ -898,6 +922,9 @@ export async function createPlayCanvasWorld(
       crop => {
         const root = new pc.Entity(`Crop · ${crop.id}`);
         projectionRoot.addChild(root);
+        root.addComponent('collision', { type: 'box', halfExtents: new pc.Vec3(0.28, 0.48, 0.28) });
+        root.addComponent('rigidbody', { type: 'kinematic' });
+        worldEntityTargets.set(root, { kind: 'crop', id: crop.id, plotId: crop.plotId, stage: crop.stage });
         const height = crop.stage === 'seedling' ? 0.22
           : crop.stage === 'vegetative' ? 0.48
           : crop.stage === 'flowering' ? 0.70
@@ -1319,7 +1346,7 @@ export async function createPlayCanvasWorld(
     app.on('update', playerUpdate);
     cleanupListeners.push(() => app.off('update', playerUpdate));
 
-    const pickWorldItem = (clientX: number, clientY: number): string | null => {
+    const pickWorldTarget = (clientX: number, clientY: number): PlayCanvasInteractionTarget | null => {
       const rect = canvas.getBoundingClientRect();
       const screenX = clientX - rect.left;
       const screenY = clientY - rect.top;
@@ -1336,11 +1363,11 @@ export async function createPlayCanvasWorld(
         rect.height,
       );
       const hits = physicsSystem.raycastAll(from, to, {
-        filterCallback: (entity: PlayCanvasEntity) => entity !== playerEntity && itemEntityIds.has(entity),
+        filterCallback: (entity: PlayCanvasEntity) => entity !== playerEntity && worldEntityTargets.has(entity),
         sort: true,
       });
       const hit = hits[0];
-      return hit ? itemEntityIds.get(hit.entity) ?? null : null;
+      return hit ? worldEntityTargets.get(hit.entity) ?? null : null;
     };
 
     const pointerDown = (event: PointerEvent) => {
@@ -1364,8 +1391,8 @@ export async function createPlayCanvasWorld(
     };
     const pointerUp = (event: PointerEvent) => {
       if (dragging && !pointerMoved && event.button === 0) {
-        const itemId = pickWorldItem(event.clientX, event.clientY);
-        if (itemId) onPickUpItem(itemId);
+        const target = pickWorldTarget(event.clientX, event.clientY);
+        if (target) onInteractTarget(target);
       }
       dragging = false;
     };
