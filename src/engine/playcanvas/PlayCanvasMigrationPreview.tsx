@@ -47,7 +47,9 @@ export function PlayCanvasMigrationPreview() {
           setStatus(next);
           if (next.quality) setQuality(next.quality);
         }
-      }, snapshotRef.current);
+      }, snapshotRef.current, (position) => {
+        useGameStore.getState().setPlayerPosition(position);
+      });
     }).then((handle) => {
       if (!handle) return;
       if (!mounted) {
@@ -132,7 +134,7 @@ export function PlayCanvasMigrationPreview() {
           <div className="pc-preview__detail"><span>OMBRES</span><b>SOLAIRE · CASCADES · ON</b></div>
           <div className="pc-preview__asset-progress"><div><span>ASSETS GPU</span><b>{status.loadedAssets ?? 0}/{status.totalAssets ?? 29}</b></div><i><em style={{ width: `${Math.min(100, ((status.loadedAssets ?? 0) / Math.max(1, status.totalAssets ?? 31)) * 100)}%` }} /></i></div>
           <div className="pc-preview__message" role="status">{status.message}</div>
-          <small className="pc-preview__controls">GLISSER : ORBITER · MOLETTE : ZOOM · PROXIES : IDs MÉTIER CONSERVÉS</small>
+          <small className="pc-preview__controls">ZQSD / FLÈCHES : BOUGER · SHIFT : COURIR · ESPACE : SAUTER · SOURIS : ORBITER · MOLETTE : ZOOM</small>
         </aside>
       )}
 
