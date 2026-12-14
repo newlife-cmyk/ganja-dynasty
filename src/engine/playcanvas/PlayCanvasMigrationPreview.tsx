@@ -114,6 +114,7 @@ export function PlayCanvasMigrationPreview() {
           <div className="pc-preview__detail"><span>ITEMS AU SOL</span><b>{worldSnapshot.metrics.worldItemCount}</b></div>
           <div className="pc-preview__detail"><span>CONTENEURS POSITIONNÉS</span><b>{worldSnapshot.metrics.positionedContainerCount}</b></div>
           <div className="pc-preview__detail"><span>POSTES DE TRAVAIL</span><b>{worldSnapshot.metrics.workstationCount}</b></div>
+          <div className="pc-preview__detail"><span>CULTURES PHYSIQUES</span><b>{worldSnapshot.metrics.cropCount}</b></div>
           <div className="pc-preview__detail"><span>ORDRES EN COURS</span><b>{worldSnapshot.metrics.activeWorkOrderCount}</b></div>
           <div className="pc-preview__detail"><span>HABITANTS SIMULÉS</span><b>{worldSnapshot.metrics.residentCount}</b></div>
           <div className="pc-preview__detail"><span>TRANSPORTS RÉGIONAUX</span><b>{worldSnapshot.metrics.shipmentCount}</b></div>
@@ -129,7 +130,7 @@ export function PlayCanvasMigrationPreview() {
           <div className="pc-preview__detail"><span>VRAM TEXTURES</span><b>{status.gpuTextureMemoryMb !== undefined ? `${status.gpuTextureMemoryMb.toFixed(0)} Mo` : '—'}</b></div>
           <div className="pc-preview__detail"><span>RENDU</span><b>IBL · AGX · TAA · SSAO</b></div>
           <div className="pc-preview__detail"><span>OMBRES</span><b>SOLAIRE · CASCADES · ON</b></div>
-          <div className="pc-preview__asset-progress"><div><span>ASSETS GPU</span><b>{status.loadedAssets ?? 0}/{status.totalAssets ?? 31}</b></div><i><em style={{ width: `${Math.min(100, ((status.loadedAssets ?? 0) / Math.max(1, status.totalAssets ?? 31)) * 100)}%` }} /></i></div>
+          <div className="pc-preview__asset-progress"><div><span>ASSETS GPU</span><b>{status.loadedAssets ?? 0}/{status.totalAssets ?? 29}</b></div><i><em style={{ width: `${Math.min(100, ((status.loadedAssets ?? 0) / Math.max(1, status.totalAssets ?? 31)) * 100)}%` }} /></i></div>
           <div className="pc-preview__message" role="status">{status.message}</div>
           <small className="pc-preview__controls">GLISSER : ORBITER · MOLETTE : ZOOM · PROXIES : IDs MÉTIER CONSERVÉS</small>
         </aside>
