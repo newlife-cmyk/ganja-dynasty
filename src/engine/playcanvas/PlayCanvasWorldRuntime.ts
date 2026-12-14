@@ -1755,6 +1755,8 @@ export async function createPlayCanvasWorld(
       ].join(',');
       canvas.dataset.playcanvasMotionVelocity = [velocity.x, velocity.y, velocity.z].map(value => value.toFixed(4)).join(',');
       canvas.dataset.playcanvasGrounded = String(grounded);
+      canvas.dataset.playcanvasJumpBufferSeconds = playerMotionState.jumpBufferSeconds.toFixed(3);
+      canvas.dataset.playcanvasJumpTriggered = String(velocity.y >= PLAYER_MOVEMENT.jumpSpeed - 0.001);
       canvas.dataset.playcanvasBodyVelocity = [body.linearVelocity.x, body.linearVelocity.y, body.linearVelocity.z]
         .map(value => value.toFixed(4)).join(',');
       canvas.dataset.playcanvasPlayerUpdatePressedKeys = [...input.pressed].sort().join(',');
