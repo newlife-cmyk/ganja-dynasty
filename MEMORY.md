@@ -5,7 +5,7 @@
 ## État du dépôt
 
 - Application : `0.12.3-preview.47`.
-- Branche courante : `feature/playcanvas-production-migration`; système de production IA v3 fusionné par PR #5 (`249037f` squashé en `f4b8f448`).
+- Branche courante : `feature/playcanvas-production-migration`; système de production IA v3 fusionné par PR #5 (`249037f` squashé en `f4b8f448`). PR #6 (rejeu idempotent du pickup) fusionnée par squash en `7e5ca3ade4389aa2ddf70400a5b8945d8c4f1b15`.
 - Décision moteur : **PlayCanvas Engine 2.24.4 est le renderer cible de production**.
 - `main` et le renderer par défaut ne sont pas encore basculés : Three.js/R3F/Drei/Rapier restent le moteur de référence/rollback tant que la matrice de parité n'est pas satisfaite. Aucun retrait de dépendances ni merge de migration avant validation.
 - Sauvegardes : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`, inchangées.
@@ -20,6 +20,16 @@ Le pack autonome v3 est fusionné dans la branche de migration par PR #5 : `2490
 
 Le routeur unique est `skills/TASK_ROUTING.json`, le reçu unique `skills/ACTIVE_TASK.json`, la mémoire unique `MEMORY.md` et la tâche suivante unique `NEXT_TASK.md`. Le workflow migration lance explicitement `doctor:agent`, `check:production-control`, `audit:agent-skills`, `check:skills` et `check:docs`. Cette dernière passe : 491 liens locaux valides sur 371 fichiers Markdown, zéro cassé.
  
+
+## Dernière tranche gameplay clôturée — rejeu idempotent du ramassage PlayCanvas
+
+- PR #6 fusionnée vers `feature/playcanvas-production-migration`, commit `7e5ca3ade4389aa2ddf70400a5b8945d8c4f1b15`.
+- Le store expose un `commandId` optionnel pour `collectWorldItem`; un rejeu n'est accepté que si le reçu persistant et l'événement `ItemPickedUp` correspondent au même item. Le noyau `executeTransferItem` retourne son reçu antérieur sans mutation.
+- Tests ciblés : 4/4 PASS. Migration CI `49290393471` PASS (Skills, suite Vitest complète, TypeScript strict, build Netlify et smoke HTTP/SPA). Navigateur CI `49290393208` PASS, artefact `16753588403` inspecté.
+- Chromium/WebGL2 SwiftShader + Ammo : Bud marche 0.3574 m, saut 0.4373 m, erreur d'atterrissage 0.0113 m; vraie palette `basse-rive-scrap-pile-01` atteinte à 3.2037 m, 2 unités transférées, items monde 3→2.
+- Même `commandId` rejoué avant et après une page neuve : statut accepté/no-op, pas de changement de world item count ni de world version, un seul reçu, un seul événement, le même ItemEntity dans `bud-backpack`, une seule référence. Sauvegarde v14 intacte. 0 erreur console/page/réseau/HTTP.
+- Limites : environnement CI SwiftShader/WebGL2 uniquement; pas de GPU matériel, WebGPU matériel, Firefox ou déploiement hébergé certifiés.
+
 ## État réel du portage PlayCanvas
 
 ### Déjà présent dans la branche de migration
@@ -42,7 +52,7 @@ HEAD validé : `5cd7e1e03cb857a9ce1c05bcbb4476f19c082d92` sur `feature/playcanva
 - Workflow navigateur `49278316474` : PASS — Chromium/WebGL2 SwiftShader, Ammo, acteur persistant `bud`, mouvement et saut, ramassage positif réel de la palette Basse-Rive, document neuf dans le même contexte, puis reprise v14.
 - Mesures navigateur : marche `0.3573 m`; montée du saut `0.7327 m`; erreur de hauteur à l'atterrissage `0.1084 m`.
 - Reprise v14 : retour de Bud à `(0, 0.65, 2)`, yaw caméra dérivé à `0`, nombre d'ItemEntity inchangé (`3`), aucune propriété caméra enregistrée. L'artefact de preuve est `16732909096`.
-- Ramassage positif prouvé : Bud atteint `basse-rive-scrap-pile-01` à 3.31494 m (<3.5 m), raycast sur l'ID exact, toast de collecte de 2 unités, compteur monde 3 → 2. En sauvegarde v14 puis document neuf, le même ItemEntity (`ferraille`, quantité 2, provenance conservée, condition 100) revient dans `bud-backpack` avec une seule référence. Le refus hors portée reste non-mutant. Le rejeu explicite de la même commande pour l'idempotence reste à tester.
+- Ramassage positif prouvé : Bud atteint `basse-rive-scrap-pile-01` à 3.31494 m (<3.5 m), raycast sur l'ID exact, toast de collecte de 2 unités, compteur monde 3 → 2. En sauvegarde v14 puis document neuf, le même ItemEntity (`ferraille`, quantité 2, provenance conservée, condition 100) revient dans `bud-backpack` avec une seule référence. Le refus hors portée reste non-mutant. Le rejeu explicite du même `commandId` est PASS (PR #6, navigateur CI `49290393208`, artefact `16753588403`); restent l'occlusion, les autres familles d'entités et l'interaction E.
 - Artefact navigateur : `16747922506`. Aucune erreur console/page JavaScript, requête échouée ou réponse HTTP >=400. Les captures d'écran ont échoué sur des délais de rendu/chargement de polices, non bloquants pour les assertions fonctionnelles.
 - Cette preuve utilise SwiftShader/WebGL2, pas un GPU matériel. Pas de déploiement hébergé Netlify, de comparaison FPS matérielle, de bascule du renderer par défaut ni de parité complète certifiés.
 
@@ -51,7 +61,7 @@ HEAD validé : `5cd7e1e03cb857a9ce1c05bcbb4476f19c082d92` sur `feature/playcanva
 - Terrain heightfield, chunks, streaming/HLOD, portes, murs détaillés et colliders complets des bâtiments.
 - Rig complet Bud, vêtements/outils, locomotion/idle/jump/IK et transitions d'animations.
 - Avatars PNJ complets, animations de travail, conversations, routine interpolée A*, crowd avoidance et LOD d'animation.
-- Raycast et ramassage positif d'une palette de ferraille via PlayCanvas certifiés, avec identité ItemEntity et reprise v14. Restent à certifier : idempotence par rejeu explicite, occlusion et familles d'entités supplémentaires, touche E, dialogues, inventaires et menus.
+- Raycast et ramassage positif d'une palette de ferraille via PlayCanvas certifiés, avec identité ItemEntity et reprise v14. Restent à certifier : occlusion et familles d'entités supplémentaires, touche E, dialogues, inventaires et menus.
 - Charrettes et cargo ItemEntity physiques ; portage complet de Rapier/R3F vers physique PlayCanvas/Ammo ou backend standalone compatible.
 - Transitions de zones et save/load v14 testés sur Chromium (position Bud, yaw dérivé, ItemEntity count préservé). Perte/restauration du device reste à tester.
 - Intérieurs, météo/VFX/audio spatial, végétation finale, lumière bake et comparaison de performance sur GPU matériel.
