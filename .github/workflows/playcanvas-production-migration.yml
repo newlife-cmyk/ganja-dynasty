@@ -61,6 +61,19 @@ jobs:
           npm run check:playcanvas-world-layout
           npm run check:playcanvas-player-movement
 
+      - name: Verify shared water, industrial fuel treatment and maintenance contracts
+        run: |
+          npm run check:physical-organic-compost-water
+          npm run check:physical-lime-full-chain-integration
+          npm run check:physical-hemp-paper
+          npm run check:physical-hemp-construction
+          npm run check:physical-workstation-supply
+          npm run check:physical-lime-fuel-quarantine
+          npm run check:physical-lime-fuel-treatment
+          npm run check:physical-lime-machine-maintenance
+          npm run check:physical-industrial-maintenance-procedures
+          npm run check:physical-industrial-preventive-maintenance
+
       - name: Run all unit and integration tests
         run: npm test -- --reporter=dot
 
