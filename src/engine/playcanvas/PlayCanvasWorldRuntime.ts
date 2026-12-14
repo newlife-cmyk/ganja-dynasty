@@ -4,6 +4,7 @@ import { buildPlayCanvasRegionalWorldLayout } from './playCanvasWorldLayout';
 import { PLAYCANVAS_GREENHOUSE_LAYOUT } from './playCanvasGreenhouseLayout';
 import { getPlayCanvasShipmentPose } from './playCanvasShipmentPath';
 import { createWorldForestLayout } from '../../world/forestLayout';
+import { getVillageArrival } from '../../world/travelRoutes';
 import {
   PLAYER_COLLIDER,
   BUD_VISUAL_SCALE,
@@ -63,6 +64,7 @@ export type PlayCanvasInteractionTarget =
 export type PlayCanvasWorldHandle = {
   app: AppBase;
   setQuality: (quality: RenderQuality) => void;
+  setCameraYaw: (yawRadians: number) => void;
   updateWorld: (snapshot: PlayCanvasWorldSnapshot) => void;
   destroy: () => void;
 };
@@ -1572,7 +1574,9 @@ export async function createPlayCanvasWorld(
     cleanupListeners.push(() => device.off('devicerestored', onDeviceRestored));
     cleanupListeners.push(() => device.off('devicerestorefailed', onDeviceRestoreFailed));
 
-    let yaw = Math.PI;
+    let yaw = initialSnapshot.zone === 'zone_verte'
+      ? getVillageArrival('basse_rive').cameraYaw
+      : Math.PI;
     let pitch = 0.32;
     let distance = 5.2;
     let playerFacingYaw = playerActor.heading ?? 0;
@@ -1684,6 +1688,12 @@ export async function createPlayCanvasWorld(
       updatePickTargetTelemetry();
     };
 
+    const setCameraYaw = (nextYaw: number) => {
+      if (!Number.isFinite(nextYaw)) return;
+      yaw = nextYaw;
+      updateCamera();
+    };
+
     const playerUpdate = (deltaSeconds: number) => {
       const body = playerEntity.rigidbody;
       if (!body) return;
@@ -1754,6 +1764,7 @@ export async function createPlayCanvasWorld(
         body.teleport(arrival[0], arrival[1], arrival[2]);
         lastReportedPlayerPosition = arrival;
         activeZone = 'zone_verte';
+        yaw = getVillageArrival('basse_rive').cameraYaw;
         onZoneTransition('zone_verte', arrival);
         updateCamera();
         return;
@@ -1765,6 +1776,7 @@ export async function createPlayCanvasWorld(
         body.teleport(arrival[0], arrival[1], arrival[2]);
         lastReportedPlayerPosition = arrival;
         activeZone = 'serre7';
+        yaw = Math.PI;
         onZoneTransition('serre7', arrival);
         updateCamera();
         return;
@@ -1862,6 +1874,7 @@ export async function createPlayCanvasWorld(
     return {
       app,
       setQuality: applyQuality,
+      setCameraYaw,
       updateWorld,
       destroy: () => {
         cleanupListeners.forEach(remove => remove());
