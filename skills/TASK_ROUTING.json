@@ -625,6 +625,27 @@
         "job_system_et_priorites",
         "sauvegarde"
       ]
+    },
+    "physical-compost-quarantine-dispatch": {
+      "description": "Déplacer les ItemEntity de compost contaminants ou non conformes depuis le buffer de sortie vers un bac physique de quarantaine fini via le dispatcher A*, sans les détruire ni les recomposter; préserver lot, provenance, capacité, job persistant, idempotence et save/load.",
+      "canonicalSkills": [
+        "project-onboarding",
+        "authoritative-gameplay-backend",
+        "physical-world-items-and-interactions",
+        "world-item-automation-and-simulation",
+        "physical-organic-compost-and-soil",
+        "autonomous-physical-logistics",
+        "persistence-and-transactions",
+        "quality-engineering-and-release"
+      ],
+      "sourceModules": [
+        "architecture_jeu",
+        "tests_et_debug",
+        "simulation_stocks_et_entrepots",
+        "logistique_et_caravanes",
+        "job_system_et_priorites",
+        "sauvegarde"
+      ]
     }
   }
 }
