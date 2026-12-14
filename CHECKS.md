@@ -318,3 +318,25 @@ PR #9 fusionnée vers `feature/playcanvas-production-migration` : `951b4bd0530a0
 **Séquence hydrique mesurée :** source à 2 500 ml; prélèvement manuel de 1 000 ml par BUD → 1 500 ml; second intent basé sur l'ancienne version → `STALE_WORLD_VERSION`; intent revalidé mais dépassant le plancher → refus sans mutation; worker au puits → blocage avec même job et même récipient, aucun ItemEntity d'eau créé pour l'échec; après sérialisation et un tick complet (+125 ml), le même worker tire exactement 125 ml, les livre au réservoir de chaux et retourne le seau au rack. La source finit à 1 750 ml après le seep naturel pendant les ticks de livraison, sans jamais passer sous les 1 500 ml.
 
 Les limites de certification restent : CI WebGL2 SwiftShader seulement, pas de GPU matériel, WebGPU matériel, Firefox ou Netlify hébergé. `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` et le renderer par défaut inchangés.
+
+
+## Concurrence déterministe du puits physique partagé — PR #9 — 14 décembre 2026
+
+PR #9 fusionnée vers `feature/playcanvas-production-migration` : `951b4bd0530a0e58c4909668be1fed23dd725236`. Branche de travail `fix/shared-water-source-contention`; tête validée `7276186d4b45106f31ff7ba4fd3fed77200ef704`.
+
+| Contrôle | Résultat | Preuve |
+|---|---:|---|
+| `npm run check:physical-water-contention` | PASS · 48 assertions | BUD 1 000 ml, stale version refusée, nouvel intent refusé au plancher, worker bloque avec seau, snapshot JSON, seep +125 ml, retry du même job, livraison du même ItemEntity, retour du seau, IDs/receipts/events uniques |
+| `check:physical-organic-compost-water` | PASS | Plancher source 1 500 ml, bypass zéro impossible, atomique, provenance et replay |
+| `check:physical-lime-full-chain-integration` | PASS | Chaîne minérale complète et tampon aval 500 ml distinct |
+| Vitest complet | PASS | 60 fichiers, 357 réussis, 4 ignorés |
+| TypeScript strict | PASS | `npx tsc -b --pretty false` |
+| Netlify production build + HTTP/SPA smoke | PASS | Workflow migration run `49322525565` |
+| Skills / documentation | PASS | 40 skills canoniques, profil actif complet, 496 liens / 372 Markdown / 0 cassé |
+| Browser PlayCanvas/Ammo | PASS | Chromium WebGL2 SwiftShader, runtime prêt; artefact `16773293135` inspecté |
+| Marche / saut / atterrissage | PASS | 0.4094 m marche, 0.3751 m hausse de saut, 0.0108 m erreur verticale d'atterrissage |
+| Pickup / rejeu / reload v14 | PASS | Palette ferraille 2 unités transférées, 1 reçu et 1 événement, même commandId rejoué avant/après page neuve, parent sac unique, zéro erreur JS/réseau/HTTP |
+
+**Séquence hydrique mesurée :** source à 2 500 ml; prélèvement manuel de 1 000 ml par BUD → 1 500 ml; second intent basé sur l'ancienne version → `STALE_WORLD_VERSION`; intent revalidé mais dépassant le plancher → refus sans mutation; worker au puits → blocage avec même job et même récipient, aucun ItemEntity d'eau créé pour l'échec; après sérialisation et un tick complet (+125 ml), le même worker tire exactement 125 ml, les livre au réservoir de chaux et retourne le seau au rack. La source finit à 1 750 ml après le seep naturel pendant les ticks de livraison, sans jamais passer sous les 1 500 ml.
+
+Les limites de certification restent : CI WebGL2 SwiftShader seulement, pas de GPU matériel, WebGPU matériel, Firefox ou Netlify hébergé. `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` et le renderer par défaut inchangés.
