@@ -538,42 +538,94 @@ export function advancePhysicalIndustrialEquipment(source: PhysicalWorldState): 
   return state;
 }
 
+/**
+ * Builds a deterministic supply queue for every active maintenance incident.
+ * Real ItemEntities already at the bench or reserved on an inbound maintenance
+ * haul are allocated to the highest-priority incident first. Remaining requests
+ * can be dispatched to different residents in the same logistics tick.
+ */
 export function buildIndustrialMaintenanceSupplyPlan(state: PhysicalWorldState): PhysicalHaulRequest[] {
-  const incident = Object.values(state.limeIndustry?.equipmentIncidents ?? {}).filter(value => value.status === 'active')
-    .sort(sortMaintenanceIncidents)[0];
-  if (!incident) return [];
-  const procedure = procedureFor(incident.workstationId);
+  const incidents = Object.values(state.limeIndustry?.equipmentIncidents ?? {})
+    .filter(incident => incident.status === 'active')
+    .sort(sortMaintenanceIncidents);
   const repairInput = state.containers[REPAIR_BENCH_INPUT_ID];
-  if (!procedure || !repairInput) return [];
+  if (!incidents.length || !repairInput) return [];
+
+  const activeHaulPhases = new Set(['to-source', 'to-destination', 'blocked']);
+  const inboundMaintenanceQuantity = new Map<string, number>();
+  for (const job of Object.values(state.haulingJobs ?? {})) {
+    const maintenanceSupplyJob = job.id.startsWith('industrial-maintenance-supply-haul:')
+      || job.id.startsWith('haul:industrial-maintenance-supply:');
+    if (!maintenanceSupplyJob || job.destinationContainerId !== REPAIR_BENCH_INPUT_ID || !activeHaulPhases.has(job.phase)) continue;
+    const item = state.items[job.itemId];
+    if (!item) continue;
+    inboundMaintenanceQuantity.set(item.definitionId,
+      (inboundMaintenanceQuantity.get(item.definitionId) ?? 0) + Math.max(0, job.quantity));
+  }
+
+  const allocatedBenchQuantity = new Map<string, number>();
+  const requestedSourceQuantity = new Map<string, number>();
   const requests: PhysicalHaulRequest[] = [];
-  const usedAtBench = new Set<string>();
-  for (const definitionId of procedure.partDefinitionIds) {
-    const atBench = repairInput.itemIds.map(id => state.items[id]).find(item => item?.definitionId === definitionId
-      && item.quantity - getReservedItemQuantity(state, item.id) >= 1 && !usedAtBench.has(item.id));
-    if (atBench) { usedAtBench.add(atBench.id); continue; }
-    const item = definitionId === 'ferraille'
-      ? state.items[SCRAP_WORLD_ITEM_ID]
-      : Object.values(PHYSICAL_LIME_MAINTENANCE_PARTS).map(entry => state.items[entry.itemId])
-        .find(candidate => candidate?.definitionId === definitionId);
-    if (!item || item.definitionId !== definitionId || item.quantity - getReservedItemQuantity(state, item.id) < 1) continue;
-    const sourceContainerId = item.location.kind === 'container' ? item.location.containerId : undefined;
-    const sourceAvailable = item.location.kind === 'world'
-      ? definitionId === 'ferraille'
-      : item.location.kind === 'container' && sourceContainerId === PHYSICAL_LIME_MAINTENANCE_STORES_ID;
-    if (!sourceAvailable) continue;
-    const activeHaul = Object.values(state.haulingJobs ?? {}).some(job => job.itemId === item.id
-      && ['to-source', 'to-destination', 'blocked'].includes(job.phase));
-    if (activeHaul) continue;
-    const source = sourceContainerId ? state.containers[sourceContainerId] : undefined;
-    const approach = item.location.kind === 'world' ? item.interactionPosition ?? item.location.position
-      : source?.interactionPosition ?? source?.position;
-    requests.push({
-      id: `industrial-maintenance-supply:${incident.id}:${item.id}:${item.version}:${repairInput.version}`,
-      itemId: item.id, quantity: 1, ...(sourceContainerId ? { sourceContainerId } : {}),
-      destinationContainerId: REPAIR_BENCH_INPUT_ID, dispatcherActorId: BASSE_RIVE_LOGISTICS_DISPATCHER_ID,
-      priority: 98, createdTick: state.worldTick,
-      ...(approach ? { sourceApproach: [approach.x, approach.z] as const } : {}),
-    });
+  for (const incident of incidents) {
+    const procedure = procedureFor(incident.workstationId);
+    if (!procedure) continue;
+    for (const definitionId of procedure.partDefinitionIds) {
+      const atBench = repairInput.itemIds.map(id => state.items[id]).find(item => {
+        if (!item || item.definitionId !== definitionId) return false;
+        const allocated = allocatedBenchQuantity.get(item.id) ?? 0;
+        return item.quantity - getReservedItemQuantity(state, item.id) - allocated >= 1;
+      });
+      if (atBench) {
+        allocatedBenchQuantity.set(atBench.id, (allocatedBenchQuantity.get(atBench.id) ?? 0) + 1);
+        continue;
+      }
+
+      const inbound = inboundMaintenanceQuantity.get(definitionId) ?? 0;
+      if (inbound > 0) {
+        inboundMaintenanceQuantity.set(definitionId, inbound - 1);
+        continue;
+      }
+
+      const candidates = definitionId === 'ferraille'
+        ? [state.items[SCRAP_WORLD_ITEM_ID]]
+        : Object.values(PHYSICAL_LIME_MAINTENANCE_PARTS)
+          .filter(entry => entry.definitionId === definitionId)
+          .map(entry => state.items[entry.itemId]);
+      const item = candidates.find(candidate => {
+        if (!candidate || candidate.definitionId !== definitionId) return false;
+        const alreadyRequested = requestedSourceQuantity.get(candidate.id) ?? 0;
+        if (candidate.quantity - getReservedItemQuantity(state, candidate.id) - alreadyRequested < 1) return false;
+        const sourceContainerId = candidate.location.kind === 'container' ? candidate.location.containerId : undefined;
+        const sourceAvailable = candidate.location.kind === 'world'
+          ? definitionId === 'ferraille'
+          : candidate.location.kind === 'container' && sourceContainerId === PHYSICAL_LIME_MAINTENANCE_STORES_ID;
+        if (!sourceAvailable) return false;
+        return !Object.values(state.haulingJobs ?? {}).some(job => job.itemId === candidate.id
+          && activeHaulPhases.has(job.phase));
+      });
+      if (!item) continue;
+
+      const sourceContainerId = item.location.kind === 'container' ? item.location.containerId : undefined;
+      const source = sourceContainerId ? state.containers[sourceContainerId] : undefined;
+      const approach = item.location.kind === 'world'
+        ? item.interactionPosition ?? item.location.position
+        : source?.interactionPosition ?? source?.position;
+      if (!approach) continue;
+
+      requestedSourceQuantity.set(item.id, (requestedSourceQuantity.get(item.id) ?? 0) + 1);
+      requests.push({
+        id: `industrial-maintenance-supply:${incident.id}:${item.id}:${item.version}:${repairInput.version}`,
+        jobId: `industrial-maintenance-supply-haul:${incident.id}:${item.id}`,
+        itemId: item.id,
+        quantity: 1,
+        ...(sourceContainerId ? { sourceContainerId } : {}),
+        destinationContainerId: REPAIR_BENCH_INPUT_ID,
+        dispatcherActorId: BASSE_RIVE_LOGISTICS_DISPATCHER_ID,
+        priority: 98 + maintenanceIncidentPriority(incident) / 10_000,
+        createdTick: state.worldTick,
+        sourceApproach: [approach.x, approach.z] as const,
+      });
+    }
   }
   return requests;
 }
@@ -818,8 +870,11 @@ export function startPhysicalIndustrialMaintenance(source: PhysicalWorldState): 
   const incidents = Object.values(source.limeIndustry?.equipmentIncidents ?? {}).filter(incident => incident.status === 'active')
     .sort(sortMaintenanceIncidents);
   for (const incident of incidents) {
-    if (Object.values(source.limeIndustry?.maintenanceJobs ?? {}).some(job => job.incidentId === incident.id
-        && ['to-supplies', 'acquiring-kit', 'to-machine', 'repairing', 'returning-tools', 'blocked'].includes(job.phase))) return source;
+    const alreadyAssigned = Object.values(source.limeIndustry?.maintenanceJobs ?? {}).some(job =>
+      job.incidentId === incident.id
+      && ['to-supplies', 'acquiring-kit', 'to-machine', 'repairing', 'returning-tools', 'blocked'].includes(job.phase));
+    if (alreadyAssigned) continue;
+    // beginMaintenanceJob retains the global single-mechanic/one-lockout-kit guard.
     const next = beginMaintenanceJob(source, incident);
     if (next !== source) return next;
   }
