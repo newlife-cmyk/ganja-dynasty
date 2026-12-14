@@ -1604,7 +1604,11 @@ export async function createPlayCanvasWorld(
       );
     };
     const keyDown = (event: KeyboardEvent) => {
-      if (isEditableTarget(event.target)) return;
+      canvas.dataset.playcanvasLastKeyDown = event.code;
+      canvas.dataset.playcanvasLastKeyTarget = (event.target as HTMLElement | null)?.tagName ?? 'unknown';
+      const editableTarget = isEditableTarget(event.target);
+      canvas.dataset.playcanvasLastKeyBlocked = String(editableTarget);
+      if (editableTarget) return;
       if (event.code === 'KeyE') {
         event.preventDefault();
         if (!event.repeat) interactAtCenter?.();
@@ -1613,11 +1617,16 @@ export async function createPlayCanvasWorld(
       if (!controlledKeys.has(event.code)) return;
       if (event.code === 'Space' || event.code.startsWith('Arrow')) event.preventDefault();
       pressInput(input, event.code, event.repeat);
+      canvas.dataset.playcanvasPressedKeys = [...input.pressed].sort().join(',');
     };
     const keyUp = (event: KeyboardEvent) => {
       if (controlledKeys.has(event.code)) releaseInput(input, event.code);
+      canvas.dataset.playcanvasPressedKeys = [...input.pressed].sort().join(',');
     };
-    const resetInput = () => clearInput(input);
+    const resetInput = () => {
+      clearInput(input);
+      canvas.dataset.playcanvasPressedKeys = '';
+    };
     const visibilityChanged = () => {
       if (document.visibilityState !== 'visible') resetInput();
     };
@@ -1723,6 +1732,16 @@ export async function createPlayCanvasWorld(
         grounded,
       );
       body.linearVelocity = new pc.Vec3(velocity.x, velocity.y, velocity.z);
+      canvas.dataset.playcanvasMotionAxes = [
+        Number(playerMotionState.movementInput.forward),
+        Number(playerMotionState.movementInput.backward),
+        Number(playerMotionState.movementInput.left),
+        Number(playerMotionState.movementInput.right),
+      ].join(',');
+      canvas.dataset.playcanvasMotionVelocity = [velocity.x, velocity.y, velocity.z].map(value => value.toFixed(4)).join(',');
+      canvas.dataset.playcanvasGrounded = String(grounded);
+      canvas.dataset.playcanvasBodyVelocity = [body.linearVelocity.x, body.linearVelocity.y, body.linearVelocity.z]
+        .map(value => value.toFixed(4)).join(',');
 
       if (Math.hypot(velocity.x, velocity.z) > 0.045) {
         const desiredFacingYaw = Math.atan2(velocity.x, velocity.z);
