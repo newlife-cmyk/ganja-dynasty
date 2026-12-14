@@ -11,6 +11,7 @@ on:
       - 'src/tests/playCanvasWorldInteraction.test.ts'
       - 'src/tests/playCanvasPlayerMovement.test.ts'
       - 'src/tests/playCanvasPlayerPosition.test.ts'
+      - 'src/tests/playCanvasCameraOrientation.test.ts'
       - 'src/entities/player/**'
       - 'src/systems/input/**'
       - 'src/systems/assets/scaleContract.ts'
@@ -27,6 +28,7 @@ on:
       - 'src/tests/playCanvasWorldInteraction.test.ts'
       - 'src/tests/playCanvasPlayerMovement.test.ts'
       - 'src/tests/playCanvasPlayerPosition.test.ts'
+      - 'src/tests/playCanvasCameraOrientation.test.ts'
       - 'src/entities/player/**'
       - 'src/systems/input/**'
       - 'src/systems/assets/scaleContract.ts'
@@ -160,8 +162,8 @@ jobs:
 
             const root = page.getByTestId('playcanvas-preview');
             await root.waitFor({ state: 'visible', timeout: 30000 });
-            const clickTravelButton = async (name) => {
-              const button = page.getByRole('button', { name, exact: true });
+            const clickHudButton = async (name) => {
+              const button = page.getByRole('button', { name });
               await button.waitFor({ state: 'visible', timeout: 15000 });
               const state = await button.evaluate(element => {
                 const rect = element.getBoundingClientRect();
@@ -271,7 +273,7 @@ jobs:
             const startupZone = await root.getAttribute('data-zone');
             evidence.stages.startupZone = startupZone;
             if (startupZone === 'serre7') {
-              await clickTravelButton('RETOUR BASSE-RIVE');
+              await clickHudButton('RETOUR BASSE-RIVE');
             }
             await page.waitForFunction(() =>
               document.querySelector('[data-testid="playcanvas-preview"]')?.getAttribute('data-zone') === 'zone_verte',
@@ -462,7 +464,7 @@ jobs:
               throw new Error(`Expected the regional scene in a fresh browser profile, got ${zoneBeforeTransition}.`);
             }
 
-            await clickTravelButton('RETOUR SERRE 7');
+            await clickHudButton('RETOUR SERRE 7');
             await page.waitForFunction(() =>
               document.querySelector('[data-testid="playcanvas-preview"]')?.getAttribute('data-zone') === 'serre7',
               null,
@@ -481,13 +483,13 @@ jobs:
             }
             await captureDiagnosticScreenshot(page, 'reports/playcanvas-player-runtime/playcanvas-serre7.png');
 
-            await clickTravelButton('RETOUR BASSE-RIVE');
+            await clickHudButton('RETOUR BASSE-RIVE');
             await page.waitForFunction(() =>
               document.querySelector('[data-testid="playcanvas-preview"]')?.getAttribute('data-zone') === 'zone_verte',
               null,
               { timeout: 8000 }
             );
-            await clickTravelButton('RETOUR SERRE 7');
+            await clickHudButton('RETOUR SERRE 7');
             await page.waitForFunction(() =>
               document.querySelector('[data-testid="playcanvas-preview"]')?.getAttribute('data-zone') === 'serre7',
               null,
@@ -501,6 +503,86 @@ jobs:
               throw new Error('Zone round-trip did not preserve Bud and the active greenhouse scene.');
             }
 
+            // Save a real regional position, leave to Serre 7, and hydrate the
+            // version-14 save through the actual HUD control. The visual camera
+            // must be reconstructed from zone + position rather than persisted.
+            await clickHudButton('RETOUR BASSE-RIVE');
+            await page.waitForFunction(() =>
+              document.querySelector('[data-testid="playcanvas-preview"]')?.getAttribute('data-zone') === 'zone_verte',
+              null,
+              { polling: 100, timeout: 8000 }
+            );
+            const savedPlayerPosition = await root.evaluate(element => ({
+              x: Number(element.getAttribute('data-player-x')),
+              y: Number(element.getAttribute('data-player-y')),
+              z: Number(element.getAttribute('data-player-z')),
+              worldItems: Number(element.getAttribute('data-world-item-count'))
+            }));
+            await clickHudButton('SAUVER');
+            await page.waitForFunction(() => {
+              const raw = localStorage.getItem('tdbo-save-v14');
+              if (!raw) return false;
+              try {
+                const save = JSON.parse(raw);
+                return save.version === 14 && save.zone === 'zone_verte'
+                  && Math.abs(save.player.x) < 0.001
+                  && Math.abs(save.player.z - 2) < 0.001;
+              } catch { return false; }
+            }, null, { polling: 100, timeout: 15000 });
+            const persistedSave = await page.evaluate(() => {
+              const raw = localStorage.getItem('tdbo-save-v14');
+              const save = raw ? JSON.parse(raw) : null;
+              return {
+                version: save?.version ?? null,
+                zone: save?.zone ?? null,
+                player: save?.player ? { x: save.player.x, y: save.player.y, z: save.player.z } : null,
+                topLevelCameraYaw: save?.cameraYaw ?? null,
+                playerCameraYaw: save?.player?.cameraYaw ?? null
+              };
+            });
+            evidence.stages.persistedSave = persistedSave;
+            if (persistedSave.version !== 14 || persistedSave.zone !== 'zone_verte'
+                || persistedSave.topLevelCameraYaw !== null || persistedSave.playerCameraYaw !== null) {
+              throw new Error('The saved game changed the v14 schema or persisted renderer-only camera state.');
+            }
+            await clickHudButton('RETOUR SERRE 7');
+            await page.waitForFunction(() =>
+              document.querySelector('[data-testid="playcanvas-preview"]')?.getAttribute('data-zone') === 'serre7',
+              null,
+              { polling: 100, timeout: 8000 }
+            );
+            await clickHudButton('CHARGER');
+            await page.waitForFunction(() => {
+              const root = document.querySelector('[data-testid="playcanvas-preview"]');
+              return root?.getAttribute('data-zone') === 'zone_verte'
+                && Math.abs(Number(root.getAttribute('data-player-z')) - 2) < 0.001;
+            }, null, { polling: 100, timeout: 15000 });
+            const restoredState = await root.evaluate(element => ({
+              zone: element.getAttribute('data-zone'),
+              playerId: element.getAttribute('data-player-id'),
+              x: Number(element.getAttribute('data-player-x')),
+              y: Number(element.getAttribute('data-player-y')),
+              z: Number(element.getAttribute('data-player-z')),
+              rendererStatus: element.getAttribute('data-renderer-status'),
+              worldItems: Number(element.getAttribute('data-world-item-count'))
+            }));
+            const restoredCameraYaw = await page.locator('canvas.pc-preview__canvas').evaluate(canvas =>
+              Number(canvas.dataset.playcanvasCameraYaw ?? Number.NaN)
+            );
+            evidence.stages.restoredSave = { ...restoredState, cameraYaw: restoredCameraYaw };
+            if (restoredState.zone !== 'zone_verte' || restoredState.playerId !== 'bud'
+                || restoredState.rendererStatus !== 'ready'
+                || Math.abs(restoredState.x - savedPlayerPosition.x) > 0.001
+                || Math.abs(restoredState.y - savedPlayerPosition.y) > 0.001
+                || Math.abs(restoredState.z - savedPlayerPosition.z) > 0.001
+                || Math.abs(restoredCameraYaw - 0) > 0.01) {
+              throw new Error('Loading the real v14 save did not restore Bud, the regional position and its derived camera yaw.');
+            }
+            if (restoredState.worldItems !== savedPlayerPosition.worldItems) {
+              throw new Error('Loading the v14 save changed the authoritative world ItemEntity count.');
+            }
+
+            fs.writeFileSync('reports/playcanvas-player-runtime/browser-evidence.json', JSON.stringify(evidence, null, 2));
 
             if (evidence.pageErrors.length) throw new Error(`Uncaught JavaScript errors: ${evidence.pageErrors.join('\n')}`);
             if (evidence.failedRequests.length) throw new Error(`Failed requests: ${JSON.stringify(evidence.failedRequests)}`);
