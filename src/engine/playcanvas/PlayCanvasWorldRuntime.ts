@@ -2,6 +2,21 @@ import { getUnmaskedRenderer } from './deviceInfo';
 import type { PlayCanvasWorldSnapshot } from './playCanvasWorldSnapshot';
 import { buildPlayCanvasRegionalWorldLayout } from './playCanvasWorldLayout';
 import { createWorldForestLayout } from '../../world/forestLayout';
+import {
+  PLAYER_COLLIDER,
+  PLAYER_MOVEMENT,
+  WORLD_SURFACE_Y,
+} from '../../systems/assets/scaleContract';
+import {
+  clearInput,
+  createInputState,
+  pressInput,
+  releaseInput,
+} from '../../systems/input/inputState';
+import {
+  calculatePlayCanvasPlayerVelocity,
+  createPlayCanvasPlayerMotionState,
+} from './playCanvasPlayerMovement';
 import type {
   AppBase,
   Entity as PlayCanvasEntity,
@@ -287,6 +302,24 @@ function addPrimitive(
   return entity;
 }
 
+function addStaticBoxCollider(
+  pc: RuntimePc,
+  app: AppBase,
+  id: string,
+  position: [number, number, number],
+  halfExtents: [number, number, number],
+): PlayCanvasEntity {
+  const collider = new pc.Entity(`Physics · ${id}`);
+  collider.setLocalPosition(position[0], position[1], position[2]);
+  collider.addComponent('collision', {
+    type: 'box',
+    halfExtents: new pc.Vec3(halfExtents[0], halfExtents[1], halfExtents[2]),
+  });
+  collider.addComponent('rigidbody', { type: 'static', friction: 0.82, restitution: 0 });
+  app.root.addChild(collider);
+  return collider;
+}
+
 function createCamera(pc: RuntimePc, app: AppBase) {
   const camera = new pc.Entity('Main Camera');
   camera.addComponent('camera', {
@@ -501,10 +534,15 @@ function instantiateContainer(
   return entity;
 }
 
-function updateCameraOrbit(camera: PlayCanvasEntity, yaw: number, pitch: number, distance: number) {
-  const targetX = 0;
-  const targetY = 1.2;
-  const targetZ = 0;
+function updateCameraOrbit(
+  camera: PlayCanvasEntity,
+  yaw: number,
+  pitch: number,
+  distance: number,
+  targetX: number,
+  targetY: number,
+  targetZ: number,
+) {
   const horizontal = Math.cos(pitch) * distance;
   camera.setLocalPosition(
     targetX + Math.sin(yaw) * horizontal,
@@ -518,9 +556,12 @@ export async function createPlayCanvasWorld(
   canvas: HTMLCanvasElement,
   onStatus: (status: RendererStatus) => void,
   initialSnapshot: PlayCanvasWorldSnapshot,
+  onPlayerPosition: (position: [number, number, number]) => void,
 ): Promise<PlayCanvasWorldHandle> {
   const pc = await import('playcanvas');
-  onStatus({ phase: 'starting', message: 'Initialisation du périphérique graphique WebGPU / WebGL2…' });
+  onStatus({ phase: 'starting', message: 'Chargement d’Ammo, puis initialisation du périphérique WebGPU / WebGL2…' });
+  const ammoModule = await import('sync-ammo');
+  (globalThis as typeof globalThis & { Ammo?: typeof ammoModule.default }).Ammo = ammoModule.default;
 
   const deviceOptions = {
     // CameraFrame TAA is the primary anti-aliasing path. Avoid a second MSAA
@@ -552,11 +593,28 @@ export async function createPlayCanvasWorld(
   // AppBase creates no BatchManager unless the constructor is supplied in AppOptions.
   // The regional scene relies on spatial groups to keep static meshes batched per 128 m cell.
   options.batchManager = pc.BatchManager;
-  options.componentSystems = [pc.RenderComponentSystem, pc.CameraComponentSystem, pc.LightComponentSystem];
+  options.componentSystems = [
+    pc.RenderComponentSystem,
+    pc.CameraComponentSystem,
+    pc.LightComponentSystem,
+    pc.CollisionComponentSystem,
+    pc.RigidBodyComponentSystem,
+  ];
   options.resourceHandlers = [pc.TextureHandler, pc.ContainerHandler];
 
   const app = new pc.AppBase(canvas);
   app.init(options);
+  type AmmoReadyRigidBodySystem = NonNullable<typeof app.systems.rigidbody> & {
+    dispatcher?: unknown;
+    onLibraryLoaded?: () => void;
+  };
+  const physicsSystem = app.systems.rigidbody as AmmoReadyRigidBodySystem | undefined;
+  if (physicsSystem && !physicsSystem.dispatcher) physicsSystem.onLibraryLoaded?.();
+  if (!physicsSystem?.physicsWorld) {
+    app.destroy();
+    throw new Error('Le backend Ammo n’a pas initialisé le monde physique PlayCanvas.');
+  }
+  physicsSystem.gravity.set(0, -18, 0);
 
   // These nodes are visual projections only. Their IDs always point back to
   // the authoritative PhysicalWorld records; no renderer entity owns stock,
