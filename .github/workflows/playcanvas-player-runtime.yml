@@ -704,7 +704,7 @@ jobs:
             });
             // Restart the browser page so the next load hydrates a fresh
             // authoritative world, not the already-mutated in-memory store.
-            await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+            await page.reload({ waitUntil: 'commit', timeout: 30000 });
             await root.waitFor({ state: 'visible', timeout: 30000 });
             await page.waitForFunction(() => {
               const root = document.querySelector('[data-testid="playcanvas-preview"]');
