@@ -163,7 +163,7 @@ jobs:
             const root = page.getByTestId('playcanvas-preview');
             await root.waitFor({ state: 'visible', timeout: 30000 });
             const clickHudButton = async (name) => {
-              const button = page.getByRole('button', { name, exact: true });
+              const button = page.getByRole('button', { name });
               await button.waitFor({ state: 'visible', timeout: 15000 });
               const state = await button.evaluate(element => {
                 const rect = element.getBoundingClientRect();
