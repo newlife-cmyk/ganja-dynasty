@@ -107,3 +107,18 @@ Le picking du sac de graines réel fonctionne jusqu'à l'identification de l'Ite
 
 Aucune erreur JavaScript, requête réseau échouée ou réponse HTTP >=400 n'a été capturée. Les captures d'écran ont seulement rencontré un timeout de chargement des polices. Cette preuve ne couvre pas de GPU matériel ni un déploiement Netlify hébergé. Three/R3F demeure le renderer par défaut ; la migration PlayCanvas est encore partielle et non certifiée pour bascule publique.
 
+
+
+## Audit actualisé — transaction ItemEntity PlayCanvas et sauvegarde v14 — 14 décembre 2026
+
+Cette section remplace les statuts antérieurs de ce document qui indiquaient que le ramassage positif était encore à faire ou que les workflows navigateur étaient en attente. État du HEAD `5cd7e1e03cb857a9ce1c05bcbb4476f19c082d92`, branche `feature/playcanvas-production-migration`.
+
+HEAD certifié : `5cd7e1e03cb857a9ce1c05bcbb4476f19c082d92`.
+- CI migration `49278316440` : PASS — `npm ci --include=dev`, audit, validation skills, tests snapshots/layout, Vitest complet, TypeScript strict, `npm run build:netlify`, build Vite et smoke HTTP/SPA.
+- CI navigateur `49278316474` : PASS — PlayCanvas/Ammo dans Chromium WebGL2 SwiftShader, mouvement physique, raycast de ramassage positif et nouveau document dans le même contexte navigateur.
+- Bud atteint la palette sans téléportation à `3.31494 m` (portée autorisée 3.5 m) ; cible raycast exacte `basse-rive-scrap-pile-01`. La commande métier confirme `Objet récupéré · 2 unité(s) de ferraille dans la sacoche.`; le compteur monde passe de 3 à 2 et l'acteur reste `bud`.
+- Sauvegarde v14 puis document neuf et rechargement : même ID/definition `ferraille`, quantité 2, provenance `world-node:basse-rive-scrap-pallet` + `quest:district-relay`, condition 100, localisation `bud-backpack`, une seule référence. Bud revient à `(0, 0.65, 2)`, yaw dérivé 0, deux ItemEntity au sol après reprise ; aucun champ caméra ajouté au JSON.
+- Aucune erreur console/page JavaScript, requête échouée ou réponse HTTP >=400. Artefact navigateur : `16747922506` (`ganja-dynasty-playcanvas-bud-runtime`). Captures d'écran non obtenues à cause des délais de rendu/chargement des polices ; non bloquant pour les assertions fonctionnelles.
+- Limite : Chromium utilise SwiftShader/WebGL2. GPU matériel, Firefox, WebGPU matériel et déploiement Netlify hébergé ne sont pas certifiés. Cette réussite ne signifie pas que la migration entière est finie : Three/R3F reste le renderer par défaut tant que la parité complète n'est pas atteinte.
+
+La transaction testée conserve le backend métier comme seule autorité : PlayCanvas effectue le picking et transmet l'identifiant ; le store exécute le transfert. Le renderer ne crée ni ItemEntity, ni stock, ni résultat métier. La migration globale reste partielle : aucun changement du renderer par défaut sur `main`, aucune suppression Three/R3F. Les points de parité restants sont détaillés dans `NEXT_TASK.md` et l'ADR 0004.
