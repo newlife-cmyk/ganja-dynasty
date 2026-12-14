@@ -1212,6 +1212,7 @@ export async function createPlayCanvasWorld(
       'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
       'Space', 'ShiftLeft', 'ShiftRight',
     ]);
+    let interactAtCenter: (() => void) | null = null;
     const isEditableTarget = (target: EventTarget | null) => {
       const element = target as HTMLElement | null;
       return !!element && (
@@ -1222,7 +1223,13 @@ export async function createPlayCanvasWorld(
       );
     };
     const keyDown = (event: KeyboardEvent) => {
-      if (!controlledKeys.has(event.code) || isEditableTarget(event.target)) return;
+      if (isEditableTarget(event.target)) return;
+      if (event.code === 'KeyE') {
+        event.preventDefault();
+        if (!event.repeat) interactAtCenter?.();
+        return;
+      }
+      if (!controlledKeys.has(event.code)) return;
       if (event.code === 'Space' || event.code.startsWith('Arrow')) event.preventDefault();
       pressInput(input, event.code, event.repeat);
     };
@@ -1368,6 +1375,12 @@ export async function createPlayCanvasWorld(
       });
       const hit = hits[0];
       return hit ? worldEntityTargets.get(hit.entity) ?? null : null;
+    };
+
+    interactAtCenter = () => {
+      const rect = canvas.getBoundingClientRect();
+      const target = pickWorldTarget(rect.left + rect.width * 0.5, rect.top + rect.height * 0.5);
+      if (target) onInteractTarget(target);
     };
 
     const pointerDown = (event: PointerEvent) => {
