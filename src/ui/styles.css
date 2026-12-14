@@ -285,3 +285,6 @@
   opacity: .46;
   cursor: not-allowed;
 }
+
+/* Status toasts are informational; they must never block the PlayCanvas HUD controls. */
+.pc-preview ~ .toast{pointer-events:none}
