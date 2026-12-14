@@ -111,6 +111,7 @@ export interface GameState {
   quests: Record<string, QuestStatus>; reputation: Record<Faction, number>;
   activeResident: string | null; activePhysicalPantryId: string | null; flags: Record<string, boolean>; dialogue: string | null; message: string;
   addItem: (id: string, count?: number) => void; removeItem: (id: string, count?: number) => void;
+  collectWorldItem: (itemId: string, position?: PlayerPosition) => boolean;
   collectGreenhouseCapsule: (position?: PlayerPosition) => boolean; activateGreenhouseValve: () => boolean;
   collectHempSeeds: (position?: PlayerPosition) => boolean; collectHarvestedHempSeeds: (position?: PlayerPosition) => boolean;
   sellPhysicalHempItem: (itemId: string, quantity: number, position?: PlayerPosition) => boolean;
@@ -163,6 +164,38 @@ export const useGameStore = create<GameState>((set, get) => ({
     set(s => ({ inventory: removeInventoryItem(s.inventory, id, count) }));
   },
   setFlag: (id, value) => set(s => ({ flags: { ...s.flags, [id]: value } })),
+  collectWorldItem: (itemId, position) => {
+    let collected = false;
+    set(s => {
+      const world = movePhysicalActor(s.physicalWorld, position);
+      const item = world.items[itemId];
+      if (!item) return { message: 'Objet physique introuvable.' };
+      if (item.location.kind !== 'world') {
+        return { message: 'Cet objet n’est plus disponible au sol. Vérifie ton sac ou son emplacement.' };
+      }
+      const transfer = executeTransferItem(world, {
+        type: 'transfer-item',
+        commandId: nextPhysicalCommandId(world, `collect-world-item:${item.id}`),
+        actorId: BUD_ACTOR_ID,
+        itemId: item.id,
+        quantity: item.quantity,
+        destinationContainerId: BUD_BACKPACK_ID,
+        expectedWorldVersion: world.worldVersion,
+      }, physicalContext);
+      if (!transfer.ok) {
+        return {
+          ...(world !== s.physicalWorld ? { physicalWorld: world } : {}),
+          message: `Impossible de ramasser cet objet : ${transfer.error.message}`,
+        };
+      }
+      collected = true;
+      return {
+        physicalWorld: transfer.state,
+        message: `Objet récupéré · ${item.quantity} unité(s) de ${item.definitionId} dans la sacoche.`,
+      };
+    });
+    return collected;
+  },
   collectGreenhouseCapsule: position => {
     let collected = false;
     set(s => {
