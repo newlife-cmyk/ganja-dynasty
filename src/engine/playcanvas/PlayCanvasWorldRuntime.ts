@@ -15,6 +15,7 @@ import {
   releaseInput,
 } from '../../systems/input/inputState';
 import { shortestAngleDelta } from '../../entities/player/movement';
+import { getBudGaitPose } from '../../entities/player/budRig';
 import { crossedPortal, WORLD_PORTALS } from '../../world/worldNavigation';
 import {
   calculatePlayCanvasPlayerVelocity,
@@ -862,18 +863,157 @@ export async function createPlayCanvasWorld(
   playerEntity.rigidbody.gravityScale = PLAYER_MOVEMENT.gravity / 18;
   app.root.addChild(playerEntity);
 
-  // Temporary PlayCanvas-native body silhouette. The final BudCharacter rig,
-  // clothing, tools and animation state are a separate parity milestone.
-  const budVisual = new pc.Entity('Bud visual proxy · rig migration pending');
+  // PlayCanvas-native Bud avatar: metre-based botanical head, fabric hoodie,
+  // articulated arms/legs, face, headset, hands and layered sneakers.
+  const budVisual = new pc.Entity('Bud · PlayCanvas botanical character rig');
   budVisual.setLocalPosition(0, PLAYER_MOVEMENT.visualRootOffset, 0);
   playerEntity.addChild(budVisual);
-  const budCloth = makeMaterial(pc, '#657652', 0.08);
-  const budLeather = makeMaterial(pc, '#785d43', 0.06);
+
+  const budCloth = makeMaterial(pc, '#596b4a', 0.08);
+  const budClothDark = makeMaterial(pc, '#354536', 0.035);
+  const budClothLight = makeMaterial(pc, '#7b8960', 0.06);
+  const budLeather = makeMaterial(pc, '#171c19', 0.03);
+  const budRubber = makeMaterial(pc, '#080c0a', 0.02);
+  const budSole = makeMaterial(pc, '#d0d0c2', 0.04);
   const budSkin = makeMaterial(pc, '#bd8b69', 0.05);
-  addPrimitive(pc, app, 'Bud · tunic proxy', 'cylinder', [0, 0.68, 0], [0.34, 0.67, 0.27], budCloth, { cast: true }, undefined, budVisual);
-  addPrimitive(pc, app, 'Bud · head proxy', 'sphere', [0, 1.18, 0], [0.22, 0.24, 0.21], budSkin, { cast: true }, undefined, budVisual);
-  addPrimitive(pc, app, 'Bud · left leg proxy', 'cylinder', [-0.12, 0.18, 0], [0.12, 0.38, 0.13], budLeather, { cast: true }, undefined, budVisual);
-  addPrimitive(pc, app, 'Bud · right leg proxy', 'cylinder', [0.12, 0.18, 0], [0.12, 0.38, 0.13], budLeather, { cast: true }, undefined, budVisual);
+  const budSkinShadow = makeMaterial(pc, '#98694f', 0.035);
+  const budLeafDark = makeMaterial(pc, '#285b2d', 0.06);
+  const budLeaf = makeMaterial(pc, '#4c873d', 0.075);
+  const budLeafLight = makeMaterial(pc, '#85a94f', 0.08);
+  const budFlower = makeMaterial(pc, '#c2d4a2', 0.16);
+  const budPistil = makeMaterial(pc, '#d7a34c', 0.18);
+  const budEye = makeMaterial(pc, '#151a16', 0.025);
+  const budMouth = makeMaterial(pc, '#25100f', 0.02);
+  const budNeon = makeMaterial(pc, '#72e43c', 0.32);
+  const budMetal = makeMaterial(pc, '#778879', 0.72);
+  const budHeadsetBand = makeMaterial(pc, '#1c2920', 0.045);
+
+  // Core silhouette and hoodie construction.
+  const torso = new pc.Entity('Bud rig · torso animation node');
+  torso.setLocalPosition(0, 0, 0);
+  budVisual.addChild(torso);
+  addPrimitive(pc, app, 'Bud · hoodie torso', 'cylinder', [0, 0.69, 0], [0.355, 0.68, 0.285], budCloth, { cast: true }, undefined, torso);
+  addPrimitive(pc, app, 'Bud · hoodie hem', 'torus', [0, 0.37, 0], [0.30, 0.045, 0.245], budClothDark, { cast: true }, undefined, torso);
+  addPrimitive(pc, app, 'Bud · front kangaroo pocket', 'box', [0, 0.55, 0.264], [0.34, 0.19, 0.045], budClothDark, { cast: true }, undefined, torso);
+  addPrimitive(pc, app, 'Bud · hood behind head', 'sphere', [0, 1.17, -0.09], [0.275, 0.31, 0.23], budClothDark, { cast: true }, undefined, torso);
+  for (const side of [-1, 1] as const) {
+    const cord = addPrimitive(pc, app, `Bud · hoodie drawcord ${side}`, 'cylinder',
+      [side * 0.095, 0.89, 0.274], [0.012, 0.22, 0.012], budSole, { cast: true }, undefined, torso);
+    cord.setLocalEulerAngles(0, 0, side * 5);
+    addPrimitive(pc, app, `Bud · drawcord tip ${side}`, 'sphere',
+      [side * 0.095, 0.775, 0.274], [0.022, 0.025, 0.022], budMetal, { cast: true }, undefined, torso);
+  }
+  addPrimitive(pc, app, 'Bud · hoodie chest badge', 'leaf' as never,
+    [0, 0.79, 0.291], [0.075, 0.075, 0.025], budNeon, { cast: true }, undefined, torso);
+
+  // Articulated upper/lower limbs: joint transforms are updated from the shared gait model.
+  const legRigs: { hip: PlayCanvasEntity; knee: PlayCanvasEntity }[] = [];
+  for (const side of [-1, 1] as const) {
+    const hip = new pc.Entity(`Bud rig · ${side < 0 ? 'left' : 'right'} hip pivot`);
+    hip.setLocalPosition(side * 0.125, 0.39, 0);
+    torso.addChild(hip);
+    addPrimitive(pc, app, `Bud · ${side < 0 ? 'left' : 'right'} trouser leg`, 'cylinder',
+      [0, -0.105, 0], [0.105, 0.255, 0.115], budClothDark, { cast: true }, undefined, hip);
+    const knee = new pc.Entity(`Bud rig · ${side < 0 ? 'left' : 'right'} knee pivot`);
+    knee.setLocalPosition(0, -0.22, 0);
+    hip.addChild(knee);
+    addPrimitive(pc, app, `Bud · ${side < 0 ? 'left' : 'right'} lower leg`, 'cylinder',
+      [0, -0.105, 0], [0.08, 0.22, 0.09], budLeather, { cast: true }, undefined, knee);
+    addPrimitive(pc, app, `Bud · ${side < 0 ? 'left' : 'right'} sneaker upper`, 'sphere',
+      [0, -0.235, 0.075], [0.12, 0.075, 0.19], budLeather, { cast: true }, undefined, knee);
+    addPrimitive(pc, app, `Bud · ${side < 0 ? 'left' : 'right'} sneaker sole`, 'box',
+      [0, -0.285, 0.075], [0.238, 0.045, 0.34], budRubber, { cast: true }, undefined, knee);
+    addPrimitive(pc, app, `Bud · ${side < 0 ? 'left' : 'right'} sneaker midsole`, 'box',
+      [0, -0.262, 0.075], [0.226, 0.025, 0.328], budSole, { cast: true }, undefined, knee);
+    addPrimitive(pc, app, `Bud · ${side < 0 ? 'left' : 'right'} neon sneaker stripe`, 'box',
+      [side * 0.085, -0.208, 0.084], [0.018, 0.025, 0.20], budNeon, { cast: true }, undefined, knee);
+    legRigs.push({ hip, knee });
+
+    const shoulder = new pc.Entity(`Bud rig · ${side < 0 ? 'left' : 'right'} shoulder pivot`);
+    shoulder.setLocalPosition(side * 0.315, 0.99, 0);
+    torso.addChild(shoulder);
+    const sleeve = addPrimitive(pc, app, `Bud · ${side < 0 ? 'left' : 'right'} hoodie sleeve`, 'cylinder',
+      [side * 0.025, -0.19, 0], [0.13, 0.29, 0.135], budCloth, { cast: true }, undefined, shoulder);
+    sleeve.setLocalEulerAngles(0, 0, side * -7);
+    const elbow = new pc.Entity(`Bud rig · ${side < 0 ? 'left' : 'right'} elbow pivot`);
+    elbow.setLocalPosition(side * 0.045, -0.39, 0.015);
+    shoulder.addChild(elbow);
+    addPrimitive(pc, app, `Bud · ${side < 0 ? 'left' : 'right'} forearm`, 'cylinder',
+      [side * 0.015, -0.115, 0.018], [0.085, 0.20, 0.09], budSkin, { cast: true }, undefined, elbow);
+    addPrimitive(pc, app, `Bud · ${side < 0 ? 'left' : 'right'} cuff`, 'torus',
+      [side * 0.015, -0.205, 0.018], [0.086, 0.025, 0.086], budClothDark, { cast: true }, undefined, elbow);
+    addPrimitive(pc, app, `Bud · ${side < 0 ? 'left' : 'right'} palm`, 'sphere',
+      [side * 0.015, -0.255, 0.055], [0.07, 0.07, 0.05], budSkin, { cast: true }, undefined, elbow);
+    for (let finger = 0; finger < 4; finger += 1) {
+      addPrimitive(pc, app, `Bud · ${side < 0 ? 'left' : 'right'} finger ${finger}`, 'cylinder',
+        [side * 0.015 + (finger - 1.5) * 0.028, -0.315, 0.075],
+        [0.014, 0.065, 0.014], budSkin, { cast: true }, undefined, elbow);
+    }
+    addPrimitive(pc, app, `Bud · ${side < 0 ? 'left' : 'right'} thumb`, 'sphere',
+      [side * 0.08, -0.27, 0.07], [0.025, 0.045, 0.025], budSkinShadow, { cast: true }, undefined, elbow);
+    armRigs.push({ shoulder, elbow });
+  }
+
+  // Botanical head, facial features and headset.
+  const head = new pc.Entity('Bud rig · head and expression node');
+  head.setLocalPosition(0, 1.23, 0);
+  torso.addChild(head);
+  addPrimitive(pc, app, 'Bud · botanical face', 'sphere', [0, 0, 0.015], [0.245, 0.255, 0.22], budSkin, { cast: true }, undefined, head);
+  addPrimitive(pc, app, 'Bud · jaw shadow', 'sphere', [0, -0.13, 0.06], [0.16, 0.09, 0.17], budSkinShadow, { cast: true }, undefined, head);
+  for (const side of [-1, 1] as const) {
+    addPrimitive(pc, app, `Bud · eye ${side}`, 'sphere',
+      [side * 0.088, 0.018, 0.206], [0.035, 0.044, 0.022], budEye, { cast: true }, undefined, head);
+    addPrimitive(pc, app, `Bud · eye glint ${side}`, 'sphere',
+      [side * 0.096, 0.032, 0.225], [0.009, 0.011, 0.006], budSole, { cast: true }, undefined, head);
+    addPrimitive(pc, app, `Bud · headset cup ${side}`, 'cylinder',
+      [side * 0.255, 0.005, -0.015], [0.09, 0.15, 0.15], budHeadsetBand, { cast: true }, undefined, head);
+    addPrimitive(pc, app, `Bud · headset pad ${side}`, 'torus',
+      [side * 0.255, 0.005, 0.005], [0.095, 0.095, 0.045], budMetal, { cast: true }, undefined, head);
+  }
+  const headsetArc = addPrimitive(pc, app, 'Bud · headset crown band', 'torus',
+    [0, 0.17, -0.005], [0.235, 0.235, 0.035], budHeadsetBand, { cast: true }, undefined, head);
+  headsetArc.setLocalEulerAngles(90, 0, 0);
+  addPrimitive(pc, app, 'Bud · mouth aperture', 'sphere',
+    [0, -0.105, 0.195], [0.055, 0.028, 0.014], budMouth, { cast: true }, undefined, head);
+  addPrimitive(pc, app, 'Bud · lower lip', 'sphere',
+    [0, -0.139, 0.197], [0.046, 0.012, 0.012], budSkinShadow, { cast: true }, undefined, head);
+
+  // Seven cannabis flower clusters with toothed leaflets, pale trichomes and amber pistils.
+  const crown = new pc.Entity('Bud rig · seven-cluster cannabis crown');
+  crown.setLocalPosition(0, 0.225, -0.02);
+  head.addChild(crown);
+  addPrimitive(pc, app, 'Bud · central flower core', 'sphere',
+    [0, 0.045, 0], [0.115, 0.16, 0.11], budLeafDark, { cast: true }, undefined, crown);
+  for (let cluster = 0; cluster < 7; cluster += 1) {
+    const angle = cluster / 7 * Math.PI * 2;
+    const x = Math.cos(angle) * 0.115;
+    const z = Math.sin(angle) * 0.095;
+    addPrimitive(pc, app, `Bud · flower cluster ${cluster + 1}`, 'sphere',
+      [x, 0.055 + (cluster % 3) * 0.018, z], [0.075, 0.095, 0.072],
+      cluster % 2 ? budLeaf : budLeafDark, { cast: true }, undefined, crown);
+    for (let leaflet = 0; leaflet < 5; leaflet += 1) {
+      const leafAngle = angle + (leaflet - 2) * 0.29;
+      const height = 0.02 + leaflet * 0.018;
+      const leaf = addPrimitive(pc, app, `Bud · serrated leaflet ${cluster + 1}-${leaflet + 1}`, 'sphere',
+        [x + Math.cos(leafAngle) * 0.095, height, z + Math.sin(leafAngle) * 0.072],
+        [0.045, 0.095, 0.014], leaflet % 2 ? budLeafLight : budLeaf,
+        { cast: true }, undefined, crown);
+      leaf.setLocalEulerAngles(0, leafAngle * 180 / Math.PI, (leaflet - 2) * 12);
+    }
+    for (let pistil = 0; pistil < 3; pistil += 1) {
+      addPrimitive(pc, app, `Bud · amber pistil ${cluster + 1}-${pistil + 1}`, 'cylinder',
+        [x + (pistil - 1) * 0.025, 0.11 + (pistil % 2) * 0.02, z],
+        [0.004, 0.045, 0.004], budPistil, { cast: true }, undefined, crown);
+    }
+  }
+  for (let trichome = 0; trichome < 18; trichome += 1) {
+    const angle = trichome * 2.399963;
+    const radius = 0.055 + (trichome % 4) * 0.016;
+    addPrimitive(pc, app, `Bud · flower trichome ${trichome + 1}`, 'sphere',
+      [Math.cos(angle) * radius, 0.13 + (trichome % 5) * 0.009, Math.sin(angle) * radius],
+      [0.009, 0.014, 0.009], budFlower, { cast: true }, undefined, crown);
+  }
+  const armRigs: { shoulder: PlayCanvasEntity; elbow: PlayCanvasEntity }[] = [];
   let lastReportedPlayerPosition: [number, number, number] = [
     playerActor.position.x, playerActor.position.y, playerActor.position.z,
   ];
@@ -1531,10 +1671,32 @@ export async function createPlayCanvasWorld(
           * (1 - Math.exp(-PLAYER_MOVEMENT.turnResponsiveness * Math.max(0, deltaSeconds)));
         budVisual.setLocalEulerAngles(0, playerFacingYaw * 180 / Math.PI, 0);
       }
+      const animationTime = performance.now() / 1000;
+      const gaitLeft = getBudGaitPose(animationTime, velocity.motionRatio, -1);
+      const gaitRight = getBudGaitPose(animationTime, velocity.motionRatio, 1);
+      legRigs[0].hip.setLocalEulerAngles(gaitLeft.hip * 180 / Math.PI, 0, 0);
+      legRigs[0].knee.setLocalEulerAngles(gaitLeft.knee * 180 / Math.PI, 0, 0);
+      legRigs[1].hip.setLocalEulerAngles(gaitRight.hip * 180 / Math.PI, 0, 0);
+      legRigs[1].knee.setLocalEulerAngles(gaitRight.knee * 180 / Math.PI, 0, 0);
+      const armSwing = Math.sin(animationTime * (velocity.motionRatio > 0.08 ? 10 : 2.2)) * velocity.motionRatio;
+      armRigs[0].shoulder.setLocalEulerAngles(-armSwing * 18, 0, -8);
+      armRigs[1].shoulder.setLocalEulerAngles(armSwing * 18, 0, 8);
+      armRigs[0].elbow.setLocalEulerAngles(Math.max(0, armSwing) * 14, 0, 0);
+      armRigs[1].elbow.setLocalEulerAngles(Math.max(0, -armSwing) * 14, 0, 0);
       budVisual.setLocalPosition(
         0,
-        PLAYER_MOVEMENT.visualRootOffset + Math.abs(Math.sin(performance.now() * 0.01)) * velocity.motionRatio * 0.012,
+        PLAYER_MOVEMENT.visualRootOffset + Math.abs(Math.sin(animationTime * (velocity.motionRatio > 0.08 ? 20 : 2.4))) * velocity.motionRatio * 0.012,
         0,
+      );
+      head.setLocalEulerAngles(
+        Math.sin(animationTime * 0.82) * 1.8,
+        Math.sin(animationTime * 0.48) * 2.2,
+        Math.sin(animationTime * 1.1) * 0.8,
+      );
+      crown.setLocalEulerAngles(
+        Math.sin(animationTime * 1.1) * 2.5,
+        Math.sin(animationTime * 0.72) * 1.6,
+        Math.sin(animationTime * 0.9) * 1.8,
       );
 
       if (activeZone === 'serre7'
