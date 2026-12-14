@@ -14,7 +14,7 @@ Ce document décrit les contrats qui restent actifs pendant les évolutions. Les
 | Marchés / foyers | `physicalHempCommerce.ts`, `physicalHouseholdFood.ts`, `physicalHouseholdGoods.ts` | Pas d'offre sans stock réel; paiement au moment autorisé; même ItemEntity transporté au coffre. |
 | Filières chanvre | `physicalAgriculture.ts`, `physicalHemp*`, `physicalOrganicCompost.ts` | Conservation matière, profils mesurés, qualité des lots, eau et coproducts traçables. |
 | Industrie calcaire | `physicalLimeIndustry.ts`, `physicalIndustrialMaintenance.ts`, `physicalLimeDiagnostics.ts` | Dépôt de carrière fini, buffers finis, combustible qualifié, eau partagée, maintenance avec pièces/outils physiques; HUD diagnostic read-only. |
-| Rendu / assets | `worldAssetManifest.ts`, `preloadGameAssets.ts`, `src/engine/playcanvas` | Ownership/disposal GPU explicite; cache cohérent; aucun mélange de lifecycle Three et PlayCanvas. |
+| Rendu / assets | `worldAssetManifest.ts`, `preloadGameAssets.ts`, `src/engine/playcanvas` | Ownership/disposal GPU explicite; cache cohérent; aucun mélange de lifecycle Three et PlayCanvas. Cycle de vie device, fallback, recovery et parité suivis par `skills/engine-runtime-device-and-renderer-parity/SKILL.md`. |
 | Diagnostics | `gameDiagnostics.ts`, `PerformanceProbe.tsx`, `physicalLimeDiagnostics.ts` | Distinguer mesures réelles, données historiques et sous-systèmes non instrumentés. |
 
 ## Migration progressive du backend physique
@@ -30,3 +30,8 @@ Le noyau `PhysicalWorldState` est connecté au store, aux sauvegardes v14 et aux
 ## Règle de nettoyage
 
 Aucun module legacy n'est supprimé sur la seule base d'un graphe d'import statique. Vérifier les points d'entrée dynamiques, tests Vitest, validateurs, outils, sauvegardes, références de skills et chargements de contenu. Garder les systèmes utiles; supprimer les doublons documentaires et sorties générées obsolètes avant de supprimer du gameplay.
+
+
+## Outillage IA et reprise
+
+Le système opératoire des agents est versionné directement dans `ai/production-control/`. Les Skills méta hôte sous `.agents/skills/` orchestrent les 40 Skills métier sans dupliquer leurs contrats. `MEMORY.md`, `NEXT_TASK.md`, `skills/TASK_ROUTING.json` et `skills/ACTIVE_TASK.json` restent chacun l'unique source de vérité de leur rôle.

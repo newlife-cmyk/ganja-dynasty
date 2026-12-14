@@ -1,17 +1,32 @@
 # Règles de travail pour agents IA
 
+## Système de production IA intégré
+
+Le manuel opératoire du dépôt est `ai/production-control/README.md`. Le pack ZIP v3 a été fusionné dans le Git ; il n'est ni un téléchargement, ni une dépendance, ni un dossier de Skills parallèle.
+
+Au début de chaque session, appliquer `.agents/skills/ganja-dynasty-production-orchestrator/SKILL.md`, découvrir les outils réellement disponibles via `ai/production-control/CAPABILITY_DISCOVERY.md`, lire `MEMORY.md` / `NEXT_TASK.md`, vérifier Git, résoudre un profil exact et enregistrer uniquement les Skills effectivement lus dans `skills/ACTIVE_TASK.json`.
+
+Pour toute modification visible ou nécessitant le navigateur, charger également `.agents/skills/ganja-dynasty-browser-playtest/SKILL.md`. Pour le cycle de vie device/moteur et la parité renderer, charger `skills/engine-runtime-device-and-renderer-parity/SKILL.md`.
+
+Commandes de contrôle intégrées :
+- `npm run doctor:agent` — inventaire local non destructif des outils et du dépôt.
+- `npm run audit:agent-skills` — audit statique des Skills, routes et reçu.
+- `npm run check:production-control` — contrôle du système IA intégré.
+- `npm run check:skills` — validation canonique de la fusion des Skills et du profil actif.
+
+Les Skills méta orchestrent les Skills métier ; elles ne les dupliquent pas. Les scripts ne contournent pas les permissions de l'hôte. Une capacité absente doit être signalée, jamais simulée.
+
 ## Ordre de lecture minimal
-1. `MEMORY.md`
-2. `NEXT_TASK.md`
-3. `npm run context` et `git status --short`
-4. Charger `skills/project-onboarding/SKILL.md`, puis les skills réellement nécessaires.
-5. Résoudre le profil de tâche avec `npm run skills:resolve -- --task=<profil>` et charger **tous** les skills canoniques et modules source listés. Pour les modifications de monde physique multi-domaines, le socle obligatoire est `authoritative-gameplay-backend` + `physical-world-items-and-interactions` + `world-item-automation-and-simulation` + `persistence-and-transactions` + `quality-engineering-and-release`; ajouter tous les domaines réellement touchés (agriculture, chanvre, économie, logistique, PNJ, construction, météo, rendu, etc.). Il n'existe plus de limite arbitraire à un skill métier.
+1. Lire `MEMORY.md` et `NEXT_TASK.md`.
+2. Vérifier `git status --short --branch`, HEAD, worktrees et `npm run context`.
+3. Charger `.agents/skills/ganja-dynasty-production-orchestrator/SKILL.md`, découvrir les capacités réelles, puis `skills/project-onboarding/SKILL.md`.
+4. Résoudre le profil de tâche avec `npm run skills:resolve -- --task=<profil>` et charger **tous** les skills canoniques et modules source listés. Pour les modifications de monde physique multi-domaines, le socle obligatoire est `authoritative-gameplay-backend` + `physical-world-items-and-interactions` + `world-item-automation-and-simulation` + `persistence-and-transactions` + `quality-engineering-and-release`; ajouter tous les domaines réellement touchés (agriculture, chanvre, économie, logistique, PNJ, construction, météo, rendu, etc.). Il n'existe plus de limite arbitraire à un skill métier.
 6. Enregistrer le profil et les lectures dans `skills/ACTIVE_TASK.json`; `npm run check:skills` échoue si les skills/modules requis, références ou exemples sont absents du registre.
 7. Lire uniquement les modules de code et tests concernés.
 
 ## Règles moteur / rendu
 - `?renderer=playcanvas-preview` est le laboratoire PlayCanvas; le runtime Three/R3F demeure le jeu par défaut.
-- Pour PlayCanvas, lire obligatoirement `skills/playcanvas-engine-migration/SKILL.md` et l'ADR 0004.
+- Pour PlayCanvas, lire obligatoirement `skills/playcanvas-engine-migration/SKILL.md`, `skills/engine-runtime-device-and-renderer-parity/SKILL.md` et l'ADR 0004.
 - React possède le HUD; simulation/Zustand possèdent état, transactions, emplois, tâches et sauvegardes; le renderer ne possède que la représentation visuelle.
 - Aucun callback de rendu ne décide d'une production, d'un inventaire, d'un paiement, d'une affectation de travail ou d'un trajet métier.
 - Unité 1 = 1 mètre, Y up. Colliders, points d'accès, pivots de roue et nav doivent être définis indépendamment des meshes de rendu.
@@ -52,7 +67,7 @@
 Toujours différencier assertions statiques, validation asset, tests unitaires, build de production, déploiement et runtime navigateur. Ne pas annoncer un FPS sans capture comparable et ne pas annoncer un build réussi sans commande complète réussie.
 
 ## Mandat gameplay et orchestration
-- Pour la vision globale, lire `AI_PRODUCTION_PACK.md` et `prompts/MASTER_PROMPT_GANJA_DYNASTY.md`.
+- Pour le mandat global de développement dans Git, lire `ai/production-control/MASTER_PROMPT_GPT_CODEX.md` ; pour la vision du jeu, lire `docs/game-design/VISION.md`, `PILLARS.md`, `GAMEPLAY_LOOP_AND_PROGRESSION.md` et `MECHANICS_REDESIGN.md`. `AI_PRODUCTION_PACK.md` est un index de compatibilité.
 - Les documents `docs/game-design/` décrivent la cible; vérifier chaque fonctionnalité dans le code avant de l'annoncer active.
 - Pour plusieurs agents, appliquer `ai/AGENT_WORKFLOW.md`; un orchestrateur intègre les changements et un seul propriétaire édite les fichiers partagés.
 - Les outils externes/plugins sont facultatifs; suivre `ai/plugins/PLUGIN_REGISTRY.md`. Aucun service absent ne doit devenir dépendance essentielle du jeu.

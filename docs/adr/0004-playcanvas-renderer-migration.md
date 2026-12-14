@@ -90,7 +90,7 @@ Les silhouettes actuelles de Bud/PNJ/cultures/workstations sont des proxies temp
 - Rig final de Bud, vêtements/outils et animations locomotion/idle/jump/interactions.
 - Avatars PNJ complets, animations de travail, conversations, crowd avoidance et interpolation des trajets A*.
 - Colliders détaillés de tous les murs, portes/ouvertures, bâtiments et intérieurs; shells de bâtiments encore proxies.
-- Le raycast identifie un vrai ItemEntity et appelle la commande store ; le test du sac de graines hors portée confirme un refus sans mutation. Un ramassage réussi à portée, la preuve d'unicité ID après transfert et la parité complète HUD/dialogues/inventaire/menus restent à valider.
+- Le raycast PlayCanvas a réussi le ramassage positif réel de `basse-rive-scrap-pile-01` : Bud à 3.31494 m (<3.5 m), transfert de 2 unités vers `bud-backpack`, compteur monde 3 → 2. La sauvegarde v14 puis un document neuf restaurent le même ID/quantité/provenance/condition avec une seule référence. Restent à prouver explicitement : rejeu idempotent de la même commande, occlusion, familles d'entités supplémentaires, interaction E, HUD/dialogues/inventaire/menus.
 - Charrettes, roues, cargo ItemEntity et logistique physique; parité véhicules/physique non faite.
 - Terrain heightfield, chunks, HLOD/streaming, végétation finale, météo/VFX/audio spatial.
 - Transitions de zones et cycle save/load v14 validés sur Chromium : position Bud restaurée, yaw caméra dérivé et nombre d'ItemEntity préservé. Récupération après perte/restauration device encore à tester.
@@ -132,9 +132,13 @@ Les silhouettes actuelles de Bud/PNJ/cultures/workstations sont des proxies temp
 - GLB assets : https://developer.playcanvas.com/user-manual/assets/supported-formats/
 - Browser engine benchmark : https://github.com/mvaligursky/web-engines-compare
 
-## Preuves CI mises à jour — 14 décembre 2026
+## Preuves CI actuelles — 14 décembre 2026
 
-Sur le HEAD `3c281db700afb4a5eb8c3b982aab0fc19b73057b`, la suite complète de migration `49251089896` et le navigateur `49251089912` sont PASS : tests unitaires/intégration, TypeScript strict, build Netlify + smoke HTTP/SPA, puis Chromium/WebGL2 SwiftShader avec Ammo, marche, saut, atterrissage, transitions et sauvegarde/reprise v14.
+Code et runtime certifiés sur `feature/playcanvas-production-migration`, HEAD `5cd7e1e03cb857a9ce1c05bcbb4476f19c082d92` :
+- Migration `49278316440` : PASS — install lockfile, audit, validation Skills/router, snapshots/layout, Vitest, TypeScript strict, build Netlify et smoke HTTP/SPA.
+- Browser runtime `49278316474` : PASS — Chromium WebGL2 SwiftShader + Ammo, mouvement, ramassage autoritaire positif, nouveau document même contexte et restauration v14.
+- Ramassage exact `basse-rive-scrap-pile-01`, distance 3.31494 m (<3.5 m), 2 unités de ferraille, nombre monde 3 → 2 ; même ItemEntity, provenance, condition 100 et unique parent `bud-backpack` après reprise.
+- Zéro erreur JavaScript, requête échouée ou réponse HTTP >=400. Artefact : `16747922506`.
+- Limites : SwiftShader/WebGL2, pas de GPU matériel, Firefox, WebGPU matériel, benchmark comparatif ou déploiement Netlify hébergé. L'idempotence par rejeu, les autres entités/interactions et la parité générale restent incomplètes.
 
-La sauvegarde reste sans champ caméra ; l'orientation visuelle est recalculée depuis la zone et le point d'arrivée authoré. L'item count physique reste inchangé après reprise. Le test a ciblé le sac de graines réel mais le refus hors portée est attendu et non-mutant ; un ramassage positif à portée reste une condition d'acceptation à venir. Aucune validation GPU matériel, benchmark FPS comparable ni bascule du renderer par défaut n'est revendiquée.
-
+La présence de ces preuves ne permet pas de déclarer la migration complète ou de basculer le renderer par défaut. Three/R3F reste la référence/rollback jusqu'à l'acceptation de tous les critères ci-dessus.

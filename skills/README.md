@@ -1,6 +1,6 @@
 # Agent Skills — Ganja Dynasty
 
-Index des **39 skills canoniques** (34 historiques + 5 compétences fusionnées du pack RPG Ganja CBD). Un agent commence par `../MEMORY.md`, `../NEXT_TASK.md`, `../AGENTS.md` et `npm run context`, puis charge les skills spécialisés nécessaires ; pour un flux multi-domaines d’objets, appliquer le trio obligatoire backend + items physiques + automation.
+Index des **40 Skills métier canoniques** : 39 Skills issues de la fusion des 60 modules source + 1 Skill moteur dédiée au projet. Un agent commence par `../MEMORY.md`, `../NEXT_TASK.md`, `../AGENTS.md` et `npm run context`, puis charge les skills spécialisés nécessaires ; pour un flux multi-domaines d’objets, appliquer le trio obligatoire backend + items physiques + automation.
 
 | Skill | Quand le charger |
 |---|---|
@@ -33,6 +33,7 @@ Index des **39 skills canoniques** (34 historiques + 5 compétences fusionnées 
 | [physical-organic-compost-and-soil](./physical-organic-compost-and-soil/SKILL.md) | compost physique, maturation, retournement, quarantaine, traçabilité et amendement des parcelles |
 | [physical-world-items-and-interactions](./physical-world-items-and-interactions/SKILL.md) | objets identifiés, conteneurs et interactions physiques |
 | [playcanvas-engine-migration](./playcanvas-engine-migration/SKILL.md) | migration renderer PlayCanvas |
+| [engine-runtime-device-and-renderer-parity](./engine-runtime-device-and-renderer-parity/SKILL.md) | lifecycle device, recovery GPU, fallback et parité renderer |
 | [project-onboarding](./project-onboarding/SKILL.md) | reprise, audit et transfert |
 | [quality-engineering-and-release](./quality-engineering-and-release/SKILL.md) | tests, audit et livraison |
 | [recruitment-and-village-employment](./recruitment-and-village-employment/SKILL.md) | recrutement et emplois villageois |
@@ -46,7 +47,7 @@ Index des **39 skills canoniques** (34 historiques + 5 compétences fusionnées 
 
 ## Règles
 
-- La sélection est pilotée par `TASK_ROUTING.json`; les 60 skills source sont fusionnés thématiquement dans 39 skills canoniques et le pack original reste archivé sans perte sous `../references/skills-rpg-ganja-cbd/`.
+- La sélection est pilotée par `TASK_ROUTING.json`; les 60 Skills source sont fusionnées thématiquement dans 39 Skills canoniques historiques ; une Skill moteur dédiée au projet complète le registre à 40. Le pack original reste archivé sans perte sous `../references/skills-rpg-ganja-cbd/`.
 - Charger les skills communs obligatoires et **tous** les domaines touchés. Aucun plafond arbitraire à un seul skill métier.
 - Enregistrer les fichiers lus dans `ACTIVE_TASK.json`. `npm run check:skills` valide l'intégrité du pack, la fusion et le profil actif.
 - Le code et les tests priment sur les documents anciens. Les skills définissent la méthode; ils ne prouvent pas qu’une fonctionnalité existe.
@@ -63,7 +64,7 @@ Pour tout changement d'item, inventaire, collecte, interaction, outil, bâtiment
 ## Fusion du pack utilisateur
 
 - Pack source : [`../references/skills-rpg-ganja-cbd/`](../references/skills-rpg-ganja-cbd/).
-- Carte des 60 modules source et des 39 skills canoniques : [`PACK_SKILL_FUSION_MAP.md`](./PACK_SKILL_FUSION_MAP.md).
+- Carte des 60 modules source fusionnés dans les 39 Skills historiques (la Skill moteur projet est ajoutée hors fusion) : [`PACK_SKILL_FUSION_MAP.md`](./PACK_SKILL_FUSION_MAP.md).
 - Profils de sélection : [`TASK_ROUTING.json`](./TASK_ROUTING.json).
 - Profil actif et reçu de lecture : [`ACTIVE_TASK.json`](./ACTIVE_TASK.json).
 
@@ -76,3 +77,11 @@ Pour tout changement d'item, inventaire, collecte, interaction, outil, bâtiment
 ```bash
 npm run check:skills
 ```
+
+
+## Skills méta hôte
+
+- [Orchestrateur de production](../.agents/skills/ganja-dynasty-production-orchestrator/SKILL.md) — reprise, capacités, routage et clôture de session.
+- [Playtest navigateur](../.agents/skills/ganja-dynasty-browser-playtest/SKILL.md) — validation runtime, interactions, save/load et preuves navigateur.
+
+Elles pilotent les Skills canoniques mais ne remplacent pas le routeur ni les procédures métier.

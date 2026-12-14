@@ -1,82 +1,24 @@
-# Architecture active — Ganja Dynasty
+# Architecture GANJA DYNASTY — index des sources canoniques
 
-**Application :** `0.12.3-preview.47`
-**Renderer cible :** PlayCanvas Engine 2.24.4
-**Renderer de repli/comparaison temporaire :** Three.js / React Three Fiber / Drei / Rapier
-**Sauvegarde :** `SAVE_VERSION=14` · `physicalWorld.schemaVersion=1`
+Ce fichier n'est plus une deuxième copie de l'architecture détaillée. Utiliser les contrats et ADR suivants :
 
-## Décision moteur
+- [Carte courante basée sur le code](docs/architecture/current-system-map.md)
+- [ADR 0004 — migration renderer PlayCanvas](docs/adr/0004-playcanvas-renderer-migration.md)
+- [ADR 0006 — backend physique autoritaire](docs/adr/0006-authoritative-physical-world-backend.md)
+- [Backend gameplay autoritaire](docs/architecture/authoritative-gameplay-backend.md)
+- [Items physiques et interactions](docs/architecture/physical-items-and-interactions.md)
+- [Runtime des jobs et automation](docs/architecture/world-automation-and-job-runtime.md)
+- [Matrice des items et automatisations](docs/architecture/world-item-automation-matrix.md)
+- [Contrats de catalogue et recettes](docs/architecture/content-catalog-and-recipe-contracts.md)
+- [Pont simulation/monde](docs/architecture/simulation-world-bridge.md)
+- [Cycle de vie moteur et parité](skills/engine-runtime-device-and-renderer-parity/SKILL.md)
 
-PlayCanvas est désormais la cible officielle du renderer de production. La migration est progressive et active sur `feature/playcanvas-production-migration`. Three.js/R3F reste présent temporairement pour la comparaison visuelle, le rollback et les systèmes pas encore portés. Le renderer par défaut de `main` ne bascule qu'après validation de toute la matrice de parité ; ne pas retirer les dépendances R3F/Rapier auparavant.
+## Invariants actifs
 
-Voir `docs/adr/0004-playcanvas-renderer-migration.md` et `NEXT_TASK.md`.
+- React possède l'UI ; TypeScript/Zustand possède le gameplay et la persistance.
+- Three/R3F/Rapier restent le runtime par défaut/rollback ; PlayCanvas 2.24.4 est la cible en migration jusqu'à toutes les gates ADR 0004.
+- `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` restent inchangées hors migration de sauvegarde explicite.
+- Les IDs/quantités/parents des ItemEntity, les réservations, transferts et résultats de production restent autoritaires et transactionnels.
+- A* reste l'oracle de navigation tant qu'un remplacement n'a pas prouvé la parité.
 
-## Couches et autorité
-
-- **Interface :** `src/ui` (React 19, HUD, menus et dialogues). Elle reste au-dessus du canvas et projette l’état métier.
-- **Simulation :** `src/simulation` (TypeScript pur + Zustand). Autorité pour commandes, transactions, jobs, réservations, stocks, économie, navigation et sauvegardes.
-- **Entités et animation :** `src/entities`; leurs modèles, rigs et poses doivent être portés en PlayCanvas.
-- **Monde et placements :** `src/world` et `src/simulation/villageLayout.ts`; données de référence pour les placements, régions, obstacles et routes.
-- **Renderer cible :** `src/engine/playcanvas`; doit rester une projection read-only du backend.
-- **Renderer de comparaison :** `src/world/*.tsx`, `src/entities/*.tsx`, `src/systems/camera`, R3F/Three, maintenus jusqu'à parité.
-- **Physique :** Rapier est actuellement couplé à R3F via `@react-three/rapier`. Étudier le port standalone avant de choisir une autre physique ; aucune bascule arbitraire.
-
-Les changements d'inventaire, paiements, production, transport, embauche, récolte et progression passent par les commandes transactionnelles existantes. Les meshes et animations ne créent jamais un stock, item, job ou résultat métier. Chaque `ItemEntity` garde une identité et une localisation uniques.
-
-## Frontière de snapshot PlayCanvas
-
-`playCanvasWorldSnapshot.ts` construit un snapshot déterministe depuis le `GameState` courant :
-- acteurs physiques, items de monde, conteneurs et buffers tirés des vrais ItemEntity/ContainerEntity ;
-- workstations et leur état/condition ;
-- PNJ et leurs placements dérivés des affectations de travail/foyer réelles ;
-- cultures physiques liées à leurs PhysicalCropPlot persistés ;
-- transports régionaux et chemins routiers réels ;
-- tick, version du monde, zone et métriques.
-
-Le snapshot n'invente pas de position pour un item en container, ni de récolte, stock, position de PNJ ou transport. Le renderer lit les snapshots et ne les écrit jamais dans le backend.
-
-`playCanvasWorldLayout.ts` adapte les sources de vérité existantes :
-- `ROAD_EDGES` et leurs points/surfaces/largeurs ;
-- `VILLAGE_BUILDINGS` et frontages validés ;
-- `BASSE_RIVE_WORKSHOPS`, `VILLAGE_PLOTS` ;
-- `WORLD_REGIONS` et `OPEN_WORLD_BOUNDS`.
-La forêt réutilise `createWorldForestLayout()`, y compris ses exclusions de routes et noyaux habités.
-
-## État de la migration
-
-Porté partiellement : AppBase/BatchManager, device WebGPU->WebGL2, CameraFrame, DynamicSky/IBL, PBR, soleil/ombres, TAA/SSAO/Bloom, DPR adaptatif, niveaux qualité, chargement d'assets, layout régional et projections des acteurs, objets, conteneurs, ateliers, cultures et résidents.
-
-Encore à porter/valider : contrôles et caméra de Bud, avatars/rigs/animations PNJ complètes, interpolations A*/crowd, colliders et portes, picking et commandes interactives, charrettes/Rapier, HUD/dialogues, transitions, save/load, streaming/HLOD, terrain heightfield, végétation finale, audio spatial et tests GPU matériels.
-
-Les marqueurs actuels de PNJ/cultures/workstations sont des proxies lisibles, pas des modèles finaux ni des preuves de parité.
-
-## Simulation et monde
-
-- Graphe routier et A* restent l'oracle du déplacement ; le renderer ne recalculera pas de routes métier dans une boucle graphique.
-- Systèmes actifs à préserver : agriculture/chanvre, graines/huile/beurre/farine/protéines, tiges/fibres/fil/cordage/papier, compost/eau, foyers/marchés/besoins, emplois/routines PNJ, ateliers, transports physiques, chanvre-chaux, carrière, concassage, combustible qualifié, calcination, extinction, broyage, instrumentation et maintenance.
-- Les positions des bâtiments, routes, parcelles, obstacles et stations sont détenues par les modules de simulation/layout existants, pas par des coordonnées copiées dans le moteur.
-
-## Sauvegardes et compatibilité
-
-`SAVE_VERSION=14` est préservé. Aucun changement de schéma gameplay n'est nécessaire pour la migration renderer. Tout état renderer persistant doit être reconstruit depuis la sauvegarde et la simulation ; ne jamais reseeder les items consommés/perdus après changement de moteur.
-
-## Build et qualité
-
-Node `22.16.0`, npm `10.9.2`. Le lockfile npm v3 est commité. `npm run build:netlify` exécute TypeScript, Vite, vérification de `dist/index.html` et smoke test du serveur preview. La workflow migration est `.github/workflows/playcanvas-production-migration.yml`.
-
-Tests essentiels :
-- `npm run check:playcanvas-world-snapshot`
-- `npm run check:playcanvas-world-layout`
-- `npm test`
-- `npx tsc -b --pretty false`
-- `npm run build:netlify`
-
-## Documentation qui fait foi
-
-- `MEMORY.md` : contexte et état courant.
-- `NEXT_TASK.md` : tranche suivante et critères d'acceptation.
-- `AGENTS.md` : règles de travail.
-- `GIT_HISTORY.md` : historique Git source.
-- `PROJECT_AUDIT.md`, `CHECKS.md` : audits et preuves de validation.
-- `skills/TASK_ROUTING.json`, `skills/ACTIVE_TASK.json` : routeur et reçu de lecture des skills.
-- `docs/adr/`, `docs/architecture/`, `docs/research/` : décisions, contrats et recherche.
+État exact et preuves : `MEMORY.md`, `NEXT_TASK.md`, `CHECKS.md`, `PROJECT_AUDIT.md`, Git et CI.

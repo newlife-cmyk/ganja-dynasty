@@ -7,10 +7,16 @@ on:
     paths-ignore:
       - '**/*.md'
       - 'reports/**'
+  pull_request:
+    branches:
+      - feature/playcanvas-production-migration
+    paths-ignore:
+      - '**/*.md'
+      - 'reports/**'
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: playcanvas-production-migration
@@ -24,7 +30,7 @@ jobs:
       - name: Checkout migration branch
         uses: actions/checkout@v4
         with:
-          ref: feature/playcanvas-production-migration
+          ref: ${{ github.event.pull_request.head.sha || github.ref }}
           fetch-depth: 0
 
       - name: Set up pinned Node
@@ -32,18 +38,6 @@ jobs:
         with:
           node-version: 22.16.0
           cache: npm
-
-      - name: Reconcile the npm v3 lockfile and commit manifest changes
-        shell: bash
-        run: |
-          npm install --package-lock-only --include=dev --no-audit --no-fund
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json
-          if ! git diff --cached --quiet; then
-            git commit -m "build: synchronize migration dependency lockfile"
-            git push origin HEAD:feature/playcanvas-production-migration
-          fi
 
       - name: Reproduce lockfile install
         run: npm ci --include=dev --no-audit --no-fund
@@ -54,6 +48,7 @@ jobs:
       - name: Validate active skills and router
         run: |
           npm run context
+          npm run check:production-control
           npm run check:skills
 
       - name: Run PlayCanvas world-snapshot regression tests

@@ -1,5 +1,7 @@
 # Audit complet du projet — preview.47
 
+> **Portée historique :** les sections de base documentent l'audit preview.47. L'état PlayCanvas positif est actualisé en fin de fichier. Le kit de production IA v3 est intégré dans `ai/production-control/` sur la branche `chore/integrate-autonomous-ai-control-v3`; la validation CI de cette intégration reste à exécuter sur son commit.
+
 ## Résumé exécutif
 
 Base historique : `0.12.3-preview.46`, branche `feature/playcanvas-engine-migration-preview46` (base preview.45 : `f99d321`). La tranche courante `0.12.3-preview.47` isole les réparations du build Netlify. La tranche ajoute la calcination thermique déterministe du four à chaux et corrige plusieurs incohérences de compilation, d'intégration et de documentation découvertes par les vérifications croisées.
@@ -122,3 +124,18 @@ HEAD certifié : `5cd7e1e03cb857a9ce1c05bcbb4476f19c082d92`.
 - Limite : Chromium utilise SwiftShader/WebGL2. GPU matériel, Firefox, WebGPU matériel et déploiement Netlify hébergé ne sont pas certifiés. Cette réussite ne signifie pas que la migration entière est finie : Three/R3F reste le renderer par défaut tant que la parité complète n'est pas atteinte.
 
 La transaction testée conserve le backend métier comme seule autorité : PlayCanvas effectue le picking et transmet l'identifiant ; le store exécute le transfert. Le renderer ne crée ni ItemEntity, ni stock, ni résultat métier. La migration globale reste partielle : aucun changement du renderer par défaut sur `main`, aucune suppression Three/R3F. Les points de parité restants sont détaillés dans `NEXT_TASK.md` et l'ADR 0004.
+
+
+## Audit de l'outillage de production IA intégré — 14 décembre 2026
+
+Branche d'intégration : `chore/integrate-autonomous-ai-control-v3`, basée sur le HEAD certifié `a6374c7eb97c6e71c8f57af56460061001b99fb7`.
+
+- Le kit v3 est traité comme procédure interne et intégré à `ai/production-control/`; il n'est pas conservé comme ZIP dans le Git.
+- Deux Skills méta structurent les sessions et les playtests sous `.agents/skills/`; la logique métier demeure dans les Skills canoniques de `skills/`.
+- Une 40e Skill métier couvre le lifecycle device, les défaillances GPU, fallbacks, recovery et parité renderer ; elle est reliée aux profils PlayCanvas/renderer.
+- `skills/TASK_ROUTING.json` reste le routeur unique ; `skills/ACTIVE_TASK.json` reste le reçu unique ; `MEMORY.md` et `NEXT_TASK.md` gardent leurs rôles uniques.
+- Les scripts `doctor_agent_env.mjs`, `audit_project_skills.mjs` et `verify-production-control.mjs` sont statiques/non destructifs ; ils ne confèrent aucun accès ni permission.
+- Les anciens fichiers racine AI/architecture/workflow/skills deviennent des index de compatibilité ; les contrats gameplay et les systèmes actifs ne sont pas supprimés.
+- Les anciens états de preview dans certains Skills de reprise/QA sont remplacés par une référence dynamique à MEMORY/CHECKS.
+
+**Aucun comportement gameplay, renderer par défaut, dépendance ou format de sauvegarde n'est changé par cette tranche.** L'état PlayCanvas reste partiel et la preuve positive de ramassage/reprise demeure celle du commit/runs cités dans MEMORY et CHECKS. Les résultats des nouvelles validations restent à obtenir sur la branche d'intégration.

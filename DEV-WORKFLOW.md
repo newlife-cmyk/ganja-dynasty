@@ -1,33 +1,15 @@
-# Workflow de développement incrémental
+# Index du workflow de développement
 
-## Pré-requis
-- Node/npm/Git; créer un lockfile et utiliser `npm ci` avant une release reproductible.
-- `npm run context` pour connaître le point de départ.
+La procédure canonique est maintenant [`AGENTS.md`](AGENTS.md) + [`ai/production-control/SESSION_PROTOCOL.md`](ai/production-control/SESSION_PROTOCOL.md). Ce fichier est conservé comme lien de compatibilité pour les anciens handoffs.
 
-## Avant une tranche
-1. `git status --short`, `git log -5 --oneline`, `git diff --stat HEAD`.
-2. Lire `MEMORY.md`, `NEXT_TASK.md`, seulement les modules touchés et 1–2 Agent Skills.
-3. Formuler critères d'acceptation et tests ciblés.
-4. Pour toute tâche PlayCanvas, lire le skill PlayCanvas et ADR 0004; pour navigation ou monde, charger le skill correspondant.
+## Workflow
 
-## Pendant
-- Une source de vérité pour manifestes, règles de simulation et transactions.
-- Isoler la simulation du renderer; pas de pathfinding dans useFrame/onUpdate ni travail lourd dans le pas physique.
-- Partager géométries/matériaux seulement si ownership et disposal clairs.
-- Pour assets : conserver source, optimiser copie, comparer dimensions, poids, qualité, format colorimétrique et VRAM.
-- Pour dépendance externe : benchmark, licence, maintenance, compatibilité navigateur/Vite/Netlify et ADR.
-- Le renderer PlayCanvas reste opt-in tant que la matrice d'acceptation n'est pas passée.
+1. Découvrir l'environnement et les permissions réellement disponibles.
+2. Lire AGENTS, MEMORY, NEXT_TASK et vérifier Git/HEAD/delta.
+3. Résoudre le profil exact depuis `skills/TASK_ROUTING.json` et charger les Skills réellement concernés.
+4. Définir une tranche finie, testable et réversible.
+5. Reproduire le comportement, implémenter, tester et valider dans le vrai runtime selon le besoin.
+6. Relire le diff, les liens, les secrets, les artefacts et l'état Git.
+7. Mettre à jour CHECKS, MEMORY, NEXT_TASK et le reçu Skills ; commit atomique.
 
-## Après
-1. Exécuter tests ciblés, validateurs Markdown/skills, typecheck/build si dépendances disponibles.
-2. Mettre à jour MEMORY, NEXT_TASK, rapport et notes de version.
-3. `git diff --check`, relire le diff et éviter les secrets/builds/caches.
-4. Commit clair et checkpointable.
-5. Créer un tag seulement après build et validations requis. Aucun remote n'est configuré par défaut.
-
-## Mémoire et coût de contexte
-- `MEMORY.md` : état courant, faits utiles, mesure récente, décisions et risques.
-- `NEXT_TASK.md` : prochaine tranche seulement.
-- Git : delta entre builds, historique, rollback et comparaison.
-- `docs/archive/` : historique de grande taille, jamais lu de manière proactive.
-- `npm run context` : résumé machine, pas un crawl des fichiers historiques.
+Les protocoles complets de capacité, mémoire, orchestration, sécurité et fermeture sont centralisés dans `ai/production-control/`. Aucun travail n'est promis en arrière-plan.

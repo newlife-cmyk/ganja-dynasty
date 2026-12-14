@@ -14,6 +14,7 @@ description: "À utiliser pour migrer et développer le rendu 3D GANJA DYNASTY v
 - `../../docs/research/browser-engine-rendering-decision-2026-12.md`
 - `../asset-pipeline/SKILL.md`
 - `../world-rendering-and-performance/SKILL.md`
+- `../engine-runtime-device-and-renderer-parity/SKILL.md`
 
 ## Contract migration
 
@@ -62,3 +63,8 @@ PlayCanvas n'est qu'un adaptateur de rendu. Aucun ECS PlayCanvas, script de mesh
 ## Matrice universelle des items et automatisations
 
 Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. PlayCanvas lit des snapshots des entités métier ; `renderInstance → entityId` doit être conservé sans que le moteur devienne propriétaire des stocks/jobs.
+
+
+## Cycle de vie du device et parité
+
+Lire obligatoirement [engine-runtime-device-and-renderer-parity](../engine-runtime-device-and-renderer-parity/SKILL.md) pour toute modification du boot, device WebGPU/WebGL2, Ammo/physics backend, resize/DPR, asset upload, shaders, restore/lost context, teardown ou validation de parité. Le statut `ready` ne peut être émis avant une vraie frame stable et les dépendances requises.

@@ -3,7 +3,8 @@
 Le pack source est conservé sans réécriture dans [`references/skills-rpg-ganja-cbd/`](../references/skills-rpg-ganja-cbd/). Cette table documente la fusion thématique dans les skills canoniques du dépôt. Les noms et fichiers du pack original sont préservés.
 
 - Skills source : **60**
-- Skills canoniques après fusion : **39**
+- Skills issus de la fusion : **39**
+- Skills métier totaux du projet après ajout de la Skill moteur dédiée : **40**
 - Les compétences peu liées à la tâche active restent disponibles mais ne sont pas sélectionnées automatiquement.
 - Les références du pack ont été conservées ; leurs licences/URL sont à revalider avant réutilisation de code, d’assets ou de contenu.
 

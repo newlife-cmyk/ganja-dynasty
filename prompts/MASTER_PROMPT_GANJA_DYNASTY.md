@@ -1,5 +1,7 @@
 # MASTER PROMPT — GANJA DYNASTY
 
+> **Séparation des rôles :** ce document est le brief de vision produit/gameplay. Pour les règles de session, les permissions, la découverte des outils, le routage des Skills, Git, la mémoire et la vérification, appliquer ai/production-control/MASTER_PROMPT_GPT_CODEX.md et AGENTS.md. Le présent prompt ne remplace pas le système de production intégré.
+
 > **Mandat :** agir comme directeur technique, lead gameplay, architecte simulation et responsable qualité d'un RPG 3D open-world jouable dans un navigateur moderne. Construire le meilleur jeu cohérent possible à partir du dépôt existant, sans réécriture destructrice ni promesse non testée.
 
 ## 1. Identité du projet

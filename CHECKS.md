@@ -1,4 +1,4 @@
-# Contrôles de qualité — preview.47 (socle gameplay preview.46)
+# Historique des contrôles du socle gameplay preview.47 — statuts du checkout antérieur à l'intégration IA
 
 ## Build et cohérence
 
@@ -11,8 +11,8 @@
 | `check:netlify-pipeline` | PASS · 21 | Configuration, dépendances attendues, routes SPA et headers ; ne constitue pas le build Vite |
 | `check:version` | PASS · 6/6 | package, runtime, bootstrap, HUD, benchmark et titre HTML alignés |
 | `check:playcanvas-preview` | PASS · 43/43 | Renderer laboratoire isolé, WebGPU/WebGL fallback, assets PBR, cycle de vie et sauvegarde |
-| `check:skills` | PASS | 39 skills canoniques, pack 60/60, profil thermique 9 skills/13 modules validé |
-| `check:docs` | PASS | 481 liens locaux valides sur 338 Markdown, aucun lien cassé |
+| `check:skills` au checkpoint historique | PASS | 39 Skills canoniques avant l'ajout du skill moteur ; la nouvelle branche doit valider le registre à 40 |
+| `check:docs` au checkpoint historique | PASS | 481 liens locaux valides sur 338 Markdown avant l'intégration des nouveaux liens |
 
 ## Runtime, rendu, qualité et performance
 
@@ -175,7 +175,7 @@ Branche : `feature/playcanvas-production-migration`. Les commandes ci-dessous on
 
 ### Limite de certification
 
-La dernière étape navigateur n'est pas à marquer PASS avant l'artefact du workflow `playcanvas-player-runtime`. Si elle échoue, garder la preuve, corriger la cause racine et relancer. Aucun changement de renderer par défaut sur `main` avant que les fonctions essentielles soient toutes PASS et que save/load, interactions, PNJ, véhicules et GPU hardware soient couverts.
+À ce checkpoint historique, le run navigateur était encore en attente. Cette limite est supersédée par la section « ramassage physique positif et reprise v14 » ci-dessous, qui fournit le run et l'artefact réels. Aucun changement de renderer par défaut sur `main` avant que les fonctions essentielles soient toutes PASS et que save/load, interactions, PNJ, véhicules et GPU hardware soient couverts.
 
 ## Historique — première certification CI Bud / save-load (état supersédé par la tranche du ramassage positif ci-dessous)
 
@@ -219,3 +219,29 @@ HEAD : `5cd7e1e03cb857a9ce1c05bcbb4476f19c082d92`
 | GPU matériel / Firefox / hébergement Netlify | NON CERTIFIÉ | CI utilise Chromium WebGL2 SwiftShader ; build et smoke HTTP locaux, pas un déploiement hébergé |
 
 La réussite de cette tranche prouve la transaction réelle et la conservation de l'ItemEntity. Elle ne prouve pas encore le rejeu explicite de la commande pour l'idempotence, la parité des autres familles d'entités, le picking occlusif, la touche E, les PNJ/animations, véhicules, GPU matériel ni la parité complète. Three/R3F reste le renderer par défaut jusqu'à satisfaction de tous les critères de l'ADR 0004.
+
+
+## Intégration du système de production IA v3 — branche `chore/integrate-autonomous-ai-control-v3`
+
+Statut de code :
+- Le pack a été validé à part avant intégration (48 fichiers manifestés, frontmatter, JSON et liens internes valides).
+- Les documents de contrôle, prompts, modèles et scripts sont ajoutés sous `ai/production-control/`; aucun ZIP n'est ajouté au dépôt.
+- Deux Skills méta sont ajoutées sous `.agents/skills/`; elles n'entrent pas dans le registre des Skills métier.
+- La Skill canonique `engine-runtime-device-and-renderer-parity` complète les 39 Skills métier existantes ; le total devient 40.
+- Le routeur et le reçu actif sont mis à jour. Le jeu, les assets, le schéma de sauvegarde et les dépendances moteur ne sont pas modifiés par le pack.
+
+| Vérification | État | Preuve |
+|---|---|---|
+| Validation du ZIP source | PASS | `VERIFY_PACK.py` dans le répertoire temporaire : 48 fichiers manifestés, JSON/frontmatter/liens internes valides |
+| Scripts intégrés | À exécuter sur la branche | `npm run doctor:agent`, `npm run audit:agent-skills`, `npm run check:production-control` |
+| Skills canoniques + routeur | À exécuter sur la branche | `npm run check:skills` |
+| Liens Markdown | À exécuter sur la branche | `npm run check:docs` |
+| TypeScript/Vitest/build Netlify | À exécuter sur la branche | CI après commit/PR |
+| Runtime navigateur | Non requis par cette tranche documentaire | Aucun comportement gameplay ou moteur modifié |
+
+Ne pas transformer l'état « intégré » en PASS CI tant que les commandes et le workflow de cette branche ne l'ont pas confirmé. La preuve PlayCanvas précédente reste attachée au commit `5cd7e1e03cb857a9ce1c05bcbb4476f19c082d92`, pas aux nouveaux documents.
+
+
+## Portée actuelle de ce fichier
+
+Les tableaux de début décrivent le dernier audit du socle preview.47 **avant** l'intégration du système IA et ne doivent pas être lus comme une validation des nouveaux fichiers. Les résultats de la branche `chore/integrate-autonomous-ai-control-v3` sont listés dans la section datée « Intégration du système de production IA v3 ». La CI doit exécuter `npm run check:production-control`, `npm run check:skills` et `npm run check:docs` sur le commit de cette branche.

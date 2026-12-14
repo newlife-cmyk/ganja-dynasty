@@ -6,6 +6,11 @@
 3. [`../AGENTS.md`](../AGENTS.md) — règles de collaboration et sécurité technique.
 4. `npm run context` — commits, branche et différences depuis le dernier commit.
 
+## Système de production IA
+- [Manuel opératoire intégré](../ai/production-control/README.md) — prompts, capacités, session, sécurité, orchestration, memory/next task et scripts.
+- [ADR moteur PlayCanvas](adr/0004-playcanvas-renderer-migration.md) — cible et parité avant bascule.
+- [Skill cycle de vie moteur](../skills/engine-runtime-device-and-renderer-parity/SKILL.md) — device, fallback, lifecycle, recovery, bench et matrice de parité.
+
 ## Architecture et conception
 - [`architecture/current-system-map.md`](architecture/current-system-map.md) — cartographie basée sur le code actuel.
 - [`architecture/hemp-industrial-value-chain.md`](architecture/hemp-industrial-value-chain.md) — contrat des filières industrielles.
