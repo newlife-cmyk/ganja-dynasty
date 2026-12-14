@@ -369,6 +369,7 @@ function addAuthoredRegionalWorld(
   staticBatchGroupId: number,
   cottageModel: RenderContainer,
   treeModel: RenderContainer,
+  sceneRoot: PlayCanvasEntity,
 ) {
   const layout = buildPlayCanvasRegionalWorldLayout();
   const bounds = layout.bounds;
@@ -394,7 +395,7 @@ function addAuthoredRegionalWorld(
   addPrimitive(
     pc, app, 'Open world terrain · authored bounds', 'plane',
     [centreX, WORLD_SURFACE_Y, centreZ], [bounds.width, 1, bounds.depth], grass,
-    { receive: true }, staticBatchGroupId,
+    { receive: true }, staticBatchGroupId, sceneRoot,
   );
   addStaticBoxCollider(
     pc, app, 'world-ground',
@@ -426,6 +427,7 @@ function addAuthoredRegionalWorld(
       pc, app, obstacle.id,
       [obstacle.x, obstacle.y, obstacle.z],
       [obstacle.halfWidth, obstacle.halfHeight, obstacle.halfDepth],
+      sceneRoot,
     );
   }
 
@@ -472,6 +474,7 @@ function addAuthoredRegionalWorld(
         building.scale,
         building.yaw * 180 / Math.PI,
         staticBatchGroupId,
+        sceneRoot,
       );
       continue;
     }
@@ -485,7 +488,7 @@ function addAuthoredRegionalWorld(
     const yardFooting = addPrimitive(
       pc, app, `Industrial yard footing · ${building.id}`, 'box',
       [building.x, baseY + 0.18, building.z], [width, 0.36, depth],
-      stone, { cast: true, receive: true }, staticBatchGroupId,
+      stone, { cast: true, receive: true }, staticBatchGroupId, sceneRoot,
     );
     yardFooting.setLocalEulerAngles(0, building.yaw * 180 / Math.PI, 0);
     const walls = addPrimitive(
@@ -542,6 +545,7 @@ function addAuthoredRegionalWorld(
       tree.scale,
       tree.yaw * 180 / Math.PI,
       staticBatchGroupId,
+      sceneRoot,
     );
   }
 
