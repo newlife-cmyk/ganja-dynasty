@@ -178,7 +178,7 @@ jobs:
               await page.waitForFunction(() => {
                 const phase = document.querySelector('[data-testid="playcanvas-preview"]')?.getAttribute('data-renderer-status');
                 return phase === 'ready' || phase === 'error';
-              }, null, { timeout: 120000 });
+              }, null, { polling: 100, timeout: 240000 });
             } catch (error) {
               readinessError = error instanceof Error ? error.message : String(error);
             }
@@ -273,7 +273,7 @@ jobs:
               return !!canvas?.dataset.playcanvasPickTargetId
                 && Number.isFinite(Number(canvas.dataset.playcanvasPickTargetX))
                 && Number.isFinite(Number(canvas.dataset.playcanvasPickTargetY));
-            }, null, { timeout: 30000 });
+            }, null, { polling: 100, timeout: 60000 });
             const pickupTarget = await page.locator('canvas.pc-preview__canvas').evaluate(canvas => ({
               id: canvas.dataset.playcanvasPickTargetId ?? '',
               x: Number(canvas.dataset.playcanvasPickTargetX),
@@ -302,13 +302,16 @@ jobs:
               throw new Error('A rejected pickup changed the authoritative world item count.');
             }
 
-            // Hold the original movement key; the test reads the same Bud actor
-            // position exposed by Zustand, not a renderer-only transform.
+            // Drive the browser test from actual PlayCanvas update frames rather
+            // than wall-clock delays. SwiftShader can render below 1 FPS in CI.
             const playerUpdateCountBeforeWalk = await page.locator('canvas.pc-preview__canvas').evaluate(canvas =>
               Number(canvas.dataset.playcanvasPlayerUpdateCount ?? 0)
             );
             await page.keyboard.down('w');
-            await page.waitForTimeout(180);
+            await page.waitForFunction((baseline) => {
+              const canvas = document.querySelector('canvas.pc-preview__canvas');
+              return Number(canvas?.dataset.playcanvasPlayerUpdateCount ?? 0) >= baseline + 1;
+            }, playerUpdateCountBeforeWalk, { polling: 100, timeout: 60000 });
             const keyboardState = await page.locator('canvas.pc-preview__canvas').evaluate(canvas => ({
               lastKeyDown: canvas.dataset.playcanvasLastKeyDown ?? '',
               lastKeyTarget: canvas.dataset.playcanvasLastKeyTarget ?? '',
@@ -322,7 +325,25 @@ jobs:
               grounded: canvas.dataset.playcanvasGrounded ?? ''
             }));
             evidence.stages.keyboard = keyboardState;
-            await page.waitForTimeout(1020);
+            if (keyboardState.lastKeyDown !== 'KeyW') throw new Error('PlayCanvas did not receive the W keydown event.');
+            if (keyboardState.lastKeyBlocked === 'true') throw new Error('PlayCanvas ignored W because the focused element was editable.');
+            if (!keyboardState.pressedKeys.split(',').includes('KeyW')) throw new Error('PlayCanvas did not retain W in its pressed-key state.');
+            if (!keyboardState.updatePressedKeys.split(',').includes('KeyW')) {
+              throw new Error('The PlayCanvas player update callback did not receive KeyW on its first update frame.');
+            }
+            const forwardAxes = keyboardState.motionAxes.split(',').map(Number);
+            const forwardVelocity = keyboardState.motionVelocity.split(',').map(Number);
+            if (forwardAxes[0] < 0.5 || Math.hypot(forwardVelocity[0], forwardVelocity[2]) < 0.05) {
+              throw new Error('The PlayCanvas player update callback received W but did not calculate forward movement.');
+            }
+
+            await page.waitForFunction((startPosition) => {
+              const root = document.querySelector('[data-testid="playcanvas-preview"]');
+              if (!root) return false;
+              const x = Number(root.getAttribute('data-player-x'));
+              const z = Number(root.getAttribute('data-player-z'));
+              return Math.hypot(x - startPosition.x, z - startPosition.z) >= 0.25;
+            }, { x: movementStart.x, z: movementStart.z }, { polling: 100, timeout: 60000 });
             const finalKeyboardState = await page.locator('canvas.pc-preview__canvas').evaluate(canvas => ({
               lastKeyDown: canvas.dataset.playcanvasLastKeyDown ?? '',
               pressedKeys: canvas.dataset.playcanvasPressedKeys ?? '',
@@ -356,35 +377,33 @@ jobs:
             }));
             const walkedMetres = Math.hypot(afterWalk.x - movementStart.x, afterWalk.z - movementStart.z);
             evidence.stages.walk = { after: afterWalk, walkedMetres };
-            if (keyboardState.lastKeyDown !== 'KeyW') throw new Error('PlayCanvas did not receive the W keydown event.');
-            if (keyboardState.lastKeyBlocked === 'true') throw new Error('PlayCanvas ignored W because the focused element was editable.');
-            if (!keyboardState.pressedKeys.split(',').includes('KeyW')) throw new Error('PlayCanvas did not retain W in its pressed-key state.');
-            if (keyboardState.updateCount <= playerUpdateCountBeforeWalk || !keyboardState.updatePressedKeys.split(',').includes('KeyW')) {
-              throw new Error('The PlayCanvas player update callback did not receive KeyW while its loop was running.');
-            }
-            if (!finalKeyboardState.updatePressedKeys.split(',').includes('KeyW')) {
-              throw new Error('The PlayCanvas player update callback lost KeyW while it was held.');
-            }
-            const finalAxes = finalKeyboardState.motionAxes.split(',').map(Number);
-            const finalVelocity = finalKeyboardState.motionVelocity.split(',').map(Number);
-            if (finalAxes[0] < 0.5 || Math.hypot(finalVelocity[0], finalVelocity[2]) < 0.05) {
-              throw new Error('The PlayCanvas player update callback received W but did not calculate forward movement.');
-            }
             if (walkedMetres < 0.25) throw new Error(`Bud did not move through the authoritative store (only ${walkedMetres.toFixed(3)} m).`);
             if (afterWalk.y < 0.25 || afterWalk.y > 1.45) throw new Error(`Bud lost ground contact while walking (Y=${afterWalk.y.toFixed(3)}).`);
 
             const jumpStart = afterWalk.y;
+            const playerUpdateCountBeforeJump = await page.locator('canvas.pc-preview__canvas').evaluate(canvas =>
+              Number(canvas.dataset.playcanvasPlayerUpdateCount ?? 0)
+            );
             await page.keyboard.down('Space');
-            await page.waitForTimeout(110);
+            await page.waitForFunction((baseline) => {
+              const canvas = document.querySelector('canvas.pc-preview__canvas');
+              return Number(canvas?.dataset.playcanvasPlayerUpdateCount ?? 0) >= baseline + 1;
+            }, playerUpdateCountBeforeJump, { polling: 100, timeout: 60000 });
             await page.keyboard.up('Space');
-            await page.waitForTimeout(320);
+            await page.waitForFunction((baselineY) => {
+              const root = document.querySelector('[data-testid="playcanvas-preview"]');
+              return Number(root?.getAttribute('data-player-y')) > baselineY + 0.18;
+            }, jumpStart, { polling: 100, timeout: 60000 });
             const airborne = await root.evaluate(element => Number(element.getAttribute('data-player-y')));
             evidence.stages.jump = { startY: jumpStart, airborneY: airborne, riseMetres: airborne - jumpStart };
             if (!Number.isFinite(airborne) || airborne - jumpStart < 0.18) {
               throw new Error('Bud did not leave the ground after the jump input.');
             }
 
-            await page.waitForTimeout(1800);
+            await page.waitForFunction((baselineY) => {
+              const root = document.querySelector('[data-testid="playcanvas-preview"]');
+              return Math.abs(Number(root?.getAttribute('data-player-y')) - baselineY) <= 0.24;
+            }, jumpStart, { polling: 100, timeout: 90000 });
             const landed = await root.evaluate(element => ({
               x: Number(element.getAttribute('data-player-x')),
               y: Number(element.getAttribute('data-player-y')),
