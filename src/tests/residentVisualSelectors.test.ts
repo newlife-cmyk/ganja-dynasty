@@ -32,7 +32,7 @@ function createState() {
     'meal-item': makeItem('meal-item', 'repas', 'meal-tray'),
     'courier-scrap': makeItem('courier-scrap', 'ferraille', BASSE_RIVE_COURIER_BASKET_ID),
   };
-  const makeActor = (id: string) => ({ id, position: { x: 1, y: 0, z: 2 }, heading: 0 });
+  const makeActor = (id: string) => ({ id, position: { x: 1, y: 0, z: 2 }, heading: 0, interactionRangeMetres: 1 });
   const actors = {
     'actor-compost': makeActor('actor-compost'),
     'actor-construction': makeActor('actor-construction'),
