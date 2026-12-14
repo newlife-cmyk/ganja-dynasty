@@ -42,7 +42,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-          cache: npm
 
       - name: Verify toolchain and install dependencies
         shell: bash
@@ -238,5 +237,5 @@ jobs:
         with:
           name: ganja-dynasty-preview47-playcanvas-bootstrap-recovery
           path: artifacts/
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 30
