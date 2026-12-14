@@ -455,11 +455,21 @@ export async function createPlayCanvasWorld(
 
   const options = new pc.AppOptions();
   options.graphicsDevice = device;
+  // Standalone AppBase omits optional engine systems unless explicitly supplied.
+  // The regional static scene depends on BatchManager for its 128 m spatial groups.
+  if (typeof pc.BatchManager !== 'function') {
+    throw new Error('BatchManager absent du package PlayCanvas : le batching statique régional ne peut pas être initialisé.');
+  }
+  options.batchManager = pc.BatchManager;
   options.componentSystems = [pc.RenderComponentSystem, pc.CameraComponentSystem, pc.LightComponentSystem];
   options.resourceHandlers = [pc.TextureHandler, pc.ContainerHandler];
 
   const app = new pc.AppBase(canvas);
   app.init(options);
+  if (!app.batcher) {
+    app.destroy();
+    throw new Error('AppBase n’a pas initialisé le BatchManager malgré sa déclaration dans AppOptions.');
+  }
   // AppBase initialization applies its own default canvas settings. Set the
   // adaptive DPR only after init, then resize the back buffer so the first
   // rendered frame cannot inherit the browser's uncapped devicePixelRatio.

@@ -154,3 +154,14 @@ Avec accès au registre npm : `npm install` pour générer un lockfile officiel,
 ### Interprétation
 
 Le contrat et l'orchestration Netlify sont testés, mais le build du jeu n'est **pas** déclaré réussi. Le déploiement Netlify ne peut être garanti tant qu'une vraie installation npm ne génère pas le lockfile et tant que TypeScript, Vite, Vitest et le smoke test du navigateur n'ont pas passé.
+
+
+## Correctif PlayCanvas preview.47 — bootstrap et asset PBR
+
+| Contrôle | Résultat | Portée |
+|---|---|---|
+| Enregistrement explicite `AppOptions.batchManager` | AJOUTÉ — CI en attente | Le gestionnaire optionnel est transmis à AppBase avant init et vérifié avant `addGroup`; batching 128 m conservé. |
+| Générateur gravel normal déterministe | AJOUTÉ — CI en attente | Sortie PNG RGB 1024×1024, validation Pillow, source gravel color suivie par Git. |
+| Validateur PlayCanvas | À RELANCER | Vérifie le contrat AppBase/BatchManager et les 31 assets. |
+| Chromium WebGL2 PlayCanvas | À RELANCER | Doit atteindre 31/31 ressources, canvas non nul, aucun état error ni exception fatale. Le préchauffage 45 frameend est un statut séparé. |
+| Build Netlify + ZIPs PlayCanvas/Three.js | À RELANCER | Aucun nouveau ZIP n'est certifié tant que l'action CI n'a pas passé et que les deux archives n'ont pas été testées. |

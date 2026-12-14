@@ -43,8 +43,8 @@ Le premier laboratoire charge le cottage GLB existant, des arbres et une parcell
 4. Dynamic sky : atlas 256/384/512; résolution de génération IBL 512/768/1024; nuages plats sur Low/Balanced et volumétriques uniquement sur High.
 5. Ombres directionnelles solaires conservées pour les trois profils compatibles : Low 1 cascade/1024/PCF1; Balanced 2/2048/PCF3; High 4/2048/PCF5. Réduire les casters distants avant de supprimer la lumière.
 6. PBR : albedo en sRGB; normal et roughness en data linéaire. PlayCanvas utilise `glossMap` avec `glossInvert=true` pour interpréter une texture de roughness. Les matériaux importés glTF conservent leurs matériaux PBR importés.
-7. Les 36 textures PNG PBR + 4 GLB containers sont préchargés avant `app.start()`. Le runtime attend 45 événements `frameend` avant `ready`, donc des images terminées et non des callbacks `update`. L'upload GPU reste distinct du téléchargement/décodage CPU.
-8. Les maillages statiques du quartier utilisent le `BatchManager` avec des groupes spatiaux de 128 m; la charrette reste hors batch afin de pouvoir devenir dynamique.
+7. Les 27 textures PNG PBR effectivement utilisées + 4 GLB containers sont préchargés avant `app.start()`. Le runtime attend 45 événements `frameend` avant `ready`, donc des images terminées et non des callbacks `update`. L'upload GPU reste distinct du téléchargement/décodage CPU.
+8. Les maillages statiques du quartier utilisent le `BatchManager` avec des groupes spatiaux de 128 m; la charrette reste hors batch afin de pouvoir devenir dynamique. En mode standalone `AppBase`, le gestionnaire doit être fourni explicitement via `options.batchManager = pc.BatchManager` avant `app.init(options)`, puis contrôlé avant `addGroup`.
 9. Les profils ajustent DPR, résolution de rendu, cascades, SSAO, nuages, IBL et bloom; la télémétrie publie DPR réel/cible, draw calls, CPU render, GPU frame time si disponible et VRAM estimée. Le runtime signale perte/restauration de device. Le plafond `GraphicsDevice.maxPixelRatio` est défini après `AppBase.init`, puis la taille du canvas est recalculée; le rapport mesure le ratio réel depuis `GraphicsDevice.width / canvas.clientWidth`.
 
 ## Art direction et limites
@@ -65,7 +65,7 @@ Les trois GLB supplémentaires du laboratoire sont des assets procéduraux de pr
 
 1. Build TypeScript/Vite, tests et déploiement Netlify reproductibles.
 2. Matrice Firefox/Chrome, WebGPU, WebGL2, création de device refusée, perte/restauration de contexte et écran de récupération.
-3. Cottage GLB, 24 images incorporées, matériaux PBR, 36 cartes PBR externes et trois GLB d'essai sans texture noire/manquante.
+3. Cottage GLB, 24 images incorporées, matériaux PBR, 27 cartes PBR externes et trois GLB d'essai sans texture noire/manquante.
 4. Soleil, ciel, IBL et ombres visibles sur terrain, cottages, arbres et chariot dans Low/Balanced/High.
 5. Comparatif de la scène gameplay identique à la preview.10 : mêmes 40 PNJ, routes, bâtiments, caméra, viewport, durée et GPU; FPS, p50/p95 frame, draw calls, triangles, ressources, DPR, backend et mémoire estimée.
 6. Terrain régional et cellules/chunks streamés; culling et LOD sans disparition d'entités métier.
@@ -92,3 +92,10 @@ Les trois GLB supplémentaires du laboratoire sont des assets procéduraux de pr
 - [Standalone Engine](https://developer.playcanvas.com/user-manual/engine/standalone/)
 - [GLB assets](https://developer.playcanvas.com/user-manual/assets/supported-formats/)
 - [Public browser engine benchmark](https://github.com/mvaligursky/web-engines-compare)
+
+
+## Correctif bootstrap et préchargement — preview.47
+
+Le renderer est initialisé avec `AppBase` directement, et non avec le wrapper `Application`. Les systèmes optionnels ne sont donc pas implicitement installés. Le `BatchManager` doit être déclaré dans `AppOptions`; sans cela `app.batcher` vaut `null` et la création du groupe régional échoue sur `addGroup`.
+
+La carte gravel normal est régénérée depuis `gravel-color.png` par `tools/generate-gravel-normal.py`, validée comme PNG RGB 1024×1024 puis committée dans le dépôt. Le runtime conserve le manifeste de 27 cartes PBR + 4 GLB, soit 31 ressources. La validation Chromium vérifie leur chargement et le backend réel ; le préchauffage shader des 45 événements `frameend` reste un statut séparé.

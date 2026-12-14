@@ -11,6 +11,15 @@
 - Simulation : modules TypeScript sous `src/simulation`; les transactions et commandes métier restent autoritaires. HUD et renderer sont des projections read-only. Tick déterministe indépendant de la fréquence de rendu.
 - A* et le graphe de routes restent l’oracle de déplacement et le fallback des jobs physiques.
 
+
+## Incident renderer PlayCanvas — bootstrap et asset PBR
+
+- Diagnostic du crash `can't access property "addGroup", d.batcher is null` : le runtime utilise `new AppBase(canvas)`. Dans ce mode standalone, `BatchManager` est optionnel et n'est pas installé implicitement. Le correctif lui passe `options.batchManager = pc.BatchManager` avant `app.init(options)`, puis vérifie `app.batcher` avant de créer le groupe statique de 128 m.
+- Le préchargement PlayCanvas comporte 27 cartes PBR et 4 GLB (31 ressources). Une validation Chromium antérieure a révélé que `gravel-normal.png` était indécodable ; sa régénération doit être committée, pas simplement effectuée dans le workspace CI.
+- Générateur déterministe : `tools/generate-gravel-normal.py`, source `gravel-color.png`, sortie 1024×1024 RGB, dépendances Python épinglées dans `requirements-playcanvas-assets.txt`.
+- Test navigateur : API WebGL2 réelle, canvas non nul, progression 31/31, absence d'état `error`/exceptions/HTTP 5xx. Le statut UI `warming up` (45 frameend) n'est pas équivalent au statut littéral `ready`.
+- Branche de correctif isolée : `fix/preview47-playcanvas-bootstrap-recovery`. Le renderer Three.js/R3F reste le chemin de jeu par défaut jusqu'à validation complète de la matrice ADR 0004. Ne pas présenter le laboratoire PlayCanvas comme ayant la parité gameplay complète.
+
 ## Systèmes majeurs à préserver
 
 Agriculture et récolte, filière chanvre graines/huile/beurre/farine, tiges/fibres/fil/cordage/papier, compost et eau, achats et besoins des foyers, marchés, emplois et horaires PNJ, production d’atelier, transport A*, construction chanvre-chaux, carrière et ligne de liant hydraulique, qualité/reconditionnement du combustible, maintenance et télémétrie industrielle. Ne pas supprimer un système sur la seule base d’un graphe d’import statique : tests, sauvegardes, scripts et points d’entrée dynamiques peuvent l’utiliser.

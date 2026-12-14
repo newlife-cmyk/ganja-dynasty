@@ -54,6 +54,7 @@ ok('preview reports PBR, IBL, shadows and preloaded asset count', preview.includ
 ok('save schema stays at v14', (await read('src/systems/save/saveGame.ts')).includes('export const SAVE_VERSION = 14'));
 ok('Netlify build uses the existing bootstrap', Boolean(pkgJson.scripts?.['build:netlify']));
 ok('Static environment uses spatially chunked engine batching', runtime.includes("app.batcher.addGroup('Ganja Dynasty · static regional chunks', false, 128)") && runtime.includes('app.batcher.generate([staticBatchGroup.id])'));
+ok('Standalone AppBase registers BatchManager before init and guards app.batcher', runtime.includes("typeof pc.BatchManager !== 'function'") && runtime.includes('options.batchManager = pc.BatchManager;') && runtime.includes('if (!app.batcher)') && runtime.includes('app.destroy();') && runtime.indexOf('options.batchManager = pc.BatchManager;') < runtime.indexOf('app.init(options)') && runtime.indexOf('if (!app.batcher)') < runtime.indexOf("app.batcher.addGroup('Ganja Dynasty · static regional chunks'"));
 ok('Imported static GLB render components join the batch group', runtime.includes("entity.findComponents('render')") && runtime.includes('render.batchGroupId = batchGroupId'));
 ok('Renderer telemetry uses native draw, CPU, GPU and VRAM counters', runtime.includes('stats.drawCallCount') && runtime.includes('stats.cpuRenderTime') && runtime.includes('stats.gpuFrameTime') && runtime.includes('stats.vramTotalBytes'));
 ok('GPU profiler is enabled when exposed by the backend', runtime.includes('device.gpuProfiler.enabled = true'));
@@ -65,6 +66,7 @@ ok('PBR texture manifest contains 27 referenced entries', manifest.length === 27
 const textureResults = await Promise.all(manifest.map(async (url) => ({ url, exists: await exists(`public${url}`) })));
 const missingTextures = textureResults.filter((item) => !item.exists).map((item) => item.url);
 ok('all 27 referenced PBR texture files exist', missingTextures.length === 0, missingTextures.length ? missingTextures.join(', ') : '27/27');
+ok('gravel normal map has deterministic generator and pinned tooling', await exists('tools/generate-gravel-normal.py') && await exists('requirements-playcanvas-assets.txt'));
 
 const modelUrls = [
   '/models/hemp-village-cottage.glb',

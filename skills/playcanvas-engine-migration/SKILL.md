@@ -24,6 +24,9 @@ description: "À utiliser pour migrer et développer le rendu 3D GANJA DYNASTY v
 5. Un `Asset` partagé a un owner explicite. Le déchargement d'un quartier ne peut pas détruire une texture ou un GLB encore utilisé ailleurs.
 6. Les transforms conservent 1 unité = 1 mètre, Y up, Z forward. Les GLB doivent garder leurs axes et pivots documentés.
 7. Le plafond `GraphicsDevice.maxPixelRatio` est défini après `AppBase.init`; ensuite le canvas est redimensionné et le ratio réel est lu depuis le backbuffer, pas seulement depuis le target.
+8. En bootstrap standalone, `new AppBase(canvas)` ne crée pas automatiquement les systèmes facultatifs : toute scène qui utilise `app.batcher` doit passer `options.batchManager = pc.BatchManager` avant `app.init(options)`, puis vérifier `app.batcher` avant le premier `addGroup`. Ne jamais masquer l’absence du batcher en supprimant les groupes spatiaux.
+9. Chaque texture du manifeste PBR doit être décodable et versionnée dans Git. Une génération d’asset nécessaire au runtime ne peut pas rester uniquement dans le workspace CI : générer, vérifier le PNG (dimensions, mode, décodage), committer l’asset et faire échouer le smoke test si l’une des 31 ressources n’est pas chargée.
+10. Le navigateur Playwright doit distinguer `ready`, `warming up` et `error`; le texte UI localisé `warming up` ne doit pas être confondu avec la phase littérale `ready`.
 8. Les colliders et les points d'accès ne sont pas générés depuis les meshes de rendu à chaque frame. Ils ont des données explicites et restent indépendants des LOD.
 9. L'ancienne scène reste disponible jusqu'à ce que le portage des zones et la matrice d'acceptation aient passé les critères de l'ADR 0004.
 
@@ -62,3 +65,11 @@ PlayCanvas n'est qu'un adaptateur de rendu. Aucun ECS PlayCanvas, script de mesh
 ## Matrice universelle des items et automatisations
 
 Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. PlayCanvas lit des snapshots des entités métier ; `renderInstance → entityId` doit être conservé sans que le moteur devienne propriétaire des stocks/jobs.
+
+
+## Bootstrap AppBase et assets de préchargement — incident preview.47
+
+- `AppOptions.batchManager` est obligatoire pour ce runtime standalone : affecter `pc.BatchManager` avant `app.init(options)`.
+- Vérifier `app.batcher` avant `addGroup`; l’erreur doit identifier explicitement le gestionnaire absent.
+- La carte `public/textures/village/roads/gravel-normal.png` est générée de façon déterministe depuis `gravel-color.png` avec `tools/generate-gravel-normal.py` et les versions épinglées dans `requirements-playcanvas-assets.txt`. Le workflow doit committer le résultat régénéré, pas seulement le produire dans son workspace.
+- Le test Chromium valide l’API WebGL2, le canvas, le chargement des 31 ressources et l’absence d’état `error`; le préchauffage de 45 événements `frameend` reste une phase distincte.

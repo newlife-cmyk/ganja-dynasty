@@ -1,0 +1,3 @@
+# Deterministic PlayCanvas PBR texture recovery tooling (not shipped to the browser).
+Pillow==13.0.0
+numpy==2.5.0

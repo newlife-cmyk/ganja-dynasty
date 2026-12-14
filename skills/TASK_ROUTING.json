@@ -425,6 +425,26 @@
         "release_qa_et_telemetrie",
         "securite_privacy_et_supply_chain"
       ]
+    },
+    "playcanvas-preview47-bootstrap-recovery": {
+      "description": "Hotfix reproductible du renderer PlayCanvas preview.47 : AppBase standalone/BatchManager, asset PNG gravel normal manquant ou tronqué, préchargement 31 ressources, WebGL2 Chromium, build Netlify et deux ZIPs comparatifs.",
+      "canonicalSkills": [
+        "project-onboarding",
+        "quality-engineering-and-release",
+        "playcanvas-engine-migration",
+        "world-rendering-and-performance",
+        "asset-pipeline"
+      ],
+      "sourceModules": [
+        "architecture_jeu",
+        "tests_et_debug",
+        "pipeline_assets_3d",
+        "ci_cd",
+        "git_et_versioning",
+        "documentation",
+        "release_qa_et_telemetrie",
+        "securite_privacy_et_supply_chain"
+      ]
     }
   }
 }

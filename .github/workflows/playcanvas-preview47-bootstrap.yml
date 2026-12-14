@@ -1,0 +1,242 @@
+name: PlayCanvas preview.47 bootstrap recovery
+
+on:
+  push:
+    branches:
+      - fix/preview47-playcanvas-bootstrap-recovery
+    paths:
+      - .github/workflows/playcanvas-preview47-bootstrap.yml
+      - src/engine/playcanvas/**
+      - tools/verify-playcanvas-migration.mjs
+      - tools/generate-gravel-normal.py
+      - requirements-playcanvas-assets.txt
+      - public/textures/village/roads/gravel-color.png
+      - skills/**
+      - docs/adr/0004-playcanvas-renderer-migration.md
+      - package.json
+      - package-lock.json
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ganja-playcanvas-preview47-bootstrap-recovery
+  cancel-in-progress: true
+
+jobs:
+  build-and-browser-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      NPM_CONFIG_INCLUDE: dev
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - name: Checkout hotfix branch
+        uses: actions/checkout@v4
+        with:
+          ref: fix/preview47-playcanvas-bootstrap-recovery
+          fetch-depth: 0
+
+      - name: Set up pinned Node/npm
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Verify toolchain and install dependencies
+        shell: bash
+        run: |
+          node --version
+          npm --version
+          test "$(node --version)" = "v22.16.0"
+          test "$(npm --version)" = "10.9.2"
+          npm install --include=dev --package-lock=true --no-audit --no-fund --fetch-retries=2 --fetch-timeout=120000
+
+      - name: Validate skills, renderer contract and archive packager
+        run: |
+          npm run check:skills
+          npm run check:playcanvas-preview
+          node tools/verify-netlify-comparison-packager.mjs
+
+      - name: Set up pinned asset-generation runtime
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+
+      - name: Install pinned PBR texture tooling
+        run: python -m pip install --disable-pip-version-check -r requirements-playcanvas-assets.txt
+
+      - name: Regenerate and validate the gravel normal map
+        shell: bash
+        run: |
+          python tools/generate-gravel-normal.py \
+            --source public/textures/village/roads/gravel-color.png \
+            --output public/textures/village/roads/gravel-normal.png \
+            --strength 18 \
+            --blur-radius 7
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          path = Path("public/textures/village/roads/gravel-normal.png")
+          with Image.open(path) as image:
+              image.verify()
+          with Image.open(path) as image:
+              assert image.size == (1024, 1024), image.size
+              assert image.mode == "RGB", image.mode
+          print("PASS: gravel-normal.png is a decodable RGB 1024x1024 PNG.")
+          PY
+
+      - name: Persist the regenerated runtime asset in Git
+        shell: bash
+        run: |
+          if ! git diff --quiet -- public/textures/village/roads/gravel-normal.png; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add public/textures/village/roads/gravel-normal.png
+            git commit -m "fix(asset): regenerate valid PlayCanvas gravel normal map"
+            git push origin "HEAD:$GITHUB_REF_NAME"
+          fi
+          echo "GD_SOURCE_REF=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+          echo "GD_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          git status --short
+
+      - name: Validate strict simulation types
+        run: npm run check:simulation-types
+
+      - name: Run the full unit suite
+        run: npm test
+
+      - name: Build Netlify output and run the Vite preview smoke test
+        env:
+          NETLIFY: 'true'
+        run: npm run build:netlify
+
+      - name: Install ephemeral Chromium tooling
+        run: |
+          npm install --prefix /tmp/ganja-playcanvas-browser --no-save --no-audit --no-fund playwright
+          /tmp/ganja-playcanvas-browser/node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Verify PlayCanvas WebGL2 bootstrap and all 31 assets in Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/browser
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > artifacts/browser/vite-preview.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:4173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:4173/ >/dev/null
+
+          node --input-type=module - <<'NODE'
+          import fs from 'node:fs';
+          import { chromium } from '/tmp/ganja-playcanvas-browser/node_modules/playwright/index.mjs';
+
+          const events = { consoleErrors: [], pageErrors: [], failedRequests: [], responseErrors: [] };
+          const browser = await chromium.launch({
+            headless: true,
+            args: [
+              '--no-sandbox',
+              '--enable-webgl',
+              '--disable-features=WebGPU',
+              '--use-gl=angle',
+              '--use-angle=swiftshader',
+              '--enable-unsafe-swiftshader',
+              '--ignore-gpu-blocklist'
+            ]
+          });
+
+          try {
+            const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+            page.on('console', message => {
+              if (message.type() === 'error') events.consoleErrors.push(message.text());
+            });
+            page.on('pageerror', error => events.pageErrors.push(error.stack || error.message));
+            page.on('requestfailed', request => events.failedRequests.push({
+              url: request.url(), error: request.failure()?.errorText ?? 'unknown'
+            }));
+            page.on('response', response => {
+              if (response.status() >= 400) events.responseErrors.push({ status: response.status(), url: response.url() });
+            });
+
+            const response = await page.goto('http://127.0.0.1:4173/?renderer=playcanvas-preview', {
+              waitUntil: 'domcontentloaded',
+              timeout: 30000
+            });
+            if (!response || response.status() !== 200) throw new Error('PlayCanvas route did not return HTTP 200.');
+            await page.waitForSelector('canvas.pc-preview__canvas', { state: 'attached', timeout: 30000 });
+            let readinessError = null;
+            try {
+              await page.waitForFunction(() => {
+                const phase = document.querySelector('.pc-preview__state')?.textContent?.trim().toLowerCase();
+                const progress = document.querySelector('.pc-preview__asset-progress div b')?.textContent?.trim();
+                return phase === 'error' || progress === '31/31';
+              }, null, { timeout: 180000 });
+            } catch (error) {
+              readinessError = error instanceof Error ? error.message : String(error);
+            }
+
+            const state = await page.evaluate(() => {
+              const canvas = document.querySelector('canvas.pc-preview__canvas');
+              const phase = document.querySelector('.pc-preview__state')?.textContent?.trim().toLowerCase() ?? 'missing';
+              const message = document.querySelector('.pc-preview__message')?.textContent?.trim() ?? null;
+              const progress = document.querySelector('.pc-preview__asset-progress div b')?.textContent?.trim() ?? 'missing';
+              const backend = [...document.querySelectorAll('.pc-preview__detail')]
+                .find(row => row.querySelector('span')?.textContent?.trim() === 'API')
+                ?.querySelector('b')?.textContent?.trim() ?? null;
+              return {
+                phase, message, progress, backend,
+                width: canvas?.width ?? 0, height: canvas?.height ?? 0,
+                clientWidth: canvas?.clientWidth ?? 0, clientHeight: canvas?.clientHeight ?? 0
+              };
+            });
+            events.runtime = state;
+            events.readinessError = readinessError;
+            fs.writeFileSync('artifacts/browser/playcanvas-preview-events.json', JSON.stringify(events, null, 2));
+
+            if (readinessError) throw new Error('PlayCanvas assets did not finish loading: ' + readinessError + '; ' + JSON.stringify(state));
+            if (state.phase === 'error') throw new Error('PlayCanvas renderer entered error state: ' + state.message);
+            if (state.progress !== '31/31') throw new Error('Expected all 31 assets, got ' + state.progress + '.');
+            if (state.width <= 0 || state.height <= 0 || state.clientWidth <= 0 || state.clientHeight <= 0) {
+              throw new Error('PlayCanvas canvas has an invalid drawing buffer or CSS size.');
+            }
+            if (state.backend !== 'WEBGL 2') throw new Error('Expected WebGL 2 fallback backend, got ' + (state.backend ?? 'unknown'));
+            if (events.pageErrors.length > 0) throw new Error('Uncaught browser exceptions: ' + events.pageErrors.join('\n'));
+            if (events.failedRequests.length > 0) throw new Error('Browser requests failed: ' + JSON.stringify(events.failedRequests));
+            if (events.responseErrors.some(item => item.status >= 500)) throw new Error('Browser observed HTTP 5xx responses: ' + JSON.stringify(events.responseErrors));
+
+            console.log('PlayCanvas WebGL2 browser smoke: PASS');
+            console.log(JSON.stringify({ runtime: state, events }, null, 2));
+          } finally {
+            await browser.close();
+          }
+          NODE
+
+      - name: Package independent PlayCanvas and Three.js Netlify Drop archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/build-netlify-comparison.mjs
+          mkdir -p artifacts/packages
+          (cd dist-netlify-playcanvas && zip -X -qr ../artifacts/packages/GANJA_DYNASTY_PLAYCANVAS_NETLIFY_DROP.zip .)
+          (cd dist-netlify-threejs && zip -X -qr ../artifacts/packages/GANJA_DYNASTY_THREEJS_NETLIFY_DROP.zip .)
+          unzip -t artifacts/packages/GANJA_DYNASTY_PLAYCANVAS_NETLIFY_DROP.zip
+          unzip -t artifacts/packages/GANJA_DYNASTY_THREEJS_NETLIFY_DROP.zip
+          for archive in artifacts/packages/*.zip; do
+            unzip -Z1 "$archive" | grep -Fxq index.html
+            echo "$(basename "$archive"): $(stat -c%s "$archive") bytes"
+          done
+          sha256sum artifacts/packages/*.zip > artifacts/packages/SHA256SUMS.txt
+          cp artifacts/BUILD_COMPARISON.json artifacts/packages/BUILD_COMPARISON.json
+
+      - name: Upload verified browser evidence and Netlify Drop archives
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ganja-dynasty-preview47-playcanvas-bootstrap-recovery
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 30

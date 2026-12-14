@@ -28,6 +28,25 @@ Le DNS du registre `registry.npmjs.org` échoue (`EAI_AGAIN`) dans l'environneme
 3. Déployer une preview et ouvrir le jeu dans Chrome/Firefox avec WebGL2 ; vérifier console, assets, sauvegarde, HUD, navigation et chargement de Basse-Rive.
 4. Une fois le pipeline fiable, reprendre la tranche hydraulique/chaleur du slaker/four, instrumentation du concasseur et concurrence multi-machines.
 
+
+## Correctif prioritaire — PlayCanvas preview.47
+
+Branche isolée : `fix/preview47-playcanvas-bootstrap-recovery` (base `e7942880bfe5c81bac0478b8d34276fec68dd212`).
+
+1. Fournir `pc.BatchManager` dans `AppOptions` avant `AppBase.init`, puis rejeter explicitement le bootstrap si `app.batcher` demeure absent.
+2. Générer et committer `public/textures/village/roads/gravel-normal.png` à partir de `gravel-color.png`, car le PNG a échoué au décodage dans un test Chromium PlayCanvas antérieur.
+3. Exécuter le validateur PlayCanvas, `npm run build:netlify`, le smoke test Chromium du renderer opt-in, puis packager PlayCanvas/Three.js et vérifier les ZIPs.
+4. Garder `?renderer=playcanvas-preview` en opt-in. Three.js reste production; aucune parité gameplay complète ni promotion de renderer ne peut être déclarée sur la seule base du boot graphique.
+5. Maintenance industrielle multi-machine de la branche expérimentale `feat/preview47-industrial-maintenance-queue` : non validée (la simulation de réparation séquentielle n'achève pas les quatre incidents). Ne pas fusionner cette branche avec le hotfix PlayCanvas.
+
+## Critères de fin du hotfix PlayCanvas
+
+- `check:playcanvas-preview` valide BatchManager optionnel et présence de l'asset gravel normal.
+- Le PNG généré est décodable, RGB 1024×1024 et présent dans le commit de source.
+- Chromium WebGL2 crée le canvas, atteint 31/31 ressources, ne passe pas en `error`, ne signale pas d'exception non capturée ni de HTTP 5xx.
+- `npm run build:netlify` et le packageur des deux variantes réussissent.
+- Les archives finales passent `unzip -t` et contiennent `index.html`.
+
 ## Skills
 
 Pour cette tranche, utiliser le profil `netlify-build-reliability` dans `skills/TASK_ROUTING.json`. Vérifier `npm run check:skills` et garder le journal texte unique dans `GIT_HISTORY.md`.

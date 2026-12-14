@@ -1,16 +1,20 @@
 {
   "schemaVersion": 1,
-  "taskId": "netlify-build-reliability",
-  "goal": "Preview.47 — corriger et fiabiliser le build Netlify avant toute nouvelle production gameplay. Verrouiller Node/npm et toutes les versions directes ; forcer les devDependencies ; générer un vrai package-lock par npm et le valider ; réparer une installation incomplète avec délai borné ; exécuter TypeScript + Vite puis un smoke test du vrai serveur preview. Ne pas inventer de lockfile et ne pas déclarer de compilation réussie sans installation réelle.",
+  "taskId": "playcanvas-preview47-bootstrap-recovery",
+  "goal": "Corriger le crash PlayCanvas preview.47 app.batcher is null en enregistrant BatchManager dans AppOptions du bootstrap AppBase standalone, réparer et versionner la texture gravel-normal PNG qui bloque le préchargement, puis produire des preuves navigateur/build et deux archives Netlify indépendantes sans toucher au renderer Three.js de production.",
   "selectedCanonicalSkills": [
     "project-onboarding",
     "quality-engineering-and-release",
+    "playcanvas-engine-migration",
+    "world-rendering-and-performance",
     "asset-pipeline"
   ],
   "selectedSourceModules": [
+    "architecture_jeu",
     "tests_et_debug",
-    "git_et_versioning",
+    "pipeline_assets_3d",
     "ci_cd",
+    "git_et_versioning",
     "documentation",
     "release_qa_et_telemetrie",
     "securite_privacy_et_supply_chain"
@@ -18,21 +22,25 @@
   "loadedCanonicalSkills": [
     "project-onboarding",
     "quality-engineering-and-release",
+    "playcanvas-engine-migration",
+    "world-rendering-and-performance",
     "asset-pipeline"
   ],
   "loadedSourceModules": [
+    "architecture_jeu",
     "tests_et_debug",
-    "git_et_versioning",
+    "pipeline_assets_3d",
     "ci_cd",
+    "git_et_versioning",
     "documentation",
     "release_qa_et_telemetrie",
     "securite_privacy_et_supply_chain"
   ],
   "selectionRationale": {
-    "install": "Netlify installe les dépendances avant la commande de build. La racine est explicite, Node/npm sont alignés et npm include=dev force les outils de compilation même si l’environnement omet les devDependencies.",
-    "lockfile": "Les versions directes sont exactes. Le build exige un package-lock npm v3 réel, vérifié contre les sections dependencies/devDependencies du manifeste. En absence de lock ou de paquets, une installation bornée est tentée sur Netlify.",
-    "build": "Le wrapper exécute tsc -b puis vite build, vérifie dist/index.html et lance vite preview pour contrôler les assets JS/CSS et une route SPA imbriquée.",
-    "honesty": "Le registre DNS est inaccessible dans cette session. Le contrat et le wrapper sont testables, mais le vrai npm install, npm ci, build Vite et démarrage navigateur restent non certifiés jusqu’à succès sur Netlify ou environnement avec accès npm."
+    "batcher": "AppBase standalone n'installe pas BatchManager automatiquement. Le gestionnaire optionnel est transmis avant init et contrôlé avant addGroup ; le batching spatial 128 m est conservé.",
+    "assets": "Le runtime précharge 27 cartes PBR et 4 GLB. Le normal gravel est généré depuis le color map, vérifié puis committé ; un correctif uniquement dans le workspace CI ne répare pas les prochaines builds.",
+    "browser": "Le smoke test Chromium distingue la progression des 31 ressources du préchauffage 45 frameend, contrôle le backend WebGL2 réel, le canvas et les erreurs fatales.",
+    "release": "Typecheck/build/Netlify, Playwright, manifestes et SHA256 sont exécutés sur un runner clean avant d'émettre les ZIPs."
   },
-  "readReceipt": "Profil netlify-build-reliability chargé : 3 skills canoniques et 6 modules source avec leurs références et exemples. La documentation officielle Netlify sur NPM_FLAGS, NPM_VERSION, NODE_VERSION et la sélection de package manager a été consultée. Le vrai registre npm échoue EAI_AGAIN ; aucun package-lock artificiel ne sera livré."
+  "readReceipt": "Skills canoniques project-onboarding, PlayCanvas migration, renderer/performance, asset pipeline et QA chargés. Modules source architecture, tests, pipeline 3D, CI/CD, Git/versioning, docs et release lus avec références et exemples. Contrat standalone AppBase/BatchManager et reproduction du crash documentés."
 }
