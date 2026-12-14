@@ -7,6 +7,7 @@ on:
     paths:
       - 'src/engine/playcanvas/**'
       - 'src/core/store.ts'
+      - 'src/tests/playCanvasWorldInteraction.test.ts'
       - 'src/entities/player/**'
       - 'src/systems/input/**'
       - 'src/systems/assets/scaleContract.ts'
@@ -216,6 +217,43 @@ jobs:
             evidence.stages.graphics = canvasState;
             if (canvasState.width <= 0 || canvasState.height <= 0 || !canvasState.version) {
               throw new Error('PlayCanvas canvas did not create a non-zero WebGL drawing buffer.');
+            }
+
+            // Exercise the real raycast-to-store pickup pipeline using the closest
+            // world item that PlayCanvas projects inside the visible canvas.
+            await page.locator('.pc-preview__top-actions button').click();
+            await page.waitForFunction(() => {
+              const canvas = document.querySelector('canvas.pc-preview__canvas');
+              return !!canvas?.dataset.playcanvasPickTargetId
+                && Number.isFinite(Number(canvas.dataset.playcanvasPickTargetX))
+                && Number.isFinite(Number(canvas.dataset.playcanvasPickTargetY));
+            }, null, { timeout: 30000 });
+            const pickupTarget = await page.locator('canvas.pc-preview__canvas').evaluate(canvas => ({
+              id: canvas.dataset.playcanvasPickTargetId ?? '',
+              x: Number(canvas.dataset.playcanvasPickTargetX),
+              y: Number(canvas.dataset.playcanvasPickTargetY)
+            }));
+            const canvasBox = await page.locator('canvas.pc-preview__canvas').boundingBox();
+            if (!canvasBox || !pickupTarget.id) throw new Error('No visible world ItemEntity was available for raycast picking.');
+            const worldItemCountBefore = Number(await root.getAttribute('data-world-item-count'));
+            await page.mouse.click(canvasBox.x + pickupTarget.x, canvasBox.y + pickupTarget.y);
+            await page.locator('.pc-preview__interaction-toast').waitFor({ state: 'visible', timeout: 8000 });
+            const pickupResult = await root.evaluate(element => ({
+              message: element.querySelector('.pc-preview__interaction-toast')?.textContent?.trim() ?? '',
+              worldItemCount: Number(element.getAttribute('data-world-item-count'))
+            }));
+            evidence.stages.pickup = {
+              targetItemId: pickupTarget.id,
+              worldItemCountBefore,
+              ...pickupResult,
+              worldItemCountDelta: worldItemCountBefore - pickupResult.worldItemCount
+            };
+            if (!pickupResult.message) throw new Error('Clicking the projected world item produced no gameplay feedback.');
+            if (pickupResult.message.startsWith('Objet récupéré') && evidence.stages.pickup.worldItemCountDelta !== 1) {
+              throw new Error('Successful PlayCanvas pickup did not remove exactly one world ItemEntity from the snapshot.');
+            }
+            if (pickupResult.message.startsWith('Impossible de ramasser cet objet') && evidence.stages.pickup.worldItemCountDelta !== 0) {
+              throw new Error('A rejected pickup changed the authoritative world item count.');
             }
 
             // Hold the original movement key; the test reads the same Bud actor
