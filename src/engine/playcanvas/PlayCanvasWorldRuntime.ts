@@ -4,6 +4,7 @@ import { buildPlayCanvasRegionalWorldLayout } from './playCanvasWorldLayout';
 import { createWorldForestLayout } from '../../world/forestLayout';
 import {
   PLAYER_COLLIDER,
+  BUD_VISUAL_SCALE,
   PLAYER_MOVEMENT,
   PLAYER_ROOT_SPAWN_Y,
   WORLD_SURFACE_Y,
@@ -868,6 +869,7 @@ export async function createPlayCanvasWorld(
   const armRigs: { shoulder: PlayCanvasEntity; elbow: PlayCanvasEntity }[] = [];
   const budVisual = new pc.Entity('Bud · PlayCanvas botanical character rig');
   budVisual.setLocalPosition(0, PLAYER_MOVEMENT.visualRootOffset, 0);
+  budVisual.setLocalScale(BUD_VISUAL_SCALE, BUD_VISUAL_SCALE, BUD_VISUAL_SCALE);
   playerEntity.addChild(budVisual);
 
   const budCloth = makeMaterial(pc, '#596b4a', 0.08);
@@ -921,11 +923,11 @@ export async function createPlayCanvasWorld(
     addPrimitive(pc, app, `Bud · ${side < 0 ? 'left' : 'right'} lower leg`, 'cylinder',
       [0, -0.105, 0], [0.08, 0.22, 0.09], budLeather, { cast: true }, undefined, knee);
     addPrimitive(pc, app, `Bud · ${side < 0 ? 'left' : 'right'} sneaker upper`, 'sphere',
-      [0, -0.235, 0.075], [0.12, 0.075, 0.19], budLeather, { cast: true }, undefined, knee);
+      [0, -0.17, 0.075], [0.12, 0.075, 0.19], budLeather, { cast: true }, undefined, knee);
     addPrimitive(pc, app, `Bud · ${side < 0 ? 'left' : 'right'} sneaker sole`, 'box',
-      [0, -0.285, 0.075], [0.238, 0.045, 0.34], budRubber, { cast: true }, undefined, knee);
+      [0, -0.22, 0.075], [0.238, 0.045, 0.34], budRubber, { cast: true }, undefined, knee);
     addPrimitive(pc, app, `Bud · ${side < 0 ? 'left' : 'right'} sneaker midsole`, 'box',
-      [0, -0.262, 0.075], [0.226, 0.025, 0.328], budSole, { cast: true }, undefined, knee);
+      [0, -0.197, 0.075], [0.226, 0.025, 0.328], budSole, { cast: true }, undefined, knee);
     addPrimitive(pc, app, `Bud · ${side < 0 ? 'left' : 'right'} neon sneaker stripe`, 'box',
       [side * 0.085, -0.208, 0.084], [0.018, 0.025, 0.20], budNeon, { cast: true }, undefined, knee);
     legRigs.push({ hip, knee });
@@ -957,7 +959,7 @@ export async function createPlayCanvasWorld(
 
   // Botanical head, facial features and headset.
   const head = new pc.Entity('Bud rig · head and expression node');
-  head.setLocalPosition(0, 1.23, 0);
+  head.setLocalPosition(0, 1.18, 0);
   torso.addChild(head);
   addPrimitive(pc, app, 'Bud · botanical face', 'sphere', [0, 0, 0.015], [0.245, 0.255, 0.22], budSkin, { cast: true }, undefined, head);
   addPrimitive(pc, app, 'Bud · jaw shadow', 'sphere', [0, -0.13, 0.06], [0.16, 0.09, 0.17], budSkinShadow, { cast: true }, undefined, head);
@@ -981,7 +983,7 @@ export async function createPlayCanvasWorld(
 
   // Seven cannabis flower clusters with toothed leaflets, pale trichomes and amber pistils.
   const crown = new pc.Entity('Bud rig · seven-cluster cannabis crown');
-  crown.setLocalPosition(0, 0.225, -0.02);
+  crown.setLocalPosition(0, 0.16, -0.02);
   head.addChild(crown);
   addPrimitive(pc, app, 'Bud · central flower core', 'sphere',
     [0, 0.045, 0], [0.115, 0.16, 0.11], budLeafDark, { cast: true }, undefined, crown);
