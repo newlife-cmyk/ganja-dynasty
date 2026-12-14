@@ -146,6 +146,9 @@ export function PlayCanvasMigrationPreview() {
     let runtime: PlayCanvasWorldHandle | null = null;
     const canvas = canvasRef.current;
     if (!canvas) return;
+    const reactSetupCount = Number(canvas.dataset.playcanvasReactSetupCount ?? 0) + 1;
+    canvas.dataset.playcanvasReactSetupCount = String(reactSetupCount);
+    canvas.dataset.playcanvasReactCleanedUp = 'false';
 
     void import('./PlayCanvasWorldRuntime').then(({ createPlayCanvasWorld }) => {
       if (!mounted) return undefined;
@@ -243,6 +246,10 @@ export function PlayCanvasMigrationPreview() {
 
     return () => {
       mounted = false;
+      const cleanupCount = Number(canvas.dataset.playcanvasReactCleanupCount ?? 0) + 1;
+      canvas.dataset.playcanvasReactCleanupCount = String(cleanupCount);
+      canvas.dataset.playcanvasReactCleanedUp = 'true';
+      canvas.dataset.playcanvasReactCleanupAt = performance.now().toFixed(1);
       runtime?.destroy();
       runtimeRef.current = null;
     };
