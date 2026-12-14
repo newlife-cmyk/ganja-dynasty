@@ -5,7 +5,7 @@
 ## État du dépôt
 
 - Application : `0.12.3-preview.47`.
-- Branche courante : `feature/playcanvas-production-migration`; système de production IA v3 fusionné par PR #5 (`249037f` squashé en `f4b8f448`). PR #6 (rejeu idempotent du pickup) fusionnée par squash en `7e5ca3ade4389aa2ddf70400a5b8945d8c4f1b15`.
+- Branche courante : `feature/playcanvas-production-migration`; système de production IA v3 fusionné par PR #5 (`249037f` squashé en `f4b8f448`). PR #6 (rejeu idempotent du pickup) fusionnée par squash en `7e5ca3ade4389aa2ddf70400a5b8945d8c4f1b15`; PR #7 (plancher hydrique source partagé) fusionnée par squash en `bcd988434dacb660a09e5b2462b27d426447e3c7`.
 - Décision moteur : **PlayCanvas Engine 2.24.4 est le renderer cible de production**.
 - `main` et le renderer par défaut ne sont pas encore basculés : Three.js/R3F/Drei/Rapier restent le moteur de référence/rollback tant que la matrice de parité n'est pas satisfaite. Aucun retrait de dépendances ni merge de migration avant validation.
 - Sauvegardes : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`, inchangées.
@@ -29,6 +29,16 @@ Le routeur unique est `skills/TASK_ROUTING.json`, le reçu unique `skills/ACTIVE
 - Chromium/WebGL2 SwiftShader + Ammo : Bud marche 0.3574 m, saut 0.4373 m, erreur d'atterrissage 0.0113 m; vraie palette `basse-rive-scrap-pile-01` atteinte à 3.2037 m, 2 unités transférées, items monde 3→2.
 - Même `commandId` rejoué avant et après une page neuve : statut accepté/no-op, pas de changement de world item count ni de world version, un seul reçu, un seul événement, le même ItemEntity dans `bud-backpack`, une seule référence. Sauvegarde v14 intacte. 0 erreur console/page/réseau/HTTP.
 - Limites : environnement CI SwiftShader/WebGL2 uniquement; pas de GPU matériel, WebGPU matériel, Firefox ou déploiement hébergé certifiés.
+
+
+
+## Dernière tranche industrielle clôturée — réserve d'eau physique partagée
+
+- PR #7 fusionnée le 14 décembre 2026, commit `bcd988434dacb660a09e5b2462b27d426447e3c7`; branche source `fix/shared-water-source-reserve`.
+- `drawPhysicalCompostWater` impose désormais 1 500 ml minimum au puits partagé à l'intérieur de la transaction, y compris lorsque le joueur omet le plancher ou tente de passer zéro. Un consommateur peut demander plus. Le worker de chaux référence la même constante; le slaker conserve distinctement 500 ml dans son réservoir aval pour le mélangeur.
+- Test de la réserve source : 30 assertions. Chaîne minérale complète : 85; papeterie : 19; chaîne nettoyage/construction/mur/bâtisseurs : 27 + 30 + 24; approvisionnement atelier : 27; quarantaine combustible : 95; traitement combustible : 60; réparation concasseur : 79; procédures correctives four/slaker/broyeur : 190; préventif des quatre machines : 76. Total ciblé : 742 assertions.
+- CI migration #7 run `49316008638` PASS : 60 fichiers Vitest, 357 réussis, 4 ignorés; TypeScript strict; build production Netlify et smoke HTTP/SPA. Les liens docs du commit PR #7 : 495 liens locaux sur 372 fichiers Markdown, 0 cassé; Skills : 40 canoniques, 0 erreur.
+- Limites : seuil hydrique et filières documentés pour la verticale Basse-Rive seulement. Pas de budget hydrique global/multi-région, de circuit fermé de récupération, de lavage/regrading générique du combustible, de flotte multi-mécaniciens ni de certification GPU matériel/Firefox/déploiement hébergé.
 
 ## État réel du portage PlayCanvas
 
