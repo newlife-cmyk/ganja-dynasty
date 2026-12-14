@@ -249,3 +249,23 @@ La PR #5 (head `249037fd812460a46c565198ece18fa594ab4a49`) a été fusionnée pa
 ## Portée actuelle de ce fichier
 
 Les tableaux de début décrivent le dernier audit du socle preview.47 **avant** l'intégration du système IA et ne doivent pas être lus comme une validation des nouveaux fichiers. Les résultats de l'intégration sont listés dans la section datée « Intégration du système de production IA v3 ». La migration CI exécute maintenant `doctor:agent`, `check:production-control`, `check:skills` et `check:docs` avant la suite gameplay.
+
+
+## PlayCanvas — rejeu idempotent du ramassage et restauration v14 — 14 décembre 2026
+
+Branche : `fix/playcanvas-pickup-command-replay` → `feature/playcanvas-production-migration`  
+Merge commit : `7e5ca3ade4389aa2ddf70400a5b8945d8c4f1b15`  
+
+| Contrôle | Résultat | Preuve |
+|---|---:|---|
+| Test ciblé `playCanvasWorldInteraction.test.ts` | PASS · 4/4 | Même commandId, événement unique, parent unique, JSON round-trip, rejeu mauvais objet refusé |
+| CI migration | PASS | Run `49290393471` — audit, Skills/router, Vitest complet, TypeScript strict, Netlify build et smoke HTTP/SPA |
+| Runtime PlayCanvas/Ammo | PASS | Chromium WebGL2 SwiftShader, Bud marche 0.3574 m, saut 0.4373 m, atterrissage 0.0113 m erreur |
+| Ramassage réel | PASS | `basse-rive-scrap-pile-01`, portée observée 3.2037 m, 2 unités, items monde 3 → 2 |
+| Rejeu du même commandId | PASS · no-op | Même reçu; aucun changement de world item count ni de worldVersion; un événement `ItemPickedUp` |
+| Save/reload v14 | PASS | Nouveau document, même ItemEntity, même provenance/quantité/condition, un parent dans `bud-backpack`; second rejeu no-op |
+| Console / réseau | PASS | 0 console errors, 0 page errors, 0 failed requests, 0 HTTP errors |
+| Artefact | PASS | `16753588403` (`browser-evidence.json`) inspecté |
+| GPU matériel / Firefox / WebGPU matériel / Netlify hébergé | NON CERTIFIÉ | CI utilise SwiftShader; build et smoke HTTP locaux seulement |
+
+La clé de rejeu n'ajoute pas de second ledger : elle réutilise `PhysicalWorldState.receipts` et l'événement du domaine, et refuse une clé qui ne correspond pas à la cible ramassée. `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1` et renderer par défaut inchangés.
