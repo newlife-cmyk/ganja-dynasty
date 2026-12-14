@@ -111,7 +111,7 @@ export interface GameState {
   quests: Record<string, QuestStatus>; reputation: Record<Faction, number>;
   activeResident: string | null; activePhysicalPantryId: string | null; flags: Record<string, boolean>; dialogue: string | null; message: string;
   addItem: (id: string, count?: number) => void; removeItem: (id: string, count?: number) => void;
-  collectWorldItem: (itemId: string, position?: PlayerPosition) => boolean;
+  collectWorldItem: (itemId: string, position?: PlayerPosition, commandId?: string) => boolean;
   collectGreenhouseCapsule: (position?: PlayerPosition) => boolean; activateGreenhouseValve: () => boolean;
   collectHempSeeds: (position?: PlayerPosition) => boolean; collectHarvestedHempSeeds: (position?: PlayerPosition) => boolean;
   sellPhysicalHempItem: (itemId: string, quantity: number, position?: PlayerPosition) => boolean;
@@ -164,9 +164,32 @@ export const useGameStore = create<GameState>((set, get) => ({
     set(s => ({ inventory: removeInventoryItem(s.inventory, id, count) }));
   },
   setFlag: (id, value) => set(s => ({ flags: { ...s.flags, [id]: value } })),
-  collectWorldItem: (itemId, position) => {
+  collectWorldItem: (itemId, position, commandId) => {
     let collected = false;
     set(s => {
+      // A caller retrying a completed interaction must reach the core receipt
+      // before checking the item's current location or moving Bud again.
+      const previousReceipt = commandId ? s.physicalWorld.receipts[commandId] : undefined;
+      if (previousReceipt) {
+        const replay = executeTransferItem(s.physicalWorld, {
+          type: 'transfer-item',
+          commandId,
+          actorId: BUD_ACTOR_ID,
+          itemId,
+          quantity: previousReceipt.movedQuantity ?? 1,
+          destinationContainerId: BUD_BACKPACK_ID,
+          expectedWorldVersion: previousReceipt.resultingWorldVersion - 1,
+        }, physicalContext);
+        if (!replay.ok) {
+          return { message: `Impossible de rejouer cette commande : ${replay.error.message}` };
+        }
+        if (!replay.receipt.replayed) {
+          return { message: 'La commande n’a pas été reconnue comme un rejeu.' };
+        }
+        collected = true;
+        return { message: 'Commande de ramassage déjà appliquée · aucun transfert supplémentaire.' };
+      }
+
       const world = movePhysicalActor(s.physicalWorld, position);
       const item = world.items[itemId];
       if (!item) return { message: 'Objet physique introuvable.' };
@@ -175,7 +198,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       }
       const transfer = executeTransferItem(world, {
         type: 'transfer-item',
-        commandId: nextPhysicalCommandId(world, `collect-world-item:${item.id}`),
+        commandId: commandId ?? nextPhysicalCommandId(world, `collect-world-item:${item.id}`),
         actorId: BUD_ACTOR_ID,
         itemId: item.id,
         quantity: item.quantity,
