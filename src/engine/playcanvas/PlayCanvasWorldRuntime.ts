@@ -1490,10 +1490,20 @@ export async function createPlayCanvasWorld(
     const frameSamplesMs: number[] = [];
     let warmupFrames = 0;
     let warmupComplete = false;
+    let frameEndCount = 0;
+    canvas.dataset.playcanvasFrameEndCount = '0';
+    canvas.dataset.playcanvasRuntimeStarted = 'false';
+    canvas.dataset.playcanvasRuntimeDestroyed = 'false';
+    canvas.dataset.playcanvasDocumentVisibility = document.visibilityState;
     // frameend is emitted after the application has completed its render.
     // Counting update() callbacks would unlock the game even if the canvas had
     // not produced a single visible frame (e.g. background tab / lost context).
     const onFrameEnd = () => {
+      frameEndCount += 1;
+      canvas.dataset.playcanvasFrameEndCount = String(frameEndCount);
+      canvas.dataset.playcanvasLastFrameEndAt = performance.now().toFixed(1);
+      canvas.dataset.playcanvasDocumentVisibility = document.visibilityState;
+      canvas.dataset.playcanvasWindowFocused = String(document.hasFocus());
       warmupFrames += 1;
       renderedFramesInWindow += 1;
       const now = performance.now();
@@ -1628,6 +1638,7 @@ export async function createPlayCanvasWorld(
       canvas.dataset.playcanvasPressedKeys = '';
     };
     const visibilityChanged = () => {
+      canvas.dataset.playcanvasDocumentVisibility = document.visibilityState;
       if (document.visibilityState !== 'visible') resetInput();
     };
     window.addEventListener('keydown', keyDown, { passive: false });
@@ -1899,6 +1910,8 @@ export async function createPlayCanvasWorld(
     // Starting earlier let the preview begin rendering before the gameplay
     // update callback was guaranteed to be wired to the active app loop.
     app.start();
+    canvas.dataset.playcanvasRuntimeStarted = 'true';
+    canvas.dataset.playcanvasRuntimeStartedAt = performance.now().toFixed(1);
 
     return {
       app,
@@ -1906,6 +1919,9 @@ export async function createPlayCanvasWorld(
       setCameraYaw,
       updateWorld,
       destroy: () => {
+        canvas.dataset.playcanvasRuntimeDestroyed = 'true';
+        canvas.dataset.playcanvasRuntimeDestroyedAt = performance.now().toFixed(1);
+        canvas.dataset.playcanvasRuntimeFrameEndAtDestroy = canvas.dataset.playcanvasFrameEndCount ?? '';
         cleanupListeners.forEach(remove => remove());
         cameraFrame?.destroy();
         dynamicSky?.destroy();
