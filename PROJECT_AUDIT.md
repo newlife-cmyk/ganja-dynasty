@@ -89,7 +89,7 @@ Le portage reste partiel : proxies de Bud/PNJ/cultures/workstations, colliders d
 
 La décision moteur est maintenant PlayCanvas cible; l'acceptation de production et le switch par défaut restent conditionnés par les critères de l'ADR 0004.
 
-## Mise à jour d'audit — PlayCanvas Bud et sauvegarde v14, 14 décembre 2026
+## Historique — première exécution Bud et sauvegarde v14 (statut supersédé par l'audit actuel ci-dessous)
 
 HEAD certifié CI : `3c281db700afb4a5eb8c3b982aab0fc19b73057b` sur `feature/playcanvas-production-migration`.
 
@@ -103,7 +103,7 @@ La scène WebGL2 SwiftShader a confirmé :
 - le vrai cycle sauvegarder/quitter/recharger v14, restaurant Bud à `(0, 0.65, 2)`, yaw caméra dérivé à 0 et le nombre d'ItemEntity inchangé à 3 ;
 - l'absence de propriété caméra dans le JSON v14.
 
-Le picking du sac de graines réel fonctionne jusqu'à l'identification de l'ItemEntity. Sa commande est rejetée car Bud est hors portée ; l'état du monde reste intact. Il reste à prouver un ramassage positif à portée, avec la palette de ferraille ou un autre item autorisé déjà authoré. Aucun item ne doit être rapproché artificiellement pour les besoins du test.
+À ce premier HEAD, seul le refus du sac de graines hors portée était prouvé. Cet état est historique et est remplacé par l'audit actualisé en fin de fichier, qui certifie le ramassage positif réel de la palette de ferraille sans modifier sa position.
 
 Aucune erreur JavaScript, requête réseau échouée ou réponse HTTP >=400 n'a été capturée. Les captures d'écran ont seulement rencontré un timeout de chargement des polices. Cette preuve ne couvre pas de GPU matériel ni un déploiement Netlify hébergé. Three/R3F demeure le renderer par défaut ; la migration PlayCanvas est encore partielle et non certifiée pour bascule publique.
 
