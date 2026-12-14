@@ -79,8 +79,19 @@ export function PlayCanvasMigrationPreview() {
     runtimeRef.current?.setQuality(next);
   };
 
+  const playerSnapshot = worldSnapshot.actors.find(actor => actor.kind === 'player');
+
   return (
-    <main className="pc-preview">
+    <main
+      className="pc-preview"
+      data-testid="playcanvas-preview"
+      data-player-id={playerSnapshot?.id ?? ''}
+      data-player-x={playerSnapshot?.position.x ?? ''}
+      data-player-y={playerSnapshot?.position.y ?? ''}
+      data-player-z={playerSnapshot?.position.z ?? ''}
+      data-world-tick={worldSnapshot.world.tick}
+      data-renderer-status={status.phase}
+    >
       <canvas ref={canvasRef} className="pc-preview__canvas" aria-label="Scène 3D régionale PlayCanvas" />
       <header className="pc-preview__topbar">
         <a className="pc-preview__brand" href="/" aria-label="Retour à Ganja Dynasty">
