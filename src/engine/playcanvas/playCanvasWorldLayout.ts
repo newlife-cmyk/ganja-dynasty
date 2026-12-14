@@ -1,11 +1,13 @@
 import { ROAD_EDGES } from '../../simulation/roadNetwork';
 import {
+  BASSE_RIVE_SOLID_OBSTACLES,
   BASSE_RIVE_WORKSHOPS,
   getBuildingFootprintHalfExtents,
   VILLAGE_BUILDINGS,
   VILLAGE_PLOTS,
 } from '../../simulation/villageLayout';
 import { OPEN_WORLD_BOUNDS, WORLD_REGIONS } from '../../simulation/worldRegions';
+import { WORLD_SURFACE_Y } from '../../systems/assets/scaleContract';
 
 export interface PlayCanvasRoadRibbon {
   id: string;
@@ -36,6 +38,16 @@ export interface PlayCanvasWorkshopPlacement {
   halfDepth: number;
 }
 
+export interface PlayCanvasStaticObstaclePlacement {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  halfWidth: number;
+  halfHeight: number;
+  halfDepth: number;
+}
+
 export interface PlayCanvasCropPlotPlacement {
   id: string;
   village: keyof typeof WORLD_REGIONS;
@@ -52,6 +64,7 @@ export interface PlayCanvasRegionalWorldLayout {
   buildings: readonly PlayCanvasBuildingPlacement[];
   workshops: readonly PlayCanvasWorkshopPlacement[];
   cropPlots: readonly PlayCanvasCropPlotPlacement[];
+  obstacles: readonly PlayCanvasStaticObstaclePlacement[];
 }
 
 /**
@@ -104,6 +117,15 @@ export function buildPlayCanvasRegionalWorldLayout(): PlayCanvasRegionalWorldLay
       z: plot.center[1],
       rows: plot.rows,
       columns: plot.columns,
+    })).sort((left, right) => left.id.localeCompare(right.id, 'en')),
+    obstacles: BASSE_RIVE_SOLID_OBSTACLES.map(obstacle => ({
+      id: obstacle.id,
+      x: obstacle.position[0],
+      y: WORLD_SURFACE_Y + obstacle.centerYOffset,
+      z: obstacle.position[1],
+      halfWidth: obstacle.halfWidth,
+      halfHeight: obstacle.halfHeight,
+      halfDepth: obstacle.halfDepth,
     })).sort((left, right) => left.id.localeCompare(right.id, 'en')),
   };
 }
