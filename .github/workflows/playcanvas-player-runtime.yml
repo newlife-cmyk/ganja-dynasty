@@ -318,6 +318,18 @@ jobs:
             }));
             evidence.stages.keyboard = keyboardState;
             await page.waitForTimeout(1020);
+            const finalKeyboardState = await page.locator('canvas.pc-preview__canvas').evaluate(canvas => ({
+              lastKeyDown: canvas.dataset.playcanvasLastKeyDown ?? '',
+              pressedKeys: canvas.dataset.playcanvasPressedKeys ?? '',
+              updatePressedKeys: canvas.dataset.playcanvasPlayerUpdatePressedKeys ?? '',
+              updateCount: Number(canvas.dataset.playcanvasPlayerUpdateCount ?? 0),
+              lastUpdateAt: Number(canvas.dataset.playcanvasLastPlayerUpdateAt ?? 0),
+              motionAxes: canvas.dataset.playcanvasMotionAxes ?? '',
+              motionVelocity: canvas.dataset.playcanvasMotionVelocity ?? '',
+              bodyVelocity: canvas.dataset.playcanvasBodyVelocity ?? '',
+              grounded: canvas.dataset.playcanvasGrounded ?? ''
+            }));
+            evidence.stages.keyboardAfterHold = finalKeyboardState;
             await page.keyboard.up('w');
             const afterWalk = await root.evaluate(element => ({
               x: Number(element.getAttribute('data-player-x')),
@@ -330,6 +342,9 @@ jobs:
             if (keyboardState.lastKeyDown !== 'KeyW') throw new Error('PlayCanvas did not receive the W keydown event.');
             if (keyboardState.lastKeyBlocked === 'true') throw new Error('PlayCanvas ignored W because the focused element was editable.');
             if (!keyboardState.pressedKeys.split(',').includes('KeyW')) throw new Error('PlayCanvas did not retain W in its pressed-key state.');
+            if (finalKeyboardState.updateCount <= Number(keyboardState.updateCount ?? 0)) {
+              throw new Error('PlayCanvas player update loop did not advance while W was held.');
+            }
             if (walkedMetres < 0.25) throw new Error(`Bud did not move through the authoritative store (only ${walkedMetres.toFixed(3)} m).`);
             if (afterWalk.y < 0.25 || afterWalk.y > 1.45) throw new Error(`Bud lost ground contact while walking (Y=${afterWalk.y.toFixed(3)}).`);
 
