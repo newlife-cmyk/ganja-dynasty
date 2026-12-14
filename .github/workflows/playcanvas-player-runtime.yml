@@ -14,6 +14,19 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/playcanvas-player-runtime.yml'
+  pull_request:
+    branches:
+      - feature/playcanvas-production-migration
+    paths:
+      - 'src/engine/playcanvas/**'
+      - 'src/core/store.ts'
+      - 'src/tests/playCanvasWorldInteraction.test.ts'
+      - 'src/entities/player/**'
+      - 'src/systems/input/**'
+      - 'src/systems/assets/scaleContract.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/playcanvas-player-runtime.yml'
   workflow_dispatch:
 
 permissions:
@@ -31,7 +44,7 @@ jobs:
       - name: Checkout migration branch
         uses: actions/checkout@v4
         with:
-          ref: feature/playcanvas-production-migration
+          ref: ${{ github.event.pull_request.head.sha || github.ref }}
           fetch-depth: 0
 
       - name: Set up Node
@@ -219,6 +232,31 @@ jobs:
               throw new Error('PlayCanvas canvas did not create a non-zero WebGL drawing buffer.');
             }
 
+            // A fresh save starts in Serre 7. Switch through the real travel
+            // control to Basse-Rive before testing its physical world drops.
+            const startupZone = await root.getAttribute('data-zone');
+            evidence.stages.startupZone = startupZone;
+            if (startupZone === 'serre7') {
+              await page.getByRole('button', { name: 'RETOUR BASSE-RIVE', exact: true }).click();
+            }
+            await page.waitForFunction(() =>
+              document.querySelector('[data-testid="playcanvas-preview"]')?.getAttribute('data-zone') === 'zone_verte',
+              null,
+              { timeout: 8000 }
+            );
+            const movementStart = await root.evaluate(element => ({
+              zone: element.getAttribute('data-zone'),
+              playerId: element.getAttribute('data-player-id'),
+              rendererStatus: element.getAttribute('data-renderer-status'),
+              x: Number(element.getAttribute('data-player-x')),
+              y: Number(element.getAttribute('data-player-y')),
+              z: Number(element.getAttribute('data-player-z'))
+            }));
+            evidence.stages.enterRegionalScene = movementStart;
+            if (movementStart.playerId !== 'bud' || movementStart.rendererStatus !== 'ready') {
+              throw new Error('Entering Basse-Rive changed the persistent player actor or restarted PlayCanvas.');
+            }
+
             // Exercise the real raycast-to-store pickup pipeline using the closest
             // world item that PlayCanvas projects inside the visible canvas.
             await page.getByRole('button', { name: 'DIAGNOSTIC', exact: true }).click();
@@ -267,7 +305,7 @@ jobs:
               z: Number(element.getAttribute('data-player-z')),
               tick: Number(element.getAttribute('data-world-tick'))
             }));
-            const walkedMetres = Math.hypot(afterWalk.x - initial.x, afterWalk.z - initial.z);
+            const walkedMetres = Math.hypot(afterWalk.x - movementStart.x, afterWalk.z - movementStart.z);
             evidence.stages.walk = { after: afterWalk, walkedMetres };
             if (walkedMetres < 0.25) throw new Error(`Bud did not move through the authoritative store (only ${walkedMetres.toFixed(3)} m).`);
             if (afterWalk.y < 0.25 || afterWalk.y > 1.45) throw new Error(`Bud lost ground contact while walking (Y=${afterWalk.y.toFixed(3)}).`);
