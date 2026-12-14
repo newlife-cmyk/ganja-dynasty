@@ -233,16 +233,17 @@ Statut de code :
 | Vérification | État | Preuve |
 |---|---|---|
 | Validation du ZIP source | PASS | `VERIFY_PACK.py` dans le répertoire temporaire : 48 fichiers manifestés, JSON/frontmatter/liens internes valides |
-| Capabilities/production-control | PASS | `doctor:agent`, `check:production-control`, `audit:agent-skills` dans migration CI `49284604476` |
-| Skills + fusion 60→39 + Skill moteur projet | PASS | `check:skills` dans migration CI `49284604476`; total 40 Skills métier |
-| TypeScript/Vitest/build Netlify + HTTP/SPA smoke | PASS | Migration CI `49284604476` |
-| PlayCanvas/Ammo navigateur | PASS | Browser CI `49284604663`; artefact `16750782120` |
-| Ramassage réel + save/load v14 | PASS | Même Bud, raycast ferraille, 2 unités prises, nouvel onglet, même ItemEntity restauré dans le sac |
-| Console/réseau | PASS | 0 console/page JS errors, 0 failed requests, 0 HTTP errors |
-| Screenshots | Avertissement non bloquant | Capture a expiré pendant l'attente fonts/render ; assertions fonctionnelles indépendantes PASS |
+| Découverte des capacités | PASS | `doctor:agent` — CI migration `49286027524` |
+| Production control + audit Skills statique | PASS | `check:production-control` et `audit:agent-skills` — `49286027524` |
+| Skills canoniques + routeur | PASS | `check:skills` — 40 canoniques, fusion source 60/60 — `49286027524` |
+| Liens Markdown | PASS | `check:docs` — 491 liens locaux sur 371 Markdown, 0 cassé — `49286027524` |
+| TypeScript/Vitest/build Netlify + HTTP/SPA smoke | PASS | Migration CI `49286027524` |
+| PlayCanvas/Ammo navigateur | PASS | Browser post-merge CI `49285669344`; artefact `16750888075` |
+| Ramassage réel + save/load v14 | PASS | ItemEntity exact, 2 unités, parent unique, document neuf, même entité restaurée |
+| Console / réseau | PASS | 0 console/page JS errors, 0 failed requests, 0 HTTP errors |
 | GPU matériel/WebGPU/Firefox/Netlify hébergé | NON CERTIFIÉ | SwiftShader WebGL2 ; build et smoke HTTP local seulement |
 
-Les deux workflows ont passé sur la PR #5, head `249037fd812460a46c565198ece18fa594ab4a49`, fusionnée par squash dans `f4b8f4482d4b4b3afca02e3209a215624024660c`. Le nouveau workflow migration inclut aussi `npm run check:docs` et `doctor:agent`; ces ajouts seront vérifiés par le run post-merge déclenché par le commit de clôture.
+La PR #5 (head `249037fd812460a46c565198ece18fa594ab4a49`) a été fusionnée par squash dans `f4b8f4482d4b4b3afca02e3209a215624024660c`. CI post-merge : migration `49286027524` PASS sur `a911faaee00db1c5ea4bacaa490bc9632bd6c5db`; navigateur `49285669344` PASS sur le merge commit, artefact `16750888075`. Le workflow exécute maintenant explicitement doctor, audit Skills, check Skills et liens docs.
 
 
 ## Portée actuelle de ce fichier

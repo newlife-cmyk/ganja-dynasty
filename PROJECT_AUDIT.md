@@ -1,6 +1,6 @@
 # Audit complet du projet — preview.47
 
-> **Portée historique :** les sections de base documentent l'audit preview.47. L'état PlayCanvas positif est actualisé en fin de fichier. Le kit de production IA v3 est intégré dans `ai/production-control/` sur la branche `chore/integrate-autonomous-ai-control-v3`; la validation CI de cette intégration reste à exécuter sur son commit.
+> **Portée historique :** les sections de base documentent l'audit preview.47. L'état PlayCanvas positif est actualisé en fin de fichier. Le kit de production IA v3 est fusionné dans `ai/production-control/` et validé par CI post-merge.
 
 ## Résumé exécutif
 
@@ -138,7 +138,7 @@ PR #5 (`chore/integrate-autonomous-ai-control-v3` → `feature/playcanvas-produc
 - Les anciens fichiers racine AI/architecture/workflow/skills deviennent des index de compatibilité ; les contrats gameplay et les systèmes actifs ne sont pas supprimés.
 - Les anciens états de preview dans certains Skills de reprise/QA sont remplacés par une référence dynamique à MEMORY/CHECKS.
 
-**Aucun comportement gameplay, renderer par défaut, dépendance ou format de sauvegarde n'est changé par cette tranche.** L'état PlayCanvas reste partiel et la preuve positive de ramassage/reprise demeure celle du commit/runs cités dans MEMORY et CHECKS. Validation effective sur le HEAD de PR `249037fd812460a46c565198ece18fa594ab4a49` : migration CI `49284604476` PASS et navigateur PlayCanvas/Ammo `49284604663` PASS (artefact `16750782120`). Le build, les tests et le test de runtime du jeu sont PASS ; les mesures sont SwiftShader WebGL2, pas GPU matériel. Le workflow migration inclut maintenant explicitement `doctor:agent` et `check:docs` ; les deux étapes feront l'objet du run post-merge ci-dessous.
+**Aucun comportement gameplay, renderer par défaut, dépendance ou format de sauvegarde n'est changé par cette tranche.** L'état PlayCanvas reste partiel et la preuve positive de ramassage/reprise demeure celle du commit/runs cités dans MEMORY et CHECKS. Validation effective : PR HEAD `249037fd812460a46c565198ece18fa594ab4a49` (migration `49284604476` PASS, browser `49284604663` PASS), puis post-merge migration `49286027524` PASS sur `a911faaee00db1c5ea4bacaa490bc9632bd6c5db` et browser `49285669344` PASS sur `f4b8f4482d4b4b3afca02e3209a215624024660c` (artefact `16750888075`). Le doctor, audit Skills, check Skills et check docs passent ; `check:docs` signale 491 liens locaux sur 371 Markdown, zéro cassé. Les mesures 3D utilisent SwiftShader WebGL2, pas GPU matériel.
 
 
 ## CI post-fusion — vérification de la clôture documentaire
@@ -146,3 +146,8 @@ PR #5 (`chore/integrate-autonomous-ai-control-v3` → `feature/playcanvas-produc
 - Merge : `f4b8f4482d4b4b3afca02e3209a215624024660c` (PR #5).
 - Les deux jobs PR ont passé sur `249037fd812460a46c565198ece18fa594ab4a49` : migration `49284604476`, navigateur `49284604663` et artefact `16750782120`.
 - Le workflow migration a été renforcé pour lancer `doctor:agent` et `check:docs`, en plus de `check:production-control`, `audit:agent-skills` et `check:skills`. La validation de ces ajouts est déclenchée par le commit final de mise à jour du reçu ci-dessous.
+
+
+### Preuve runtime post-merge vérifiée
+
+Artefact navigateur `16750888075` : PlayCanvas ready, WebGL2 SwiftShader et Ammo ; Bud marche (0.357 m), saute (+0.552 m), atterrit (erreur verticale 0.107 m), atteint la palette à 3.258 m, ramasse 2 unités (monde 3 → 2), sauvegarde v14 et restaure le même ItemEntity après ouverture d'un document neuf. Sac : ID `basse-rive-scrap-pile-01`, quantité 2, provenance conservée, condition 100, localisation `bud-backpack`, une seule référence. Zéro erreur console/page, réseau ou HTTP. Captures d'écran absentes à cause d'un timeout fonts/render ; les assertions fonctionnelles sont PASS.
