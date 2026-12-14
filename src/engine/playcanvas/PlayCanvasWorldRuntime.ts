@@ -5,6 +5,7 @@ import { createWorldForestLayout } from '../../world/forestLayout';
 import {
   PLAYER_COLLIDER,
   PLAYER_MOVEMENT,
+  PLAYER_ROOT_SPAWN_Y,
   WORLD_SURFACE_Y,
 } from '../../systems/assets/scaleContract';
 import {
@@ -1535,6 +1536,18 @@ export async function createPlayCanvasWorld(
         PLAYER_MOVEMENT.visualRootOffset + Math.abs(Math.sin(performance.now() * 0.01)) * velocity.motionRatio * 0.012,
         0,
       );
+
+      if (activeZone === 'serre7'
+          && crossedPortal({ x: position.x, z: position.z }, WORLD_PORTALS.greenhouseExit)) {
+        const arrival: [number, number, number] = [0, PLAYER_ROOT_SPAWN_Y, 2.0];
+        body.teleport(arrival[0], arrival[1], arrival[2]);
+        lastReportedPlayerPosition = arrival;
+        activeZone = 'zone_verte';
+        onZoneTransition('zone_verte', arrival);
+        updateCamera();
+        return;
+      }
+
       updateCamera();
     };
     app.on('update', playerUpdate);
