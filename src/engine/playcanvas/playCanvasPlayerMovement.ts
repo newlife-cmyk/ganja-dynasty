@@ -83,7 +83,8 @@ export function calculatePlayCanvasPlayerVelocity(
   if (consumeJustPressed(input, 'Space')) {
     state.jumpBufferSeconds = JUMP_BUFFER_SECONDS;
   } else {
-    state.jumpBufferSeconds = Math.max(0, state.jumpBufferSeconds - delta);
+    const remainingJumpBuffer = state.jumpBufferSeconds - delta;
+    state.jumpBufferSeconds = remainingJumpBuffer > 1e-4 ? remainingJumpBuffer : 0;
   }
   if (grounded && state.jumpBufferSeconds > 0) {
     y = PLAYER_MOVEMENT.jumpSpeed;
