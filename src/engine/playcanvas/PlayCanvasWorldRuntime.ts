@@ -906,6 +906,8 @@ export async function createPlayCanvasWorld(
     addPrimitive(pc, app, `Bud · drawcord tip ${side}`, 'sphere',
       [side * 0.095, 0.775, 0.274], [0.022, 0.025, 0.022], budMetal, { cast: true }, undefined, torso);
   }
+  addPrimitive(pc, app, 'Bud · hoodie chest panel', 'box',
+    [0, 0.93, 0.279], [0.27, 0.055, 0.022], budClothLight, { cast: true }, undefined, torso);
   addPrimitive(pc, app, 'Bud · hoodie chest badge', 'sphere',
     [0, 0.79, 0.291], [0.075, 0.075, 0.025], budNeon, { cast: true }, undefined, torso);
 
