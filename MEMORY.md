@@ -28,14 +28,14 @@
 
 ### Vérifications CI connues
 
-HEAD validé : `3c281db700afb4a5eb8c3b982aab0fc19b73057b` sur `feature/playcanvas-production-migration`.
+HEAD validé : `5cd7e1e03cb857a9ce1c05bcbb4476f19c082d92` sur `feature/playcanvas-production-migration`.
 
-- Workflow complet `49251089896` : PASS — installation npm/lockfile, audit sécurité, validation des skills/routeur, snapshots et layout PlayCanvas, contrôleur Bud, toute la suite Vitest, TypeScript strict, `npm run build:netlify` et smoke HTTP/SPA.
-- Workflow navigateur `49251089912` : PASS — Chromium/WebGL2 SwiftShader, Ammo, acteur persistant `bud`, marche autoritaire, saut et atterrissage, aller-retour Serre 7/Basse-Rive, sauvegarde et rechargement v14.
+- Workflow complet `49278316440` : PASS — `npm ci --include=dev`, audit sécurité, validation skills/routeur, snapshots/layout, Vitest complet (55 fichiers, 336 réussis, 4 ignorés), TypeScript strict, build Netlify/Vite et smoke HTTP/SPA.
+- Workflow navigateur `49278316474` : PASS — Chromium/WebGL2 SwiftShader, Ammo, acteur persistant `bud`, mouvement et saut, ramassage positif réel de la palette Basse-Rive, document neuf dans le même contexte, puis reprise v14.
 - Mesures navigateur : marche `0.3573 m`; montée du saut `0.7327 m`; erreur de hauteur à l'atterrissage `0.1084 m`.
 - Reprise v14 : retour de Bud à `(0, 0.65, 2)`, yaw caméra dérivé à `0`, nombre d'ItemEntity inchangé (`3`), aucune propriété caméra enregistrée. L'artefact de preuve est `16732909096`.
-- Le sac de graines réel a été ciblé par raycast mais refusé hors portée ; le monde est resté inchangé. Le prochain test doit prouver un transfert réussi d'un item réel à portée.
-- La capture de screenshots a rencontré un délai de chargement des polices, non bloquant ; aucune erreur JavaScript, requête échouée ou réponse HTTP >=400.
+- Ramassage positif prouvé : Bud atteint `basse-rive-scrap-pile-01` à 3.31494 m (<3.5 m), raycast sur l'ID exact, toast de collecte de 2 unités, compteur monde 3 → 2. En sauvegarde v14 puis document neuf, le même ItemEntity (`ferraille`, quantité 2, provenance conservée, condition 100) revient dans `bud-backpack` avec une seule référence. Le refus hors portée reste non-mutant. Le rejeu explicite de la même commande pour l'idempotence reste à tester.
+- Artefact navigateur : `16747922506`. Aucune erreur console/page JavaScript, requête échouée ou réponse HTTP >=400. Les captures d'écran ont échoué sur des délais de rendu/chargement de polices, non bloquants pour les assertions fonctionnelles.
 - Cette preuve utilise SwiftShader/WebGL2, pas un GPU matériel. Pas de déploiement hébergé Netlify, de comparaison FPS matérielle, de bascule du renderer par défaut ni de parité complète certifiés.
 
 ## Parité encore incomplète — ne pas masquer
@@ -43,7 +43,7 @@ HEAD validé : `3c281db700afb4a5eb8c3b982aab0fc19b73057b` sur `feature/playcanva
 - Terrain heightfield, chunks, streaming/HLOD, portes, murs détaillés et colliders complets des bâtiments.
 - Rig complet Bud, vêtements/outils, locomotion/idle/jump/IK et transitions d'animations.
 - Avatars PNJ complets, animations de travail, conversations, routine interpolée A*, crowd avoidance et LOD d'animation.
-- Raycast et transitions HUD PlayCanvas vérifiés ; le refus d'un item hors portée est non-mutant. Le ramassage positif à portée, les dialogues, inventaires et menus restent à certifier.
+- Raycast et ramassage positif d'une palette de ferraille via PlayCanvas certifiés, avec identité ItemEntity et reprise v14. Restent à certifier : idempotence par rejeu explicite, occlusion et familles d'entités supplémentaires, touche E, dialogues, inventaires et menus.
 - Charrettes et cargo ItemEntity physiques ; portage complet de Rapier/R3F vers physique PlayCanvas/Ammo ou backend standalone compatible.
 - Transitions de zones et save/load v14 testés sur Chromium (position Bud, yaw dérivé, ItemEntity count préservé). Perte/restauration du device reste à tester.
 - Intérieurs, météo/VFX/audio spatial, végétation finale, lumière bake et comparaison de performance sur GPU matériel.
