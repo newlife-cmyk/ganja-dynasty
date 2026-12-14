@@ -1,4 +1,5 @@
 import { getUnmaskedRenderer } from './deviceInfo';
+import type { PlayCanvasWorldSnapshot } from './playCanvasWorldSnapshot';
 import type {
   AppBase,
   Entity as PlayCanvasEntity,
@@ -30,6 +31,7 @@ export type RendererStatus = {
 export type PlayCanvasWorldHandle = {
   app: AppBase;
   setQuality: (quality: RenderQuality) => void;
+  updateWorld: (snapshot: PlayCanvasWorldSnapshot) => void;
   destroy: () => void;
 };
 
@@ -280,6 +282,7 @@ function addPrimitive(
   material: PcStandardMaterial,
   shadows: { cast?: boolean; receive?: boolean } = {},
   batchGroupId?: number,
+  parent?: PlayCanvasEntity,
 ): PlayCanvasEntity {
   const entity = new pc.Entity(name);
   entity.addComponent('render', {
@@ -291,7 +294,7 @@ function addPrimitive(
   if (batchGroupId !== undefined && entity.render) entity.render.batchGroupId = batchGroupId;
   entity.setLocalPosition(position[0], position[1], position[2]);
   entity.setLocalScale(scale[0], scale[1], scale[2]);
-  app.root.addChild(entity);
+  (parent ?? app.root).addChild(entity);
   return entity;
 }
 
@@ -425,6 +428,7 @@ function updateCameraOrbit(camera: PlayCanvasEntity, yaw: number, pitch: number,
 export async function createPlayCanvasWorld(
   canvas: HTMLCanvasElement,
   onStatus: (status: RendererStatus) => void,
+  initialSnapshot: PlayCanvasWorldSnapshot,
 ): Promise<PlayCanvasWorldHandle> {
   const pc = await import('playcanvas');
   onStatus({ phase: 'starting', message: 'Initialisation du périphérique graphique WebGPU / WebGL2…' });
@@ -464,6 +468,111 @@ export async function createPlayCanvasWorld(
 
   const app = new pc.AppBase(canvas);
   app.init(options);
+
+  // These nodes are visual projections only. Their IDs always point back to
+  // the authoritative PhysicalWorld records; no renderer entity owns stock,
+  // position, jobs or resident schedules.
+  const projectionRoot = new pc.Entity('Authoritative gameplay projections');
+  app.root.addChild(projectionRoot);
+  const playerMarkerMaterial = makeMaterial(pc, '#d5b17a', 0.12);
+  const actorMarkerMaterial = makeMaterial(pc, '#9a8060', 0.1);
+  const itemMarkerMaterial = makeMaterial(pc, '#d3bd7c', 0.14);
+  const containerMarkerMaterial = makeMaterial(pc, '#70543b', 0.12);
+  const workstationMarkerMaterial = makeMaterial(pc, '#6d765e', 0.16);
+  const failedWorkstationMarkerMaterial = makeMaterial(pc, '#8d4d42', 0.12);
+  const actorNodes = new Map<string, PlayCanvasEntity>();
+  const itemNodes = new Map<string, PlayCanvasEntity>();
+  const containerNodes = new Map<string, PlayCanvasEntity>();
+  const workstationNodes = new Map<string, PlayCanvasEntity>();
+
+  const synchronizeProjection = <T extends { id: string }>(
+    existing: Map<string, PlayCanvasEntity>,
+    entries: readonly T[],
+    create: (entry: T) => PlayCanvasEntity,
+    update: (entity: PlayCanvasEntity, entry: T) => void,
+  ) => {
+    const seen = new Set<string>();
+    for (const entry of entries) {
+      seen.add(entry.id);
+      let entity = existing.get(entry.id);
+      if (!entity) {
+        entity = create(entry);
+        existing.set(entry.id, entity);
+      }
+      update(entity, entry);
+    }
+    for (const [id, entity] of existing) {
+      if (seen.has(id)) continue;
+      entity.destroy();
+      existing.delete(id);
+    }
+  };
+
+  const updateWorld = (snapshot: PlayCanvasWorldSnapshot) => {
+    synchronizeProjection(
+      actorNodes,
+      snapshot.actors,
+      actor => addPrimitive(
+        pc, app, `Gameplay actor · ${actor.id}`, 'sphere',
+        [actor.position.x, actor.position.y + 0.78, actor.position.z],
+        actor.kind === 'player' ? [0.42, 0.78, 0.34] : [0.32, 0.62, 0.28],
+        actor.kind === 'player' ? playerMarkerMaterial : actorMarkerMaterial,
+        { cast: true, receive: true }, undefined, projectionRoot,
+      ),
+      (entity, actor) => {
+        entity.name = `entityId:actor:${actor.id}`;
+        entity.setLocalPosition(actor.position.x, actor.position.y + 0.78, actor.position.z);
+        if (actor.heading !== undefined) entity.setLocalEulerAngles(0, actor.heading * 180 / Math.PI, 0);
+      },
+    );
+
+    synchronizeProjection(
+      itemNodes,
+      snapshot.items,
+      item => addPrimitive(
+        pc, app, `World item · ${item.id}`, 'box',
+        [item.position.x, item.position.y + 0.16, item.position.z],
+        [0.28, 0.28, 0.28], itemMarkerMaterial,
+        { cast: true, receive: true }, undefined, projectionRoot,
+      ),
+      (entity, item) => {
+        entity.name = `entityId:item:${item.id} · ${item.definitionId} × ${item.quantity}`;
+        entity.setLocalPosition(item.position.x, item.position.y + 0.16, item.position.z);
+      },
+    );
+
+    synchronizeProjection(
+      containerNodes,
+      snapshot.containers,
+      container => addPrimitive(
+        pc, app, `Physical container · ${container.id}`, 'box',
+        [container.position.x, container.position.y + 0.34, container.position.z],
+        [0.72, 0.68, 0.58], containerMarkerMaterial,
+        { cast: true, receive: true }, undefined, projectionRoot,
+      ),
+      (entity, container) => {
+        entity.name = `entityId:container:${container.id} · ${container.itemCount} stacks`;
+        entity.setLocalPosition(container.position.x, container.position.y + 0.34, container.position.z);
+      },
+    );
+
+    synchronizeProjection(
+      workstationNodes,
+      snapshot.workstations,
+      station => addPrimitive(
+        pc, app, `Physical workstation · ${station.id}`, 'cylinder',
+        [station.position.x, station.position.y + 0.48, station.position.z],
+        [0.52, 0.96, 0.52],
+        station.operationalStatus === 'failed' ? failedWorkstationMarkerMaterial : workstationMarkerMaterial,
+        { cast: true, receive: true }, undefined, projectionRoot,
+      ),
+      (entity, station) => {
+        entity.name = `entityId:workstation:${station.id} · ${station.operationalStatus ?? 'legacy'} · ${Math.round(station.condition)}%`;
+        entity.setLocalPosition(station.position.x, station.position.y + 0.48, station.position.z);
+      },
+    );
+  };
+  updateWorld(initialSnapshot);
   // AppBase initialization applies its own default canvas settings. Set the
   // adaptive DPR only after init, then resize the back buffer so the first
   // rendered frame cannot inherit the browser's uncapped devicePixelRatio.
@@ -759,6 +868,7 @@ export async function createPlayCanvasWorld(
     return {
       app,
       setQuality: applyQuality,
+      updateWorld,
       destroy: () => {
         cleanupListeners.forEach(remove => remove());
         cameraFrame?.destroy();
