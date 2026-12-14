@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WORLD_SURFACE_Y } from '../systems/assets/scaleContract';
+import { WORLD_SURFACE_Y } from '../systems/assets/worldScaleConstants';
 import { PLAYCANVAS_GREENHOUSE_LAYOUT } from '../engine/playcanvas/playCanvasGreenhouseLayout';
 import { WORLD_PORTALS } from '../world/worldNavigation';
 
@@ -11,7 +11,8 @@ describe('PlayCanvas Serre 7 authored geometry contract', () => {
     expect(layout.floor.halfExtents).toEqual([11, 0.12, 11]);
     expect(layout.plants).toHaveLength(34);
     expect(layout.plants[0]).toMatchObject({ id: 'serre7-plant-1', index: 0, x: -5, z: -2, scale: 0.7 });
-    expect(layout.plants[33]).toMatchObject({ id: 'serre7-plant-34', index: 33, x: 2.5, z: -6.8, scale: 0.83 });
+    expect(layout.plants[33]).toMatchObject({ id: 'serre7-plant-34', index: 33, x: 2.5, scale: 0.83 });
+    expect(layout.plants[33].z).toBeCloseTo(-6.8, 10);
     expect(new Set(layout.plants.map(plant => plant.id)).size).toBe(34);
     expect(layout.plants.every(plant => Math.abs(plant.x) <= 5 && plant.z <= -2 && plant.scale >= 0.7 && plant.scale <= 1.09)).toBe(true);
   });
@@ -19,10 +20,10 @@ describe('PlayCanvas Serre 7 authored geometry contract', () => {
   it('keeps the south exit physically open with only north, west and east wall colliders', () => {
     const layout = PLAYCANVAS_GREENHOUSE_LAYOUT;
     expect(layout.walls.map(wall => wall.id)).toEqual(['north', 'west', 'east']);
-    expect(layout.walls.some(wall => wall.id === ('south' as never))).toBe(false);
+    expect(layout.walls.map(wall => wall.id)).not.toContain('south');
     expect(layout.exit.clearWidth).toBeGreaterThan(3.5);
     expect(layout.exit.pillarsX).toEqual([-2.15, 2.15]);
-    expect(WORLD_PORTALS.greenhouseExit.center.z).toBeGreaterThan(8);
+    expect(WORLD_PORTALS.greenhouseExit.minZ).toBeGreaterThan(8);
   });
 
   it('preserves the authored seed bed, valve and portal coordinate contract', () => {
