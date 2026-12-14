@@ -401,26 +401,31 @@ function addAuthoredRegionalWorld(
     pc, app, 'world-ground',
     [centreX, WORLD_SURFACE_Y - 0.17, centreZ],
     [bounds.width * 0.5, 0.17, bounds.depth * 0.5],
+    sceneRoot,
   );
   addStaticBoxCollider(
     pc, app, 'world-boundary-west',
     [minX - 0.5, WORLD_SURFACE_Y + 2.4, centreZ],
     [0.5, 2.4, bounds.depth * 0.5 + 1],
+    sceneRoot,
   );
   addStaticBoxCollider(
     pc, app, 'world-boundary-east',
     [maxX + 0.5, WORLD_SURFACE_Y + 2.4, centreZ],
     [0.5, 2.4, bounds.depth * 0.5 + 1],
+    sceneRoot,
   );
   addStaticBoxCollider(
     pc, app, 'world-boundary-north',
     [centreX, WORLD_SURFACE_Y + 2.4, minZ - 0.5],
     [bounds.width * 0.5 + 1, 2.4, 0.5],
+    sceneRoot,
   );
   addStaticBoxCollider(
     pc, app, 'world-boundary-south',
     [centreX, WORLD_SURFACE_Y + 2.4, maxZ + 0.5],
     [bounds.width * 0.5 + 1, 2.4, 0.5],
+    sceneRoot,
   );
   for (const obstacle of layout.obstacles) {
     addStaticBoxCollider(
