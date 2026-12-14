@@ -304,6 +304,9 @@ jobs:
 
             // Hold the original movement key; the test reads the same Bud actor
             // position exposed by Zustand, not a renderer-only transform.
+            const playerUpdateCountBeforeWalk = await page.locator('canvas.pc-preview__canvas').evaluate(canvas =>
+              Number(canvas.dataset.playcanvasPlayerUpdateCount ?? 0)
+            );
             await page.keyboard.down('w');
             await page.waitForTimeout(180);
             const keyboardState = await page.locator('canvas.pc-preview__canvas').evaluate(canvas => ({
@@ -311,6 +314,8 @@ jobs:
               lastKeyTarget: canvas.dataset.playcanvasLastKeyTarget ?? '',
               lastKeyBlocked: canvas.dataset.playcanvasLastKeyBlocked ?? '',
               pressedKeys: canvas.dataset.playcanvasPressedKeys ?? '',
+              updatePressedKeys: canvas.dataset.playcanvasPlayerUpdatePressedKeys ?? '',
+              updateCount: Number(canvas.dataset.playcanvasPlayerUpdateCount ?? 0),
               motionAxes: canvas.dataset.playcanvasMotionAxes ?? '',
               motionVelocity: canvas.dataset.playcanvasMotionVelocity ?? '',
               bodyVelocity: canvas.dataset.playcanvasBodyVelocity ?? '',
@@ -342,8 +347,16 @@ jobs:
             if (keyboardState.lastKeyDown !== 'KeyW') throw new Error('PlayCanvas did not receive the W keydown event.');
             if (keyboardState.lastKeyBlocked === 'true') throw new Error('PlayCanvas ignored W because the focused element was editable.');
             if (!keyboardState.pressedKeys.split(',').includes('KeyW')) throw new Error('PlayCanvas did not retain W in its pressed-key state.');
-            if (finalKeyboardState.updateCount <= Number(keyboardState.updateCount ?? 0)) {
-              throw new Error('PlayCanvas player update loop did not advance while W was held.');
+            if (keyboardState.updateCount <= playerUpdateCountBeforeWalk || !keyboardState.updatePressedKeys.split(',').includes('KeyW')) {
+              throw new Error('The PlayCanvas player update callback did not receive KeyW while its loop was running.');
+            }
+            if (!finalKeyboardState.updatePressedKeys.split(',').includes('KeyW')) {
+              throw new Error('The PlayCanvas player update callback lost KeyW while it was held.');
+            }
+            const finalAxes = finalKeyboardState.motionAxes.split(',').map(Number);
+            const finalVelocity = finalKeyboardState.motionVelocity.split(',').map(Number);
+            if (finalAxes[0] < 0.5 || Math.hypot(finalVelocity[0], finalVelocity[2]) < 0.05) {
+              throw new Error('The PlayCanvas player update callback received W but did not calculate forward movement.');
             }
             if (walkedMetres < 0.25) throw new Error(`Bud did not move through the authoritative store (only ${walkedMetres.toFixed(3)} m).`);
             if (afterWalk.y < 0.25 || afterWalk.y > 1.45) throw new Error(`Bud lost ground contact while walking (Y=${afterWalk.y.toFixed(3)}).`);
