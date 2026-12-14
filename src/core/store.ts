@@ -28,11 +28,16 @@ type PlayerPosition = readonly [number, number, number];
 const physicalContext = createBasseRivePhysicalCommandContext();
 const PHYSICAL_WORLD_ITEM_DEFINITIONS = new Set(['ferraille', 'capsule_graines', 'kit_reparation', HEMP_SEED_DEFINITION_ID, HEMP_RAW_SEED_DEFINITION_ID, HEMP_CLEANED_SEED_DEFINITION_ID, HEMP_SEED_CHAFF_DEFINITION_ID, HEMP_FRESH_STALK_DEFINITION_ID, HEMP_SEED_HEARTS_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_CAKE_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_HULL_FLOUR_ID, HEMP_SEED_PROCESSING_FINES_ID, HEMP_SEED_GALETTE_ID, HEMP_RETTED_STALK_ID, HEMP_DRY_STALK_ID, HEMP_LONG_BAST_FIBRE_ID, HEMP_TOW_FIBRE_ID, HEMP_DECORTICATION_HURD_ID, HEMP_DECORTICATION_DUST_ID, HEMP_FINE_YARN_ID, HEMP_STANDARD_YARN_ID, HEMP_SPINNING_WASTE_ID, HEMP_FINE_CORDAGE_ID, HEMP_STANDARD_CORDAGE_ID, HEMP_CORDAGE_WASTE_ID, HEMP_CARDED_TOW_ID, HEMP_CARDING_FINES_ID, HEMP_WET_PAPER_PULP_ID, HEMP_PAPER_SHEET_ID, HEMP_PAPER_TRIMMINGS_ID, PHYSICAL_COMPOST_ITEM_ID, PHYSICAL_COMPOST_WATER_ITEM_ID, HEMP_LIME_CLEAN_HURD_ID, HEMP_LIME_CLEANING_FINES_ID, HEMP_LIME_BINDER_ID, HEMP_LIME_WET_MIX_ID, HEMP_LIME_WET_BLOCK_ID, HEMP_LIME_CURED_BLOCK_ID]);
 
-function movePhysicalActor(world: PhysicalWorldState, position?: PlayerPosition): PhysicalWorldState {
-  if (!position || position.length !== 3 || !position.every(Number.isFinite)) return world;
+function movePhysicalActor(
+  world: PhysicalWorldState,
+  position?: PlayerPosition,
+  minimumDisplacementMetres = 0.015,
+): PhysicalWorldState {
+  if (!position || position.length !== 3 || !position.every(Number.isFinite)
+      || !Number.isFinite(minimumDisplacementMetres) || minimumDisplacementMetres < 0) return world;
   const actor = world.actors[BUD_ACTOR_ID];
   if (!actor) return world;
-  if (Math.hypot(actor.position.x - position[0], actor.position.y - position[1], actor.position.z - position[2]) < 0.015) return world;
+  if (Math.hypot(actor.position.x - position[0], actor.position.y - position[1], actor.position.z - position[2]) < minimumDisplacementMetres) return world;
   return {
     ...world,
     worldVersion: world.worldVersion + 1,
@@ -128,6 +133,7 @@ export interface GameState {
   reservePhysicalMaterial:(reservationId:string,locationId:string,material:Material,amount:number,purpose:string)=>boolean;
   releasePhysicalMaterial:(reservationId:string)=>boolean;
   completeWorkshopBatch:(command:CompleteWorkshopBatchCommand)=>boolean;
+  setPlayerPosition: (position: PlayerPosition) => void;
   setZone: (zone: ZoneId) => void; repairRelay: (position?: PlayerPosition) => boolean; useItem: (id: string, position?: PlayerPosition) => boolean;
   startQuest: (id: string) => void; completeQuest: (id: string) => void; advanceWorldHour: () => void; meetNpc: (id: NpcId) => void; chooseNpc: (choice: 'help'|'honest'|'trade'|'rude'|'promise') => void;
   setDialogue: (id: string | null) => void; applyChoice: (effect?: string, next?: string) => void;
@@ -1122,6 +1128,11 @@ export const useGameStore = create<GameState>((set, get) => ({
       };
     });
     return signed;
+  },
+  setPlayerPosition: position => {
+    const currentWorld = get().physicalWorld;
+    const nextWorld = movePhysicalActor(currentWorld, position, 0.06);
+    if (nextWorld !== currentWorld) set({ physicalWorld: nextWorld });
   },
   setZone: zone => set({ zone }),
   useItem: (id, position) => {
