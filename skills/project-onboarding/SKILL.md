@@ -7,13 +7,13 @@ description: "Explique comment reprendre GANJA DYNASTY, vérifier la version ré
 
 ## Séquence obligatoire
 
-1. Lire `../../MEMORY.md`, `../../NEXT_TASK.md` et `../../AGENTS.md`.
+1. Charger `../../.agents/skills/ganja-dynasty-production-orchestrator/SKILL.md`, puis lire `../../AGENTS.md`, `../../MEMORY.md` et `../../NEXT_TASK.md`.
 2. Exécuter `npm run context` pour vérifier la branche, le dernier commit et le delta courant.
 3. Vérifier `../../package.json`, `.nvmrc`, la configuration Vite/Netlify et le lockfile réellement présent.
 4. Ouvrir uniquement les fichiers touchés par Git et leurs contrats/tests directs; ne pas relire `docs/archive/` sans demande historique précise.
 5. Résoudre un profil avec `../../skills/TASK_ROUTING.json` et `../../tools/resolve-agent-skills.mjs`. Charger le socle commun et tous les domaines réellement touchés ; pour les flux multi-domaines, ne jamais limiter artificiellement le nombre de skills métier.
 6. Reproduire les validateurs ciblés et noter ce qui ne peut pas être exécuté faute de dépendances ou de navigateur.
-7. Consulter les ADR actifs avant toute migration de moteur, de navigation, de sauvegarde ou de cache.
+7. Consulter les ADR actifs avant toute migration de moteur, de navigation, de sauvegarde ou de cache. Pour un test navigateur, charger `../../.agents/skills/ganja-dynasty-browser-playtest/SKILL.md`.
 
 ## Vérités du dépôt
 
@@ -24,14 +24,15 @@ description: "Explique comment reprendre GANJA DYNASTY, vérifier la version ré
 - `CHECKS.md` et rapports de build : preuves exécutées, avec leurs limites explicites.
 - `docs/archive/` : historique de référence, non prioritaire pour une reprise normale.
 
-## Base auditée
+## État courant
 
-- Version source de travail : `0.12.3-preview.15` (candidat PlayCanvas, build complet et runtime navigateur non validés).
-- Stack : React 19, TypeScript, Vite 7, Three.js 0.186, R3F 9.4, Drei 10.7, Rapier 2.2, Zustand 5.
-- Sauvegarde : `SAVE_VERSION = 14`.
-- Le jeu possède des chaînes chanvre fibre/textile/papier/matériaux/graines partiellement intégrées; CBD/labos/licences restent à construire.
-- Le pathfinding piéton local A* et le graphe routier sont existants; navmesh/crowd avoidance restent à évaluer, pas à réécrire sans benchmark.
-- Le démarrage preview.11 précharge les deux zones jouables, les assets listés dans le manifeste, le logo et les polices avant le Canvas; les shaders sont compilés et quatre frames chauffées avant déverrouillage.
+Ne pas figer un numéro de preview, des versions de dépendance ou un statut de feature dans ce Skill. Les sources d'état qui font foi sont :
+- `package.json`, `.nvmrc`, `package-lock.json`, configuration Vite/Netlify ;
+- `MEMORY.md`, `NEXT_TASK.md`, `CHECKS.md`, `PROJECT_AUDIT.md` ;
+- `docs/adr/`, `docs/architecture/` et le code/tests réellement présents ;
+- `git status`, `git log`, CI du commit exact et runtime navigateur quand nécessaire.
+
+Tout résultat historique est marqué par le commit et la date. Si la branche ou HEAD a changé, réévaluer les preuves avant de les réutiliser.
 
 ## Règles
 

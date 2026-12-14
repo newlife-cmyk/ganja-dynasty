@@ -5,13 +5,21 @@
 ## État du dépôt
 
 - Application : `0.12.3-preview.47`.
-- Branche de migration moteur : `feature/playcanvas-production-migration`.
+- Branche courante d'intégration du kit IA : `chore/integrate-autonomous-ai-control-v3` (base `a6374c7`); branche de migration moteur : `feature/playcanvas-production-migration`.
 - Décision moteur : **PlayCanvas Engine 2.24.4 est le renderer cible de production**.
 - `main` et le renderer par défaut ne sont pas encore basculés : Three.js/R3F/Drei/Rapier restent le moteur de référence/rollback tant que la matrice de parité n'est pas satisfaite. Aucun retrait de dépendances ni merge de migration avant validation.
 - Sauvegardes : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`, inchangées.
 - Backend métier : TypeScript/Zustand sous `src/simulation` et `src/core/store.ts`. Les commandes métier, transactions, jobs, réservations, stocks, A*, ItemEntity et sauvegardes restent autoritaires et indépendants du renderer.
 - Renderer PlayCanvas : `src/engine/playcanvas`; le canvas reçoit des snapshots read-only et ne crée jamais de stock, de job, de position d'habitant, de résultat de récolte ou de transaction.
 
+## Système de production IA intégré
+
+Le kit autonome v3 est fusionné dans `ai/production-control/` ; le ZIP n'est pas une dépendance du dépôt. Deux Skills méta hôte vivent sous `.agents/skills/`; 40 Skills métier sont indexées sous `skills/` (39 fusionnées historiquement et une Skill moteur dédiée). Les 60 modules source sont conservés sous `references/skills-rpg-ganja-cbd/`.
+
+Branche d'intégration documentaire actuelle : `chore/integrate-autonomous-ai-control-v3`, créée depuis l'état certifié PlayCanvas. Le code moteur, le renderer par défaut et la sauvegarde n'ont pas été modifiés par cette intégration. Après clôture, la prochaine tranche gameplay unique est le rejeu idempotent du ramassage PlayCanvas dans `NEXT_TASK.md`.
+
+Le routeur unique est `skills/TASK_ROUTING.json`, le reçu unique `skills/ACTIVE_TASK.json`, la mémoire unique `MEMORY.md` et la tâche suivante unique `NEXT_TASK.md`. Commandes : `npm run doctor:agent`, `npm run audit:agent-skills`, `npm run check:production-control`, `npm run check:skills`, `npm run check:docs`. La CI de cette branche reste à valider.
+ 
 ## État réel du portage PlayCanvas
 
 ### Déjà présent dans la branche de migration
@@ -64,11 +72,11 @@ Ne pas supprimer un système sur la seule base d'un graphe d'import statique : t
 ## Reprise obligatoire
 
 Avant chaque tranche :
-1. Lire `AGENTS.md`, `NEXT_TASK.md`, `ARCHITECTURE.md` et l'ADR 0004.
-2. Vérifier branche, HEAD, travail non commité et branches distantes.
-3. Lire le profil de `skills/TASK_ROUTING.json`, charger les skills canoniques/modules source pertinents et mettre à jour `skills/ACTIVE_TASK.json`.
-4. Exécuter `npm run context`, `npm run check:skills`, tests ciblés, suite complète, TypeScript strict et `npm run build:netlify`.
-5. Aucune bascule de moteur ou suppression Three/R3F tant que la matrice de parité n'est pas entièrement PASS.
+1. Lire `AGENTS.md`, `MEMORY.md`, `NEXT_TASK.md` et l'ADR/contrats concernés.
+2. Découvrir les capacités réellement exposées ; vérifier branche, HEAD, worktree, remotes et delta Git.
+3. Charger `.agents/skills/ganja-dynasty-production-orchestrator/SKILL.md`, résoudre le profil exact de `skills/TASK_ROUTING.json`, lire tous les Skills/modules requis et mettre à jour `skills/ACTIVE_TASK.json`.
+4. Exécuter `npm run context`, `npm run check:production-control`, `npm run check:skills`, tests ciblés, suite pertinente, TypeScript strict, build Netlify et navigateur selon le besoin.
+5. Clôturer une tranche complète avant d'en démarrer une nouvelle. Aucune bascule de moteur ou suppression Three/R3F tant que la matrice de parité n'est pas entièrement PASS.
 
 ## Documents de continuité
 

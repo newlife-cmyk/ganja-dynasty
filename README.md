@@ -1,27 +1,25 @@
 # GANJA DYNASTY
 
-**Version :** 0.12.3-preview.47  
-**Branche de migration moteur :** feature/playcanvas-production-migration  
-**Renderer cible :** PlayCanvas Engine 2.24.4  
-**Sauvegardes :** SAVE_VERSION=14 · physicalWorld.schemaVersion=1
+**Version applicative :** `0.12.3-preview.47`  
+**Sauvegardes :** `SAVE_VERSION=14` · `physicalWorld.schemaVersion=1`  
+**Moteur cible :** PlayCanvas Engine 2.24.4  
+**Branche de migration :** `feature/playcanvas-production-migration`
 
-Ganja Dynasty est un RPG médiéval en monde ouvert, avec construction de village, survie, agriculture, transformation du chanvre, économie locale, ateliers, logistique et simulation de communauté. Le renderer ne possède jamais l'autorité sur les stocks, jobs, transactions, ItemEntity ou sauvegardes.
+Ganja Dynasty est un RPG/colony-sim médiéval 3D dans le navigateur : aventure third-person, survie, agriculture et filières complètes du chanvre, artisanat, construction, économie, logistique et communauté autonome. L'ambition est profonde et systémique : chaque personne, bâtiment, matériau, trajet et stock doit avoir une utilité cohérente et des conséquences visibles.
 
-## Décision moteur
+## Architecture et autorité
 
-PlayCanvas est maintenant la cible officielle du renderer de production. La migration complète est développée sur la branche feature/playcanvas-production-migration. Le renderer Three.js/R3F/Drei/Rapier demeure temporairement disponible dans le projet comme référence visuelle et solution de repli jusqu'à parité fonctionnelle complète.
+Le code TypeScript/Zustand et les commandes de simulation possèdent l'état métier. React possède l'interface. Three/R3F/Rapier restent le runtime de référence/rollback et le renderer par défaut. PlayCanvas 2.24.4 est la cible stratégique en cours de migration, mais ne devient pas le défaut avant que toutes les portes de parité de l'ADR 0004 soient PASS.
 
-**Le renderer par défaut de main n'est pas encore basculé.** Ne pas fusionner la migration ni retirer Three/R3F/Rapier avant que les critères de parité de docs/adr/0004-playcanvas-renderer-migration.md soient tous PASS.
+Les sauvegardes restent en v14. Aucune mutation de stock, job, transaction, ItemEntity, production, récolte ou progression ne peut être effectuée par le renderer ou une animation.
 
-## Portage actuel
+## Point d'entrée pour développeurs et agents
 
-La branche PlayCanvas comprend le runtime AppBase, WebGPU/WebGL2, PBR/IBL, ciel/ombres/post-effects, batching, snapshot read-only depuis Zustand/PhysicalWorld, layout régional réel (routes, bâtiments, ateliers, parcelles, forêt et obstacles), ainsi qu'un premier contrôleur Bud sous Ammo avec capsule, caméra troisième personne, clavier/gamepad, sprint et saut.
-
-Les tests snapshot/layout/mouvement/persistance, la suite Vitest, TypeScript strict et le build Netlify réel ont passé sur la dernière exécution CI. Le test Chromium du corps Ammo (marche, saut, atterrissage) est en cours. Les silhouettes Bud/PNJ/cultures et les shells de bâtiments sont encore des proxies ; le rig complet, les animations PNJ, interactions, portes/colliders détaillés, charrettes, HUD/dialogues, transitions, streaming et save/load restent à porter.
-
-## Sauvegardes et autorité
-
-SAVE_VERSION=14 et physicalWorld.schemaVersion=1 restent inchangées. La simulation TypeScript/Zustand demeure l'autorité. Les snapshots PlayCanvas sont read-only, les inputs du joueur écrivent dans l'acteur persistant bud au moyen d'une action du store, et A* reste l'oracle de déplacement et de transport.
+- **[Système de production IA intégré](ai/production-control/README.md)** — manuel opératoire, prompts Codex, découverte des outils, sécurité, orchestration, mémoire, modèles et scripts. Le ZIP utilisateur v3 a été intégré au dépôt ; il n'est pas requis.
+- **[Règles AGENTS](AGENTS.md)** — invariants et workflow obligatoires.
+- **[Mémoire courante](MEMORY.md)** et **[prochaine tranche](NEXT_TASK.md)** — état réel et unique prochaine tâche.
+- **[Index des 40 Skills métier](skills/README.md)** — routage par profils via `skills/TASK_ROUTING.json`.
+- **[Documentation](docs/README.md)** — architecture, design, ADR, recherche et qualité.
 
 ## Démarrage local
 
@@ -30,23 +28,27 @@ npm ci --include=dev
 npm run dev
 ```
 
-Pour ouvrir la scène PlayCanvas de migration, utiliser la route de preview avec le paramètre renderer=playcanvas-preview.
+Pour ouvrir la route de migration PlayCanvas, ajouter `?renderer=playcanvas-preview`.
 
-Validation :
+## Contrôles principaux
 
 ```bash
 npm run context
+npm run doctor:agent
+npm run check:production-control
 npm run check:skills
-npm run check:playcanvas-world-snapshot
-npm run check:playcanvas-world-layout
-npm run check:playcanvas-player-movement
+npm run check:docs
 npm test -- --reporter=dot
 npx tsc -b --pretty false
 npm run build:netlify
 ```
 
-Le workflow de migration est .github/workflows/playcanvas-production-migration.yml. Le test physique en Chromium est .github/workflows/playcanvas-player-runtime.yml.
+Les workflows dédiés :
+- `.github/workflows/playcanvas-production-migration.yml`
+- `.github/workflows/playcanvas-player-runtime.yml`
 
-## Suite de la migration
+Un build local, un smoke HTTP, un test Chromium/SwiftShader, un test GPU matériel et un déploiement Netlify hébergé sont des preuves distinctes. Voir `CHECKS.md` pour les résultats datés et leurs limites.
 
-Voir NEXT_TASK.md pour la prochaine tranche de joueur, PNJ, colliders/interactions, charrettes/physique, UI, transitions, sauvegardes et critères d'acceptation. Lire AGENTS.md, MEMORY.md et les skills dans skills/TASK_ROUTING.json avant chaque tranche.
+## Règle de développement
+
+Travailler par tranches verticales terminées : contrat → test RED/reproduction → implémentation → tests → runtime/playtest → documentation et mémoire → diff → commit. Ne pas démarrer une autre tranche tant que celle en cours n'est pas terminée ou explicitement bloquée.

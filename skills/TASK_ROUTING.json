@@ -110,6 +110,7 @@
     "open-world-rendering": {
       "description": "Streaming, LOD, world rendering, assets, visual performance and world telemetry.",
       "canonicalSkills": [
+        "engine-runtime-device-and-renderer-parity",
         "project-onboarding",
         "quality-engineering-and-release",
         "world-rendering-and-performance",
@@ -477,6 +478,7 @@
       "canonicalSkills": [
         "project-onboarding",
         "playcanvas-engine-migration",
+        "engine-runtime-device-and-renderer-parity",
         "world-rendering-and-performance",
         "asset-pipeline",
         "authoritative-gameplay-backend",
@@ -516,6 +518,22 @@
         "release_qa_et_telemetrie",
         "securite_privacy_et_supply_chain",
         "audio_et_ui"
+      ]
+    },
+    "ai-production-control-integration": {
+      "description": "Intégrer et maintenir le système de production IA dans le dépôt : découverte des capacités, orchestration, mémoire, Git, documentation, QA, sécurité et Skills sans créer de sources de vérité concurrentes.",
+      "canonicalSkills": [
+        "project-onboarding",
+        "quality-engineering-and-release"
+      ],
+      "sourceModules": [
+        "architecture_jeu",
+        "tests_et_debug",
+        "git_et_versioning",
+        "ci_cd",
+        "documentation",
+        "securite_privacy_et_supply_chain",
+        "gestion_projet_et_production"
       ]
     }
   }
