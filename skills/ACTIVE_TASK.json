@@ -44,10 +44,10 @@
     "rendererBoundary": "React déclenche une commande du store; PlayCanvas demeure une projection/raycast et ne mute pas les données métier. Three/R3F/Rapier restent le renderer par défaut jusqu'aux critères complets ADR 0004.",
     "persistenceBoundary": "Le reçu et ses événements restent dans physicalWorld.schemaVersion=1; SAVE_VERSION=14 ne change pas."
   },
-  "readReceipt": "Read AGENTS.md, MEMORY.md, NEXT_TASK.md, package.json/scripts/lockfile, skills/TASK_ROUTING.json and ACTIVE_TASK.json; project orchestrator and browser playtest meta-skills; project-onboarding, PlayCanvas engine migration, engine runtime/device parity, authoritative gameplay backend, physical-world-items, world-item automation, persistence/transactions, gameplay UI/progression, quality engineering/release Skills; architecture_jeu, tests_et_debug, persistance_monde, interaction_3d_et_inspection and sauvegarde source modules including each SKILL.md, references.md and minimal example; authoritative gameplay, physical items, world automation and universal item matrix contracts; ADR 0004; physicalWorldCore executeTransferItem/CommandReceipt/events; store collectWorldItem and move actor; save v14 implementation; PlayCanvas pickup UI adapter, existing interaction Vitest tests and browser runtime workflow. Installed agent Skills: test-driven-development, incremental-implementation and git-workflow-and-versioning. Existing CI evidence was read from prior CHECKS/MEMORY only as historical baseline; this slice has not yet been run locally.",
+  "readReceipt": "Read AGENTS.md, MEMORY.md, NEXT_TASK.md, package.json/scripts/lockfile, skills/TASK_ROUTING.json and ACTIVE_TASK.json; project orchestrator and browser playtest meta-skills; project-onboarding, PlayCanvas engine migration, engine runtime/device parity, authoritative gameplay backend, physical-world-items, world-item automation, persistence/transactions, gameplay UI/progression, quality engineering/release Skills; architecture_jeu, tests_et_debug, persistance_monde, interaction_3d_et_inspection and sauvegarde source modules including each SKILL.md, references.md and minimal example; authoritative gameplay, physical items, world automation and universal item matrix contracts; ADR 0004; physicalWorldCore executeTransferItem/CommandReceipt/events; store collectWorldItem and move actor; save v14 implementation; PlayCanvas pickup UI adapter, existing interaction Vitest tests and browser runtime workflow. Installed agent Skills: test-driven-development, incremental-implementation and git-workflow-and-versioning. Existing CI evidence was read from prior CHECKS/MEMORY only as historical baseline; GitHub Actions completed this slice: migration run 49290393471 PASS; browser run 49290393208 PASS, artifact 16753588403 inspected.",
   "currentSlice": {
     "task": "Idempotent replay of the PlayCanvas physical world-item pickup command",
-    "status": "in_progress",
+    "status": "completed",
     "branch": "fix/playcanvas-pickup-command-replay",
     "baseHead": "034f5924c381c0fb07da76e0b0dc67e3b2309d97",
     "implementationCommits": [
@@ -59,20 +59,56 @@
       "ccfac02a91757b1dcf8704d6b62855449cc19f2f",
       "23d5d88af0e102491bf4b1e652ac973730198525",
       "8ccdb7edda5c1bbf17d766150978fa80f1ae357b",
-      "0ed8ac8cc9e58595bf5ba9d81de5a407c10c4982"
+      "0ed8ac8cc9e58595bf5ba9d81de5a407c10c4982",
+      "e19ee9ca3f48f0a6e1f6e7454fe00e03c2966644",
+      "1f3e46ee8d0249c8b71f71dbf19eaae4af0456b4",
+      "8a623dea57a0cd249188d7ffa640e7afd93ff08b"
     ],
-    "changesInProgress": [
-      "Expose optional commandId on collectWorldItem without changing existing two-argument callers.",
-      "When a matching persisted ItemPickedUp event and receipt exist, submit the exact same transfer fingerprint to executeTransferItem and return a no-op replay.",
-      "Reject a command ID that is not a receipt for the requested pickup; retain failed-state immutability.",
-      "Add a store replay/save-round-trip test and a query-gated browser replay harness for the existing real pickup."
-    ],
+    "changesInProgress": [],
     "completionGates": [
-      "Vitest pickup interaction tests pass including first application, same-ID retry, restored-world retry and mismatched target rejection.",
-      "Strict TypeScript and Netlify build pass.",
-      "Playwright browser workflow proves the real raycast pickup, replay no-op, single receipt/event, unique backpack parent and fresh-document v14 retry.",
-      "Migration checks and Skills/doc validation pass.",
-      "No SAVE_VERSION/schema/default-renderer/dependency changes."
-    ]
+      "All gates passed: focused Vitest, migration validation, strict TypeScript, Netlify build/HTTP smoke, Chromium runtime, exact command replay and v14 fresh-document replay."
+    ],
+    "mergeCommit": "7e5ca3ade4389aa2ddf70400a5b8945d8c4f1b15",
+    "pullRequest": 6,
+    "pullRequestUrl": "https://github.com/newlife-cmyk/ganja-dynasty/pull/6",
+    "migrationWorkflow": {
+      "runId": 49290393471,
+      "status": "success"
+    },
+    "browserWorkflow": {
+      "runId": 49290393208,
+      "status": "success",
+      "artifactId": 16753588403
+    },
+    "evidence": {
+      "focusedVitest": "4/4 world interaction tests pass; includes exact command replay, JSON round-trip, wrong-target rejection",
+      "migration": "PASS; audit, Skills/router, snapshot/layout regression, complete Vitest, strict TypeScript, Netlify production build and HTTP/SPA smoke",
+      "browser": {
+        "backend": "Chromium WebGL2 SwiftShader with Ammo physics",
+        "budWalkMetres": 0.357427848,
+        "jumpRiseMetres": 0.437255085,
+        "landingVerticalErrorMetres": 0.011314869,
+        "scrapApproachDistanceMetres": 3.203734245,
+        "itemId": "basse-rive-scrap-pile-01",
+        "quantity": 2,
+        "worldItemsBefore": 3,
+        "worldItemsAfter": 2,
+        "replayStatus": "accepted no-op",
+        "replayDidNotChangeWorldItemCount": true,
+        "replayDidNotChangeWorldVersion": true,
+        "eventCountForCommand": 1,
+        "receiptEventCount": 1,
+        "saveVersion": 14,
+        "freshDocumentReload": true,
+        "sameItemIdentity": true,
+        "backpackCopies": 1,
+        "restoredPageReplayNoOp": true,
+        "consoleErrors": 0,
+        "pageErrors": 0,
+        "failedRequests": 0,
+        "httpErrors": 0
+      },
+      "limitations": "SwiftShader/WebGL2 only; no hardware GPU, Firefox, WebGPU hardware, or hosted Netlify deployment certification."
+    }
   }
 }
