@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { roadPointToWorld } from '../simulation/worldRegions';
 import { findUnconnectedRoadIntersections, ROAD_EDGES, ROAD_JUNCTIONS, ROAD_NODES } from '../simulation/roadNetwork';
 import {
   findNearestRoadProjections,
@@ -97,8 +98,8 @@ describe('réseau routier hiérarchisé', () => {
   });
 
   it('projette une porte proche sur un tronçon et construit une route point à point continue', () => {
-    const start = [-37, 22] as const;
-    const end = [29, -21] as const;
+    const start = roadPointToWorld('val_morne', [-37, 22]);
+    const end = roadPointToWorld('hautes_tiges', [29, -21]);
     const projections = findNearestRoadProjections(start, { mode: 'pedestrian' });
     expect(projections.length).toBeGreaterThan(0);
     expect(projections[0].distance).toBeLessThan(9);
