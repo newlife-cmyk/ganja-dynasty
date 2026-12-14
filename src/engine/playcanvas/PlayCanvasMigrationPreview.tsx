@@ -13,6 +13,7 @@ import { WORLD_HOUR_SECONDS } from '../../simulation/simulationClock';
 import { getVillageArrival, type VillageDestination } from '../../world/travelRoutes';
 import { isSafeSavedPosition } from '../../world/worldNavigation';
 import { PLAYER_ROOT_SPAWN_Y } from '../../systems/assets/scaleContract';
+import { GREENHOUSE_CAPSULE_WORLD_ITEM_ID } from '../../simulation/physicalWorldFactory';
 
 const INITIAL_STATUS: RendererStatus = {
   phase: 'starting',
@@ -98,6 +99,16 @@ export function PlayCanvasMigrationPreview() {
     setSaved('ZONE ACTUALISÉE');
   }, []);
 
+  const returnToGreenhouse = useCallback(() => {
+    const arrival: [number, number, number] = [0, PLAYER_ROOT_SPAWN_Y, 5.2];
+    playerPosition.current = arrival;
+    const state = useGameStore.getState();
+    state.setZone('serre7');
+    state.setPlayerPosition(arrival);
+    state.setMessage('Retour à Serre 7 · le bac de culture et la vanne sont accessibles.');
+    setSaved('SERRE 7');
+  }, []);
+
   useEffect(() => {
     const timer = window.setInterval(() => useGameStore.getState().advanceWorldHour(), WORLD_HOUR_SECONDS * 1000);
     return () => window.clearInterval(timer);
@@ -150,7 +161,12 @@ export function PlayCanvasMigrationPreview() {
 
         switch (target.kind) {
           case 'item':
-            changed = state.collectWorldItem(target.id, playerPosition.current);
+            changed = target.id === GREENHOUSE_CAPSULE_WORLD_ITEM_ID
+              ? state.collectGreenhouseCapsule(playerPosition.current)
+              : state.collectWorldItem(target.id, playerPosition.current);
+            break;
+          case 'greenhouse-valve':
+            changed = state.activateGreenhouseValve();
             break;
           case 'resident': {
             const resident = snapshotRef.current.residents.find(entry => entry.id === target.id);
@@ -198,6 +214,15 @@ export function PlayCanvasMigrationPreview() {
 
         setInteractionMessage(useGameStore.getState().message);
         return changed;
+      }, (zone, position) => {
+        playerPosition.current = position;
+        const current = useGameStore.getState();
+        current.setZone(zone);
+        current.setPlayerPosition(position);
+        current.setMessage(zone === 'zone_verte'
+          ? 'Tu quittes Serre 7 et rejoins la route de Basse-Rive.'
+          : 'Tu retournes dans la Serre 7 · le bac de culture et la vanne sont prêts.');
+        setSaved(zone === 'serre7' ? 'SERRE 7' : 'BASSE-RIVE');
       });
     }).then((handle) => {
       if (!handle) return;
@@ -242,7 +267,7 @@ export function PlayCanvasMigrationPreview() {
       data-world-item-count={worldSnapshot.metrics.worldItemCount}
       data-renderer-status={status.phase}
     >
-      <canvas ref={canvasRef} className="pc-preview__canvas" aria-label="Scène 3D régionale PlayCanvas" />
+      <canvas ref={canvasRef} className="pc-preview__canvas" aria-label={worldSnapshot.zone === 'serre7' ? 'Serre 7 · scène PlayCanvas' : 'Basse-Rive · scène PlayCanvas'} />
       {interactionMessage && (
         <div className="pc-preview__interaction-toast" role="status" aria-live="polite">
           {interactionMessage}
@@ -257,6 +282,12 @@ export function PlayCanvasMigrationPreview() {
           <span className={`pc-preview__state pc-preview__state--${status.phase}`}>{status.phase.replace('-', ' ')}</span>
           <button type="button" className="pc-preview__button" onClick={() => setShowInfo(value => !value)}>{showInfo ? 'MASQUER' : 'DIAGNOSTIC'}</button>
           <button type="button" className="pc-preview__button" onClick={() => setShowDiagnostics(value => !value)}>LOGS · F8</button>
+          {worldSnapshot.zone === 'zone_verte' && (
+            <button type="button" className="pc-preview__button" onClick={returnToGreenhouse}>RETOUR SERRE 7</button>
+          )}
+          {worldSnapshot.zone === 'serre7' && (
+            <span className="pc-preview__button" aria-label="Zone actuelle">SERRE 7</span>
+          )}
           <a className="pc-preview__button" href={window.location.pathname}>COMPARER THREE</a>
         </div>
       </header>
@@ -271,7 +302,7 @@ export function PlayCanvasMigrationPreview() {
       {showInfo && (
         <aside className="pc-preview__panel">
           <div className="pc-preview__panel-eyebrow">MOTEUR CIBLE · PLAYCANVAS</div>
-          <h1>Le monde de Basse-Rive.</h1>
+          <h1>{worldSnapshot.zone === 'serre7' ? 'Serre 7 · germination et hydraulique.' : 'Le monde de Basse-Rive.'}</h1>
           <p>Renderer PlayCanvas et simulation autoritaire partagée : inventaire, ateliers, économie, habitants, transport et sauvegardes v14 sont pilotés par les commandes du jeu.</p>
           <div className="pc-preview__metrics">
             <div><small>FPS</small><b>{status.fps ?? '—'}</b></div>
