@@ -573,9 +573,6 @@ function addAuthoredRegionalWorld(
 function addAuthoredGreenhouseWorld(
   pc: RuntimePc,
   app: AppBase,
-  maps:function addAuthoredGreenhouseWorld(
-  pc: RuntimePc,
-  app: AppBase,
   maps: SurfaceMaps,
   staticBatchGroupId: number,
   sceneRoot: PlayCanvasEntity,
