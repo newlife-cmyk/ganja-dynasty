@@ -60,7 +60,7 @@
     "engineComparison": "Aucun moteur ne sera élu depuis une démo différente ou un microbenchmark isolé ; le classement final exige une scène, des agents, une caméra, une résolution et des réglages identiques.",
     "quality": "Les nouveaux tests valident stabilité des snapshots, mises à jour légitimes, build, route PlayCanvas et runtime Three.js. L'acceptation complète inclut warm-up GPU et captures navigateur."
   },
-  "readReceipt": "Profil open-world-rendering résolu. Skills canoniques du profil et modules source 12/12 chargés avec leurs references.md et exemples. Contrats backend autoritaire, items physiques, automation jobs, persistance/transactions et visual-world-assets relus avant modification. Skills additionnels authoritative-gameplay-backend, physical-world-items-and-interactions, world-item-automation-and-simulation, persistence-and-transactions et playcanvas-engine-migration chargés. Régression #185 isolée aux sélecteurs dérivés Zustand des PNJ, correctif useShallow + références ItemEntity écrit et tests unitaires ajoutés ; CI encore attendue.",
+  "readReceipt": "Profil open-world-rendering résolu. Skills canoniques du profil et modules source 12/12 chargés avec leurs references.md et exemples. Contrats backend autoritaire, items physiques, automation jobs, persistance/transactions et visual-world-assets relus avant modification. Skills additionnels authoritative-gameplay-backend, physical-world-items-and-interactions, world-item-automation-and-simulation, persistence-and-transactions et playcanvas-engine-migration chargés. Régression #185 isolée aux sélecteurs dérivés Zustand des PNJ, correctif useShallow + références ItemEntity écrit et tests unitaires ajoutés ; CI encore attendue. Correction du test fixture dans HEAD a93899e : l'objet items est désormais indexé par les IDs physiques exacts. Memory, NEXT_TASK, CHECKS et GIT_HISTORY réorganisés pour le nouvel audit. L'atmosphère Three a été ajoutée mais sa validation navigateur et performance attend la CI.",
   "taskBranch": "feat/preview48-engine-audit-react-recovery",
   "baseCommit": "8c290bdcd65289a0fd08934e51b01a0672b0a804",
   "workStartedCommit": "6bf334e9c68533406c7e78ea6b1f016bfc7dcccb",
@@ -83,10 +83,13 @@
       "limitations": "No hardware GPU certification; no same-scene comparison; Three.js PlayCanvas game parity not established."
     },
     "currentFix": {
-      "status": "implementation_written_pending_ci",
+      "status": "test_fixture_fixed_ci_running",
       "likelyCause": "AnimatedVillager used five Zustand selectors that allocate new object snapshots on each read; React error #185 is Maximum update depth exceeded.",
       "change": "Extract stable reference selectors and use zustand/react/shallow; keep real ItemEntity and Actor references; adapt only at avatar prop boundary.",
-      "tests": "src/tests/residentVisualSelectors.test.ts: reference identity, shallow equality on unrelated changes, and actual actor update."
+      "tests": "src/tests/residentVisualSelectors.test.ts: reference identity, shallow equality on unrelated changes, and actual actor update. Fixture corrected to index physical ItemEntity by canonical ID.",
+      "visualPass": "WorldLightingRig: deterministic 1024x512 equirectangular CanvasTexture background/environment PBR, soft cloud/horizon gradient and unshadowed low-intensity fill; validation pending.",
+      "firstCiFailure": "Run 49360481436 failed one fixture assertion because the test object was keyed by variable alias; all source checks and strict simulation types passed. Fixture was corrected.",
+      "lastKnownRun": 49360988903
     }
   }
 }
