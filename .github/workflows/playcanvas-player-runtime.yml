@@ -139,20 +139,27 @@ jobs:
           };
 
           try {
-            const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
-            page.on('console', msg => {
-              if (msg.type() === 'error') evidence.consoleErrors.push(msg.text());
+            const browserContext = await browser.newContext({
+              viewport: { width: 1440, height: 900 },
+              deviceScaleFactor: 1
             });
-            page.on('pageerror', error => evidence.pageErrors.push(error.stack || error.message));
-            page.on('requestfailed', request => evidence.failedRequests.push({
-              url: request.url(),
-              error: request.failure()?.errorText ?? 'unknown'
-            }));
-            page.on('response', response => {
-              if (response.status() >= 400 && !response.url().endsWith('/favicon.ico')) {
-                evidence.responseErrors.push({ status: response.status(), url: response.url() });
-              }
-            });
+            let page = await browserContext.newPage();
+            const attachPageDiagnostics = targetPage => {
+              targetPage.on('console', msg => {
+                if (msg.type() === 'error') evidence.consoleErrors.push(msg.text());
+              });
+              targetPage.on('pageerror', error => evidence.pageErrors.push(error.stack || error.message));
+              targetPage.on('requestfailed', request => evidence.failedRequests.push({
+                url: request.url(),
+                error: request.failure()?.errorText ?? 'unknown'
+              }));
+              targetPage.on('response', response => {
+                if (response.status() >= 400 && !response.url().endsWith('/favicon.ico')) {
+                  evidence.responseErrors.push({ status: response.status(), url: response.url() });
+                }
+              });
+            };
+            attachPageDiagnostics(page);
 
             const response = await page.goto('http://127.0.0.1:4173/?renderer=playcanvas-preview', {
               waitUntil: 'domcontentloaded',
@@ -160,7 +167,7 @@ jobs:
             });
             if (!response || response.status() !== 200) throw new Error('PlayCanvas application route did not return HTTP 200.');
 
-            const root = page.getByTestId('playcanvas-preview');
+            let root = page.getByTestId('playcanvas-preview');
             await root.waitFor({ state: 'visible', timeout: 30000 });
             const clickHudButton = async (name) => {
               const button = page.getByRole('button', { name });
@@ -702,9 +709,21 @@ jobs:
               const raw = localStorage.getItem('tdbo-save-v14');
               return raw ? JSON.parse(raw).savedAt ?? null : null;
             });
-            // Restart the browser page so the next load hydrates a fresh
-            // authoritative world, not the already-mutated in-memory store.
-            await page.reload({ waitUntil: 'commit', timeout: 30000 });
+            // Close the WebGL-heavy page and open a new document in the same
+            // browser context. Context-scoped localStorage is preserved, while
+            // the new page receives a fresh React store and PlayCanvas runtime.
+            const previewUrl = page.url();
+            await page.close({ runBeforeUnload: false });
+            page = await browserContext.newPage();
+            attachPageDiagnostics(page);
+            const freshPageResponse = await page.goto(previewUrl, {
+              waitUntil: 'domcontentloaded',
+              timeout: 30000
+            });
+            if (!freshPageResponse || freshPageResponse.status() !== 200) {
+              throw new Error('The fresh PlayCanvas document did not return HTTP 200.');
+            }
+            root = page.getByTestId('playcanvas-preview');
             await root.waitFor({ state: 'visible', timeout: 30000 });
             await page.waitForFunction(() => {
               const root = document.querySelector('[data-testid="playcanvas-preview"]');
