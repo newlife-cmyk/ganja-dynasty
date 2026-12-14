@@ -712,6 +712,9 @@ function addAuthoredGreenhouseWorld(
   return { seedBed, seedlingRoot, valveRoot, valveBody, valveHandle, valveMetal, valveActive, capsuleGlow };
 }
 
+function instantiateContainer(
+  container: RenderContainer,
+  app: AppBase,
   name: string,
   position: [number, number, number],
   scale = 1,
