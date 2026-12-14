@@ -384,9 +384,41 @@ function addAuthoredRegionalWorld(
   // source terrain is deliberately flat; heightfield chunks are a later port.
   addPrimitive(
     pc, app, 'Open world terrain · authored bounds', 'plane',
-    [centreX, -0.08, centreZ], [bounds.width, 1, bounds.depth], grass,
+    [centreX, WORLD_SURFACE_Y, centreZ], [bounds.width, 1, bounds.depth], grass,
     { receive: true }, staticBatchGroupId,
   );
+  addStaticBoxCollider(
+    pc, app, 'world-ground',
+    [centreX, WORLD_SURFACE_Y - 0.17, centreZ],
+    [bounds.width * 0.5, 0.17, bounds.depth * 0.5],
+  );
+  addStaticBoxCollider(
+    pc, app, 'world-boundary-west',
+    [minX - 0.5, WORLD_SURFACE_Y + 2.4, centreZ],
+    [0.5, 2.4, bounds.depth * 0.5 + 1],
+  );
+  addStaticBoxCollider(
+    pc, app, 'world-boundary-east',
+    [maxX + 0.5, WORLD_SURFACE_Y + 2.4, centreZ],
+    [0.5, 2.4, bounds.depth * 0.5 + 1],
+  );
+  addStaticBoxCollider(
+    pc, app, 'world-boundary-north',
+    [centreX, WORLD_SURFACE_Y + 2.4, minZ - 0.5],
+    [bounds.width * 0.5 + 1, 2.4, 0.5],
+  );
+  addStaticBoxCollider(
+    pc, app, 'world-boundary-south',
+    [centreX, WORLD_SURFACE_Y + 2.4, maxZ + 0.5],
+    [bounds.width * 0.5 + 1, 2.4, 0.5],
+  );
+  for (const obstacle of layout.obstacles) {
+    addStaticBoxCollider(
+      pc, app, obstacle.id,
+      [obstacle.x, obstacle.y, obstacle.z],
+      [obstacle.halfWidth, obstacle.halfHeight, obstacle.halfDepth],
+    );
+  }
 
   // Draw every authoritative road polyline, preserving its source ID, width,
   // material class and world-space control points from the gameplay road graph.
@@ -509,6 +541,7 @@ function addAuthoredRegionalWorld(
     workshopCount: layout.workshops.length,
     plotCount: layout.cropPlots.length,
     roadCount: layout.roads.length,
+    obstacleCount: layout.obstacles.length,
     forestCount: forestTrees.length,
   };
 }
