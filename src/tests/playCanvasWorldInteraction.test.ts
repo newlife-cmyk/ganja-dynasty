@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useGameStore } from '../core/store';
 import { BUD_ACTOR_ID, BUD_BACKPACK_ID, createBasseRivePhysicalWorld } from '../simulation/physicalWorldFactory';
-import { HEMP_SEED_WORLD_ITEM_ID } from '../simulation/physicalAgriculture';
+import { HEMP_PLOT_ID, HEMP_SEED_WORLD_ITEM_ID } from '../simulation/physicalAgriculture';
 
 describe('PlayCanvas world-item interaction command', () => {
   const originalState = useGameStore.getState();
