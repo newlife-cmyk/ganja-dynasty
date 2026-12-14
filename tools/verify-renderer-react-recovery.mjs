@@ -109,14 +109,12 @@ try {
     undefined, { timeout: 45000 });
     await page.waitForSelector('.game-shell canvas', { timeout: 30000 });
     await page.waitForTimeout(3000);
-    await page.keyboard.down('s');
-    try {
-      await page.waitForFunction(() =>
-        document.querySelector('.game-shell')?.getAttribute('data-world-zone') === 'zone_verte',
-      undefined, { timeout: 30000 });
-    } finally {
-      await page.keyboard.up('s');
-    }
+    // This is the actual player-facing exit action exposed by the game. Using
+    // it avoids keyboard-layout differences (AZERTY/Z vs QWERTY/W) in CI.
+    await page.locator('.exit-greenhouse-button').click();
+    await page.waitForFunction(() =>
+      document.querySelector('.game-shell')?.getAttribute('data-world-zone') === 'zone_verte',
+    undefined, { timeout: 30000 });
     await page.waitForTimeout(6000);
     evidence.zone = await page.locator('.game-shell').getAttribute('data-world-zone');
     evidence.canvas = await page.locator('.game-shell canvas').first().evaluate(canvas => ({
