@@ -16,6 +16,47 @@ describe('PlayCanvas authoritative world snapshot', () => {
     expect(useGameStore.getState()).toBe(state);
   });
 
+  it('projects the Serre 7 zone and quest flags without mutating the source store', () => {
+    const state = useGameStore.getState();
+    const greenhouseState = {
+      ...state,
+      zone: 'serre7' as const,
+      flags: {
+        ...state.flags,
+        serre7_seed_planted: true,
+        valve_activated: true,
+      },
+      quests: {
+        ...state.quests,
+        serre7_pompe: 'active' as const,
+      },
+    };
+
+    const snapshot = buildPlayCanvasWorldSnapshot(greenhouseState);
+
+    expect(snapshot.zone).toBe('serre7');
+    expect(snapshot.greenhouse).toEqual({
+      seedPlanted: true,
+      valveActivated: true,
+      questActive: true,
+    });
+    expect(useGameStore.getState()).toBe(state);
+  });
+
+  it('keeps the tutorial seed capsule in Serre 7 and excludes it from the regional snapshot', () => {
+    const state = useGameStore.getState();
+    const greenhouse = buildPlayCanvasWorldSnapshot({ ...state, zone: 'serre7' });
+    const regional = buildPlayCanvasWorldSnapshot({ ...state, zone: 'zone_verte' });
+    const capsule = greenhouse.items.find(item => item.id === 'serre7-seed-capsule-01');
+
+    expect(capsule).toMatchObject({
+      id: 'serre7-seed-capsule-01',
+      definitionId: 'capsule_graines',
+      zoneId: 'serre7',
+    });
+    expect(regional.items.some(item => item.id === 'serre7-seed-capsule-01')).toBe(false);
+  });
+
   it('keeps world item identity, quantity, zone and interaction position', () => {
     const state = useGameStore.getState();
     const source = Object.values(state.physicalWorld.items).find(item => item.location.kind === 'container');
