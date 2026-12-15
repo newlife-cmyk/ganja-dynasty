@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
-import { readFileSync } from 'node:fs';
 import {
   ARCHIFY_PIN,
   buildArchifyArgs,

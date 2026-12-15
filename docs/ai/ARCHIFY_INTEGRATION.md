@@ -35,7 +35,7 @@ npm run archify:analyze
 ```
 
 Le runner choisit :
-- sur Windows, `D:\archify` si la révision est exacte ;
+- sur Windows, `D:\archify` si la révision est exacte et si aucun fichier suivi n'est modifié ;
 - sinon, le sous-module Git `vendor/archify`.
 
 Il vérifie le commit avant d'exécuter l'outil. TypeScript/JavaScript est l'adaptateur par défaut. Pour le code d'outillage Python :
