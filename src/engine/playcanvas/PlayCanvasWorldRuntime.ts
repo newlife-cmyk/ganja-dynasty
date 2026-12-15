@@ -1115,6 +1115,7 @@ export async function createPlayCanvasWorld(
   const shipmentNodes = new Map<string, PlayCanvasEntity>();
   const physicalCartNodes = new Map<string, {
     root: PlayCanvasEntity;
+    cargoRoot: PlayCanvasEntity;
     cargoNodes: Map<string, PlayCanvasEntity>;
     currentPosition: [number, number, number];
     targetPosition: [number, number, number];
