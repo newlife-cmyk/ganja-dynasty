@@ -341,8 +341,17 @@ describe('Basse-Rive second physical courier', () => {
       .reduce((sum, item) => sum + item.quantity, 0);
     expect(scrapUnitsAfterDelivery).toBe(2);
 
-    // A second v14 round-trip must preserve completed jobs, both owner links and delivered cargo.
+    // Let the store observe both completed jobs; neither resident may remain stuck in "hauling".
     useGameStore.setState({ physicalWorld: world });
+    useGameStore.getState().advanceWorldHour();
+    const deliveredState = useGameStore.getState();
+    expect(deliveredState.economy.community.residents.find(resident => resident.id === BASSE_RIVE_COURIER_RESIDENT_ID)?.workforceState)
+      .toBe('off_shift');
+    expect(deliveredState.economy.community.residents.find(resident => resident.id === secondResident?.id)?.workforceState)
+      .toBe('off_shift');
+    world = deliveredState.physicalWorld;
+
+    // A second v14 round-trip must preserve completed jobs, both owner links and delivered cargo.
     writeSaveRecoverably(storage, createSave([0, -0.08, 5]));
     const deliveredSave = migrateSave(JSON.parse(storage.getItem(SAVE_KEY) ?? 'null'));
     expect(deliveredSave?.version).toBe(SAVE_VERSION);
@@ -353,7 +362,12 @@ describe('Basse-Rive second physical courier', () => {
       economy: deliveredSave.economy,
       physicalWorld: deliveredSave.physicalWorld,
     });
-    const restored = useGameStore.getState().physicalWorld;
+    const restoredState = useGameStore.getState();
+    const restored = restoredState.physicalWorld;
+    expect(restoredState.economy.community.residents.find(resident => resident.id === BASSE_RIVE_COURIER_RESIDENT_ID)?.workforceState)
+      .toBe('off_shift');
+    expect(restoredState.economy.community.residents.find(resident => resident.id === secondResident?.id)?.workforceState)
+      .toBe('off_shift');
     expect(activeJobIds.every(id => restored.haulingJobs?.[id]?.phase === 'completed')).toBe(true);
     expect(restored.containers[REPAIR_BENCH_INPUT_ID]?.itemIds).toEqual(deliveredItems);
     expect(restored.containers[firstCartId]?.access).toMatchObject({ policy: 'owner', ownerId: firstActorId });
