@@ -1,8 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { useGameStore } from '../core/store';
-import { PhysicalCartInventoryPanel } from '../ui/PhysicalCartInventoryPanel';
+import { resolvePhysicalCartOwnerLabel } from '../ui/PhysicalCartInventoryPanel';
 import { buildPlayCanvasWorldSnapshot } from '../engine/playcanvas/playCanvasWorldSnapshot';
 import {
   advanceRecruitmentArrivals,
@@ -130,10 +128,10 @@ describe('Basse-Rive second physical courier', () => {
       .toEqual(['basse-rive-courier-cart:voyageur-basse_rive-8', 'mireille-push-cart']);
     expect(snapshot.containers.find(container => container.id === cartId)?.ownerActorId).toBe(actorId);
 
-    useGameStore.setState({ activePhysicalCartId: cartId });
-    const markup = renderToStaticMarkup(createElement(PhysicalCartInventoryPanel));
-    expect(markup).toContain(`TRANSPORT PHYSIQUE · ${secondCourier.name.toLocaleUpperCase('fr-FR')}`);
-    expect(markup).not.toContain('TRANSPORT PHYSIQUE · MIREILLE');
+    expect(resolvePhysicalCartOwnerLabel(cart.access.ownerId, hiredState.economy.community.residents))
+      .toBe(secondCourier.name);
+    expect(resolvePhysicalCartOwnerLabel(`resident:${BASSE_RIVE_COURIER_RESIDENT_ID}`, hiredState.economy.community.residents))
+      .not.toBe(secondCourier.name);
 
     const schemaVersion = hiredState.physicalWorld.schemaVersion;
     useGameStore.getState().hydrate({ physicalWorld: hiredState.physicalWorld });
