@@ -608,10 +608,10 @@ jobs:
             }
             const targetDeltaX = 5 - pickupApproach.x;
             const targetDeltaZ = 1 - pickupApproach.z;
-            // Keep the pickup target in front of the camera even when
-            // collision avoidance shortens the orbit radius below the target distance.
-            // The camera looks back toward Bud, so it must orbit on the opposite side.
-            const desiredScrapYaw = Math.atan2(-targetDeltaX, -targetDeltaZ);
+            // The camera looks back toward Bud. Put it on the target's side
+            // so the nearby ground ItemEntity lies between the camera and Bud,
+            // not behind the player and outside the frustum.
+            const desiredScrapYaw = Math.atan2(targetDeltaX, targetDeltaZ);
             const yawDelta = Math.atan2(
               Math.sin(cameraYawBeforeScrapAim - desiredScrapYaw),
               Math.cos(cameraYawBeforeScrapAim - desiredScrapYaw),
