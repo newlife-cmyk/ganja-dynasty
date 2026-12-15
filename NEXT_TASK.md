@@ -7,6 +7,10 @@
 - Moteur unique en développement: PlayCanvas 2.24.4. Three.js n'est accessible qu'en rollback explicite, sans nouveau développement.
 - Save v14, physicalWorld schema1, inchangés.
 
+## Blocage de validation prioritaire — 15 décembre 2026
+
+Avant le portage des habitants/charrettes ci-dessous, corriger et certifier le test navigateur du saut PlayCanvas: le dernier run échoue sur l'assertion Space non consommé/non bufferisé. Le workflow a été instrumenté pour inclure les données clavier/input/grounded dans le message d'erreur; relancer le navigateur et corriger la cause réelle sans affaiblir l'assertion gameplay. Le build Netlify PlayCanvas du même commit a réussi et a produit son artefact, mais cela ne certifie pas le saut.
+
 ## Objectif de la prochaine tranche
 
 Porter le cycle visuel/interactif des habitants et transports de Basse-Rive sur les snapshots métier existants, sans créer une deuxième simulation côté PlayCanvas.
