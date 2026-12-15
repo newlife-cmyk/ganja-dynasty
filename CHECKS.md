@@ -68,3 +68,14 @@ Aucun chiffre SwiftShader ne doit être présenté comme performance matérielle
 - Les runs Chromium utilisent WebGL2/SwiftShader; aucune mesure ne doit être présentée comme benchmark GPU matériel ou preuve de WebGPU.
 - Vite émet encore un avertissement de chunks >500 kB: vendor PlayCanvas ~2,87 MB, Ammo ~1,91 MB et vendor physics ~2,26 MB non gzippés. Le build fonctionne; le découpage différé reste un chantier d'optimisation.
 - La preuve résidents observe 40 acteurs projetés, mais l'échantillon instantané ne contient pas de résident en marche/travail/portage; les transitions visuelles sont couvertes par les tests unitaires. Les tâches réellement autonomes sont couvertes par les assertions workforce dédiées.
+
+## PR #15 — charrette physique Mireille — 15 décembre 2026
+
+**Statut : EN ATTENTE — non certifiée, non fusionnée.** La dernière PR ouverte est https://github.com/newlife-cmyk/ganja-dynasty/pull/15 sur `work/playcanvas-cart-cargo`.
+
+- Les workflows `Stable gameplay, engine migration and Netlify release` et `PlayCanvas Bud and physical-item browser runtime` ont été signalés `pending`; la récupération des jobs ne renvoyait pas encore de job exécuté au dernier contrôle.
+- Les scripts métier et Vitest ont été étendus pour cart-first/fallback, réservation de capacité, livraison, blocage/reprise, sauvegarde JSON, split d'ItemEntity, snapshot propriétaire/heading/provenance/réservations et absence de duplication.
+- Le runtime browser vérifie la présence de la charrette physique et la cohérence des compteurs cargo; le transport chargé et le blocage/reprise sont vérifiés dans les tests backend/snapshot.
+- Aucune ligne PASS, mesure de build, Netlify Drop ou preuve Chromium ne doit être ajoutée pour PR #15 avant réception d'un run terminé sur son HEAD.
+- La certification précédente de PR #14 ci-dessus demeure la dernière release verte.
+
