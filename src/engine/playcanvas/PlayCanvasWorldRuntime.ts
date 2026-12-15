@@ -1296,6 +1296,19 @@ export async function createPlayCanvasWorld(
     canvas.dataset.playcanvasPhysicalCartActiveHaulCount = String(carts.filter(cart => !!cart.haulingJob).length);
     canvas.dataset.playcanvasPhysicalCartCollisionCount = String([...physicalCartNodes.values()]
       .filter(visual => !!visual.root.collision && visual.root.rigidbody?.type === 'kinematic').length);
+    canvas.dataset.playcanvasPhysicalCartDetails = JSON.stringify(carts.map(cart => {
+      const visual = physicalCartNodes.get(cart.id);
+      return {
+        id: cart.id,
+        ownerActorId: cart.ownerActorId ?? null,
+        itemIds: cart.items.map(item => item.id),
+        items: cart.items.map(item => ({ id: item.id, definitionId: item.definitionId, quantity: item.quantity })),
+        haulingJob: cart.haulingJob ?? null,
+        hasCollision: !!visual?.root.collision,
+        rigidbodyType: visual?.root.rigidbody?.type ?? null,
+        visualProfile: physicalCartVisualProfile.id,
+      };
+    }).sort((left, right) => left.id.localeCompare(right.id, 'en')));
   };
 
   const updateWorld = (snapshot: PlayCanvasWorldSnapshot) => {
@@ -1859,6 +1872,7 @@ export async function createPlayCanvasWorld(
       canvas.dataset.playcanvasLastKeyTarget = (event.target as HTMLElement | null)?.tagName ?? 'unknown';
       const editableTarget = isEditableTarget(event.target);
       canvas.dataset.playcanvasLastKeyBlocked = String(editableTarget);
+      canvas.dataset.playcanvasLastKeyDownAt = performance.now().toFixed(1);
       if (editableTarget) return;
       if (event.code === 'KeyE') {
         event.preventDefault();

@@ -20,7 +20,12 @@ import {
   BASSE_RIVE_COURIER_CART_ID,
   GREENHOUSE_CAPSULE_WORLD_ITEM_ID,
   SCRAP_WORLD_ITEM_ID,
+  BASSE_RIVE_LOGISTICS_DISPATCHER_ID,
+  REPAIR_BENCH_INPUT_ID,
 } from '../../simulation/physicalWorldFactory';
+import { BASSE_RIVE_COURIER_POST_ID } from '../../simulation/villageEmployment';
+import { createBasseRivePhysicalCommandContext } from '../../simulation/physicalWorldSpatial';
+import { dispatchPhysicalHaulingRequests } from '../../simulation/physicalHaulingScheduler';
 import { PhysicalCartInventoryPanel } from '../../ui/PhysicalCartInventoryPanel';
 
 const INITIAL_STATUS: RendererStatus = {
@@ -239,6 +244,298 @@ export function PlayCanvasMigrationPreview() {
       window.removeEventListener('gd:replay-world-item-pickup', replayPickup);
       window.removeEventListener('gd:prepare-cart-inventory', prepareCartInventory);
       window.removeEventListener('gd:move-player-outside-cart-range', movePlayerOutsideCartRange);
+    };
+  }, []);
+
+
+  // A separate, query-gated browser scenario for the real dual-courier workflow.
+  // It only advances the public store action and applies the authoritative
+  // dispatcher result; it never creates residents, items, stocks or containers.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('gd-e2e') !== 'playcanvas-dual-courier') return;
+
+    const e2eWindow = window as Window & {
+      __gdDualCourierSnapshot?: Record<string, unknown>;
+      __gdDualCourierLastDispatch?: Record<string, unknown>;
+      __gdDualCourierAdvance?: Record<string, unknown>;
+    };
+
+    const buildSnapshot = () => {
+      const state = useGameStore.getState();
+      const world = state.physicalWorld;
+      const courierResidents = state.economy.community.residents
+        .filter(resident => resident.village === 'basse_rive'
+          && resident.employmentPostId === BASSE_RIVE_COURIER_POST_ID)
+        .sort((left, right) => left.id.localeCompare(right.id, 'en'));
+      const courierActorIds = new Set(courierResidents.map(resident => `resident:${resident.id}`));
+      const jobs = Object.values(world.haulingJobs ?? {})
+        .filter(job => courierActorIds.has(job.workerActorId))
+        .sort((left, right) => left.id.localeCompare(right.id, 'en'));
+      const carts = Object.values(world.containers)
+        .filter(container => container.kind === 'cart'
+          && container.access.policy === 'owner'
+          && courierActorIds.has(container.access.ownerId))
+        .sort((left, right) => left.id.localeCompare(right.id, 'en'))
+        .map(cart => ({
+          id: cart.id,
+          ownerActorId: cart.access.policy === 'owner' ? cart.access.ownerId : null,
+          position: cart.position ?? null,
+          itemIds: cart.itemIds.filter(itemId => {
+            const item = world.items[itemId];
+            return !!item && item.location.kind === 'container' && item.location.containerId === cart.id;
+          }),
+          items: cart.itemIds.flatMap(itemId => {
+            const item = world.items[itemId];
+            return !item || item.location.kind !== 'container' || item.location.containerId !== cart.id
+              ? [] : [{ id: item.id, definitionId: item.definitionId, quantity: item.quantity }];
+          }),
+          maxSlots: cart.maxSlots,
+        }));
+      const reservations = Object.values(world.reservations ?? {})
+        .filter(reservation => jobs.some(job => job.reservationId === reservation.id))
+        .map(reservation => ({
+          id: reservation.id,
+          itemId: reservation.itemId,
+          quantity: reservation.quantity,
+        }))
+        .sort((left, right) => left.id.localeCompare(right.id, 'en'));
+      const sourceItem = world.items[SCRAP_WORLD_ITEM_ID];
+      const destination = world.containers[REPAIR_BENCH_INPUT_ID];
+      const destinationItems = (destination?.itemIds ?? []).flatMap(itemId => {
+        const item = world.items[itemId];
+        return !item || item.location.kind !== 'container' || item.location.containerId !== REPAIR_BENCH_INPUT_ID
+          ? [] : [{ id: item.id, definitionId: item.definitionId, quantity: item.quantity }];
+      });
+      const scrapLots = Object.values(world.items)
+        .filter(item => item.definitionId === 'ferraille'
+          && item.provenance?.includes('world-node:basse-rive-scrap-pallet'))
+        .map(item => ({ id: item.id, quantity: item.quantity, location: item.location }))
+        .sort((left, right) => left.id.localeCompare(right.id, 'en'));
+      return {
+        zone: state.zone,
+        economy: {
+          day: state.economy.day,
+          hour: state.economy.hour,
+          treasury: state.economy.community.settlements.basse_rive.treasury,
+          population: state.economy.community.settlements.basse_rive.population,
+          housing: state.economy.community.settlements.basse_rive.housing,
+          officeLevel: state.economy.community.employmentOffices.basse_rive.level,
+          nextCandidateDay: state.economy.community.employmentOffices.basse_rive.nextCandidateDay,
+          marketSales: state.economy.community.settlements.basse_rive.marketSales ?? 0,
+          marketRevenue: state.economy.community.settlements.basse_rive.marketRevenue ?? 0,
+          marketUnmetDemand: state.economy.community.settlements.basse_rive.marketUnmetDemand ?? 0,
+          totalExportRevenue: state.economy.community.totalExportRevenue,
+          totalWagesPaid: state.economy.community.totalWagesPaid,
+          totalInterVillageTradeValue: state.economy.community.totalInterVillageTradeValue,
+          outstandingTradeCredit: state.economy.community.tradeCredits
+            .filter(credit => credit.debtor === 'basse_rive')
+            .reduce((total, credit) => total + credit.amount, 0),
+          weeklyPayroll: state.economy.community.residents
+            .filter(resident => resident.village === 'basse_rive')
+            .reduce((total, resident) => total + (resident.lifeStage === 'apprenti' ? 1
+              : resident.lifeStage === 'actif' && resident.profession !== 'habitant'
+                ? ({ cultivateur: 4, teilleur: 5, papetier: 5, meunier: 4, boulanger: 4, fileuse: 4, tisserand: 5, cordier: 4, tailleur: 5, carrier: 5, macon: 5, tavernier: 4, marchand: 4, herboriste: 4, pressier: 4, artisan: 5, coursier: 5 } as Record<string, number>)[resident.profession] ?? 0
+                : 0), 0),
+          wageArrears: state.economy.community.residents
+            .filter(resident => resident.village === 'basse_rive')
+            .reduce((total, resident) => total + resident.unpaidWages, 0),
+        },
+        itinerants: state.economy.community.residents
+          .filter(resident => resident.village === 'basse_rive' && resident.residentType === 'itinerant')
+          .map(resident => ({ id: resident.id, name: resident.name }))
+          .sort((left, right) => left.id.localeCompare(right.id, 'en')),
+        couriers: courierResidents.map(resident => ({
+          id: resident.id,
+          name: resident.name,
+          actorId: `resident:${resident.id}`,
+          postId: resident.employmentPostId,
+          profession: resident.profession,
+          workforceState: resident.workforceState ?? null,
+        })),
+        carts,
+        jobs: jobs.map(job => ({
+          id: job.id,
+          workerActorId: job.workerActorId,
+          workerContainerId: job.workerContainerId,
+          itemId: job.itemId,
+          quantity: job.quantity,
+          destinationContainerId: job.destinationContainerId,
+          reservationId: job.reservationId,
+          phase: job.phase,
+          blockedReason: job.blockedReason ?? null,
+        })),
+        reservations,
+        sourceItem: sourceItem ? {
+          id: sourceItem.id,
+          quantity: sourceItem.quantity,
+          location: sourceItem.location,
+        } : null,
+        destinationItems,
+        scrapLots,
+        scrapTotalQuantity: scrapLots.reduce((total, item) => total + item.quantity, 0),
+        worldTick: world.worldTick,
+        schemaVersion: world.schemaVersion,
+      };
+    };
+
+    const publishSnapshot = () => {
+      e2eWindow.__gdDualCourierSnapshot = buildSnapshot();
+    };
+
+    const advanceHours = (event: Event) => {
+      const detail = (event as CustomEvent<unknown>).detail;
+      const hours = detail && typeof detail === 'object'
+        ? Number((detail as Record<string, unknown>).hours)
+        : Number.NaN;
+      if (!Number.isSafeInteger(hours) || hours < 1 || hours > 24) {
+        e2eWindow.__gdDualCourierAdvance = { success: false, error: 'Le lot horaire E2E doit être compris entre 1 et 24.' };
+        return;
+      }
+      try {
+        for (let index = 0; index < hours; index += 1) {
+          useGameStore.getState().advanceWorldHour();
+        }
+        publishSnapshot();
+        e2eWindow.__gdDualCourierAdvance = {
+          success: true,
+          advancedHours: hours,
+          worldTick: useGameStore.getState().physicalWorld.worldTick,
+        };
+      } catch (error) {
+        e2eWindow.__gdDualCourierAdvance = {
+          success: false,
+          error: error instanceof Error ? error.message : String(error),
+        };
+      }
+    };
+
+    const dispatchCouriers = () => {
+      try {
+        const state = useGameStore.getState();
+        const world = state.physicalWorld;
+        const courierResidents = state.economy.community.residents
+          .filter(resident => resident.village === 'basse_rive'
+            && resident.employmentPostId === BASSE_RIVE_COURIER_POST_ID)
+          .sort((left, right) => left.id.localeCompare(right.id, 'en'));
+        const courierActorIds = new Set(courierResidents.map(resident => `resident:${resident.id}`));
+        const source = world.items[SCRAP_WORLD_ITEM_ID];
+        const destination = world.containers[REPAIR_BENCH_INPUT_ID];
+        const sourceAccess = source?.location.kind === 'world'
+          ? (source.interactionPosition ?? source.location.position)
+          : undefined;
+        const destinationAccess = destination?.interactionPosition ?? destination?.position;
+        if (courierResidents.length !== 2 || !source || source.location.kind !== 'world'
+            || source.quantity !== 2 || !sourceAccess || !destinationAccess) {
+          e2eWindow.__gdDualCourierLastDispatch = {
+            success: false,
+            error: 'Les deux coursiers et la pile physique initiale de deux unités doivent être présents.',
+            courierIds: [...courierActorIds],
+            sourceItem: source ? { id: source.id, quantity: source.quantity, location: source.location } : null,
+          };
+          publishSnapshot();
+          return;
+        }
+
+        const unavailableResidents = Object.keys(world.actors)
+          .filter(actorId => actorId.startsWith('resident:') && !courierActorIds.has(actorId));
+        const requests = [
+          {
+            id: 'basse-rive-playwright-dual-courier-a',
+            jobId: 'basse-rive-playwright-dual-courier-a',
+            reservationId: 'basse-rive-playwright-dual-courier-a-reservation',
+            itemId: SCRAP_WORLD_ITEM_ID,
+            quantity: 1,
+            destinationContainerId: REPAIR_BENCH_INPUT_ID,
+            priority: 100,
+            createdTick: world.worldTick,
+            speedMetresPerTick: 3.4,
+            sourceApproach: [sourceAccess.x, sourceAccess.z] as const,
+            destinationApproach: [destinationAccess.x, destinationAccess.z] as const,
+          },
+          {
+            id: 'basse-rive-playwright-dual-courier-b',
+            jobId: 'basse-rive-playwright-dual-courier-b',
+            reservationId: 'basse-rive-playwright-dual-courier-b-reservation',
+            itemId: SCRAP_WORLD_ITEM_ID,
+            quantity: 1,
+            destinationContainerId: REPAIR_BENCH_INPUT_ID,
+            priority: 99,
+            createdTick: world.worldTick,
+            speedMetresPerTick: 3.4,
+            sourceApproach: [sourceAccess.x, sourceAccess.z] as const,
+            destinationApproach: [destinationAccess.x, destinationAccess.z] as const,
+          },
+          {
+            id: 'basse-rive-playwright-dual-courier-overbook',
+            jobId: 'basse-rive-playwright-dual-courier-overbook',
+            reservationId: 'basse-rive-playwright-dual-courier-overbook-reservation',
+            itemId: SCRAP_WORLD_ITEM_ID,
+            quantity: 1,
+            destinationContainerId: REPAIR_BENCH_INPUT_ID,
+            priority: 98,
+            createdTick: world.worldTick,
+            speedMetresPerTick: 3.4,
+            sourceApproach: [sourceAccess.x, sourceAccess.z] as const,
+            destinationApproach: [destinationAccess.x, destinationAccess.z] as const,
+          },
+        ];
+        const result = dispatchPhysicalHaulingRequests(
+          world,
+          BASSE_RIVE_LOGISTICS_DISPATCHER_ID,
+          requests,
+          createBasseRivePhysicalCommandContext(),
+          3,
+          unavailableResidents,
+        );
+        const assignmentsValid = result.assigned.length === 2
+          && new Set(result.assigned.map(assignment => assignment.workerActorId)).size === 2
+          && new Set(result.assigned.map(assignment => assignment.requestId)).size === 2
+          && result.failures.some(failure => failure.requestId === 'basse-rive-playwright-dual-courier-overbook'
+            && failure.code === 'ITEM_UNAVAILABLE');
+        // A failed/partial plan must never mutate the world: retries would otherwise
+        // inherit an unpaired reservation or leave one courier moving alone.
+        // Commit the immutable domain result only after all dual-courier assertions hold.
+        if (assignmentsValid) {
+          useGameStore.setState({
+            physicalWorld: result.state,
+            message: 'Deux transports physiques réservés pour les coursiers de Basse-Rive.',
+          });
+        } else {
+          useGameStore.getState().setMessage('Échec du dispatch E2E à deux coursiers : aucune mutation appliquée.');
+        }
+        e2eWindow.__gdDualCourierLastDispatch = {
+          success: assignmentsValid,
+          assigned: result.assigned,
+          failures: result.failures,
+          sourceItemId: source.id,
+          sourceQuantityBefore: source.quantity,
+          committed: assignmentsValid,
+        };
+        publishSnapshot();
+      } catch (error) {
+        e2eWindow.__gdDualCourierLastDispatch = {
+          success: false,
+          error: error instanceof Error ? error.message : String(error),
+        };
+        publishSnapshot();
+      }
+    };
+
+    window.addEventListener('gd:dual-courier-advance', advanceHours);
+    window.addEventListener('gd:dual-courier-dispatch', dispatchCouriers);
+    window.addEventListener('gd:dual-courier-refresh', publishSnapshot);
+    // Keep read-only browser evidence synchronized with public UI actions,
+    // simulation ticks and save hydration without exposing a mutation shortcut.
+    const unsubscribeStore = useGameStore.subscribe(() => publishSnapshot());
+    publishSnapshot();
+    return () => {
+      unsubscribeStore();
+      window.removeEventListener('gd:dual-courier-advance', advanceHours);
+      window.removeEventListener('gd:dual-courier-dispatch', dispatchCouriers);
+      window.removeEventListener('gd:dual-courier-refresh', publishSnapshot);
+      delete e2eWindow.__gdDualCourierSnapshot;
+      delete e2eWindow.__gdDualCourierLastDispatch;
+      delete e2eWindow.__gdDualCourierAdvance;
     };
   }, []);
 

@@ -374,10 +374,17 @@ jobs:
               Number(canvas.dataset.playcanvasPlayerUpdateCount ?? 0)
             );
             await page.keyboard.down('w');
-            await page.waitForFunction((baseline) => {
+            const keyDownTimestamp = await page.locator('canvas.pc-preview__canvas').evaluate(canvas =>
+              Number(canvas.dataset.playcanvasLastKeyDownAt ?? 0)
+            );
+            await page.waitForFunction(({ baseline, keyDownAt }) => {
               const canvas = document.querySelector('canvas.pc-preview__canvas');
-              return Number(canvas?.dataset.playcanvasPlayerUpdateCount ?? 0) >= baseline + 1;
-            }, playerUpdateCountBeforeWalk, { polling: 100, timeout: 60000 });
+              if (!canvas || canvas.dataset.playcanvasLastKeyDown !== 'KeyW') return false;
+              const updateCount = Number(canvas.dataset.playcanvasPlayerUpdateCount ?? 0);
+              const updateAt = Number(canvas.dataset.playcanvasLastPlayerUpdateAt ?? 0);
+              const updateKeys = (canvas.dataset.playcanvasPlayerUpdatePressedKeys ?? '').split(',');
+              return updateCount >= baseline + 1 && updateAt > keyDownAt && updateKeys.includes('KeyW');
+            }, { baseline: playerUpdateCountBeforeWalk, keyDownAt: keyDownTimestamp }, { polling: 100, timeout: 60000 });
             const keyboardState = await page.locator('canvas.pc-preview__canvas').evaluate(canvas => ({
               lastKeyDown: canvas.dataset.playcanvasLastKeyDown ?? '',
               lastKeyTarget: canvas.dataset.playcanvasLastKeyTarget ?? '',
@@ -557,7 +564,7 @@ jobs:
             try {
               await page.waitForFunction(() => {
                 const root = document.querySelector('[data-testid="playcanvas-preview"]');
-                return Number(root?.getAttribute('data-player-x')) >= 1.7;
+                return Number(root?.getAttribute('data-player-x')) >= 2.6;
               }, null, { polling: 100, timeout: 120000 });
             } catch (error) {
               const canvas = await page.locator('canvas.pc-preview__canvas').evaluate(element => ({
@@ -601,10 +608,10 @@ jobs:
             }
             const targetDeltaX = 5 - pickupApproach.x;
             const targetDeltaZ = 1 - pickupApproach.z;
-            // Keep the pickup target in front of the camera even when
-            // collision avoidance shortens the orbit radius below the target distance.
-            // The camera looks back toward Bud, so it must orbit on the opposite side.
-            const desiredScrapYaw = Math.atan2(-targetDeltaX, -targetDeltaZ);
+            // The camera looks back toward Bud. Put it on the target's side
+            // so the nearby ground ItemEntity lies between the camera and Bud,
+            // not behind the player and outside the frustum.
+            const desiredScrapYaw = Math.atan2(targetDeltaX, targetDeltaZ);
             const yawDelta = Math.atan2(
               Math.sin(cameraYawBeforeScrapAim - desiredScrapYaw),
               Math.cos(cameraYawBeforeScrapAim - desiredScrapYaw),
@@ -1312,11 +1319,17 @@ jobs:
           }
           NODE
 
+      - name: Verify two-courier dispatch, Sculta carts and v14 fresh-page recovery
+        timeout-minutes: 15
+        run: node --check tools/verify-playcanvas-dual-courier-e2e.mjs && node tools/verify-playcanvas-dual-courier-e2e.mjs
+
       - name: Upload PlayCanvas player runtime evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ganja-dynasty-playcanvas-bud-runtime
-          path: reports/playcanvas-player-runtime/
+          path: |
+            reports/playcanvas-player-runtime/
+            reports/playcanvas-dual-courier-e2e/
           if-no-files-found: warn
           retention-days: 30

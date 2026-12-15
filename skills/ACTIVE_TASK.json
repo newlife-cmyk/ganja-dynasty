@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "taskId": "playcanvas-cart-cargo-projection",
-  "goal": "Prouver et corriger le transport physique parallèle de deux coursiers recrutés normalement, avec réservations partielles de stack, deux charrettes possédées, et save/load v14.",
+  "taskId": "playcanvas-dual-courier-browser-e2e",
+  "goal": "Prouver en Playwright Chromium le recrutement réel de deux coursiers, les deux charrettes Sculta possédées, les réservations partielles et les livraisons physiques, avec deux sauvegardes v14 et rechargements complets de page.",
   "selectedCanonicalSkills": [
     "project-onboarding",
     "playcanvas-engine-migration",
@@ -37,45 +37,46 @@
   ],
   "loadedSourceModules": [],
   "selectionRationale": {
-    "route": "Profil exact playcanvas-cart-cargo-projection, profil canonique existant dans skills/TASK_ROUTING.json ; le slice étend son conteneur physique à l'orchestration multi-coursiers.",
-    "ownership": "Le dispatcher et le Command Gateway réservent les quantités et contrôlent les transferts. Les IDs de worker/cart/item, owners, réservations et save v14 restent autoritaires dans PhysicalWorld.",
-    "git": "Branche courte work/playcanvas-two-courier-save-reload créée depuis main@49320044394b8d96ed9b5b8053d109ec4eac0f93 ; PR #31. Aucune écriture directe sur main."
+    "route": "Profil exact playcanvas-dual-courier-browser-e2e ajouté à skills/TASK_ROUTING.json; base main vérifiée après fusion PR #31.",
+    "ownership": "Les candidats viennent du cycle de caravane, les employés des actions UI, les charrettes de hireResidentForPost, les items de createBasseRivePhysicalWorld; les réservations et livraisons passent par dispatchPhysicalHaulingRequests / Command Gateway. Le hook E2E ne commit que le PhysicalWorld retourné par le scheduler lorsqu'il valide les deux affectations et l'anti-overbooking.",
+    "git": "Branche unique work/playcanvas-dual-courier-browser-e2e créée depuis main@074b7d61943f58018fcd7bf74ece6b9ba092f87b; aucune écriture directe sur main."
   },
-  "readReceipt": "Skills canoniques relus: project-onboarding, authoritative-gameplay-backend, physical-world-items-and-interactions, world-item-automation-and-simulation, persistence-and-transactions, npc-ai-and-navigation, recruitment-and-village-employment, autonomous-physical-logistics, quality-engineering-and-release. Skills transverses: git-workflow-and-versioning, test-driven-development, incremental-implementation, browser-testing-with-devtools, code-review-and-quality, doubt-driven-development. Sources lues: NEXT_TASK.md, MEMORY.md, CHECKS.md, TASK_ROUTING.json, physicalWorldCommands.ts, physicalWorldCore.ts, physicalWorldHauling.ts, physicalHaulingScheduler.ts, physicalWorldAutomation.ts, physicalWorldFactory.ts, physicalWorldSpatial.ts, store.ts, villageEmployment.ts, saveGame.ts, EmploymentBoard.tsx, PlayCanvasMigrationPreview.tsx, playcanvas-player-runtime.yml, tests/basseRiveSecondCourier.test.ts. Profil actif résolu par playcanvas-cart-cargo-projection ; les neuf compétences canoniques du profil sont chargées, aucun module source historique supplémentaire n'est requis pour ce slice.",
+  "readReceipt": "Skills canoniques du dépôt relus via skills/ sous le repo : autonomous-physical-logistics, recruitment-and-village-employment, physical-world-items-and-interactions, persistence-and-transactions, authoritative-gameplay-backend, npc-ai-and-navigation, quality-engineering-and-release. Skills transverses lus et appliqués : using-agent-skills, test-driven-development, incremental-implementation, browser-testing-with-devtools, frontend-ui-engineering, ci-cd-and-automation, git-workflow-and-versioning, context-engineering, code-review-and-quality et debugging-and-error-recovery. Sources relues : MEMORY.md, NEXT_TASK.md, CHECKS.md, TASK_ROUTING.json, ACTIVE_TASK.json, EmploymentBoard.tsx, HUD.tsx, villageEmployment.ts, villages.ts, store.ts, economy.ts, physicalWorldFactory.ts, physicalWorldSpatial.ts, physicalWorldCommands.ts, physicalWorldCore.ts, physicalHaulingScheduler.ts, PlayCanvasMigrationPreview.tsx, PlayCanvasWorldRuntime.ts, playCanvasWorldSnapshot.ts et playcanvas-player-runtime.yml.",
   "currentSlice": {
-    "task": "Permettre deux jobs de hauling indépendants sur des quantités distinctes d'une même pile, synchroniser chaque état de coursier et prouver le dispatch/livraison/save-load v14.",
+    "task": "Scénario Playwright dédié : construire la Maison des Métiers, recruter Mireille et le voyageur de la caravane par UI, lancer deux demandes réelles sur les deux unités physiques de ferraille, capturer deux chariots Sculta chargés, sauvegarder/recharger v14 pendant le trajet puis après livraison.",
     "status": "in_progress",
-    "branch": "work/playcanvas-two-courier-save-reload",
+    "branch": "work/playcanvas-dual-courier-browser-e2e",
     "baseHeads": {
-      "main": "49320044394b8d96ed9b5b8053d109ec4eac0f93"
+      "main": "074b7d61943f58018fcd7bf74ece6b9ba092f87b"
     },
     "changesInProgress": [
-      "Autoriser les réservations partielles concurrentes d'une même ItemEntity si le total reste inférieur ou égal au stock réel.",
-      "Verrouiller toujours un worker contre deux jobs physiques actifs.",
-      "Conserver le parent stack et créer un child ItemEntity déterministe au pickup partiel ; faire suivre le child par le job correspondant.",
-      "Synchroniser hauling/blocked/off_shift par workerActorId pour tous les résidents coursiers.",
-      "Tester recrutement public des deux coursiers, two-cart ownership, dispatch, rejet d'overbooking, trajet, deux sauvegardes v14 et livraison.",
-      "Valider les workflows stable/Netlify et PlayCanvas Chromium sur le HEAD final.",
-      "Vérifier que les deux coursiers quittent l'état hauling après livraison et que off_shift survit au second save/load v14."
+      "Exposer un hook E2E inert hors gd-e2e=playcanvas-dual-courier; horloge par advanceWorldHour et snapshots read-only.",
+      "Ne committer que le résultat atomique valide du scheduler : deux workers distincts, deux jobs, refus explicite d'overbooking.",
+      "Exposer la parité read-only des IDs de charrette, owners, cargo ItemEntity, colliders et profil Sculta dans le runtime.",
+      "Ajouter script Playwright isolé qui utilise les boutons d'emploi et SAUVER/CHARGER du jeu.",
+      "Vérifier sur deux documents frais les IDs jobs/carts/items, quantités, réservations, owners, workforce off_shift et version14.",
+      "Intégrer le scénario au workflow PlayCanvas Chromium et téléverser captures/JSON d'évidence.",
+      "Corriger toute différence observée avant validation Netlify/CI et fusion."
     ],
     "completionGates": [
-      "Le second job peut réserver le reliquat d'une pile après un premier job ; somme réservée + nouvelle quantité n'excède jamais la quantité réelle.",
-      "Un troisième ordre excédentaire est refusé avec un état stable.",
-      "Deux workerActorId et deux ContainerEntity de type cart restent distincts et propriétaires.",
-      "Les deux ItemEntity portions suivent des IDs déterministes et arrivent une seule fois à destination.",
-      "Deux coursiers reçoivent l'état workforce approprié à leurs jobs actifs.",
-      "Sauvegarde/reprise v14 en cours de trajet puis après livraison conserve jobs, owners, réservations, cargo et quantité.",
-      "Suite complète, TypeScript, A*, audit 120 jours, build Netlify et runtime PlayCanvas/Ammo PASS sur le même SHA.",
-      "Après la fin des deux jobs, le store place les deux coursiers en off_shift et la sauvegarde restaurée conserve cet état."
+      "Deux candidats recrutés via l'UI normale; deux acteurs et deux charrettes possédées distinctes.",
+      "Deux réservations quantité1 sur la pile réelle qty2; troisième demande qty1 rejetée sans mutation partielle.",
+      "Deux portions ItemEntity IDs distincts visibles dans deux charrettes Sculta, avec deux colliders séparés.",
+      "Save/load v14 après rechargement complet de page préserve jobs, owners, item IDs, quantités et phase.",
+      "Les deux portions sont déposées une fois au buffer réel; les deux charrettes sont vides et réservations supprimées.",
+      "Les deux coursiers passent hauling -> off_shift, et le second save/load v14 préserve cet état.",
+      "Zéro console/page/network/HTTP error; PlayCanvas Chromium/Ammo, TypeScript, Vitest, A*, économie120j et Netlify PASS sur même SHA."
     ],
     "completedAtCommit": null,
-    "result": "Code et test d'intégration ajoutés ; Vitest complet, TS strict et build production PASS sur le HEAD code. Workflows A*/économie/Netlify et Chromium en cours lors du dernier relevé."
+    "result": "Hook E2E et télémétrie cart propriétaire/cargo ajoutés; script Playwright autonome créé et workflow en cours d'intégration. Aucune preuve E2E n'est revendiquée avant exécution Chromium."
   },
   "completionGates": [
-    "Recruter les deux coursiers par l'action publique du village.",
-    "Réservations de quantités disjointes sur une pile réelle et refus d'overbooking.",
-    "Aucun duplicata/perte d'ItemEntity à travers split, pickup, delivery et save/load.",
-    "Deux workflows stable et PlayCanvas Chromium verts sur le SHA final de PR #31.",
-    "Aucune évolution de SAVE_VERSION sans nécessité démontrée."
+    "Recruitment UI and caravan arrival produce two couriers normally.",
+    "Official physical-hauling scheduler atomically dispatches two workers, reserves two units and rejects overbooking.",
+    "Two Sculta cart roots, IDs, owners, cargo IDs and separate colliders are asserted in PlayCanvas Chromium.",
+    "Fresh-page v14 save/load mid-route restores jobs, reservations, owners and exact item IDs.",
+    "Both deliveries complete exactly once; carts and reservations empty; total quantity conserved.",
+    "A second fresh-page v14 save/load preserves both couriers in off_shift.",
+    "Stable/Netlify and browser runtime workflows PASS on the exact final commit."
   ]
 }
