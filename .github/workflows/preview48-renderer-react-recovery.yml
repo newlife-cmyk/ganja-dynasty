@@ -18,6 +18,12 @@ on:
       - src/tests/terrainSurface.test.ts
       - src/world/residentVisualSelectors.ts
       - src/tests/residentVisualSelectors.test.ts
+      - src/world/treeCanopyGeometry.ts
+      - src/tests/treeCanopyGeometry.test.ts
+      - scripts/build-netlify-comparison.mjs
+      - tools/verify-netlify-comparison-packager.mjs
+      - tools/audit-village-economy.cjs
+      - tools/verify-pedestrian-pathfinding.mjs
       - src/engine/playcanvas/**
       - src/ui/App.tsx
       - src/world/WorldLightingRig.tsx
@@ -39,7 +45,7 @@ concurrency:
 jobs:
   build-and-browser-verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     env:
       NPM_CONFIG_INCLUDE: dev
       NODE_OPTIONS: --max-old-space-size=4096
@@ -76,10 +82,46 @@ jobs:
       - name: Run full unit and regression suite
         run: npm test
 
+      - name: Verify A* detours and autonomous production jobs
+        run: |
+          npm run check:pedestrian-navigation
+          npm run check:autonomous-workforce
+          npm run check:physical-world-commands
+          npm run check:physical-hauling-scheduler
+          npm run check:physical-workstation-supply
+          npm run check:physical-household-food
+          npm run check:physical-hemp-seed-chain
+          npm run check:physical-industrial-preventive-maintenance
+
+      - name: Audit 120 days of authoritative economy and material conservation
+        env:
+          ECONOMY_AUDIT_DAYS: '120'
+        run: npm run audit:economy
+
       - name: Build and smoke-test the Netlify production output
         env:
           NETLIFY: 'true'
         run: npm run build:netlify
+
+      - name: Verify and package the two Netlify Drop builds
+        env:
+          GD_SOURCE_REF: ${{ github.ref_name }}
+          GD_COMMIT: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/verify-netlify-comparison-packager.mjs
+          node scripts/build-netlify-comparison.mjs
+          mkdir -p artifacts
+          (cd dist-netlify-playcanvas && zip -X -qr ../artifacts/GANJA_DYNASTY_PLAYCANVAS_NETLIFY.zip .)
+          (cd dist-netlify-threejs && zip -X -qr ../artifacts/GANJA_DYNASTY_THREEJS_NETLIFY.zip .)
+          unzip -t artifacts/GANJA_DYNASTY_PLAYCANVAS_NETLIFY.zip
+          unzip -t artifacts/GANJA_DYNASTY_THREEJS_NETLIFY.zip
+          for archive in artifacts/GANJA_DYNASTY_PLAYCANVAS_NETLIFY.zip artifacts/GANJA_DYNASTY_THREEJS_NETLIFY.zip; do
+            unzip -Z1 "$archive" | grep -Fxq index.html
+            echo "$(basename "$archive"): $(stat -c%s "$archive") bytes"
+          done
+          sha256sum artifacts/GANJA_DYNASTY_PLAYCANVAS_NETLIFY.zip artifacts/GANJA_DYNASTY_THREEJS_NETLIFY.zip > artifacts/SHA256SUMS.txt
 
       - name: Install ephemeral Playwright Chromium
         run: |
@@ -104,6 +146,19 @@ jobs:
           done
           curl --fail --silent "$BASE_URL/" >/dev/null
           node tools/verify-renderer-react-recovery.mjs
+
+      - name: Upload ready-to-deploy Netlify Drop archives and checksums
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ganja-dynasty-netlify-drops-${{ github.sha }}
+          path: |
+            artifacts/GANJA_DYNASTY_PLAYCANVAS_NETLIFY.zip
+            artifacts/GANJA_DYNASTY_THREEJS_NETLIFY.zip
+            artifacts/BUILD_COMPARISON.json
+            artifacts/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Upload build and renderer runtime evidence
         if: always()
