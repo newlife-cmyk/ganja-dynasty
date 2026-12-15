@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "taskId": "playcanvas-production-migration",
+  "taskId": "playcanvas-cart-cargo-projection",
   "goal": "Migration complète du renderer de production vers PlayCanvas 2.24.4. Porter le monde réel (terrain, routes, bâtiments, agriculture), Bud et caméra, PNJ/animations, physique/charrettes/colliders, items physiques/containers/workstations, interactions par entityId vers commandes autoritaires, UI/overlay, transitions et cycle save/load. WebGPU prioritaire avec fallback WebGL2. Three/R3F n'est qu'un renderer de comparaison/rollback temporaire; aucune suppression tant que la matrice de parité n'est pas verte. Ne jamais créer de stock, de job, de position résidente ou de résultat de simulation côté moteur.",
   "selectedCanonicalSkills": [
     "project-onboarding",
