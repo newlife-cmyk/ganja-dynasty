@@ -2990,3 +2990,6 @@ e224f6c618fb39ec6ac471c70e2b3d8e37aa93b6 refs/heads/main
 - Dernier CI observé sur `3a416d21...`: Vitest complet PASS (426 passés, 4 ignorés), TypeScript strict PASS et build PlayCanvas PASS. Workflow stable `49616912834` était au check A*/autonomie ; workflow Chromium `49616912626` à l'installation Playwright au dernier relevé. Ces workflows doivent être vérifiés de nouveau sur le HEAD final de PR après mises à jour documentaires.
 - PR #31 reste ouverte; aucun merge n'est revendiqué à ce stade.
 
+
+
+- Renforcement du scénario post-livraison : commit `4466700cba7df6e08de83b8d6939f015c54335c7` ajoute un tick store après livraison, vérifie `hauling → off_shift` pour les deux coursiers et conserve cet état dans le second save/load v14.
