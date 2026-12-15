@@ -229,9 +229,12 @@ async function run() {
 
   let secondCandidate = null;
   let advancedForCaravan = 0;
-  for (let attempt = 0; attempt < 20 && !secondCandidate; attempt += 1) {
-    snapshot = await advanceHours(page, 12);
-    advancedForCaravan += 12;
+  // Poll each actual in-game hour around the caravan arrival. Twelve-hour
+  // batches could skip the short, legitimate signing-bonus window between
+  // the candidate's arrival and the evening payroll/import settlements.
+  for (let attempt = 0; attempt < 192 && !secondCandidate; attempt += 1) {
+    snapshot = await advanceHours(page, 1);
+    advancedForCaravan += 1;
     secondCandidate = snapshot.itinerants.find(resident => resident.id.startsWith('voyageur-basse_rive-')) || null;
   }
   assert(secondCandidate, 'No second itinerant arrived through the seven-day caravan schedule.', {
@@ -249,22 +252,21 @@ async function run() {
   assert(visibleSecondCandidate.includes(secondCandidate.name),
     'The caravan resident was not exposed in the real employment UI.',
     { visibleSecondCandidate, secondCandidate });
-  const liquidityTimeline = [];
-  for (let attempt = 0; attempt < 20 && snapshot.economy.treasury < 3; attempt += 1) {
-    snapshot = await advanceHours(page, 12);
-    liquidityTimeline.push({ day: snapshot.economy.day, hour: snapshot.economy.hour, ...snapshot.economy });
-  }
   evidence.stages.secondHireLiquidity = {
     candidate: secondCandidate,
-    timeline: liquidityTimeline,
-    finalEconomy: snapshot.economy,
+    treasuryAtArrival: snapshot.economy.treasury,
+    population: snapshot.economy.population,
+    housing: snapshot.economy.housing,
+    marketRevenue: snapshot.economy.marketRevenue,
+    totalExportRevenue: snapshot.economy.totalExportRevenue,
+    totalWagesPaid: snapshot.economy.totalWagesPaid,
+    outstandingTradeCredit: snapshot.economy.outstandingTradeCredit,
   };
   const secondHire = courierPost().getByRole('button', { name: /RECRUTER/ });
   assert(snapshot.economy.treasury >= 3 && await secondHire.isEnabled(),
-    'Basse-Rive did not recover the three-jeton signing bonus after the caravan arrived; the real hiring guard correctly stayed closed.',
+    'The real second-courier hiring action was not affordable at the instant the caravan candidate arrived.',
     {
       economy: snapshot.economy,
-      timeline: liquidityTimeline,
       population: snapshot.economy.population,
       housing: snapshot.economy.housing,
     });
