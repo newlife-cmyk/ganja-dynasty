@@ -33,7 +33,7 @@ const required = [
   'docs/ai/ARCHIFY_INTEGRATION.md',
   'docs/ai/ARCHIFY_ANALYSIS_CONFIG.json',
   'tools/run-archify-analysis.mjs',
-  'tools/tests/run-archify-analysis.test.mjs',
+  'tools/tests/run-archify-analysis.node.mjs',
   'skills/engine-runtime-device-and-renderer-parity/SKILL.md'
 ];
 for (const relative of required) if (!fs.existsSync(path.join(root, relative))) errors.push(`Missing required file: ${relative}`);

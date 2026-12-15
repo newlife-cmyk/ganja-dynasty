@@ -120,7 +120,7 @@
     "check:physical-water-contention": "node tools/verify-physical-water-contention.mjs",
     "assets:validate:cottage": "python tools/validate_village_assets.py",
     "archify:analyze": "node tools/run-archify-analysis.mjs",
-    "check:archify-runner": "node --test tools/tests/run-archify-analysis.test.mjs"
+    "check:archify-runner": "node --test tools/tests/run-archify-analysis.node.mjs"
   },
   "dependencies": {
     "@react-three/drei": "10.7.6",
