@@ -198,4 +198,74 @@ describe('PlayCanvas authoritative world snapshot', () => {
     expect(ids(snapshot.residents)).toEqual([...ids(snapshot.residents)].sort());
     expect(ids(snapshot.shipments)).toEqual([...ids(snapshot.shipments)].sort((a, b) => a.localeCompare(b, 'en')));
   });
+
+  it('projects a physical cart owner, heading and exact contained ItemEntity cargo without duplication', () => {
+    const state = useGameStore.getState();
+    const world = state.physicalWorld;
+    const source = Object.values(world.containers).find(container => container.itemIds.length > 0);
+    expect(source).toBeDefined();
+    if (!source) return;
+    const cargoId = source.itemIds[0];
+    const cargo = world.items[cargoId];
+    expect(cargo).toBeDefined();
+    if (!cargo) return;
+
+    const ownerActorId = 'resident:mireille-mendiante';
+    const owner = world.actors[ownerActorId];
+    expect(owner).toBeDefined();
+    if (!owner) return;
+    const cartId = 'playcanvas-snapshot-test-physical-cart';
+    const position = { x: 4.2, y: -0.08, z: 3.4 };
+    const heading = 1.125;
+    const cart = {
+      id: cartId,
+      kind: 'cart' as const,
+      itemIds: [cargoId],
+      capacityMassKg: 48,
+      capacityVolumeLitres: 64,
+      maxSlots: 16,
+      access: { policy: 'owner' as const, ownerId: ownerActorId },
+      position,
+      interactionPosition: { x: 4.7, y: -0.08, z: 3.4 },
+      version: 1,
+    };
+    const changedState = {
+      ...state,
+      physicalWorld: {
+        ...world,
+        actors: { ...world.actors, [ownerActorId]: { ...owner, heading } },
+        items: { ...world.items, [cargoId]: { ...cargo, location: { kind: 'container' as const, containerId: cartId } } },
+        containers: {
+          ...world.containers,
+          [source.id]: { ...source, itemIds: source.itemIds.filter(id => id !== cargoId) },
+          [cartId]: cart,
+        },
+      },
+    };
+
+    const snapshot = buildPlayCanvasWorldSnapshot(changedState);
+    const projected = snapshot.containers.find(container => container.id === cartId);
+    expect(projected).toMatchObject({
+      id: cartId,
+      kind: 'cart',
+      ownerActorId,
+      heading,
+      position,
+      itemCount: 1,
+      quantityTotal: cargo.quantity,
+    });
+    expect(projected?.items).toEqual([{
+      id: cargoId,
+      definitionId: cargo.definitionId,
+      quantity: cargo.quantity,
+      reservedQuantity: 0,
+      condition: cargo.condition,
+      ...(cargo.lotId ? { lotId: cargo.lotId } : {}),
+      ...(cargo.quality !== undefined ? { quality: cargo.quality } : {}),
+    }]);
+    expect(projected?.contents.find(entry => entry.definitionId === cargo.definitionId)?.itemIds).toEqual([cargoId]);
+    expect(snapshot.items.some(item => item.id === cargoId)).toBe(false);
+    expect(useGameStore.getState()).toBe(state);
+  });
+
 });
