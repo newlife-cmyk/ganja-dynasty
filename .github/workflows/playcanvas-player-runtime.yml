@@ -374,10 +374,17 @@ jobs:
               Number(canvas.dataset.playcanvasPlayerUpdateCount ?? 0)
             );
             await page.keyboard.down('w');
-            await page.waitForFunction((baseline) => {
+            const keyDownTimestamp = await page.locator('canvas.pc-preview__canvas').evaluate(canvas =>
+              Number(canvas.dataset.playcanvasLastKeyDownAt ?? 0)
+            );
+            await page.waitForFunction(({ baseline, keyDownAt }) => {
               const canvas = document.querySelector('canvas.pc-preview__canvas');
-              return Number(canvas?.dataset.playcanvasPlayerUpdateCount ?? 0) >= baseline + 1;
-            }, playerUpdateCountBeforeWalk, { polling: 100, timeout: 60000 });
+              if (!canvas || canvas.dataset.playcanvasLastKeyDown !== 'KeyW') return false;
+              const updateCount = Number(canvas.dataset.playcanvasPlayerUpdateCount ?? 0);
+              const updateAt = Number(canvas.dataset.playcanvasLastPlayerUpdateAt ?? 0);
+              const updateKeys = (canvas.dataset.playcanvasPlayerUpdatePressedKeys ?? '').split(',');
+              return updateCount >= baseline + 1 && updateAt > keyDownAt && updateKeys.includes('KeyW');
+            }, { baseline: playerUpdateCountBeforeWalk, keyDownAt: keyDownTimestamp }, { polling: 100, timeout: 60000 });
             const keyboardState = await page.locator('canvas.pc-preview__canvas').evaluate(canvas => ({
               lastKeyDown: canvas.dataset.playcanvasLastKeyDown ?? '',
               lastKeyTarget: canvas.dataset.playcanvasLastKeyTarget ?? '',
