@@ -1,5 +1,7 @@
 import type { InventoryStack } from '../systems/inventory/inventory';
-import type { PhysicalWorldState, ItemEntity, ItemDefinition, PhysicalInstallSocket, ContainerEntity, WorldVector3 } from './physicalWorldCore';
+import type { PhysicalWorldState, ItemEntity, ItemDefinition, PhysicalInstallSocket, ContainerEntity, PhysicalActor, WorldVector3 } from './physicalWorldCore';
+import type { Resident } from './villages';
+import { BASSE_RIVE_COURIER_POST_ID } from './villageEmployment';
 import { getResidentHomePoint } from './residentTravel';
 import {
   createDefaultPhysicalAgricultureState,
@@ -97,6 +99,61 @@ function courierCartPosition(workerPosition: WorldVector3, heading = 0): WorldVe
     x: workerPosition.x - Math.sin(heading) * trailingDistance,
     y: workerPosition.y,
     z: workerPosition.z - Math.cos(heading) * trailingDistance,
+  };
+}
+
+/**
+ * Provision a courier's owned cart only after the authoritative recruitment action
+ * has promoted a real Basse-Rive itinerant to the br-coursier post. This operation
+ * is additive and idempotent so save hydration never invents new workers or carts.
+ */
+export function provisionBasseRiveCourierCartForResident(
+  source: PhysicalWorldState,
+  resident: Pick<Resident, 'id' | 'village' | 'residentType' | 'profession' | 'employmentPostId' | 'home'>,
+): PhysicalWorldState | null {
+  if (!resident.id.trim() || resident.village !== 'basse_rive'
+      || resident.residentType !== 'permanent' || resident.profession !== 'coursier'
+      || resident.employmentPostId !== BASSE_RIVE_COURIER_POST_ID) return null;
+  // Mireille's original basket/cart are a legacy authored fixture and must not be duplicated.
+  if (resident.id === BASSE_RIVE_COURIER_RESIDENT_ID) return source;
+
+  const actorId = `resident:${resident.id}`;
+  const cartId = `basse-rive-courier-cart:${resident.id}`;
+  const existingActor = source.actors[actorId];
+  const existingCart = source.containers[cartId];
+  if (existingActor || existingCart) {
+    // A partial or differently-owned pair is a data conflict, not an invitation to overwrite it.
+    if (!existingActor || !existingCart || existingCart.kind !== 'cart'
+        || existingCart.access.policy !== 'owner' || existingCart.access.ownerId !== actorId
+        || !existingCart.access.actorIds?.includes(BUD_ACTOR_ID)) return null;
+    return source;
+  }
+  if (source.containers[cartId] || source.actors[actorId]) return null;
+
+  const [homeX, homeZ] = getResidentHomePoint(resident);
+  const position: WorldVector3 = { x: homeX, y: WORLD_SURFACE_Y, z: homeZ };
+  const actor: PhysicalActor = {
+    id: actorId,
+    position,
+    interactionRangeMetres: 1.8,
+  };
+  const cart: ContainerEntity = {
+    id: cartId,
+    kind: 'cart',
+    itemIds: [],
+    capacityMassKg: 80,
+    capacityVolumeLitres: 160,
+    maxSlots: 16,
+    access: { policy: 'owner', ownerId: actorId, actorIds: [BUD_ACTOR_ID] },
+    position: courierCartPosition(position),
+    interactionPosition: { ...position },
+    version: 0,
+  };
+  return {
+    ...source,
+    worldVersion: source.worldVersion + 1,
+    actors: { ...source.actors, [actorId]: actor },
+    containers: { ...source.containers, [cartId]: cart },
   };
 }
 
