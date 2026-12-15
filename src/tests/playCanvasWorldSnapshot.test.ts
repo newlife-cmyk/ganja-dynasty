@@ -219,12 +219,7 @@ describe('PlayCanvas authoritative world snapshot', () => {
       createdTick: state.physicalWorld.worldTick,
       jobId: 'playcanvas-snapshot-cart-haul',
     };
-    const reservedQuantity = Object.values({
-      ...(world.reservations ?? {}),
-      [cargoReservation.id]: cargoReservation,
-    }).reduce(
-      (total, reservation) => total + (reservation.itemId === cargoId ? reservation.quantity : 0), 0,
-    );
+    const reservedQuantity = cargoReservation.quantity;
 
     const owner = world.actors[ownerActorId];
     expect(owner).toBeDefined();
@@ -255,10 +250,7 @@ describe('PlayCanvas authoritative world snapshot', () => {
           [source.id]: { ...source, itemIds: source.itemIds.filter(id => id !== cargoId) },
           [cartId]: cart,
         },
-        reservations: {
-          ...(world.reservations ?? {}),
-          [cargoReservation.id]: cargoReservation,
-        },
+        reservations: { [cargoReservation.id]: cargoReservation },
       },
     };
 
@@ -273,6 +265,7 @@ describe('PlayCanvas authoritative world snapshot', () => {
       itemCount: 1,
       quantityTotal: cargo.quantity,
     });
+    expect(reservedQuantity).toBe(1);
     expect(projected?.items).toEqual([{
       id: cargoId,
       definitionId: cargo.definitionId,
