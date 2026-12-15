@@ -2,8 +2,14 @@ import { useEffect } from 'react';
 import { getContainerLoad, getReservedHaulCapacity, getReservedItemQuantity } from '../simulation/physicalWorldCore';
 import { BUD_BACKPACK_ID } from '../simulation/physicalWorldFactory';
 import { useGameStore } from '../core/store';
+import type { Resident } from '../simulation/villages';
 
 type TransferDirection = 'to-cart' | 'to-backpack';
+
+export function resolvePhysicalCartOwnerLabel(ownerId: string | undefined, residents: readonly Resident[]): string {
+  const residentId = ownerId?.startsWith('resident:') ? ownerId.slice('resident:'.length) : undefined;
+  return (residentId ? residents.find(resident => resident.id === residentId)?.name : undefined) ?? 'ÉQUIPE LOGISTIQUE';
+}
 
 function ItemRows({
   containerId,
@@ -67,9 +73,7 @@ export function PhysicalCartInventoryPanel() {
   const close = useGameStore(state => state.closePhysicalCartInventory);
   const cart = cartId ? world.containers[cartId] : undefined;
   const cartOwnerId = cart?.access.policy === 'owner' ? cart.access.ownerId : undefined;
-  const cartOwnerResidentId = cartOwnerId?.startsWith('resident:') ? cartOwnerId.slice('resident:'.length) : undefined;
-  const cartOwner = cartOwnerResidentId ? residents.find(resident => resident.id === cartOwnerResidentId) : undefined;
-  const ownerLabel = cartOwner?.name ?? 'ÉQUIPE LOGISTIQUE';
+  const ownerLabel = resolvePhysicalCartOwnerLabel(cartOwnerId, residents);
   const actor = world.actors.bud;
   const approach = cart?.interactionPosition ?? cart?.position;
 
