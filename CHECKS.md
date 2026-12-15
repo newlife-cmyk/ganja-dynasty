@@ -159,3 +159,40 @@ La PR ajoute le poste `br-coursier` (deux places), recrute le véritable réside
 - Stable run [49480968404](https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49480968404) : en cours à cette mise à jour. Validateur skills/docs, Vitest complet, A*, jobs de production, audit matière 120 jours, build Netlify et packaging sont PASS ; installation Chromium puis smoke PlayCanvas/rollback restent à finir.
 - Runtime run [49480968306](https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49480968306) : PASS (rejeu pickup, mouvement/persistance, TypeScript strict, build, Chromium Ammo/BUD et artefact runtime).
 - Le stable push run [49480879885](https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49480879885) sur le commit intermédiaire `2de6790` a été annulé parce que la PR #23 a immédiatement fait avancer main à `5bea383`. Il ne s'agit pas d'un échec de tests ; les deux workflows PR #22 sont PASS sur leur HEAD exact.
+
+
+## Certification post-merge PR #30 — main du 15 décembre 2026
+
+**Commit main certifié :** `49320044394b8d96ed9b5b8053d109ec4ac0f93` (squash de la PR #30, intégration visuelle de la charrette Sculta).
+
+| Vérification | Run / preuve | Statut |
+|---|---|---|
+| PR #30 : projection Sculta sur ContainerEntity cart, root offset profilé et tests | HEAD PR `384b49e3e3ab499e61699c671df1bcac19eef670`; merge `4932004` | MERGED |
+| Stable gameplay / migration / release Netlify sur main exact | [49614565256](https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49614565256) | PASS |
+| PlayCanvas Bud / ItemEntity Chromium sur main exact | [49614565236](https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49614565236) | PASS |
+| Suite Vitest complète | 71 fichiers; 425 passés; 4 ignorés | PASS |
+| Navigation piétonne A* | 29 assertions; détours autour des obstacles et accès tavernier | PASS |
+| Géométrie routière | 1 095 assertions; 40 nœuds, 49 segments connectés, 0 croisement non connecté | PASS |
+| Workforce autonome | 80 assertions; recrutement, routes domicile-travail, tâches, hauling, récupération | PASS |
+| Commandes Physical World | 143 assertions | PASS |
+| Maintenance industrielle préventive | 76 assertions | PASS |
+| Audit économique/matières 120 jours | workflow stable `49614565256` | PASS |
+| Build Netlify réel | Node 22.16.0 / npm 10.9.2; `tsc -b && vite build`; 2 143 modules; smoke HTTP/SPA racine + route imbriquée | PASS |
+| Netlify Drop | 94 fichiers; 16 945 952 octets; `unzip -t` sans erreur; `dist/index.html` présent | PASS |
+| Renderer PlayCanvas par défaut + rollback Three explicite | Chromium stable `49614565256`; route `?renderer=three-legacy` également testée | PASS |
+| Runtime Chromium | WebGL2 prêt; Bud marche 0,269 m, saut +0,437 m, erreur d'atterrissage ~0,009 m | PASS |
+| Cart physique Sculta | `mireille-push-cart`; profil chargé; collider distinct; un cart dans le scénario browser | PASS |
+| Pickup / transfert / persistence | même ItemEntity `basse-rive-scrap-pile-01`, 2 unités; sacoche → cart → sacoche; save v14/reload/replay sans duplication | PASS |
+| Erreurs navigateur/réseau | 0 consoleErrors, 0 pageErrors, 0 failedRequests, 0 responseErrors | PASS |
+
+### Artefacts et empreintes
+
+- Netlify Drop main : [artifact 16914299485](https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49614565256/artifacts/16914299485).
+- Évidence PlayCanvas Bud / items / cart : [artifact 16915366787](https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49614565236/artifacts/16915366787).
+- SHA-256 de `GANJA_DYNASTY_PLAYCANVAS_NETLIFY.zip` : `16b60d52709925dadca91c8d17c89aa485c7ad237d536c27fed0796ac70389d6`.
+
+### Réserves
+
+- Le test browser main n'exécute qu'un chariot. Le scheduler headless teste bien deux travailleurs/chariots et leurs réservations, mais la tournée complète à deux coursiers, le recrutement UI du second et le save/reload dual doivent encore passer dans Chromium.
+- Chromium est une validation WebGL2 d'intégration, pas un benchmark sur GPU matériel. Pas de revendication de FPS matériel.
+- Vite avertit de chunks >500 kB non gzippés : PlayCanvas ~2,87 MB, Physics ~2,26 MB, Ammo ~1,91 MB, Three legacy ~756 kB, store ~671 kB. Le build est valide; le code-splitting reste à traiter.
