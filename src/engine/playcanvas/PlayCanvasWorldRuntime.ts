@@ -1212,6 +1212,7 @@ export async function createPlayCanvasWorld(
               visual!.root,
             );
             itemEntityIds.set(cargo, item.id);
+            worldEntityTargets.set(cargo, { kind: 'item', id: item.id });
             visual!.cargoNodes.set(item.id, cargo);
           }
           cargo.enabled = true;
@@ -1221,6 +1222,8 @@ export async function createPlayCanvasWorld(
 
         for (const [itemId, cargo] of visual.cargoNodes) {
           if (cargoSeen.has(itemId)) continue;
+          itemEntityIds.delete(cargo);
+          worldEntityTargets.delete(cargo);
           cargo.destroy();
           visual.cargoNodes.delete(itemId);
         }
@@ -1229,6 +1232,11 @@ export async function createPlayCanvasWorld(
 
     for (const [cartId, visual] of physicalCartNodes) {
       if (seen.has(cartId)) continue;
+      worldEntityTargets.delete(visual.root);
+      for (const cargo of visual.cargoNodes.values()) {
+        itemEntityIds.delete(cargo);
+        worldEntityTargets.delete(cargo);
+      }
       visual.root.destroy();
       physicalCartNodes.delete(cartId);
     }
