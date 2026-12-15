@@ -85,4 +85,35 @@ describe('PlayCanvas resident commute projection', () => {
     expect(offShift.visualState).toBe('resting');
     expect(useGameStore.getState()).toBe(state);
   });
+  it('projects the persisted workshop task stage without manufacturing a task', () => {
+    const state = useGameStore.getState();
+    const sourceResident = state.economy.community.residents[0];
+    const task = {
+      id: 'playcanvas-resident-stage-test',
+      recipeId: 'hemp_breaking',
+      label: 'Défibrage du chanvre',
+      stage: 'hauling_in' as const,
+      inputs: {},
+      outputs: {},
+      target: 'warehouse' as const,
+      startedDay: 0,
+      startedHour: 8,
+    };
+    const changedState = {
+      ...state,
+      economy: {
+        ...state.economy,
+        community: {
+          ...state.economy.community,
+          residents: state.economy.community.residents.map(resident =>
+            resident.id === sourceResident.id ? { ...resident, workTask: task } : resident,
+          ),
+        },
+      },
+    };
+    const snapshot = buildPlayCanvasWorldSnapshot(changedState);
+    expect(snapshot.residents.find(resident => resident.id === sourceResident.id)?.workTaskStage).toBe('hauling_in');
+    expect(useGameStore.getState()).toBe(state);
+  });
+
 });
