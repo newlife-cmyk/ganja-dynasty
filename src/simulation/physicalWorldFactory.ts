@@ -3,7 +3,7 @@ import type { PhysicalWorldState, ItemEntity, ItemDefinition, PhysicalInstallSoc
 import type { Resident } from './villages';
 import { BASSE_RIVE_COURIER_POST_ID } from './villageEmployment';
 import { getResidentHomePoint } from './residentTravel';
-import { isVillageWalkablePoint } from './villageLayout';
+import { getFootprintRoadCorridorClearance, isPedestrianObstacleFreePoint } from './villageLayout';
 import {
   createDefaultPhysicalAgricultureState,
   ensurePhysicalAgricultureInfrastructure,
@@ -123,8 +123,8 @@ function findCourierCartParkingPosition(
       container.kind === 'cart' && !!container.position
     )
     .map(container => container.position);
-  const radii = [1.8, 2.1, 2.4, 2.7] as const;
-  const angleSteps = 16;
+  const radii = [1.8, 2.1, 2.4, 2.7, 3.0, 3.3, 3.6] as const;
+  const angleSteps = 24;
 
   // Start with the side of the door, then fan around the resident in a stable order.
   for (const radius of radii) {
@@ -135,10 +135,12 @@ function findCourierCartParkingPosition(
         y: WORLD_SURFACE_Y,
         z: workerPosition.z + Math.sin(angle) * radius,
       };
-      if (!isVillageWalkablePoint(
-        [candidate.x, candidate.z],
-        COURIER_CART_PARKING_CLEARANCE_METRES,
-      )) continue;
+      const footprint: [number, number] = [candidate.x, candidate.z];
+      if (!isPedestrianObstacleFreePoint(footprint, COURIER_CART_PARKING_CLEARANCE_METRES)) continue;
+      // Check the complete collision rectangle against road corridors. Requiring
+      // the cart centre to be off every road shoulder was too strict for this
+      // compact residential block and rejected all otherwise-safe yard slots.
+      if (getFootprintRoadCorridorClearance(footprint, 0.52, 0.62, 0) < 0.05) continue;
       if (occupied.some(position => Math.hypot(
         candidate.x - position.x,
         candidate.z - position.z,
