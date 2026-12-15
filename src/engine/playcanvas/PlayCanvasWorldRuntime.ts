@@ -1112,6 +1112,10 @@ export async function createPlayCanvasWorld(
   const physicalCartNodes = new Map<string, {
     root: PlayCanvasEntity;
     cargoNodes: Map<string, PlayCanvasEntity>;
+    currentPosition: [number, number, number];
+    targetPosition: [number, number, number];
+    currentHeading: number;
+    targetHeading: number;
   }>();
 
   const synchronizeShipmentCarts = (snapshot: PlayCanvasWorldSnapshot) => {
@@ -1164,25 +1168,41 @@ export async function createPlayCanvasWorld(
         seen.add(cart.id);
         let visual = physicalCartNodes.get(cart.id);
         if (!visual) {
+          const targetPosition: [number, number, number] = [cart.position.x, cart.position.y + 0.10, cart.position.z];
+          const targetHeading = cart.heading ?? 0;
           const root = instantiateContainer(
             cartModel,
             app,
             `entityId:container:${cart.id}`,
-            [cart.position.x, cart.position.y + 0.10, cart.position.z],
+            targetPosition,
             0.82,
-            (cart.heading ?? 0) * 180 / Math.PI,
+            targetHeading * 180 / Math.PI,
             undefined,
             projectionRoot,
           );
           worldEntityTargets.set(root, { kind: 'container', id: cart.id });
-          visual = { root, cargoNodes: new Map() };
+          visual = {
+            root,
+            cargoNodes: new Map(),
+            currentPosition: [...targetPosition],
+            targetPosition: [...targetPosition],
+            currentHeading: targetHeading,
+            targetHeading,
+          };
           physicalCartNodes.set(cart.id, visual);
         }
 
         visual.root.enabled = true;
         visual.root.name = `entityId:container:${cart.id} · cart · ${cart.haulingJob?.phase ?? 'idle'} · ${cart.items.length} stacks`;
-        visual.root.setLocalPosition(cart.position.x, cart.position.y + 0.10, cart.position.z);
-        visual.root.setLocalEulerAngles(0, (cart.heading ?? 0) * 180 / Math.PI, 0);
+        const nextPosition: [number, number, number] = [cart.position.x, cart.position.y + 0.10, cart.position.z];
+        if (Math.hypot(
+          nextPosition[0] - visual.currentPosition[0],
+          nextPosition[2] - visual.currentPosition[2],
+        ) > 6) {
+          visual.currentPosition = [...nextPosition];
+        }
+        visual.targetPosition = nextPosition;
+        visual.targetHeading = cart.heading ?? 0;
 
         const cargoSeen = new Set<string>();
         cart.items.forEach((item, index) => {
@@ -1884,6 +1904,15 @@ export async function createPlayCanvasWorld(
       const body = playerEntity.rigidbody;
       if (!body) return;
       const residentDelta = Number.isFinite(deltaSeconds) ? Math.max(0, Math.min(0.1, deltaSeconds)) : 0;
+      const cartSmoothing = 1 - Math.exp(-residentDelta * 8);
+      for (const visual of physicalCartNodes.values()) {
+        visual.currentPosition[0] += (visual.targetPosition[0] - visual.currentPosition[0]) * cartSmoothing;
+        visual.currentPosition[1] += (visual.targetPosition[1] - visual.currentPosition[1]) * cartSmoothing;
+        visual.currentPosition[2] += (visual.targetPosition[2] - visual.currentPosition[2]) * cartSmoothing;
+        visual.currentHeading += shortestAngleDelta(visual.currentHeading, visual.targetHeading) * cartSmoothing;
+        visual.root.setLocalPosition(visual.currentPosition[0], visual.currentPosition[1], visual.currentPosition[2]);
+        visual.root.setLocalEulerAngles(0, visual.currentHeading * 180 / Math.PI, 0);
+      }
       const residentAnimationTime = performance.now() / 1000;
       let walkingResidents = 0;
       let carryingResidents = 0;
