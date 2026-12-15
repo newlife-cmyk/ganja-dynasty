@@ -660,12 +660,71 @@ jobs:
               pitchDragPixels,
               dragPixels
             };
-            await page.mouse.click(scrapCanvasBox.x + scrapPickTarget.x, scrapCanvasBox.y + scrapPickTarget.y);
-            await page.locator('.pc-preview__interaction-toast').waitFor({ state: 'visible', timeout: 10000 });
-            await page.waitForFunction((before) => {
-              const root = document.querySelector('[data-testid="playcanvas-preview"]');
-              return Number(root?.getAttribute('data-world-item-count')) === before - 1;
-            }, pickupWorldItemCountBefore, { polling: 100, timeout: 15000 });
+            const scrapClickClientPoint = {
+              x: scrapCanvasBox.x + scrapPickTarget.x,
+              y: scrapCanvasBox.y + scrapPickTarget.y,
+            };
+            const previousInteractionToast = await root.locator('.pc-preview__interaction-toast').textContent().catch(() => '');
+            await page.mouse.click(scrapClickClientPoint.x, scrapClickClientPoint.y);
+            // A visible toast may belong to the earlier negative-range probe.
+            // Prove that this exact pointer-up was processed as a pick before
+            // asserting that the authoritative world count changed.
+            await page.waitForFunction((expectedPoint) => {
+              const canvas = document.querySelector('canvas.pc-preview__canvas');
+              if (!canvas) return false;
+              let pointerUp;
+              try { pointerUp = JSON.parse(canvas.dataset.playcanvasLastPointerUp ?? '{}'); }
+              catch { return false; }
+              return pointerUp.shouldPick === true
+                && Math.abs(Number(pointerUp.clientX) - expectedPoint.x) < 1
+                && Math.abs(Number(pointerUp.clientY) - expectedPoint.y) < 1;
+            }, scrapClickClientPoint, { polling: 25, timeout: 5000 });
+
+            try {
+              await page.waitForFunction((before) => {
+                const root = document.querySelector('[data-testid="playcanvas-preview"]');
+                return Number(root?.getAttribute('data-world-item-count')) === before - 1;
+              }, pickupWorldItemCountBefore, { polling: 100, timeout: 15000 });
+            } catch (error) {
+              const diagnostics = await scrapCanvas.evaluate((canvas, expectedClick) => {
+                const root = document.querySelector('[data-testid="playcanvas-preview"]');
+                const readJson = (value) => {
+                  try { return JSON.parse(value ?? 'null'); } catch { return value ?? null; }
+                };
+                return {
+                  click: expectedClick,
+                  pointerDown: readJson(canvas.dataset.playcanvasLastPointerDown),
+                  pointerUp: readJson(canvas.dataset.playcanvasLastPointerUp),
+                  pickCoordinates: readJson(canvas.dataset.playcanvasLastPickCoordinates),
+                  pickRay: readJson(canvas.dataset.playcanvasLastPickRay),
+                  raycastHits: readJson(canvas.dataset.playcanvasLastRaycastHits),
+                  pickResult: readJson(canvas.dataset.playcanvasLastPickResult),
+                  interactTarget: {
+                    kind: canvas.dataset.playcanvasLastInteractTargetKind ?? '',
+                    id: canvas.dataset.playcanvasLastInteractTargetId ?? ''
+                  },
+                  camera: {
+                    yaw: Number(canvas.dataset.playcanvasCameraYaw ?? Number.NaN),
+                    pitch: Number(canvas.dataset.playcanvasCameraPitch ?? Number.NaN),
+                    distance: Number(canvas.dataset.playcanvasCameraDistance ?? Number.NaN)
+                  },
+                  projectedWorldItems: readJson(canvas.dataset.playcanvasProjectedWorldItems),
+                  previousToast: "",
+                  currentToast: root?.querySelector('.pc-preview__interaction-toast')?.textContent?.trim() ?? '',
+                  worldItemCount: Number(root?.getAttribute('data-world-item-count') ?? -1),
+                  worldVersion: Number(root?.getAttribute('data-world-version') ?? -1),
+                  player: {
+                    x: Number(root?.getAttribute('data-player-x') ?? Number.NaN),
+                    y: Number(root?.getAttribute('data-player-y') ?? Number.NaN),
+                    z: Number(root?.getAttribute('data-player-z') ?? Number.NaN)
+                  }
+                };
+              }, scrapClickClientPoint);
+              diagnostics.previousToast = previousInteractionToast;
+              evidence.stages.scrapPickupFailure = diagnostics;
+              await page.screenshot({ path: 'reports/playcanvas-player-runtime/scrap-pick-failure.png', fullPage: false });
+              throw new Error(`The real PlayCanvas raycast did not collect the authored scrap ItemEntity: ${JSON.stringify({ diagnostics, error: error instanceof Error ? error.message : String(error) })}`);
+            }
 
             const scrapPickup = await root.evaluate(element => ({
               message: element.querySelector('.pc-preview__interaction-toast')?.textContent?.trim() ?? '',
