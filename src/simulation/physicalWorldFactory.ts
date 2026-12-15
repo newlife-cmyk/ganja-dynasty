@@ -129,17 +129,18 @@ export function ensureBasseRiveCourierInfrastructure(source: PhysicalWorldState,
       id: BASSE_RIVE_COURIER_BASKET_ID, kind: 'basket', itemIds: [], capacityMassKg: 12, capacityVolumeLitres: 16,
       maxSlots: 8, access: { policy: 'owner', ownerId: BASSE_RIVE_COURIER_ACTOR_ID }, version: 0,
     },
-    [BASSE_RIVE_COURIER_CART_ID]: existingCart?.kind === 'cart' ? {
-      ...existingCart,
+    [BASSE_RIVE_COURIER_CART_ID]: {
+      ...(existingCart ?? {}),
+      id: BASSE_RIVE_COURIER_CART_ID,
+      kind: 'cart',
+      itemIds: existingCart?.itemIds ?? [],
+      capacityMassKg: existingCart?.capacityMassKg ?? 80,
+      capacityVolumeLitres: existingCart?.capacityVolumeLitres ?? 160,
+      maxSlots: existingCart?.maxSlots ?? 16,
       access: { policy: 'owner', ownerId: BASSE_RIVE_COURIER_ACTOR_ID },
-      position: existingCart.position ?? courierCartPosition(actorPosition, source.actors[BASSE_RIVE_COURIER_ACTOR_ID]?.heading ?? 0),
-      interactionPosition: existingCart.interactionPosition ?? { ...actorPosition },
-    } : {
-      id: BASSE_RIVE_COURIER_CART_ID, kind: 'cart', itemIds: [],
-      capacityMassKg: 80, capacityVolumeLitres: 160, maxSlots: 16,
-      access: { policy: 'owner', ownerId: BASSE_RIVE_COURIER_ACTOR_ID },
-      position: courierCartPosition(actorPosition, source.actors[BASSE_RIVE_COURIER_ACTOR_ID]?.heading ?? 0),
-      interactionPosition: { ...actorPosition }, version: 0,
+      position: existingCart?.position ?? courierCartPosition(actorPosition, source.actors[BASSE_RIVE_COURIER_ACTOR_ID]?.heading ?? 0),
+      interactionPosition: existingCart?.interactionPosition ?? { ...actorPosition },
+      version: (existingCart?.version ?? 0) + (hasCart ? 0 : 1),
     },
   };
   if (inputContainer) nextContainers[REPAIR_BENCH_INPUT_ID] = {
