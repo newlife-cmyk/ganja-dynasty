@@ -2918,3 +2918,18 @@ e224f6c618fb39ec6ac471c70e2b3d8e37aa93b6 refs/heads/main
 - Revue documentaire : `docs/architecture/physical-hauling-jobs.md` corrige l'ancien énoncé erroné qui disait la réservation destination encore non implémentée.
 - Statut de release : PR ouverte, pas de merge; runs CI retournent `pending` et jobs non encore publiés dans l'API au dernier contrôle. Aucun PASS PR #15 revendiqué.
 
+
+
+## Cart cargo physique Mireille — PR #15 intégrée — 15 décembre 2026
+
+- PR: https://github.com/newlife-cmyk/ganja-dynasty/pull/15
+- Feature branch: `work/playcanvas-cart-cargo`, head certifié `2f8b4146497c43360fd295fbe73cf71880364af8`.
+- Squash merge: `c68ed1d739d74f679a8bade7e454c4ef7f8cfb27` sur `main`.
+- Ajoute/migre `mireille-push-cart` (80 kg / 160 L / 16 slots), cart-first et panier fallback, transform trailing 0,85 m, réservation des capacités entrantes.
+- Snapshot PlayCanvas expose le cart et ses ItemEntity exactes; GLB, collider cinématique monde et cargo mesh par ID réel, sans duplication de world item. Cart filtré du picking générique en attendant un inventaire UI spécifique.
+- Tests: migration v14, idempotence, dispatch multi-worker et réserve destination, full-cart fallback, livraison/blocage/reprise/save/split; snapshot et runtime.
+- Browser runtime run `49459028053` PASS; artéfact `16840673714`. Bud marche 0,322 m, saut 0,650 m, erreur atterrissage 0,012 m; ferraille ItemEntity même ID ramassée, monde -1; replay accepté sans second transfert; save v14 une seule parenté, reçu et événement; 0 console/page/network/HTTP error.
+- Stable release run `49459028073` PASS: Vitest, TS strict, npm audit, A*/workforce, économie/matières 120 jours, Netlify build/smoke/zip, PlayCanvas default et rollback Three. Artifacts Netlify `16842108203`, stable evidence `16842476745`.
+- SHA-256 du ZIP payload Netlify: `93f48fdfc6e84b6139e8aea12bc7c2d966f06ab7b853a4bebeace312389c30de`.
+- Les workflows push post-merge sur `c68ed1d` (`49459494549` stable, `49459494521` browser) étaient queued lors du dernier contrôle; ils doivent être consultés séparément avant de traiter leur propre résultat comme certification du HEAD main.
+- Prochaine tranche: interaction/inventaire cart et transferts sacoche ↔ cart par commandes transactionnelles idempotentes, UI read-only, vérification capacité/réservations/save/load; branche créée depuis main: `work/playcanvas-cart-interactions`.
