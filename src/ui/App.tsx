@@ -17,7 +17,7 @@ import { isSafeSavedPosition } from '../world/worldNavigation';
 import { getVillageArrival, type VillageDestination } from '../world/travelRoutes';
 import { createWorldTransitionGate, releaseWorldTransition, requestWorldTransition } from '../world/worldTransition';
 import { WorldLightingRig } from '../world/WorldLightingRig';
-import { readBrowserGraphicsHints, selectGraphicsProfile } from '../systems/rendering/graphicsQuality';
+import { isSoftwareRenderer, readBrowserGraphicsHints, selectGraphicsProfile } from '../systems/rendering/graphicsQuality';
 import { AdaptiveGraphicsController } from '../systems/rendering/AdaptiveGraphicsController';
 import { initialAdaptivePixelRatio } from '../systems/rendering/adaptiveGraphics';
 import { NpcAnimationSystem } from '../systems/rendering/NpcAnimationSystem';
@@ -113,10 +113,19 @@ function GameRuntime() {
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.04;
-    renderer.shadowMap.enabled = true;
+    const rendererHints = readBrowserGraphicsHints(renderer.getContext());
+    if (isSoftwareRenderer(rendererHints.renderer)) {
+      // Chromium CI / remote desktops may expose SwiftShader instead of a GPU.
+      // Drop the buffer scale and shadow pass before the first expensive world frame.
+      renderer.setPixelRatio(0.6);
+      renderer.shadowMap.enabled = false;
+      window.setTimeout(() => setAdaptiveDpr(0.6), 0);
+    } else {
+      renderer.shadowMap.enabled = true;
+    }
     renderer.shadowMap.type = THREE.PCFShadowMap;
     return renderer;
-  }, [graphicsProfile.tier]);
+  }, [graphicsProfile.tier, setAdaptiveDpr]);
   const position = useRef<[number, number, number]>([0, PLAYER_ROOT_SPAWN_Y, 5.2]);
   const scavengerPosition = useRef<[number, number, number]>([5, 0, -1]);
   const [spawn, setSpawn] = useState<[number, number, number]>([0, PLAYER_ROOT_SPAWN_Y, 5.2]);

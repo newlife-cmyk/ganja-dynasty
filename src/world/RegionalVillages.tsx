@@ -70,7 +70,7 @@ function RoadPbrSurface({ points, width, textureKind, y, tileWorldSize = 4 }: {
   const [colorMap, normalMap, roughnessMap] = useTexture([...ROAD_TEXTURE_PATHS[textureKind]]) as [THREE.Texture, THREE.Texture, THREE.Texture];
   const renderer = useThree(state => state.gl);
   const roadProfile = selectGraphicsProfile({
-    ...readBrowserGraphicsHints(),
+    ...readBrowserGraphicsHints(renderer.getContext()),
     maxTextureSize: renderer.capabilities.maxTextureSize,
     maxAnisotropy: renderer.capabilities.getMaxAnisotropy(),
   });
@@ -118,7 +118,7 @@ function WorldTerrain() {
   const renderer = useThree(state => state.gl);
   const [sourceColor, sourceNormal, sourceRoughness] = useTexture([...ROAD_TEXTURE_PATHS['packed-earth']]) as [THREE.Texture, THREE.Texture, THREE.Texture];
   const terrainProfile = useMemo(() => selectGraphicsProfile({
-    ...readBrowserGraphicsHints(),
+    ...readBrowserGraphicsHints(renderer.getContext()),
     maxTextureSize: renderer.capabilities.maxTextureSize,
     maxAnisotropy: renderer.capabilities.getMaxAnisotropy(),
   }), [renderer]);
@@ -150,7 +150,12 @@ function WorldTerrain() {
     return result;
   }, [sourceColor, sourceNormal, sourceRoughness, terrainProfile.anisotropy]);
   const geometry = useMemo(() => {
-    const result = new THREE.PlaneGeometry(OPEN_WORLD_BOUNDS.width, OPEN_WORLD_BOUNDS.depth, 96, 80);
+    const result = new THREE.PlaneGeometry(
+      OPEN_WORLD_BOUNDS.width,
+      OPEN_WORLD_BOUNDS.depth,
+      terrainProfile.softwareRenderer ? 24 : 96,
+      terrainProfile.softwareRenderer ? 20 : 80,
+    );
     const positions = result.getAttribute('position');
     result.setAttribute('color', new THREE.BufferAttribute(createTerrainVertexColors(positions.array), 3));
     result.computeVertexNormals();

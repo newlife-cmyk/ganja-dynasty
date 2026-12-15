@@ -15,7 +15,7 @@ export function WorldLightingRig() {
   const sunlight = useRef<THREE.DirectionalLight>(null);
   const { camera, gl, scene } = useThree();
   const profile = selectGraphicsProfile({
-    ...readBrowserGraphicsHints(),
+    ...readBrowserGraphicsHints(gl.getContext()),
     maxTextureSize: gl.capabilities.maxTextureSize,
     maxAnisotropy: gl.capabilities.getMaxAnisotropy(),
   });
