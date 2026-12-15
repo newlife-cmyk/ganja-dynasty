@@ -67,26 +67,25 @@
 La charrette de Mireille et sa projection cargo sont intégrées sur `main` via PR #15. La suite à traiter est l'interaction de conteneur cart dans PlayCanvas: inspecter puis transférer des Items physiques via commandes idempotentes, sans ouvrir la route de transfert générique à un conteneur non autorisé.
 
 
-## Tranche charrette — inventaire PlayCanvas en cours
+## PR #16 terminée — inventaire physique du chariot (15 décembre 2026)
 
-- Branche courte: `work/playcanvas-cart-interactions`, basée sur `main@b29f6c454a3ce712b14945e651e58bfdca798807`.
-- Bud dispose d'un droit d'accès explicite au chariot appartenant à Mireille; ce droit est délégué dans la politique owner sans changer le propriétaire du conteneur.
-- L'inventaire React est une projection read-only des ItemEntity réelles. Les transferts aller/retour appellent `executeTransferItem` et conservent reçus idempotents, provenance, réservations, capacités promises, portée et contrôle de version.
-- Le root collider cart est une cible PlayCanvas `container`; les meshes cargo restent non-pickables. SAVE_VERSION 14 / physicalWorld schema 1 ne changent pas.
-- La certification attend les workflows PR stable et runtime. L'accès GitHub seul ne permet pas de lancer de test local; ne pas annoncer un résultat avant CI.
+- PR #16 fusionnée sur `main` à `5ee60b0d64ac98ee7c8ab3e9397f7e2afe1865ba`; head de la PR: `ab4b02110a183c406eaef0666a6d83251ad09ffd`.
+- Bud dispose d'un accès délégué explicite au chariot appartenant à Mireille; l'identité du propriétaire reste inchangée. Les nouvelles parties et les sauvegardes v14 hydratées reçoivent cette politique d'accès.
+- Le root collider cart est une cible PlayCanvas `container`; les meshes cargo restent non-pickables.
+- Panneau read-only alimenté par les ItemEntity réelles: ID, définition, quantités libres/réservées, condition, lot/provenance, masse/volume/slots et capacité de transport entrante réservée.
+- Transferts sacoche ↔ charrette via `executeTransferItem`, avec commandId, expectedWorldVersion, accès, portée, owner, réservations et capacité validés dans l'action/backend.
+- Tests unitaires et store sur migration, accès, refus sans mutation, aller/retour, réservation partielle et fermeture hors-portée/zone.
+- CI PR #16 sur le head `ab4b021`: stable `49463192614` PASS; runtime `49463192624` PASS. Les workflows post-merge `49463931714` stable et `49463931706` runtime sont à vérifier séparément.
+- SAVE_VERSION 14 et physicalWorld.schemaVersion 1 inchangés.
 
-## Limites / suite après l'inventaire
+## Tranche active — preuve E2E Chromium du chariot
 
-- Vérifier en Chromium: ouverture du root cart, affichage de la cargaison réelle, transfert aller/retour, réservation bloquée, fermeture hors portée et transition zone.
-- Après CI verte: deuxième transporteur réellement recruté et deuxième charrette; ensuite shipments inter-villages physiques sans stocks fictifs.
+- Branche courte créée depuis `main@5ee60b0`: `work/playcanvas-cart-browser-e2e`.
+- Elle ajoute seulement le contrat E2E de QA et ses sélecteurs: projection écran du root cart, clic réel par raycast PlayCanvas, panneau, chargement/reprise de la même ItemEntity restaurée du save v14, deux événements de transfert avec parent unique, puis fermeture hors portée.
+- Aucun stock de test n'est créé; le scénario réutilise la ferraille déjà ramassée et sauvegardée par le test runtime.
+- Ne pas commencer le second transporteur ni les shipments physiques inter-villages avant la preuve E2E cart et les deux workflows verts.
 
+## Limites / suite après certification E2E
 
-## PR #16 — inventaire de la charrette en cours (15 décembre 2026)
-
-- PR #16: https://github.com/newlife-cmyk/ganja-dynasty/pull/16, branche `work/playcanvas-cart-interactions`.
-- Head feature: `d48389d985ddfa1b5a0aed93c30b3ad87245a637`.
-- Reçu skills aligné au profil actif `playcanvas-cart-interaction` (10 skills canoniques) dans `e2968886bbd00408c8f076bf6615a80a4c9a6bab`; le contrôle `Validate skills and repository contracts` est devenu vert sur ce commit.
-- CI stable sur e296: 67 fichiers de test ont passé, mais les 4 tests cart échouaient tous lors de l'ouverture. Cause trouvée: la fixture utilisait le monde usine non migré; elle doit d'abord exécuter `ensureBasseRiveCourierInfrastructure`. Correctif poussé dans `0b6faa779924f22f23afcca3a299430df1815f26`.
-- Runtime sur e296: pickup replay, mouvement/persistance, TypeScript strict et build production ont passé; test Chromium annulé lors du changement de HEAD. Aucun verdict runtime complet sur le nouveau HEAD.
-- La documentation NEXT_TASK garde donc l'inventaire PR #16 comme tâche active jusqu'à validation des deux workflows. Ne pas commencer la tranche multi-chariots avant certification.
-- SAVE_VERSION 14 et physicalWorld.schemaVersion 1 inchangés. Aucun changement de données renderer-side; ItemEntity et transferts restent autoritaires dans PhysicalWorld.
+- Chromium: root raycast -> inventaire réel -> transfert backpack/cart/backpack -> ledger v14 -> fermeture hors-portée; zéro erreur console, réseau ou HTTP.
+- Après fusion de la preuve E2E: second résident réellement recruté et seconde charrette persistante; dispatcher multi-worker avec réservation unique; ensuite shipments inter-villages physiques sans stocks fictifs.

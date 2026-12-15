@@ -2954,3 +2954,12 @@ e224f6c618fb39ec6ac471c70e2b3d8e37aa93b6 refs/heads/main
 - Fixture fix commit: `0b6faa779924f22f23afcca3a299430df1815f26`, calling `ensureBasseRiveCourierInfrastructure(createBasseRivePhysicalWorld().state)` before positioning Bud at the cart interaction point.
 - Documentation commit: NEXT_TASK and MEMORY updated to keep PR #16 active until stable + runtime pass.
 - Latest verification must be performed on current PR HEAD; previous job outcomes do not certify later commits. Do not merge before both workflows are green.
+
+
+## 2026-12-15 — PR #16 merged; cart Chromium E2E follow-up
+
+- PR #16 `feat(playcanvas): interact with physical cart inventory` merged to main as `5ee60b0d64ac98ee7c8ab3e9397f7e2afe1865ba`; feature head was `ab4b02110a183c406eaef0666a6d83251ad09ffd`.
+- The merged slice includes Bud's explicit delegated access on Mireille's owner-controlled cart, additively migrated both for new worlds and on actual save hydration; a read-only item/capacity panel; transactional `executeTransferItem` transfers; and close-on-range/zone/access behavior.
+- PR CI on `ab4b021`: stable `49463192614` PASS; runtime `49463192624` PASS. Post-merge runs on `5ee60b0`: stable `49463931714` and runtime `49463931706` must be checked independently.
+- Follow-up branch created from main: `work/playcanvas-cart-browser-e2e`. It adds a browser test for real cart-root raycast, same saved scrap ItemEntity backpack/cart/backpack transfer, v14 ledger and out-of-range close. This is intentionally separate from the already merged feature slice.
+- SAVE_VERSION 14 and physicalWorld.schemaVersion 1 remain unchanged.
