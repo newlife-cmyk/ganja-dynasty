@@ -220,10 +220,26 @@ describe('Basse-Rive second physical courier', () => {
         sourceApproach: [5, 1.85],
         destinationApproach: [3.5, 2],
       },
-    ], context, 2, unavailableResidents);
+      {
+        id: 'basse-rive-two-couriers-scrap-overbook',
+        jobId: 'basse-rive-two-couriers-scrap-overbook',
+        reservationId: 'basse-rive-two-couriers-scrap-overbook-reservation',
+        itemId: SCRAP_WORLD_ITEM_ID,
+        quantity: 1,
+        destinationContainerId: REPAIR_BENCH_INPUT_ID,
+        priority: 98,
+        createdTick: world.worldTick,
+        speedMetresPerTick: 3.4,
+        sourceApproach: [5, 1.85],
+        destinationApproach: [3.5, 2],
+      },
+    ], context, 3, unavailableResidents);
 
-    expect(dispatch.failures).toEqual([]);
     expect(dispatch.assigned).toHaveLength(2);
+    expect(dispatch.failures).toEqual([expect.objectContaining({
+      requestId: 'basse-rive-two-couriers-scrap-overbook',
+      code: 'ITEM_UNAVAILABLE',
+    })]);
     expect(new Set(dispatch.assigned.map(assignment => assignment.workerActorId))).toEqual(courierIds);
     world = dispatch.state;
 
@@ -282,7 +298,7 @@ describe('Basse-Rive second physical courier', () => {
       removeItem: (key: string) => { midRouteStorage.delete(key); },
     };
     writeSaveRecoverably(storage, createSave([0, -0.08, 5]));
-    const midRouteSerialized = storage.get(SAVE_KEY);
+    const midRouteSerialized = storage.getItem(SAVE_KEY);
     expect(midRouteSerialized).toBeDefined();
     const midRouteSave = migrateSave(JSON.parse(midRouteSerialized ?? 'null'));
     expect(midRouteSave?.version).toBe(SAVE_VERSION);
@@ -328,7 +344,7 @@ describe('Basse-Rive second physical courier', () => {
     // A second v14 round-trip must preserve completed jobs, both owner links and delivered cargo.
     useGameStore.setState({ physicalWorld: world });
     writeSaveRecoverably(storage, createSave([0, -0.08, 5]));
-    const deliveredSave = migrateSave(JSON.parse(storage.get(SAVE_KEY) ?? 'null'));
+    const deliveredSave = migrateSave(JSON.parse(storage.getItem(SAVE_KEY) ?? 'null'));
     expect(deliveredSave?.version).toBe(SAVE_VERSION);
     if (!deliveredSave?.physicalWorld || !deliveredSave.economy) {
       throw new Error('The completed two-courier save could not be migrated.');
