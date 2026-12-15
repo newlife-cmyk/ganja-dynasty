@@ -29,6 +29,11 @@ const required = [
   'ai/production-control/templates/TASK_CARD.md',
   '.agents/skills/ganja-dynasty-production-orchestrator/SKILL.md',
   '.agents/skills/ganja-dynasty-browser-playtest/SKILL.md',
+  '.agents/skills/ganja-dynasty-archify/SKILL.md',
+  'docs/ai/ARCHIFY_INTEGRATION.md',
+  'docs/ai/ARCHIFY_ANALYSIS_CONFIG.json',
+  'tools/run-archify-analysis.mjs',
+  'tools/tests/run-archify-analysis.node.mjs',
   'skills/engine-runtime-device-and-renderer-parity/SKILL.md'
 ];
 for (const relative of required) if (!fs.existsSync(path.join(root, relative))) errors.push(`Missing required file: ${relative}`);
@@ -44,6 +49,7 @@ function validateMetaSkill(relative, expectedName) {
 }
 validateMetaSkill('.agents/skills/ganja-dynasty-production-orchestrator/SKILL.md', 'ganja-dynasty-production-orchestrator');
 validateMetaSkill('.agents/skills/ganja-dynasty-browser-playtest/SKILL.md', 'ganja-dynasty-browser-playtest');
+validateMetaSkill('.agents/skills/ganja-dynasty-archify/SKILL.md', 'ganja-dynasty-archify');
 let pkg = {};
 try { pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')); }
 catch (error) { errors.push(`package.json invalid: ${error.message}`); }
@@ -51,7 +57,7 @@ for (const script of ['doctor:agent', 'audit:agent-skills', 'check:production-co
   if (!pkg.scripts?.[script]) errors.push(`Missing npm script: ${script}`);
 }
 const agents = fs.existsSync(path.join(root, 'AGENTS.md')) ? fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf8') : '';
-for (const reference of ['ai/production-control/README.md', 'ganja-dynasty-production-orchestrator', 'ganja-dynasty-browser-playtest']) {
+for (const reference of ['ai/production-control/README.md', 'ganja-dynasty-production-orchestrator', 'ganja-dynasty-browser-playtest', 'ganja-dynasty-archify']) {
   if (!agents.includes(reference)) errors.push(`AGENTS.md missing reference: ${reference}`);
 }
 for (const relative of ['MEMORY.md', 'NEXT_TASK.md', 'skills/TASK_ROUTING.json', 'skills/ACTIVE_TASK.json']) {
@@ -63,4 +69,4 @@ if (errors.length) {
   process.exit(1);
 }
 console.log('Production control verification: PASS');
-console.log('Single sources of truth preserved; two meta-skills and engine parity skill present; npm entry points and AGENTS wiring present.');
+console.log('Single sources of truth preserved; three meta-skills and engine parity skill present; npm entry points and AGENTS wiring present.');

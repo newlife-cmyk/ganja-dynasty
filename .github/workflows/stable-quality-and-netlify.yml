@@ -6,6 +6,8 @@ on:
       - main
     paths:
       - .github/workflows/stable-quality-and-netlify.yml
+      - .gitmodules
+      - vendor/archify
       - src/**
       - tests/**
       - tools/**
@@ -70,6 +72,7 @@ jobs:
           npm run check:production-control
           npm run audit:agent-skills
           npm run check:skills
+          npm run check:archify-runner
           npm run check:docs
           npm run check:version
           npm run check:source-imports

@@ -90,11 +90,14 @@ Toujours différencier assertions statiques, validation asset, tests unitaires, 
 
 ## Utilisation complète des Skills
 
-Trois couches complémentaires sont disponibles et ne doivent pas être dupliquées :
+Trois couches de Skills et une couche d'outils transverses complémentaires sont disponibles ; elles ne doivent pas être dupliquées :
 
 1. `skills/<nom>/SKILL.md` : compétences canoniques GANJA DYNASTY, sélectionnées par `skills/TASK_ROUTING.json`.
 2. `.agents/skills/ganja-dynasty-*/SKILL.md` : orchestration de session et playtest navigateur.
 3. `.agents/skills/<skill-playcanvas>/SKILL.md` : 16 compétences officielles PlayCanvas épinglées, à charger seulement pour les tâches moteur concernées.
+
+Les outils transverses à la demande restent des Skills méta dédiés sous `.agents/skills/ganja-dynasty-*` ; ils n'entrent pas dans le routeur des compétences métier et ne changent pas le reçu actif pour une simple lecture.
+- Quand l'utilisateur demande explicitement **« utilise Archify »**, charger `.agents/skills/ganja-dynasty-archify/SKILL.md` et `docs/ai/ARCHIFY_INTEGRATION.md`. Archify analyse le dépôt à partir de son état Git ; il ne s'exécute jamais automatiquement à chaque session.
 
 Pour une tâche PlayCanvas, charger le profil métier complet, puis le ou les Skills officiels correspondant à l'opération (bootstrap, conventions, assets, scène, animation, lumière, runtime, shader, draw calls ou pixels). Le runtime réellement installé est React + PlayCanvas Engine direct 2.24.4 ; les références Web Components n'autorisent pas une migration de surface. Vérifier les signatures contre le pin du dépôt.
 
