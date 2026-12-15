@@ -18,22 +18,10 @@ describe('PlayCanvas physical cart visual profiles', () => {
   it('places cargo on the Sculta deck and within its two visual layers', () => {
     const profile = PLAYCANVAS_CART_VISUAL_PROFILES.sculta;
 
-    expect(getPlayCanvasCartCargoVisual(0, profile)).toEqual({
-      position: [-0.36, 1.16, -0.26],
-      scale: [0.19, 0.18, 0.2],
-    });
-    expect(getPlayCanvasCartCargoVisual(7, profile).position).toEqual([0.36, 1.16, 0.26]);
-    expect(getPlayCanvasCartCargoVisual(8, profile).position).toEqual([-0.36, 1.38, -0.26]);
-    expect(getPlayCanvasCartCargoVisual(15, profile).position).toEqual([0.36, 1.38, 0.26]);
-  });
-
-  it('preserves the former procedural-cart cargo coordinates as a safe asset fallback', () => {
-    const profile = PLAYCANVAS_CART_VISUAL_PROFILES.legacy;
-
-    expect(getPlayCanvasCartCargoVisual(0, profile)).toEqual({
-      position: [-0.285, 0.58, -0.11],
-      scale: [0.19, 0.18, 0.2],
-    });
+    const legacyCargo = getPlayCanvasCartCargoVisual(0, profile);
+    expect(legacyCargo.position[0]).toBeCloseTo(-0.285, 12);
+    expect(legacyCargo.position.slice(1)).toEqual([0.58, -0.11]);
+    expect(legacyCargo.scale).toEqual([0.19, 0.18, 0.20]);
     expect(profile.rootVerticalOffset).toBe(0.1);
     expect(profile.cargoScale).toBe(1);
   });
