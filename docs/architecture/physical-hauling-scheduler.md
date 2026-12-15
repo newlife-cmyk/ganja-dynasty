@@ -47,7 +47,7 @@ Une même pile `ItemEntity` peut maintenant alimenter plusieurs `PhysicalHauling
 - Lors du premier pickup partiel, `executeTransferItem` crée un child ID déterministe ; le job du coursier suit ce child et le reliquat reste sur l'ID parent.
 - La réservation du second job reste liée à l'ID parent et ne peut prélever que la quantité réellement restante.
 - Un troisième job qui dépasserait le stock libre est refusé avant mutation.
-- Le test `basseRiveSecondCourier.test.ts` vérifie recrutement, ownership des deux charrettes, split, dispatch parallèle, livraison, conservation de quantité et save/load v14 en route puis après dépôt.
+- Le test `basseRiveSecondCourier.test.ts` vérifie recrutement, ownership des deux charrettes, split, dispatch parallèle, livraison, conservation de quantité, workforce `hauling → off_shift` pour les deux résidents et save/load v14 en route puis après dépôt.
 
 ## Contraintes / limites connues
 
