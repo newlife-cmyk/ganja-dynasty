@@ -20,7 +20,7 @@ Toute mutation d'emplacement passe par `executeTransferItem`; aucun renderer, HU
 - `src/simulation/physicalWorldHauling.ts` : planification A* et progression déterministe de la course.
 - `src/simulation/physicalWorldSpatial.ts` : règle géométrique de la verticale Basse-Rive, en utilisant `isPedestrianSegmentClear` et les obstacles du village.
 - `src/simulation/physicalWorldAutomation.ts` : progression de hauling + work orders par tick logique.
-- `src/simulation/physicalWorldFactory.ts` : acteur `resident:mireille-mendiante`, chariot `mireille-push-cart` (80 kg / 160 L / 16 slots), panier fallback, dispatcher et IDs stables.
+- `src/simulation/physicalWorldFactory.ts` : acteur `resident:mireille-mendiante`, chariot `mireille-push-cart` (80 kg / 160 L / 16 slots), panier fallback, dispatcher et IDs stables. La création/migration est additive et idempotente; un job déjà affecté au panier reste affecté au même conteneur.
 - `src/core/store.ts` : dispatch au démarrage de `district_relay`, projection des états de tâche sur le tableau résident et recette qui accepte la ferraille livrée dans le buffer.
 - `src/world/GreenDistrict.tsx` / `src/entities/npcs/VillagerAvatar.tsx` : interpolation visuelle de l'acteur autoritaire et représentation du paquet réellement porté.
 - `src/systems/save/saveGame.ts` : migration additive de l'infrastructure pour les snapshots physiques plus anciens.
@@ -45,7 +45,7 @@ Le mouvement actuel est volontairement discret (un segment/étape de polyline pa
 
 ## 5. Blocages et reprise
 
-La destination est vérifiée à l'affectation et à la livraison. Si une autre mutation legacy ou un système non raccordé remplit le buffer entre-temps, le job passe `blocked`, garde son cargo et réessaie lors d'un tick suivant. La capacité future doit être réservée de façon concurrente pour tous les jobs d'une destination ; cette garantie globale n'est pas encore implémentée.
+La destination est vérifiée à l'affectation et à la livraison. Si une autre mutation legacy ou un système non raccordé remplit le buffer entre-temps, le job passe `blocked`, garde son cargo et réessaie lors d'un tick suivant. La capacité entrante est réservée atomiquement à l'affectation (`reservedDestinationMassKg`, `reservedDestinationVolumeLitres`, `reservedDestinationSlots`). `getReservedHaulCapacity` additionne les jobs actifs et le dispatcher refuse une nouvelle affectation qui dépasserait les limites. Les commandes de transfert tiennent compte de ces réservations. Une écriture legacy qui contournerait les commandes peut encore saturer tardivement le buffer : le job passe alors `blocked`, conserve le cargo dans le chariot et reprend après libération de capacité.
 
 La route sauvegardée ne se recalcule pas encore en cas de chantier ou obstacle dynamique. Il faut alors bloquer avec cause, demander une nouvelle route A* et ne jamais téléporter le worker ou sa charge.
 
