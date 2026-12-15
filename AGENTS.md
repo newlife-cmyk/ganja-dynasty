@@ -25,7 +25,7 @@ Les Skills méta orchestrent les Skills métier ; elles ne les dupliquent pas. L
 7. Lire uniquement les modules de code et tests concernés.
 
 ## Règles moteur / rendu
-- `?renderer=playcanvas-preview` est le laboratoire PlayCanvas; le runtime Three/R3F demeure le jeu par défaut.
+- PlayCanvas Engine 2.24.4 est le renderer de production par défaut; Three.js/R3F/Rapier n'est accessible que par rollback explicite `?renderer=three-legacy` tant que les écarts de parité restent à fermer.
 - Pour PlayCanvas, lire obligatoirement `skills/playcanvas-engine-migration/SKILL.md`, `skills/engine-runtime-device-and-renderer-parity/SKILL.md` et l'ADR 0004.
 - React possède le HUD; simulation/Zustand possèdent état, transactions, emplois, tâches et sauvegardes; le renderer ne possède que la représentation visuelle.
 - Aucun callback de rendu ne décide d'une production, d'un inventaire, d'un paiement, d'une affectation de travail ou d'un trajet métier.
@@ -85,4 +85,4 @@ Toujours différencier assertions statiques, validation asset, tests unitaires, 
 - Une seule branche courte par tranche, créée depuis `main`, préfixée `work/` ou `fix/`; une PR vers `main`, CI verte, merge puis suppression de la branche lorsqu'elle est devenue ancêtre de `main`.
 - Ne pas créer de branches distinctes par moteur, preview, jour ou sous-système. Les travaux parallèles se font en worktrees/PR courtes avec un propriétaire d'intégration.
 - Ne jamais faire de merge aveugle ou écraser un runtime riche par un laboratoire. En cas de divergence, comparer les contrats, préserver les historiques et résoudre les collisions par fonction/test.
-- `main` conserve PlayCanvas 2.24.4 comme renderer cible selon ADR 0004; Three/R3F/Rapier reste le rollback et le défaut de production jusqu'à parité certifiée. Aucun stockage, job, paiement, navigation ou transaction ne migre dans le renderer.
+- `main` utilise PlayCanvas 2.24.4 comme renderer de production par défaut selon ADR 0004; Three/R3F/Rapier reste uniquement le rollback explicite `?renderer=three-legacy` tant que les écarts de parité sont testés. Aucun stockage, job, paiement, navigation ou transaction ne migre dans le renderer.

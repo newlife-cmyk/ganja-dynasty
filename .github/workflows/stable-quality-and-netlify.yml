@@ -70,6 +70,7 @@ jobs:
           npm run audit:agent-skills
           npm run check:skills
           npm run check:docs
+          npm run check:version
           npm run check:source-imports
           npm run check:dependencies
           npm run check:playcanvas-preview
