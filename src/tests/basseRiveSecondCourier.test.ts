@@ -122,7 +122,7 @@ describe('Basse-Rive second physical courier', () => {
     });
     const [homeX, homeZ] = getResidentHomePoint(secondCourier);
     expect(actor?.position).toMatchObject({ x: homeX, y: -0.08, z: homeZ });
-    expect(cart?.position?.x).not.toBeCloseTo(actor?.position.x ?? 0, 3);
+    expect(cart?.position?.z).not.toBeCloseTo(actor?.position.z ?? 0, 3);
 
     const snapshot = buildPlayCanvasWorldSnapshot(hiredState);
     expect(snapshot.metrics.physicalCartCount).toBe(2);
