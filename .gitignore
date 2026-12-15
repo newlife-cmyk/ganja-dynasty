@@ -14,3 +14,6 @@ test-results/
 *.har
 # Generated local test/build audit outputs (never ship stale per-run reports)
 reports/
+
+# Captures et rapports locaux Archify (jamais des sources de production)
+.archify/

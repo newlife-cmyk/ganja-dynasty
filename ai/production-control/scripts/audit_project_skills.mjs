@@ -78,7 +78,8 @@ for (const script of ['context', 'check:skills', 'skills:resolve', 'check:produc
 if (!agentsText || !agentsText.includes('ai/production-control/README.md')) errors.push('AGENTS.md must point to the integrated production-control entry.');
 const metaSkills = [
   '.agents/skills/ganja-dynasty-production-orchestrator/SKILL.md',
-  '.agents/skills/ganja-dynasty-browser-playtest/SKILL.md'
+  '.agents/skills/ganja-dynasty-browser-playtest/SKILL.md',
+  '.agents/skills/ganja-dynasty-archify/SKILL.md'
 ];
 for (const relative of metaSkills) {
   const content = read(relative);
