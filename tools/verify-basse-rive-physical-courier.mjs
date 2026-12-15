@@ -46,6 +46,9 @@ const workerStart = world.actors[workerId].position;
 check(Math.abs(workerStart.x + 2.8196) < 0.02 && Math.abs(workerStart.z - 5.5) < 0.02, 'Mireille spawns at the actual Maison du Moulin doorstep');
 equal(world.containers[workerCartId].access.ownerId, workerId, 'the physical cart is owned by Mireille');
 equal(world.containers[workerCartId].kind, 'cart', 'Mireille owns a wheeled physical container');
+equal(world.containers[workerCartId].capacityMassKg, 80, 'the physical cart has an 80 kg mass capacity');
+equal(world.containers[workerCartId].capacityVolumeLitres, 160, 'the physical cart has a 160 L volume capacity');
+equal(world.containers[workerCartId].maxSlots, 16, 'the physical cart exposes sixteen real item slots');
 valid(core.validatePhysicalWorldInvariants(world), 'fresh courier world preserves invariants');
 
 const assigned = hauling.assignBasseRiveScrapCourier(world, context);
