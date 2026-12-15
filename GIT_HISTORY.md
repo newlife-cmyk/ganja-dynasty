@@ -2963,3 +2963,30 @@ e224f6c618fb39ec6ac471c70e2b3d8e37aa93b6 refs/heads/main
 - PR CI on `ab4b021`: stable `49463192614` PASS; runtime `49463192624` PASS. Post-merge runs on `5ee60b0`: stable `49463931714` and runtime `49463931706` must be checked independently.
 - Follow-up branch created from main: `work/playcanvas-cart-browser-e2e`. It adds a browser test for real cart-root raycast, same saved scrap ItemEntity backpack/cart/backpack transfer, v14 ledger and out-of-range close. This is intentionally separate from the already merged feature slice.
 - SAVE_VERSION 14 and physicalWorld.schemaVersion 1 remain unchanged.
+
+
+
+## 2026-12-15 — PR #30 Sculta cart visual + PR #31 concurrent courier logistics
+
+### PR #30 — Sculta courier cart visual — MERGED
+
+- PR: https://github.com/newlife-cmyk/ganja-dynasty/pull/30
+- Feature head certifié: `384b49e3e3ab499e61699c671df1bcac19eef670`.
+- Squash merge `49320044394b8d96ed9b5b8053d109ec4eac0f93` dans `main`.
+- Le GLB Sculta est un enfant visuel de la racine physique de chaque `ContainerEntity(kind=cart)`. Le collider, rigidbody, propriétaire, interactions et cargo restent sur l'entité métier.
+- Le modèle historique reste pour les convois scénarisés et comme fallback. Le cargo suit les IDs ItemEntity sur 16 emplacements visuels.
+- CI PR: stable/Netlify, A*, économie 120 jours, Vitest/TypeScript, PlayCanvas Chromium/Ammo et preuves click/inventory/round-trip du même ItemEntity PASS sur le HEAD PR.
+- Chromium/SwiftShader uniquement; revue GPU matériel non faite. La tournée complète multi-coursiers n'était pas encore couverte en E2E navigateur.
+
+### PR #31 — concurrent two-courier dispatch + v14 recovery — ACTIVE
+
+- PR: https://github.com/newlife-cmyk/ganja-dynasty/pull/31
+- Branch: `work/playcanvas-two-courier-save-reload`; base `main@49320044394b8d96ed9b5b8053d109ec4eac0f93`.
+- Commits de la tranche au dernier relevé: `d99d76d80e43e30971c283524f6ebe214d032968` (réservation quantité partielle), `2b6ea5a9b3cd1f3dd04b7fd46ba16518b2b03c62` (test multi-courier/overbooking/save), `3a416d21bbfb231ff0cf0d15b1c1562ee78c6349` (synchronisation workforce pour tous les coursiers).
+- Défaut corrigé: un verrou binaire empêchait plusieurs hauls sur des unités disjointes d'une même pile. Le Command Gateway autorise maintenant des réservations cumulées uniquement si elles ne dépassent pas la quantité réelle; le verrou exclusif reste sur chaque worker.
+- Le pickup fractionné crée un child ItemEntity déterministe et rattache le job à ce child ; le reliquat et la réservation du second job restent sur la pile parent.
+- Le store synchronise `hauling/blocked/off_shift` par `workerActorId` pour tous les résidents coursiers et non uniquement Mireille.
+- Le nouveau test recrute deux coursiers par action publique, dispatch deux portions d'une pile vers deux charrettes possédées, refuse une troisième demande, reprend le même monde en save/load v14 en route puis vérifie la livraison et la quantité totale inchangée.
+- Dernier CI observé sur `3a416d21...`: Vitest complet PASS (426 passés, 4 ignorés), TypeScript strict PASS et build PlayCanvas PASS. Workflow stable `49616912834` était au check A*/autonomie ; workflow Chromium `49616912626` à l'installation Playwright au dernier relevé. Ces workflows doivent être vérifiés de nouveau sur le HEAD final de PR après mises à jour documentaires.
+- PR #31 reste ouverte; aucun merge n'est revendiqué à ce stade.
+
