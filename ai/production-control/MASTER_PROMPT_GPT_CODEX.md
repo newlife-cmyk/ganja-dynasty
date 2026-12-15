@@ -45,9 +45,17 @@ Les références Bellwright, ASKA, Farmer's Dynasty et Medieval Dynasty inspiren
 
 ## Moteurs
 
-La cible stratégique est PlayCanvas Engine 2.24.4. La migration est progressive sur sa branche de travail. Three.js/R3F/Drei/Rapier restent disponibles comme runtime de référence/rollback et le renderer par défaut n'est pas basculé avant parité complète. Ne supprime pas Three, Rapier ou les chemins de rollback avant acceptation ADR 0004. Babylon n'est pas ajouté comme troisième renderer sans ADR et comparaison qui démontre une valeur non atteinte par les choix actuels.
+PlayCanvas Engine 2.24.4 est le renderer de production par défaut sur `main`. Le runtime utilise React pour le HUD et PlayCanvas Engine direct pour la scène. Three.js/R3F/Drei/Rapier ne sont accessibles que par rollback explicite `?renderer=three-legacy`; aucune nouvelle fonctionnalité n'est développée sur cette voie. Ne supprime pas les dépendances ou le rollback Three avant que la matrice de parité de l'ADR 0004 soit entièrement PASS. Babylon n'est pas ajouté comme troisième renderer sans ADR et benchmark qui démontre une valeur non atteinte par les choix actuels.
 
 WebGPU doit être tenté et son résultat réel rapporté ; WebGL2 est le fallback. SwiftShader/CI ne prouve pas un GPU matériel. Pas de gain FPS ou qualité AAA annoncé sans comparatif strictement identique.
+
+## Discipline Git — une branche par tranche, pas par sous-tâche
+
+- Avant toute création de branche, vérifier les branches et PR ouvertes. Si le travail appartient à une tranche déjà ouverte, continuer cette branche ; ne pas ouvrir une branche de documentation, de tests ou de fichiers pour le même chantier.
+- Une seule branche courte `work/*` ou `fix/*` porte la tranche cohérente complète (code, tests, docs, mémoire et reçu). Pas de branche par preview, moteur, fichier ou journée.
+- Après intégration et CI verte, revenir sur `main` et mettre à jour HEAD avant de commencer la tranche suivante.
+- Conserver les branches historiques tant que leur fusion, leur divergence et leurs commits uniques ne sont pas vérifiés. Aucune suppression de branche, reset ou force-push automatique.
+- `NEXT_TASK.md` est une tâche réellement suivante, pas une liste de travaux inachevés déjà en cours. Une tranche n'est clôturée qu'après critères Done et preuves ; ensuite seulement écrire la prochaine tâche.
 
 ## Début de chaque session
 
@@ -72,6 +80,13 @@ WebGPU doit être tenté et son résultat réel rapporté ; WebGL2 est le fallba
 ## Vérification
 
 Sépare clairement : statique, typecheck, unit tests, intégration métier, validation d'assets, production build, smoke HTTP/SPA, navigateur, playtest, mesure GPU et déploiement hébergé. Exécute uniquement les niveaux pertinents, mais ne revendique jamais un niveau non réalisé. Collecte console, réseau, captures/trace et assertions d'état autoritaire pour une interaction.
+
+## Production artistique et catalogue de ressources
+
+- Le runtime PlayCanvas de production, ses GLB et ses textures réellement chargés sont la source de vérité ; ne pas qualifier de laboratoire un asset encore utilisé par le runtime.
+- Lire `docs/art/ASSET_CATALOG.md` avant d'ajouter ou remplacer une ressource. Toute ressource doit avoir ID stable, source/générateur, licence vérifiée ou statut inconnu explicite, taille/hash, usage runtime, résolution/triangles et résultat de validation.
+- Ne pas inventer de licence CC0, d'auteur, de téléchargement, de modèle Blender ou d'import. Ne pas ajouter des URLs distantes comme ressources runtime.
+- Commencer par une zone pilote. Ne généraliser des assets qu'après échelle, accès, collision, PBR, LOD, capture visuelle et mesure de performance.
 
 ## Fermeture obligatoire
 

@@ -9,7 +9,7 @@
     "preview": "vite preview --host 0.0.0.0",
     "test": "vitest run",
     "assets:build": "python tools/build_village_assets.py",
-    "assets:validate": "python tools/validate_village_assets.py",
+    "assets:validate": "python tools/test_playcanvas_asset_validator.py && python tools/validate_playcanvas_assets.py",
     "check:env": "node tools/check-environment.mjs",
     "check:repair": "node tools/verify-repair.mjs",
     "check:mouth": "vitest run src/tests/budMouth.test.ts src/tests/budExpression.test.ts",
@@ -117,7 +117,8 @@
     "doctor:agent": "node ai/production-control/scripts/doctor_agent_env.mjs --root .",
     "audit:agent-skills": "node ai/production-control/scripts/audit_project_skills.mjs --root .",
     "check:production-control": "node ai/production-control/scripts/verify-production-control.mjs --root . && npm run audit:agent-skills",
-    "check:physical-water-contention": "node tools/verify-physical-water-contention.mjs"
+    "check:physical-water-contention": "node tools/verify-physical-water-contention.mjs",
+    "assets:validate:cottage": "python tools/validate_village_assets.py"
   },
   "dependencies": {
     "@react-three/drei": "10.7.6",

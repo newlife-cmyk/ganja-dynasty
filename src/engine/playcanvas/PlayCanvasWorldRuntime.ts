@@ -1684,6 +1684,10 @@ export async function createPlayCanvasWorld(
     // Counting update() callbacks would unlock the game even if the canvas had
     // not produced a single visible frame (e.g. background tab / lost context).
     const onFrameEnd = () => {
+      // Re-publish interaction targets after PlayCanvas has rendered the latest
+      // camera transform. updateCamera() also publishes eagerly during update,
+      // when cached view matrices may still describe the preceding frame.
+      updatePickTargetTelemetry();
       frameEndCount += 1;
       canvas.dataset.playcanvasFrameEndCount = String(frameEndCount);
       canvas.dataset.playcanvasLastFrameEndAt = performance.now().toFixed(1);
@@ -1870,19 +1874,33 @@ export async function createPlayCanvasWorld(
         return;
       }
 
+      canvas.dataset.playcanvasActiveWorldItemCount = String(activeWorldItems.length);
       const centerX = rect.width * 0.5;
       const centerY = rect.height * 0.5;
       let target: { id: string; x: number; y: number; score: number } | null = null;
       const projectedWorldItems: { id: string; x: number; y: number }[] = [];
+      const projectionDiagnostics: {
+        id: string; viewZ: number; screenX: number; screenY: number;
+        inFront: boolean; inBounds: boolean;
+      }[] = [];
       const viewPosition = new pc.Vec3();
       for (const item of activeWorldItems) {
         const worldPosition = new pc.Vec3(item.position.x, item.position.y + 0.16, item.position.z);
         cameraComponent.viewMatrix.transformPoint(worldPosition, viewPosition);
-        if (viewPosition.z >= -cameraComponent.nearClip) continue;
         const screenPosition = cameraComponent.worldToScreen(worldPosition, undefined, rect.width, rect.height);
-        if (!Number.isFinite(screenPosition.x) || !Number.isFinite(screenPosition.y)
-            || screenPosition.x < 12 || screenPosition.x > rect.width - 12
-            || screenPosition.y < 12 || screenPosition.y > rect.height - 12) continue;
+        const inFront = viewPosition.z < -cameraComponent.nearClip;
+        const inBounds = Number.isFinite(screenPosition.x) && Number.isFinite(screenPosition.y)
+          && screenPosition.x >= 12 && screenPosition.x <= rect.width - 12
+          && screenPosition.y >= 12 && screenPosition.y <= rect.height - 12;
+        projectionDiagnostics.push({
+          id: item.id,
+          viewZ: Number(viewPosition.z.toFixed(4)),
+          screenX: Number(screenPosition.x.toFixed(2)),
+          screenY: Number(screenPosition.y.toFixed(2)),
+          inFront,
+          inBounds,
+        });
+        if (!inFront || !inBounds) continue;
         projectedWorldItems.push({ id: item.id, x: screenPosition.x, y: screenPosition.y });
         const score = Math.hypot(screenPosition.x - centerX, screenPosition.y - centerY);
         if (!target || score < target.score) {
@@ -1893,6 +1911,7 @@ export async function createPlayCanvasWorld(
       // Screen-space projections are diagnostic only. They let browser QA
       // click an exact authoritative ItemEntity without steering the camera
       // until it happens to be the single closest item to the crosshair.
+      canvas.dataset.playcanvasProjectionDiagnostics = JSON.stringify(projectionDiagnostics);
       canvas.dataset.playcanvasProjectedWorldItems = JSON.stringify(
         projectedWorldItems.sort((left, right) => left.id.localeCompare(right.id, 'en')),
       );
