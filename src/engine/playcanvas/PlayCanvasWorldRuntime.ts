@@ -1229,7 +1229,7 @@ export async function createPlayCanvasWorld(
 
         visual.root.enabled = true;
         visual.root.name = `entityId:container:${cart.id} · cart · ${cart.haulingJob?.phase ?? 'idle'} · ${cart.items.length} stacks`;
-        const nextPosition: [number, number, number] = [cart.position.x, cart.position.y + 0.10, cart.position.z];
+        const nextPosition: [number, number, number] = [cart.position.x, cart.position.y + physicalCartVisualProfile.rootVerticalOffset, cart.position.z];
         if (Math.hypot(
           nextPosition[0] - visual.currentPosition[0],
           nextPosition[2] - visual.currentPosition[2],
