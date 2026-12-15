@@ -29,3 +29,10 @@ Calculs déterministes, double commande, interruption, simultanéité, changemen
 
 ## Fusion du pack
 Ce skill fusionne les compétences `combat` et `stats_et_progression`. Les contrôles caméra/locomotion restent couverts par `bud-character-art`, `npc-ai-and-navigation` et `world-rendering-and-performance`. Sources originales sous `../../references/skills-rpg-ganja-cbd/`.
+
+
+## Progression RPG et dynastie — fusion du pack GPT
+
+Définir la boucle et le rythme de progression avant d'ajouter statistiques ou monnaies. Les définitions qui seront équilibrées (items, recettes, compétences, états de quête, bâtiments déblocables, récompenses) doivent être data-driven et utiliser des IDs stables.
+
+Séparer attributs de base, valeurs dérivées, modificateurs temporaires, effets d'équipement et statuts. Chaque quête/déblocage précise prérequis, récompense, répétabilité, échec et conditions de reprise. Relier la progression aux infrastructures, ressources, compétences et relations accessibles dans le village. Éviter les monnaies redondantes et les soft-locks causés par une ressource ou un accès absent. L'UI dérive ses états des données de gameplay autoritaires.

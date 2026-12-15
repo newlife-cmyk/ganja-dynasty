@@ -44,3 +44,12 @@ Sauvegarder IDs d'items/stacks, conteneurs/parents, propriétaires, transforms m
 ## Matrice universelle des items et automatisations
 
 Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. Sauvegarder IDs, parentages, réservations, tâches, buffers, cargaisons, états machine et événements nécessaires au replay ; restaurer sans perte ni duplication.
+
+
+## Sauvegardes résilientes — fusion du pack GPT
+
+Séparer explicitement données persistantes, valeurs dérivées et état transitoire. Persister des IDs stables et versions de schéma ; ne jamais sérialiser Entity PlayCanvas, références GPU, callbacks, handles physiques ou instances runtime.
+
+Procédure : inventorier les propriétaires d'état ; serialiser en format déterministe et taille bornée ; écrire via la stratégie atomique/récupérable du backend réel ; valider le document chargé avant de muter l'état actif ; appliquer des migrations explicites et testables ; gérer IDs inconnus, nombres invalides, données partielles ou corrompues ; reconstruire après chargement index runtime, refs moteur, navigation et projections.
+
+Tests requis : round-trip, interruption de sauvegarde, entrée corrompue, migration multi-version, restauration déterministe des identités et des jobs. Préserver ici le contrat projet `SAVE_VERSION=14` / `physicalWorld.schemaVersion=1` : toute évolution nécessite un chantier dédié et des fixtures de migration ; ne pas changer de version pour ajouter une simple procédure documentaire.

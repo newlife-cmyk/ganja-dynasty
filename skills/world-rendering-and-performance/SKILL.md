@@ -100,3 +100,19 @@ Chaque mesh interactif est associé à un `entityId`. Le rendu, l'instancing et 
 ## Matrice universelle des items et automatisations
 
 Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. Séparer simulation LOD et render LOD ; les représentations groupées des stacks gardent leur mapping ID et le world state reste correct si une zone est déchargée.
+
+
+## Profilage et optimisation end-to-end — fusion du pack GPT
+
+La surface de production est PlayCanvas. Le renderer Three/R3F n'est qu'un rollback explicite, pas la cible des nouvelles fonctionnalités. Le front matter et les déclencheurs de ce Skill couvrent désormais PlayCanvas autant que les systèmes legacy.
+
+Mesurer, avant modification, frame time, CPU/GPU si disponibles, draw calls, triangles, instances actives, mémoire textures/meshes, GC, réseau, nombre d'Entities visibles et durée des ticks de simulation. Identifier le goulot avant de choisir une technique.
+
+- Rendu : instancing, réutilisation matériaux, LOD, frustum culling, chunking, compression texture et budget ombres ; préserver culling et frontières d'interaction.
+- Simulation : scheduler central, tick contrôlé, détails par distance, décisions event-driven, batch et villages lointains agrégés ; jamais une IA complète par NPC à chaque frame.
+- Streaming : charger le gameplay essentiel, puis cellules proches et détails distants ; définir unload/cleanup et éviter redécodage ou ressources GPU dupliquées.
+- Qualité : profils mesurables, effets explicités sur résolution, ombres, végétation, distance, VFX et détail NPC.
+
+Comparer même scène, save/seed, caméra, parcours, viewport, DPR, backend et durée avant/après. Consigner compromis visuels. Sans profiler ou GPU matériel, marquer une idée comme hypothèse et non comme optimisation prouvée.
+
+Pour shader/material, charger [playcanvas-shader-debugging](../playcanvas-shader-debugging/SKILL.md), puis les Skills officiels adaptés. Pour optimisation draw calls, charger `.agents/skills/reduce-draw-calls/SKILL.md` ; pour captures, `.agents/skills/verify-pixels/SKILL.md`.

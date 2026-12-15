@@ -79,3 +79,42 @@ Mireille (`mireille-mendiante`) est le premier résident relié à un `PhysicalH
 La tâche est déclenchée par la quête `district_relay`. Les autres 39 résidents et les autres commandes de production n'utilisent pas encore ce transport physique ; leur ancien runtime demeure actif. Ne remplace pas leur pathfinding ou leurs `workTask` par ce prototype. La course n'a pas encore de planning quotidien multi-courses, capacité concurrente de destination, retour domicile ou replanification dynamique.
 
 À chaque modification, exécuter `npm run check:physical-courier`, `npm run check:physical-courier-store`, `npm run check:residents`, `npm run check:autonomous-workforce`, `npm run check:pedestrian-navigation` et les validations géométriques/routières si la topologie change.
+
+
+## Modèle de décision des habitants — fusion du pack GPT
+
+Chaque résident persistant utilise un identifiant stable et des données de jeu persistantes distinctes des Entities PlayCanvas, transforms interpolées et états d'animation. Les faits de décision incluent besoins, heure, foyer, métier, compétences, ressources, réservations, événements proches et état du chemin.
+
+Boucle de décision bornée :
+1. Collecter les faits et les changements pertinents.
+2. Générer les objectifs réalisables, en écartant ceux dont les préconditions ou ressources manquent.
+3. Scorer urgence, préférence personnelle, coût de trajet, contexte social, priorité métier et disponibilité.
+4. Choisir avec hystérésis/cooldown pour éviter les oscillations.
+5. Transformer l'objectif en tâches explicites avec préconditions, réservations, progression, annulation et récupération.
+6. Recalculer sur changement pertinent ou intervalle logique, jamais à chaque frame.
+
+### Choisir l'architecture IA sans empiler les frameworks
+
+- FSM : états locaux mutuellement exclusifs (locomotion, interaction, phase d'animation).
+- Utility AI : arbitrer plusieurs buts concurrents avec besoins et contexte.
+- Behavior Tree : exécuter des procédures hiérarchiques, réutilisables et interruptibles.
+- GOAP/planning : réserver aux objectifs multi-étapes dont les préconditions/effets justifient le coût.
+
+Une combinaison en couches est autorisée seulement si chaque rôle est explicite (Utility AI sélectionne le but, arbre/tâches l'exécutent, FSM pilote locomotion/animation). Le contexte/blackboard doit être typé et déterministe ; chaque décision expose des reason codes, effets, réservations, cooldowns, timeout et budget maximal.
+
+### Navigation et foule — séparation des couches
+
+1. Graphe stratégique : routes, ponts, entrées, portes, destinations et connexions de zones.
+2. Navigation locale marchable : NavMesh ou cellules/graphe, pentes, obstacles, liens spéciaux et reachability.
+3. Steering court terme : espacement, évitement, files, circulation dans les couloirs et alignement final.
+
+Inspecter la navigation existante avant toute bibliothèque. Choisir grille/graphe, NavMesh ou hybride selon topologie ; Recast/Detour ne s'intègre qu'après vérification de maintenance, licence, footprint navigateur, API adaptateur et compatibilité PlayCanvas. Réserver portes étroites, postes, files et zones de chargement. Recalculer après changement topologique significatif, pas par frame. L'évitement local reste borné et ne doit pas invalider continuellement le chemin global.
+
+### Simulation à plusieurs échelles et échecs
+
+- Proche du joueur : navigation, animation, interaction et travail détaillés.
+- Village actif : besoins, horaires, tâches et transports simplifiés.
+- Village distant : population, stocks, production, consommation et commerce agrégés de façon déterministe.
+- Temps hors ligne : pas explicites et contrôlés.
+
+Un manque de ressource doit produire attente, substitution autorisée, réaffectation ou blocage expliqué, jamais disparition arbitraire. Tout job a timeout/récupération. Traiter chemin absent/bloqué, porte fermée, destination supprimée, réservation indisponible, agent coincé et zone déchargée ; libérer ou conserver les réservations selon le contrat du job. Tests : égalité de scores, interruption, ressource manquante, deux résidents à un passage, poste congestionné, pont bloqué, save/load et transitions LOD.

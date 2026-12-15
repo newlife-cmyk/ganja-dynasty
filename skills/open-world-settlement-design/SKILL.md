@@ -61,3 +61,20 @@ Chaque bâtiment construit a identité persistée, accès, colliders, stockage, 
 ## Matrice universelle des items et automatisations
 
 Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. Chaque bâtiment construit expose des ports, buffers, accès, postes et conteneurs réels ; sa fonctionnalité dépend des livraisons, workers et outils, pas de la présence du mesh.
+
+
+## Génération procédurale et planification du village — fusion du pack GPT
+
+Toute génération est reproductible à partir d'une seed et d'une version de générateur. Séparer passes macro-layout, terrain, graphe routier, parcelles, bâtiments, ressources et dressing.
+
+Ordre road-first recommandé :
+1. Définir contraintes monde et destinations de gameplay.
+2. Construire le terrain et relever pentes, eau, falaises et zones constructibles.
+3. Tracer les axes primaires qui relient les destinations importantes.
+4. Placer noyaux de village et rues secondaires.
+5. Générer parcelles et emprises alignées sur routes/terrain.
+6. Valider entrées, connectivité, clearance de construction et accès aux ressources.
+7. Ajouter végétation/props avec densités et zones d'exclusion.
+8. Produire un rapport déterministe des routes isolées, portes bloquées, empreintes superposées et ressources inaccessibles.
+
+Le graphe routier reste indépendant des meshes décoratifs. Chaque footprint décrit entrée, façade, zone d'accès, points de travail/stockage, collision et relation à la navigation. La composition reste organique et conserve les landmarks authored. Même seed + même version doit produire le même layout et passer les validations avant exposition au joueur.
