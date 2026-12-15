@@ -1180,6 +1180,16 @@ export async function createPlayCanvasWorld(
             undefined,
             projectionRoot,
           );
+          if (!root.collision) {
+            root.addComponent('collision', {
+              type: 'box',
+              halfExtents: new pc.Vec3(0.52, 0.38, 0.78),
+              linearOffset: new pc.Vec3(0, 0.38, 0),
+            });
+          }
+          if (!root.rigidbody) {
+            root.addComponent('rigidbody', { type: 'kinematic', mass: 80, friction: 0.85, restitution: 0 });
+          }
           worldEntityTargets.set(root, { kind: 'container', id: cart.id });
           visual = {
             root,
