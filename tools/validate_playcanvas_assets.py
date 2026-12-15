@@ -303,10 +303,10 @@ def collect_runtime_asset_urls(runtime_text: str, sculta_manifest_text: str | No
             if not SCULTA_ASSET_MANIFEST.is_file():
                 _fail(f"Sculta model URL manifest not found: {SCULTA_ASSET_MANIFEST.relative_to(ROOT)}")
             manifest_text = SCULTA_ASSET_MANIFEST.read_text(encoding="utf-8")
-        courier_entry = re.search(r"\\bcourierHandcart\\s*:\\s*\\{([^}]*)\\}", manifest_text, re.DOTALL)
+        courier_entry = re.search(r"\bcourierHandcart\s*:\s*\{([^}]*)\}", manifest_text, re.DOTALL)
         if not courier_entry:
             _fail("PlayCanvas runtime references SCULTA_MODEL_ASSETS.courierHandcart.url but the manifest entry is missing")
-        url_match = re.search(r"""\\burl\\s*:\\s*['"]([^'"]+)['"]""", courier_entry.group(1))
+        url_match = re.search(r"""\burl\s*:\s*['"]([^'"]+)['"]""", courier_entry.group(1))
         if not url_match:
             _fail("Sculta courierHandcart manifest entry must declare a literal URL")
         urls.add(url_match.group(1))
