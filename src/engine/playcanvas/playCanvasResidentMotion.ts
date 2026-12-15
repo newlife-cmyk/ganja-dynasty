@@ -95,7 +95,16 @@ export function advancePlayCanvasResidentMotion(
 
   // Off-shift is authoritative over a stale production label: the resident
   // returns home. Blocked/waiting workers hold their current route position.
-  const activity = resident.workforceState === 'off_shift' ? 'dort chez lui' : resident.activity;
+  const workBound = resident.workforceState === 'working'
+    || resident.workforceState === 'hauling'
+    || resident.workforceState === 'waiting_inputs'
+    || resident.workforceState === 'waiting_order'
+    || resident.workforceState === 'blocked';
+  const activity = resident.workforceState === 'off_shift'
+    ? 'dort chez lui'
+    : workBound
+      ? `travaille : ${resident.workplace}`
+      : resident.activity;
   const delta = resident.workforceState === 'blocked'
       || resident.workforceState === 'waiting_inputs'
       || resident.workforceState === 'waiting_order'
