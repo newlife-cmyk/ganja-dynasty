@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import {
   ARCHIFY_PIN,
   buildArchifyArgs,
@@ -29,6 +30,7 @@ test('uses the pinned Windows D:\\archify checkout before the submodule', () => 
     platform: 'win32',
     existsSync: (file) => file === localCli || file === submoduleCli,
     readGitHead: (candidate) => candidate === 'D:\\archify' ? ARCHIFY_PIN : 'other-revision',
+    isGitClean: () => true,
   });
   assert.equal(root, 'D:\\archify');
 });
@@ -43,6 +45,7 @@ test('rejects a stale local checkout and falls back to the pinned submodule', ()
     platform: 'win32',
     existsSync: (file) => file === localCli || file === submoduleCli,
     readGitHead: (candidate) => candidate === 'D:\\archify' ? 'stale-revision' : ARCHIFY_PIN,
+    isGitClean: () => true,
   });
   assert.equal(root, submoduleRoot);
 });
@@ -53,6 +56,7 @@ test('an explicit ARCHIFY_ROOT must match the pinned commit', () => {
     envRoot: '/custom/archify',
     existsSync: () => true,
     readGitHead: () => 'stale-revision',
+    isGitClean: () => true,
   }), /HEAD stale-revision/);
 });
 
@@ -83,6 +87,7 @@ test('returns the Archify CLI exit code and does not claim success on failure', 
     env: { ARCHIFY_ROOT: '/pinned/archify' },
     existsSync: () => true,
     readGitHead: () => ARCHIFY_PIN,
+    isGitClean: () => true,
     mkdirSync: () => {},
     spawn: (...args) => { calls.push(args); return { status: 7 }; },
     now: new Date('2026-12-15T10:00:00.000Z'),
@@ -120,6 +125,7 @@ test('does not report success when the CLI exits zero but produces no HTML repor
     existsSync: (file) => file.endsWith(path.join('archify', 'bin', 'archify.mjs'))
       || file.endsWith('ARCHIFY_ANALYSIS_CONFIG.json'),
     readGitHead: () => ARCHIFY_PIN,
+    isGitClean: () => true,
     mkdirSync: () => {},
     spawn: () => ({ status: 0 }),
     now: new Date('2026-12-15T10:00:00.000Z'),
@@ -127,4 +133,29 @@ test('does not report success when the CLI exits zero but produces no HTML repor
     errorLog: () => {},
   });
   assert.equal(status, 1);
+});
+
+test('rejects a locally pinned but modified Archify checkout and falls back to the clean submodule', () => {
+  const repoRoot = '/repo';
+  const submoduleRoot = path.join(repoRoot, 'vendor', 'archify');
+  const localCli = path.join('D:\\archify', 'archify', 'bin', 'archify.mjs');
+  const submoduleCli = path.join(submoduleRoot, 'archify', 'bin', 'archify.mjs');
+  const root = resolveArchifyRoot({
+    repoRoot,
+    platform: 'win32',
+    existsSync: file => file === localCli || file === submoduleCli,
+    readGitHead: () => ARCHIFY_PIN,
+    isGitClean: candidate => candidate !== 'D:\\archify',
+  });
+  assert.equal(root, submoduleRoot);
+});
+
+test('rejects an explicit ARCHIFY_ROOT with tracked local modifications', () => {
+  assert.throws(() => resolveArchifyRoot({
+    repoRoot: '/repo',
+    envRoot: '/custom/archify',
+    existsSync: () => true,
+    readGitHead: () => ARCHIFY_PIN,
+    isGitClean: () => false,
+  }), /fichiers suivis modifiés/);
 });

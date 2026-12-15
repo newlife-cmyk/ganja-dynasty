@@ -14,7 +14,7 @@ Archify est intégré comme outil de développement transversal à la demande, p
 
 Le sous-module est épinglé sur un commit, pas sur la branche amont mobile. Ne pas le mettre à jour automatiquement. Le code amont reste intact ; les règles de projet sont dans le Skill interne et cette page. La racine Archify est sous Apache-2.0 ; le module Code Analysis déclare MIT. Conserver les licences et notices présentes dans le sous-module.
 
-Le dossier Windows déjà disponible chez l'utilisateur, `D:\archify`, peut servir à exécuter l'outil sans seconde copie. Le runner l'utilise seulement si son `HEAD` est identique à la révision épinglée. Sinon il retombe sur `vendor/archify`. Pour choisir un autre clone, définir `ARCHIFY_ROOT`, qui doit également être au commit épinglé.
+Le dossier Windows déjà disponible chez l'utilisateur, `D:\archify`, peut servir à exécuter l'outil sans seconde copie. Le runner l'utilise seulement si son `HEAD` est identique à la révision épinglée et si aucun fichier suivi n'est modifié. Sinon il retombe sur `vendor/archify`. Pour choisir un autre clone, définir `ARCHIFY_ROOT`, qui doit également être au commit épinglé.
 
 ## Pourquoi cette adaptation
 
