@@ -9,11 +9,11 @@
 
 ## Dernière validation — 15 décembre 2026
 
-Le runtime Chromium a passé WASD, saut/atterrissage, pickup physique, rejeu idempotent, sauvegarde/rechargement v14 et transition de zone sur le run `49448278662`. Le build Netlify a réussi sur le commit précédent `c929b02`; un build complet n'a pas encore été rejoué sur le HEAD courant. La validation GPU CI utilise WebGL2/SwiftShader, pas un GPU matériel.
+PR #14 a été squash-merge sur `main` au commit `eae80835d54c4783234312ac790f6d6bf622f907`. Run navigateur `49451323445` et workflow stable `49451323447` sont verts. Build Netlify, paquet, Chromium PlayCanvas par défaut et rollback Three validés. Détails et SHA-256 dans `CHECKS.md`. Le backend Chromium est WebGL2/SwiftShader, pas un benchmark GPU matériel.
 
-## Tranche en cours
+## Tranche terminée
 
-PR #14 `work/playcanvas-resident-commute`: portage des trajets résidentiels et poses visuelles basées sur les phases métier. Ne pas fusionner avant tests, typecheck, build Netlify et runtime navigateur verts.
+Les habitants utilisent les trajets piétons pré-calculés et les phases de tâches persistées. Les animations sont purement visuelles et centralisées; les commandes, stocks et emplois restent autoritaires dans TypeScript/Zustand.
 
 ## Objectif de la prochaine tranche après PR #14 — charrettes et cargo physique
 
