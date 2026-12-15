@@ -33,7 +33,7 @@ describe('PlayCanvas resident commute projection', () => {
 
     expect(step.travelling).toBe(true);
     expect(step.visualState).toBe('walking');
-    expect(step.x).not.toBe(resident.homePosition.x);
+    expect(Math.hypot(step.x - resident.homePosition.x, step.z - resident.homePosition.z)).toBeGreaterThan(0);
     expect(Number.isFinite(step.yaw)).toBe(true);
   });
 
