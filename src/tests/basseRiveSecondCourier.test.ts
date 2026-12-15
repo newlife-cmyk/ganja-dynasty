@@ -16,6 +16,7 @@ import {
   createBasseRivePhysicalWorld,
 } from '../simulation/physicalWorldFactory';
 import { getResidentHomePoint } from '../simulation/residentTravel';
+import { isVillageWalkablePoint } from '../simulation/villageLayout';
 
 const original = useGameStore.getState();
 const COURIER_POST_ID = 'br-coursier';
@@ -128,7 +129,8 @@ describe('Basse-Rive second physical courier', () => {
       cart.position.x - firstCart.position.x,
       cart.position.z - firstCart.position.z,
     );
-    expect(parkingSeparation).toBeGreaterThanOrEqual(1.1);
+    expect(parkingSeparation).toBeGreaterThanOrEqual(1.7);
+    expect(isVillageWalkablePoint([cart.position.x, cart.position.z], 0.85)).toBe(true);
 
     const snapshot = buildPlayCanvasWorldSnapshot(hiredState);
     expect(snapshot.metrics.physicalCartCount).toBe(2);
