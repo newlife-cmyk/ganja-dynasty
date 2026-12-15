@@ -1805,6 +1805,10 @@ jobs:
             if (evidence.pageErrors.length) throw new Error(`Uncaught JavaScript errors: ${evidence.pageErrors.join('\n')}`);
             if (evidence.failedRequests.length) throw new Error(`Failed requests: ${JSON.stringify(evidence.failedRequests)}`);
             if (evidence.responseErrors.length) throw new Error(`HTTP responses >=400: ${JSON.stringify(evidence.responseErrors)}`);
+            // Persist the complete report on success as well as failure. Without
+            // this write, uploaded browser-evidence.json can be stale or omit
+            // stages that were printed to the GitHub Actions log.
+            fs.writeFileSync('reports/playcanvas-player-runtime/browser-evidence.json', JSON.stringify(evidence, null, 2));
             console.log('PlayCanvas Ammo + Bud controller browser test: PASS');
             console.log(JSON.stringify(evidence, null, 2));
           } catch (error) {
