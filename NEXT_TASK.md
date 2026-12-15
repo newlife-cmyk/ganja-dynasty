@@ -9,30 +9,32 @@
 
 ## Dernière validation — 15 décembre 2026
 
-PR #14 a été squash-merge sur `main` au commit `eae80835d54c4783234312ac790f6d6bf622f907`. Run navigateur `49451323445` et workflow stable `49451323447` sont verts. Build Netlify, paquet, Chromium PlayCanvas par défaut et rollback Three validés. Détails et SHA-256 dans `CHECKS.md`. Le backend Chromium est WebGL2/SwiftShader, pas un benchmark GPU matériel.
+PR #14 (résidents) reste intégrée sur main. La nouvelle PR #15 est ouverte pour la charrette physique de Mireille et son cargo réel. Aucune certification de la PR #15 n'est encore revendiquée : attendre ses runs CI, le build Netlify et le runtime Chromium avant squash-merge.
 
-## Tranche terminée
+## Tranche en cours — PR #15
 
-Les habitants utilisent les trajets piétons pré-calculés et les phases de tâches persistées. Les animations sont purement visuelles et centralisées; les commandes, stocks et emplois restent autoritaires dans TypeScript/Zustand.
+- Branche courte : `work/playcanvas-cart-cargo`.
+- PR : https://github.com/newlife-cmyk/ganja-dynasty/pull/15
+- Ajoute `mireille-push-cart` comme `ContainerEntity kind=cart`, possédé par Mireille, 80 kg / 160 L / 16 slots.
+- Le panier reste une compatibilité de sauvegarde et un fallback déterministe si la charrette est pleine. Les jobs déjà attachés au panier ne sont pas migrés en cours de route.
+- Le dispatcher priorise la charrette, réserve la capacité entrante et retombe sur le panier en cas de saturation.
+- Le déplacement logique place le chariot à 0,85 m derrière Mireille et conserve le point d'interaction au travailleur.
+- Le snapshot expose le propriétaire, le heading, les IDs exacts de chaque ItemEntity, les quantités, réservations, état qualité et job de transport.
+- PlayCanvas réutilise le GLB de charrette. Un mesh cargo correspond à chaque ItemEntity contenu. Les cargo meshes ne sont pas des world drops et ne sont pas ramassables séparément.
+- Les tests couvrent migration/idempotence, cart-first/fallback, livraison, blocage/reprise, save JSON, split d'une stack et snapshot sans duplication. Le workflow navigateur attend la charrette et vérifie les compteurs de cargo.
 
-## Objectif de la prochaine tranche après PR #14 — charrettes et cargo physique
+## Prochaine tranche après certification de la PR #15
 
-Porter le chargement visuel des charrettes PlayCanvas à partir des allocations et ItemEntity réels, sans créer de marchandises décoratives qui seraient confondues avec du stock.
+Étendre le transport physique des charrettes à d'autres travailleurs et bâtiments, puis raccorder progressivement les allocations physiques des shipments inter-villages. Garder les shipments économiques abstraits distincts tant que chaque ItemEntity source, lot, réservation, transfert, capacité et save/load n'est pas porté.
 
-1. Auditer les `Shipment.physicalAllocations`, les emplacements `transit`, containers et ItemEntity concernés; identifier les IDs exacts et leurs propriétaires avant de toucher au rendu.
-2. Étendre le snapshot renderer-neutral pour exposer les lots réellement en transit (ID item, quantité, définition, provenance, source/destination) sans inventer d'ID ni dupliquer le stock.
-3. Projeter le cargo sur le modèle de charrette GLB avec des sockets/instances partagées; garder les quantités et identités visibles dans les diagnostics.
-4. Mettre à jour la pose de la charrette depuis le progrès de Shipment et le graphe routier, sans pathfinding ni allocation par frame.
-5. Conserver le transfert transactionnel au backend; un échec de route, de capacité, de chargement ou de livraison ne déplace ni ne détruit d'ItemEntity.
-6. Ajouter tests positifs/négatifs pour réservation, cargo, retour de charrette, livraison, annulation et save/load; ajouter un scénario navigateur avec deux transports simultanés.
+## Critères de sortie de la PR #15
 
-## Critères de sortie de cette tranche
-
-- Les résidents gardent leur identité et leurs routes lors des mises à jour de snapshot et des transitions.
-- Les charrettes affichent exactement les lots en transit; aucun cargo visuel ne constitue une source de stock.
-- Les jobs restent autoritaires dans TypeScript/Zustand; PlayCanvas ne déclenche aucune recette ou commande de transfert.
-- Les tests logistiques, les tests snapshot, Vitest complet, TypeScript strict, audit npm et build Netlify passent.
-- Chromium valide deux charrettes, le chargement/déchargement, la sauvegarde/reprise et les erreurs réseau/device sans duplication ni perte.
+- Migration additive SAVE_VERSION=14; cart créé une seule fois; contenus existants et jobs legacy préservés.
+- Le même ItemEntity est porté, sauvegardé, bloqué, repris, livré et éventuellement fractionné avec un ID enfant déterministe.
+- Les réservations de capacité source/destination sont conservées; aucun double dispatch ou dépassement de slots.
+- Snapshot stable et trié : owner, heading, ItemEntity, quantité, réservations et job.
+- PlayCanvas affiche le GLB et un mesh par item contenu; aucune identité/quantité inventée, aucun proxy-container en double.
+- TypeScript strict, Vitest, scripts logistiques, audit npm, build Netlify et Chromium verts avant merge.
 
 ## Contrats non négociables
 
