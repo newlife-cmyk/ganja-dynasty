@@ -1314,7 +1314,7 @@ jobs:
 
       - name: Verify two-courier dispatch, Sculta carts and v14 fresh-page recovery
         timeout-minutes: 15
-        run: node tools/verify-playcanvas-dual-courier-e2e.mjs
+        run: node --check tools/verify-playcanvas-dual-courier-e2e.mjs && node tools/verify-playcanvas-dual-courier-e2e.mjs
 
       - name: Upload PlayCanvas player runtime evidence
         if: always()
