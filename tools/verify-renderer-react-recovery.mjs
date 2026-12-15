@@ -127,6 +127,10 @@ async function captureRenderer(name, route, verify) {
 const cases = [
   ['playcanvas', '/?renderer=playcanvas-preview', async (page, evidence) => {
     await page.waitForSelector('canvas.pc-preview__canvas', { timeout: 30000 });
+    // Asset and shader counters live in the player's diagnostic panel, which is
+    // closed by default. Open it as a real user would before querying progress.
+    await page.getByRole('button', { name: 'DIAGNOSTIC' }).click();
+    await page.waitForSelector('.pc-preview__asset-progress', { timeout: 15000 });
     // Asset decode/upload and rendered-frame warm-up are distinct gates.
     await page.waitForFunction(() => {
       const progress = document.querySelector('.pc-preview__asset-progress')?.innerText ?? '';
