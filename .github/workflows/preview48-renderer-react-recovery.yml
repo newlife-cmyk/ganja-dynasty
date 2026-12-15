@@ -22,6 +22,7 @@ on:
       - src/ui/App.tsx
       - src/world/WorldLightingRig.tsx
       - tools/verify-renderer-react-recovery.mjs
+      - tools/verify-playcanvas-migration.mjs
       - skills/**
       - docs/**
       - package.json
