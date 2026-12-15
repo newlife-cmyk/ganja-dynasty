@@ -58,3 +58,12 @@
 - Migration PlayCanvas: workflow `49325805325` SUCCESS sur la branche production.
 - Runtime React/rendering preview48: workflow `49434033657` SUCCESS sur le commit de version `4b07682b7065d08591ed91dba6451c490d41debd`.
 - Le présent arbre d'intégration doit rejouer les validations après résolution des collisions; ne pas reporter automatiquement les statuts historiques.
+
+
+## Tranche en cours — 15 décembre 2026
+
+- Branche courte: `work/playcanvas-cart-cargo`, base `main@4cd4eafbc48146180f5ad81ba621b633fb825660`.
+- Objectif: transformer le transporteur de Mireille en vrai `ContainerEntity(kind=cart)` persistant (80 kg / 160 L / 16 slots), tout en gardant son panier comme fallback et compatibilité.
+- Changements en cours: priorité de sélection cart > basket > backpack avec fallback capacité; transform de charrette trailing 0,85 m derrière le worker; `interactionPosition` reste au worker; snapshot expose propriétaire, heading, job actif, ItemEntity exact et quantité réservée; PlayCanvas projette le GLB, cargo, interpolation et collider cinématique.
+- Les tests backend vérifient le même ItemEntity du pickup à la livraison, le split de stack, la migration ancienne sauvegarde, la capacité et le fallback panier. Le test snapshot vérifie que le cargo contenu n'est pas dupliqué dans les items du monde. Le workflow Chromium vérifie la présence du cart dans Basse-Rive.
+- Ne pas considérer cette tranche validée avant Vitest, scripts de logistique, TypeScript strict, audit npm, build Netlify, runtime Chromium et audit 120 jours verts.
