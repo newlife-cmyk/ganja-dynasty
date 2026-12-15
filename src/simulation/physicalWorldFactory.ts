@@ -181,10 +181,6 @@ export function provisionBasseRiveCourierCartForResident(
   const position: WorldVector3 = { x: homeX, y: WORLD_SURFACE_Y, z: homeZ };
   const cartPosition = findCourierCartParkingPosition(source, position);
   if (!cartPosition) return null;
-  const cartHeading = Math.atan2(
-    position.x - cartPosition.x,
-    position.z - cartPosition.z,
-  );
   const actor: PhysicalActor = {
     id: actorId,
     position,
@@ -199,7 +195,6 @@ export function provisionBasseRiveCourierCartForResident(
     maxSlots: 16,
     access: { policy: 'owner', ownerId: actorId, actorIds: [BUD_ACTOR_ID] },
     position: cartPosition,
-    heading: cartHeading,
     interactionPosition: { ...position },
     version: 0,
   };
