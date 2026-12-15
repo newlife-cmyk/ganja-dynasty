@@ -564,8 +564,14 @@ jobs:
             const scrapCanvasBox = await scrapCanvas.boundingBox();
             if (!scrapCanvasBox) throw new Error('PlayCanvas canvas lost its bounds before scrap pickup.');
             const cameraYawBeforeScrapAim = await scrapCanvas.evaluate(canvas =>
-              Number(canvas.dataset.playcanvasCameraYaw ?? 0)
+              Number(canvas.dataset.playcanvasCameraYaw ?? Number.NaN)
             );
+            const cameraPitchBeforeScrapAim = await scrapCanvas.evaluate(canvas =>
+              Number(canvas.dataset.playcanvasCameraPitch ?? Number.NaN)
+            );
+            if (!Number.isFinite(cameraYawBeforeScrapAim) || !Number.isFinite(cameraPitchBeforeScrapAim)) {
+              throw new Error('PlayCanvas did not expose a finite orbit yaw and pitch before the physical-item aim.');
+            }
             const targetDeltaX = 5 - pickupApproach.x;
             const targetDeltaZ = 1 - pickupApproach.z;
             // Put the orbit camera on the same side as the pickup target so
@@ -576,19 +582,30 @@ jobs:
               Math.cos(cameraYawBeforeScrapAim - desiredScrapYaw),
             );
             const dragPixels = Math.round(yawDelta / 0.004);
+            // The interaction target is close to ground level. Flatten the
+            // third-person camera before projecting it; yaw-only aiming can
+            // leave a nearby ground item below the bottom edge of the viewport.
+            const desiredScrapPitch = 0.12;
+            const pitchDragPixels = Math.round((desiredScrapPitch - cameraPitchBeforeScrapAim) / 0.003);
             const cameraCenterX = scrapCanvasBox.x + scrapCanvasBox.width * 0.5;
             const cameraCenterY = scrapCanvasBox.y + scrapCanvasBox.height * 0.5;
             await page.mouse.move(cameraCenterX, cameraCenterY);
             await page.mouse.down();
-            await page.mouse.move(cameraCenterX + dragPixels, cameraCenterY, { steps: 16 });
+            await page.mouse.move(
+              cameraCenterX + dragPixels,
+              cameraCenterY + pitchDragPixels,
+              { steps: 16 },
+            );
             await page.mouse.up();
-            await page.waitForFunction((expectedYaw) => {
+            await page.waitForFunction(({ expectedYaw, expectedPitch }) => {
               const canvas = document.querySelector('canvas.pc-preview__canvas');
               if (!canvas) return false;
               const yaw = Number(canvas.dataset.playcanvasCameraYaw ?? Number.NaN);
-              return Number.isFinite(yaw)
-                && Math.abs(Math.atan2(Math.sin(yaw - expectedYaw), Math.cos(yaw - expectedYaw))) < 0.035;
-            }, desiredScrapYaw, { polling: 50, timeout: 5000 });
+              const pitch = Number(canvas.dataset.playcanvasCameraPitch ?? Number.NaN);
+              return Number.isFinite(yaw) && Number.isFinite(pitch)
+                && Math.abs(Math.atan2(Math.sin(yaw - expectedYaw), Math.cos(yaw - expectedYaw))) < 0.035
+                && Math.abs(pitch - expectedPitch) < 0.003;
+            }, { expectedYaw: desiredScrapYaw, expectedPitch: desiredScrapPitch }, { polling: 50, timeout: 5000 });
 
             const scrapPickTargetHandle = await page.waitForFunction((expectedId) => {
               const canvas = document.querySelector('canvas.pc-preview__canvas');
@@ -598,8 +615,10 @@ jobs:
             }, scrapItemId, { polling: 100, timeout: 30000 }).catch(async error => {
               const diagnostics = await scrapCanvas.evaluate((canvas, expectedYaw) => ({
                 cameraYaw: Number(canvas.dataset.playcanvasCameraYaw ?? Number.NaN),
+                cameraPitch: Number(canvas.dataset.playcanvasCameraPitch ?? Number.NaN),
                 cameraDistance: Number(canvas.dataset.playcanvasCameraDistance ?? Number.NaN),
                 desiredYaw: expectedYaw,
+                desiredPitch: desiredScrapPitch,
                 projectedTargets: JSON.parse(canvas.dataset.playcanvasProjectedWorldItems ?? '[]'),
                 selectedTargetId: canvas.dataset.playcanvasPickTargetId ?? '',
                 worldItemCount: Number(document.querySelector('[data-testid="playcanvas-preview"]')?.getAttribute('data-world-item-count') ?? 0)
@@ -615,6 +634,10 @@ jobs:
               cameraYawBefore: cameraYawBeforeScrapAim,
               cameraYaw: await scrapCanvas.evaluate(canvas => Number(canvas.dataset.playcanvasCameraYaw ?? Number.NaN)),
               desiredYaw: desiredScrapYaw,
+              cameraPitchBefore: cameraPitchBeforeScrapAim,
+              cameraPitch: await scrapCanvas.evaluate(canvas => Number(canvas.dataset.playcanvasCameraPitch ?? Number.NaN)),
+              desiredPitch: desiredScrapPitch,
+              pitchDragPixels,
               dragPixels
             };
             await page.mouse.click(scrapCanvasBox.x + scrapPickTarget.x, scrapCanvasBox.y + scrapPickTarget.y);
