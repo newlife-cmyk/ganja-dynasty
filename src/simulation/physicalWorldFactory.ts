@@ -132,6 +132,9 @@ export function provisionBasseRiveCourierCartForResident(
 
   const [homeX, homeZ] = getResidentHomePoint(resident);
   const position: WorldVector3 = { x: homeX, y: WORLD_SURFACE_Y, z: homeZ };
+  // Mireille's authored cart already parks directly behind this shared household.
+  // Offset later hires diagonally so their physical carts do not spawn on top of it.
+  const parkingHeading = Math.PI / 4;
   const actor: PhysicalActor = {
     id: actorId,
     position,
@@ -145,7 +148,7 @@ export function provisionBasseRiveCourierCartForResident(
     capacityVolumeLitres: 160,
     maxSlots: 16,
     access: { policy: 'owner', ownerId: actorId, actorIds: [BUD_ACTOR_ID] },
-    position: courierCartPosition(position),
+    position: courierCartPosition(position, parkingHeading),
     interactionPosition: { ...position },
     version: 0,
   };
