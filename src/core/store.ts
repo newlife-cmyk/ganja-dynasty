@@ -503,6 +503,11 @@ export const useGameStore = create<GameState>((set, get) => ({
       const world = state.physicalWorld;
       const cart = world.containers[containerId];
       const actor = world.actors[BUD_ACTOR_ID];
+      const cartOwnerId = cart?.access.policy === 'owner' ? cart.access.ownerId : undefined;
+      const cartOwnerResidentId = cartOwnerId?.startsWith('resident:') ? cartOwnerId.slice('resident:'.length) : undefined;
+      const cartOwnerName = cartOwnerResidentId
+        ? state.economy.community.residents.find(resident => resident.id === cartOwnerResidentId)?.name
+        : undefined;
       const hasAccess = cart?.access.policy === 'owner'
         && (cart.access.ownerId === BUD_ACTOR_ID || cart.access.actorIds?.includes(BUD_ACTOR_ID) === true);
       const approach = cart?.interactionPosition ?? cart?.position;
@@ -516,7 +521,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       opened = true;
       return {
         activePhysicalCartId: containerId,
-        message: 'Charrette de Mireille · inventaire physique ouvert. Les quantités et réservations reflètent les mêmes ItemEntity que les transports.',
+        message: `Charrette de ${cartOwnerName ?? 'l’équipe logistique'} · inventaire physique ouvert. Les quantités et réservations reflètent les mêmes ItemEntity que les transports.`,
       };
     });
     return opened;
