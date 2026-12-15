@@ -2902,3 +2902,19 @@ e224f6c618fb39ec6ac471c70e2b3d8e37aa93b6 refs/heads/main
 - Browser runtime: run `49451323445`, artifact `16838262023`.
 - Stable Netlify + gameplay: run `49451323447`, artifacts `16839600115` (Netlify Drop) et `16838003609` (renderer evidence).
 - Netlify Drop SHA-256: `5cf76d8ce52008e2dc5aa9c273d9770215d1ff727c13b9d685f793cf057d23e7`.
+
+## Charrette physique de Mireille — PR #15 en validation
+
+- Branche courte : `work/playcanvas-cart-cargo`.
+- PR : https://github.com/newlife-cmyk/ganja-dynasty/pull/15
+- Base main vérifiée au départ : `4cd4eafbc48146180f5ad81ba621b633fb825660`.
+- HEAD observé lors de la dernière revue : `84b310304791ec3d0152d0804cfa875814e9e4d8` (les workflows peuvent créer un nouveau HEAD si la revue continue).
+- Ajout/migration du conteneur physique `mireille-push-cart` (80 kg, 160 L, 16 slots), propriétaire Mireille; panier de secours conservé.
+- Dispatcher cart-first, fallback panier si capacité saturée, réservation de masse/volume/slots au commit d'affectation.
+- Déplacement logique du conteneur à 0,85 m derrière le worker, point d'interaction au porteur, sans pathfinding par frame.
+- Snapshot PlayCanvas expose owner, heading, haulingJob et ItemEntity contenus (ID, quantité, réservation, condition, provenance/qualité/lot).
+- PlayCanvas réutilise le GLB de charrette et projette un cargo mesh par ItemEntity réellement contenue; pas de world drop en double. Le collider/interactabilité dédiée de la charrette n'est pas encore implémentée/certifiée.
+- Tests/scripts étendus : `check:physical-courier`, `check:physical-courier-store`, `check:physical-hauling-scheduler`, plus tests snapshot/projection et télémétrie Chromium.
+- Revue documentaire : `docs/architecture/physical-hauling-jobs.md` corrige l'ancien énoncé erroné qui disait la réservation destination encore non implémentée.
+- Statut de release : PR ouverte, pas de merge; runs CI retournent `pending` et jobs non encore publiés dans l'API au dernier contrôle. Aucun PASS PR #15 revendiqué.
+
