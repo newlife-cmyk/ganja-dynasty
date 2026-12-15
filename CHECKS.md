@@ -128,3 +128,34 @@ Le workflow stable a réussi l'installation Node/npm épinglée, l'audit npm, le
 Le workflow runtime a réussi le rejeu de commande pickup, les tests mouvement/persistance joueur, le TypeScript strict, le build de production, l'installation Chromium/Playwright et le test navigateur PlayCanvas Ammo, déplacement, saut et atterrissage. L'artefact de runtime a été téléversé.
 
 Ces preuves certifient le SHA `963dae0`, pas les modifications de la PR #22. La PR #22 doit repasser ses deux workflows sur son HEAD final avant merge. Chromium/CI reste une preuve WebGL2/SwiftShader et ne remplace ni un benchmark GPU matériel, ni une validation visuelle sur la machine utilisateur.
+
+
+## PR #22 — intégration du pack GPT Skills 1.0 — 15 décembre 2026
+
+**Statut : MERGED** par squash dans `main` au commit `2de67906f484d48aead5f8bb2a1c4ee2a42dc91f`. HEAD testé de la PR : `286c96eb86a8b0822acce160d0ee5f70819d9f45`.
+
+| Workflow | Run | Résultat |
+|---|---:|---|
+| Stable gameplay / Netlify | [49480298670](https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49480298670) | PASS |
+| PlayCanvas runtime / Chromium | [49480298676](https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49480298676) | PASS |
+
+Le stable a passé les contrôles skills/docs, Vitest, A*, workforce, audit matière 120 jours, build/smoke Netlify, packaging Netlify Drop, smoke renderer par défaut et rollback explicite. Le runtime a passé pickup replay, mouvement/persistance, TypeScript strict, build PlayCanvas et test Chromium Ammo/BUD. Ces résultats portent sur le HEAD PR indiqué, pas sur un GPU matériel.
+
+## PR #23 — deuxième coursier et deuxième charrette — 15 décembre 2026
+
+**Statut : MERGED** par squash dans `main` au commit `5bea3835efd6e9b4a85352c909630595639e771b`. HEAD testé de la PR : `624975209a014813bea75b4c54fe52f70b68fdf5`.
+
+| Workflow | Run | Résultat |
+|---|---:|---|
+| Stable gameplay / Netlify | [49480020899](https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49480020899) | PASS |
+| PlayCanvas runtime / Chromium | [49480020903](https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49480020903) | PASS |
+
+Le stable a passé tests complets, contrôles A*/production autonome, audit matière 120 jours, build Netlify, packaging et vérification renderer/rollback. Le runtime a passé pickup replay, mouvement/persistance, TypeScript strict, build et test Chromium PlayCanvas Ammo/BUD.
+
+La PR ajoute le poste `br-coursier` (deux places), recrute le véritable résident arrivant, provisionne sa charrette possédée après embauche et teste deux demandes simultanées sur deux travailleurs/chariots, capacité entrante, retry idempotent et fallback panier. Le validateur du scheduler expose 20 assertions. La preuve navigateur de cette PR valide encore BUD/physique ; le playtest visuel d'une tournée complète avec deux charrettes chargées reste à faire.
+
+## Post-merge courant — main@5bea383
+
+- Stable run [49480968404](https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49480968404) : en cours à cette mise à jour. Validateur skills/docs, Vitest complet, A*, jobs de production, audit matière 120 jours, build Netlify et packaging sont PASS ; installation Chromium puis smoke PlayCanvas/rollback restent à finir.
+- Runtime run [49480968306](https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49480968306) : PASS (rejeu pickup, mouvement/persistance, TypeScript strict, build, Chromium Ammo/BUD et artefact runtime).
+- Le stable push run [49480879885](https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49480879885) sur le commit intermédiaire `2de6790` a été annulé parce que la PR #23 a immédiatement fait avancer main à `5bea383`. Il ne s'agit pas d'un échec de tests ; les deux workflows PR #22 sont PASS sur leur HEAD exact.

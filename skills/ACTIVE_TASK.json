@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "taskId": "gpt-skills-pack-integration",
-  "goal": "Réconcilier le pack GPT Skills 1.0.0 avec le registre existant : préserver les sources PlayCanvas officielles, fusionner les 15 domaines métier sans doublons et rendre leur chargement explicite pour les prochains cycles GPT.",
+  "goal": "Intégration du pack GANJA DYNASTY GPT Skills 1.0.0 et des 16 Skills PlayCanvas officiels dans un système unique, versionné, traçable et explicitement chargeable par les prochains cycles GPT.",
   "selectedCanonicalSkills": [
     "project-onboarding",
     "ai-tooling-and-plugin-integrations",
@@ -19,34 +19,32 @@
   ],
   "loadedSourceModules": [],
   "selectionRationale": {
-    "route": "Profil gpt-skills-pack-integration du routeur unique. Les compétences sélectionnées couvrent la reprise, l'intégration des outils et sources externes, le moteur PlayCanvas, le diagnostic shader et les gates qualité.",
-    "ownership": "skills/TASK_ROUTING.json reste l'unique routeur métier ; .agents/skills contient les 2 skills méta Ganja et les sources PlayCanvas amont ; docs/ai contient les consignes et la carte du pack GPT.",
-    "git": "Branche courte work/gpt-skills-pack-integration issue de main@963dae09dad69cbb00b505b8921996290dd276e5."
+    "route": "Profil gpt-skills-pack-integration de skills/TASK_ROUTING.json. Les Skills couvrent l'onboarding, les outils et licences, l'architecture PlayCanvas, le diagnostic shader et les gates qualité.",
+    "ownership": "skills/TASK_ROUTING.json est le routeur métier unique ; .agents/skills contient les 2 skills méta Ganja et les sources PlayCanvas amont ; docs/ai conserve la carte de fusion, les adaptations et les instructions ChatGPT.",
+    "git": "PR #22 fusionnée par squash dans main au commit 2de67906f484d48aead5f8bb2a1c4ee2a42dc91f ; main courant 5bea3835efd6e9b4a85352c909630595639e771b inclut également PR #23."
   },
-  "readReceipt": "Lecture effective : AGENTS.md, MEMORY.md, NEXT_TASK.md, package.json, skills/README.md, TASK_ROUTING.json, ACTIVE_TASK.json, docs/ai/AGENT_SKILLS_FORMAT.md, ai/production-control/README.md, SKILL_ROUTING.md, ENGINE_AND_EXTERNAL_SKILLS.md, skills project-onboarding, ai-tooling-and-plugin-integrations, playcanvas-engine-migration, world-rendering-and-performance, npc-ai-and-navigation, simulation-economy, rpg-combat-and-character-progression, asset-pipeline, quality-engineering-and-release, open-world-settlement-design ; GPT_SKILLS_KNOWLEDGE.md, GPT_PROJECT_INSTRUCTIONS.md, SOURCES_AND_SCOPE.md, AGENTS.md, README_FR.md et les 15 Skills projet du ZIP ; provenance, licence et guide PlayCanvas upstream.; examen des 16 fiches PlayCanvas adaptées du ZIP et intégration de leurs contraintes propres au jeu dans docs/ai/PLAYCANVAS_PROJECT_ADAPTATIONS.md",
+  "readReceipt": "Lecture effective : AGENTS.md, MEMORY.md, NEXT_TASK.md, package.json, skills/README.md, TASK_ROUTING.json, ACTIVE_TASK.json, docs/ai/AGENT_SKILLS_FORMAT.md, ai/production-control/README.md, SKILL_ROUTING.md, ENGINE_AND_EXTERNAL_SKILLS.md, skills project-onboarding, ai-tooling-and-plugin-integrations, playcanvas-engine-migration, world-rendering-and-performance, npc-ai-and-navigation, simulation-economy, rpg-combat-and-character-progression, asset-pipeline, quality-engineering-and-release, open-world-settlement-design ; GPT_SKILLS_KNOWLEDGE.md, GPT_PROJECT_INSTRUCTIONS.md, SOURCES_AND_SCOPE.md, AGENTS.md, README_FR.md et les 15 Skills projet du ZIP ; provenance, licence et guide PlayCanvas upstream.; examen des 16 fiches PlayCanvas adaptées du ZIP et intégration de leurs contraintes propres au jeu dans docs/ai/PLAYCANVAS_PROJECT_ADAPTATIONS.md; vérification post-fusion main@5bea383 : PR #22 et #23 merged, tests domaine second coursier, validator scheduler deux jobs/capacités/retry/fallback, CI PR22/PR23 stable+runtime PASS ; les derniers workflows main sont vérifiés séparément dans CHECKS.md",
   "currentSlice": {
-    "task": "Fusion du pack GPT Skills 1.0.0 avec le registre Agent Skills et les 16 sources PlayCanvas officielles.",
-    "status": "in_progress",
-    "branch": "work/gpt-skills-pack-integration",
-    "changesInProgress": [
-      "Conserver les 16 Skills PlayCanvas officiels et leurs références sans les écraser par les adaptations du ZIP.",
-      "Fusionner les 15 compétences métier du ZIP dans les Skills canoniques existants et ajouter le diagnostic shader manquant.",
-      "Publier la carte de fusion, la bibliothèque compacte Projet ChatGPT et les règles de chargement explicite.",
-      "Actualiser MEMORY, NEXT_TASK, routeur et reçu de lecture sans toucher au runtime.",
-      "Préserver les adaptations propres au jeu des 16 Skills PlayCanvas en complément sectionné des sources officielles, sans les écraser."
-    ],
+    "task": "Intégration du pack GPT Skills 1.0.0 et des Skills PlayCanvas officiels, plus rafraîchissement du handoff après les fusions #22/#23.",
+    "status": "completed",
+    "branch": "main",
+    "mergedHead": "2de67906f484d48aead5f8bb2a1c4ee2a42dc91f",
+    "currentMainHead": "5bea3835efd6e9b4a85352c909630595639e771b",
+    "changesInProgress": [],
     "completionGates": [
       "41 Skills canoniques indexés et tous les profils routés vers des noms existants.",
-      "Les 31 entrées du pack source sont traçables : 16 officielles upstream et 15 métiers fusionnées.",
+      "Les 31 entrées du pack source sont traçables : 16 sources PlayCanvas officielles et 15 domaines métier fusionnés.",
+      "Les adaptations métier des 16 Skills PlayCanvas sont conservées dans PLAYCANVAS_PROJECT_ADAPTATIONS.md sans écraser les sources amont.",
       "Aucun doublon de nom sous .agents/skills ni seconde table de routage.",
-      "npm run check:skills et npm run check:production-control réussissent sur le nouveau HEAD.",
-      "Workflows stable/Netlify et PlayCanvas Chromium réussissent sur le SHA exact de cette intégration."
+      "PR #22 stable et runtime PASS sur HEAD 286c96e ; PR #22 fusionnée.",
+      "Le main courant 5bea383 contient aussi la PR #23 deuxième coursier ; runtime post-merge PASS et stable post-merge encore en cours au moment de la mise à jour."
     ]
   },
   "completionGates": [
     "Les Skills métiers, Skills méta et Skills PlayCanvas upstream ont des responsabilités explicites et non chevauchantes.",
-    "Le resolver choisit les Skills du nouveau profil et le reçu ACTIVE_TASK correspond.",
-    "Aucune dépendance runtime ou licence tierce n'est ajoutée sans justification.",
-    "La PR peut être fusionnée après CI verte sur le HEAD exact."
+    "Le resolver choisit les Skills du profil d'intégration et ACTIVE_TASK.json conserve le reçu de lecture.",
+    "Aucune dépendance runtime ou licence tierce n'a été ajoutée.",
+    "Les deux workflows de PR #22 sont PASS sur le HEAD exact 286c96eb86a8b0822acce160d0ee5f70819d9f45.",
+    "PR #22 est fusionnée dans main ; les PR #23 et les contrôles du tronc courant sont suivis séparément."
   ]
 }
