@@ -97,6 +97,21 @@ describe('PlayCanvas resident commute projection', () => {
     expect(Math.hypot(offShiftDuringOldWorkLabel.x - resident.workPosition.x, offShiftDuringOldWorkLabel.z - resident.workPosition.z)).toBeGreaterThan(0);
     expect(useGameStore.getState()).toBe(state);
   });
+  it('uses the persisted working state when the activity label is stale', () => {
+    const snapshot = buildPlayCanvasWorldSnapshot(useGameStore.getState());
+    const resident = snapshot.residents.find(entry => entry.village === 'basse_rive');
+    expect(resident).toBeDefined();
+    if (!resident) return;
+
+    const staleHomeLabel = { ...resident, activity: 'dort chez lui', workforceState: 'working' as const };
+    const motion = createPlayCanvasResidentMotion({ ...staleHomeLabel, workforceState: undefined });
+    const pose = advancePlayCanvasResidentMotion(motion, staleHomeLabel, 0.1);
+
+    expect(pose.visualState).toBe('walking');
+    expect(pose.travelling).toBe(true);
+    expect(Math.hypot(pose.x - resident.homePosition.x, pose.z - resident.homePosition.z)).toBeGreaterThan(0);
+  });
+
   it('projects the persisted workshop task stage without manufacturing a task', () => {
     const state = useGameStore.getState();
     const sourceResident = state.economy.community.residents[0];
