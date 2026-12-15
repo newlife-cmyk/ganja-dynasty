@@ -394,7 +394,8 @@ export function PlayCanvasMigrationPreview() {
           <div className="pc-preview__detail"><span>GPU FRAME</span><b>{status.gpuFrameMs !== undefined ? `${status.gpuFrameMs.toFixed(1)} ms` : 'non mesuré / non supporté'}</b></div>
           <div className="pc-preview__detail"><span>VRAM ESTIMÉE</span><b>{status.gpuMemoryMb !== undefined ? `${status.gpuMemoryMb.toFixed(0)} Mo` : '—'}</b></div>
           <div className="pc-preview__detail"><span>VRAM TEXTURES</span><b>{status.gpuTextureMemoryMb !== undefined ? `${status.gpuTextureMemoryMb.toFixed(0)} Mo` : '—'}</b></div>
-          <div className="pc-preview__detail"><span>RENDU</span><b>{status.runtimeConstrained ? 'PROFIL LOGICIEL · POST-EFFETS RÉDUITS' : 'IBL · AGX · TAA · SSAO'}</b></div>
+          <div className="pc-preview__detail"><span>CAPACITÉS RENDU</span><b>DYNAMIC SKY / IBL / PBR / SHADOWS</b></div>
+          <div className="pc-preview__detail"><span>PROFIL ACTIF</span><b>{status.runtimeConstrained ? 'LOGICIEL · POST-EFFETS RÉDUITS' : 'AGX · TAA · SSAO'}</b></div>
           <div className="pc-preview__detail"><span>OMBRES</span><b>{status.runtimeConstrained ? 'DÉSACTIVÉES · GPU LOGICIEL' : 'SOLAIRE · CASCADES · ON'}</b></div>
           <div className="pc-preview__detail" data-warmup-frames={status.warmupFrames ?? 0}><span>SHADERS / IMAGES</span><b>{status.warmupFrames !== undefined ? `${status.warmupFrames}/45 images` : 'en attente'}</b></div>
           <div className="pc-preview__asset-progress"><div><span>ASSETS GPU</span><b>{status.loadedAssets ?? 0}/{status.totalAssets ?? 31}</b></div><i><em style={{ width: `${Math.min(100, ((status.loadedAssets ?? 0) / Math.max(1, status.totalAssets ?? 31)) * 100)}%` }} /></i></div>

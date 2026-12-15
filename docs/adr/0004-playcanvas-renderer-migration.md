@@ -141,7 +141,7 @@ Code et runtime certifiés sur `feature/playcanvas-production-migration`, HEAD `
 - Zéro erreur JavaScript, requête échouée ou réponse HTTP >=400. Artefact : `16747922506`.
 - Limites : SwiftShader/WebGL2, pas de GPU matériel, Firefox, WebGPU matériel, benchmark comparatif ou déploiement Netlify hébergé. L'idempotence par rejeu, les autres entités/interactions et la parité générale restent incomplètes.
 
-La présence de ces preuves ne permet pas de déclarer la migration complète ou de basculer le renderer par défaut. Three/R3F reste la référence/rollback jusqu'à l'acceptation de tous les critères ci-dessus.
+PlayCanvas reste **non validé en production** tant que les dix critères d'acceptation ci-dessus ne sont pas tous PASS. Three/R3F **demeure le chemin de jeu par défaut** et le rollback jusqu'à cette acceptation. Aucun switch tant que les systèmes essentiels ne sont pas tous PASS.
 
 
 ## Corrections de compatibilité GPU logiciel et contenu — preview.48

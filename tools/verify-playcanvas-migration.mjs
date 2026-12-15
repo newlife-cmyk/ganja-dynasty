@@ -63,10 +63,10 @@ ok('renderer diagnostics expose actual GPU, warmup frames and constrained profil
 ok('actual and target pixel ratios are both reported from the graphics back buffer', runtime.includes('pixelRatio: actualPixelRatio') && runtime.includes('targetPixelRatio: device.maxPixelRatio') && runtime.includes('device.width / canvas.clientWidth'));
 ok('warm-up gate counts completed frameend renders, not update callbacks', runtime.includes("app.on('frameend', onFrameEnd)") && /warmupFrames\s*>=\s*45/.test(runtime) && runtime.includes('images réellement terminées'));
 ok('PBR roughness maps are interpreted with glossInvert', runtime.includes('material.glossMap = roughnessMap') && runtime.includes('material.glossInvert = true'));
-ok('preview reports PBR, IBL, shadows and preloaded asset count', preview.includes('DYNAMIC SKY / IBL / PBR / SHADOWS') && preview.includes('status.loadedAssets'));
+ok('preview reports renderer capabilities and preloaded asset progress', preview.includes('DYNAMIC SKY / IBL / PBR / SHADOWS') && preview.includes('status.loadedAssets') && preview.includes('status.totalAssets'));
 ok('save schema stays at v14', (await read('src/systems/save/saveGame.ts')).includes('export const SAVE_VERSION = 14'));
 ok('Netlify build uses the existing bootstrap', Boolean(pkgJson.scripts?.['build:netlify']));
-ok('Static environment uses spatially chunked engine batching', runtime.includes("app.batcher.addGroup('Ganja Dynasty · static regional chunks', false, 128)") && runtime.includes('app.batcher.generate([staticBatchGroup.id])'));
+ok('Static environment uses separate spatial regional and greenhouse batch groups', runtime.includes("app.batcher.addGroup('Ganja Dynasty · static regional chunks', false, 128)") && runtime.includes("app.batcher.addGroup('Ganja Dynasty · Serre 7 static geometry', false, 64)") && runtime.includes('app.batcher.generate([staticBatchGroup.id, greenhouseBatchGroup.id])'));
 ok('Imported static GLB render components join the batch group', runtime.includes("entity.findComponents('render')") && runtime.includes('render.batchGroupId = batchGroupId'));
 ok('Renderer telemetry uses native draw, CPU, GPU and VRAM counters', runtime.includes('stats.drawCallCount') && runtime.includes('stats.cpuRenderTime') && runtime.includes('stats.gpuFrameTime') && runtime.includes('stats.vramTotalBytes'));
 ok('GPU profiler is enabled when exposed by the backend', runtime.includes('device.gpuProfiler.enabled = true'));
@@ -89,9 +89,9 @@ const modelResults = await Promise.all(modelUrls.map(async (url) => ({ url, exis
 const missingModels = modelResults.filter((item) => !item.exists).map((item) => item.url);
 ok('all four GLB containers exist', missingModels.length === 0, missingModels.length ? missingModels.join(', ') : '4/4');
 ok('procedural preview GLB provenance and regeneration are documented', await exists('public/models/engine-preview/README.md') && (await read('public/models/engine-preview/README.md')).includes('tools/generate_playcanvas_preview_assets.py'));
-ok('preload budget is 31 standalone assets', runtime.includes('const totalAssets = 31'));
+ok('preload budget is 30 standalone assets (27 used PBR textures + 3 GLB containers)', runtime.includes('const totalAssets = 30') && runtime.includes('27 used PBR texture maps') && runtime.includes('cottage, oak and medieval cart GLB containers'));
 ok('unused glass, dark-wood and linen-clay maps are not preloaded', !/\['(?:darkWood|glass|linenClay)[A-Za-z]+',/.test(runtime));
-ok('migration ADR explicitly prevents production cutover before acceptance', adr.includes('non validé en production') && adr.includes('demeure le chemin de jeu par défaut'));
+ok('migration ADR explicitly prevents production cutover before acceptance', adr.includes('non validé en production') && adr.includes('demeure le chemin de jeu par défaut') && adr.includes('Aucun switch tant que les systèmes essentiels ne sont pas tous PASS'));
 
 const failed = checks.filter((check) => !check.passed);
 for (const check of checks) {
