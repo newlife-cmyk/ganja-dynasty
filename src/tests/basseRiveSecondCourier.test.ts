@@ -11,6 +11,7 @@ import {
 import { initialVillageWorld } from '../simulation/villages';
 import {
   BASSE_RIVE_COURIER_CART_ID,
+  BASSE_RIVE_COURIER_RESIDENT_ID,
   BUD_ACTOR_ID,
   createBasseRivePhysicalWorld,
 } from '../simulation/physicalWorldFactory';
@@ -128,7 +129,8 @@ describe('Basse-Rive second physical courier', () => {
       .toEqual(['basse-rive-courier-cart:voyageur-basse_rive-8', 'mireille-push-cart']);
     expect(snapshot.containers.find(container => container.id === cartId)?.ownerActorId).toBe(actorId);
 
-    expect(resolvePhysicalCartOwnerLabel(cart.access.ownerId, hiredState.economy.community.residents))
+    const cartOwnerId = cart.access.policy === 'owner' ? cart.access.ownerId : undefined;
+    expect(resolvePhysicalCartOwnerLabel(cartOwnerId, hiredState.economy.community.residents))
       .toBe(secondCourier.name);
     expect(resolvePhysicalCartOwnerLabel(`resident:${BASSE_RIVE_COURIER_RESIDENT_ID}`, hiredState.economy.community.residents))
       .not.toBe(secondCourier.name);
