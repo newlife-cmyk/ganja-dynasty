@@ -1792,6 +1792,7 @@ export async function createPlayCanvasWorld(
       let workingResidents = 0;
       let blockedResidents = 0;
       let restingResidents = 0;
+      let idleResidents = 0;
       for (const [residentId, resident] of activeResidentsById) {
         const entity = residentNodes.get(residentId);
         const motion = residentMotionById.get(residentId);
@@ -1808,6 +1809,7 @@ export async function createPlayCanvasWorld(
         else if (working) workingResidents += 1;
         else if (pose.visualState === 'blocked') blockedResidents += 1;
         else if (pose.visualState === 'resting') restingResidents += 1;
+        else idleResidents += 1;
         const gaitRate = moving ? 9.2 : working ? 3.2 : carrying ? 2.4 : 1.7;
         const gaitAmplitude = moving ? 0.48 : working ? 0.18 : carrying ? 0.12 : 0.035;
         const gait = Math.sin(animationTime * gaitRate) * gaitAmplitude;
@@ -1833,6 +1835,7 @@ export async function createPlayCanvasWorld(
       canvas.dataset.playcanvasResidentWorkingCount = String(workingResidents);
       canvas.dataset.playcanvasResidentBlockedCount = String(blockedResidents);
       canvas.dataset.playcanvasResidentRestingCount = String(restingResidents);
+      canvas.dataset.playcanvasResidentIdleCount = String(idleResidents);
       const position = playerEntity.getPosition();
       const cameraPosition = camera.getPosition();
       const cameraForward = {
