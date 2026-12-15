@@ -50,6 +50,9 @@ function resolveVisualState(
   if (resident.workforceState === 'blocked'
       || resident.workforceState === 'waiting_inputs'
       || resident.workforceState === 'waiting_order') return 'blocked';
+  if (resident.workforceState === 'off_shift'
+      || resident.workforceState === 'paused'
+      || /pause|mange|dort|repose|discute|échange|foyer/.test(resident.activity.toLocaleLowerCase('fr'))) return 'resting';
   if (resident.workforceState === 'hauling'
       || resident.workTaskStage === 'collecting'
       || resident.workTaskStage === 'hauling_in'
@@ -57,9 +60,6 @@ function resolveVisualState(
   if (resident.workTaskStage === 'operating'
       || resident.workforceState === 'working'
       || /travaille|entretient|inspecte/.test(resident.activity.toLocaleLowerCase('fr'))) return 'working';
-  if (resident.workforceState === 'off_shift'
-      || resident.workforceState === 'paused'
-      || /pause|mange|dort|repose|discute|échange|foyer/.test(resident.activity.toLocaleLowerCase('fr'))) return 'resting';
   return 'idle';
 }
 
