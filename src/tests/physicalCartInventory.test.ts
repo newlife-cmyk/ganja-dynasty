@@ -73,6 +73,11 @@ describe('PlayCanvas physical cart inventory', () => {
     useGameStore.setState({ physicalWorld: world, zone: 'zone_verte', activePhysicalCartId: null });
     expect(useGameStore.getState().openPhysicalCartInventory(BASSE_RIVE_COURIER_CART_ID)).toBe(true);
     expect(useGameStore.getState().activePhysicalCartId).toBe(BASSE_RIVE_COURIER_CART_ID);
+    expect(world.containers[BASSE_RIVE_COURIER_CART_ID]?.access).toMatchObject({
+      policy: 'owner',
+      ownerId: BASSE_RIVE_COURIER_ACTOR_ID,
+      actorIds: [BUD_ACTOR_ID],
+    });
     expect(useGameStore.getState().physicalWorld).toBe(world);
   });
 

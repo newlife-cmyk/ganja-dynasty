@@ -309,7 +309,7 @@ export function createBasseRivePhysicalWorld(options: PhysicalWorldMigrationOpti
       [BASSE_RIVE_COURIER_CART_ID]: {
         id: BASSE_RIVE_COURIER_CART_ID, kind: 'cart', itemIds: [],
         capacityMassKg: 80, capacityVolumeLitres: 160, maxSlots: 16,
-        access: { policy: 'owner', ownerId: BASSE_RIVE_COURIER_ACTOR_ID },
+        access: { policy: 'owner', ownerId: BASSE_RIVE_COURIER_ACTOR_ID, actorIds: [BUD_ACTOR_ID] },
         position: courierCartPosition(courierHomePosition()),
         interactionPosition: courierHomePosition(), version: 0,
       },
