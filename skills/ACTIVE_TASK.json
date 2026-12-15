@@ -55,7 +55,8 @@
       "Conserver le parent stack et créer un child ItemEntity déterministe au pickup partiel ; faire suivre le child par le job correspondant.",
       "Synchroniser hauling/blocked/off_shift par workerActorId pour tous les résidents coursiers.",
       "Tester recrutement public des deux coursiers, two-cart ownership, dispatch, rejet d'overbooking, trajet, deux sauvegardes v14 et livraison.",
-      "Valider les workflows stable/Netlify et PlayCanvas Chromium sur le HEAD final."
+      "Valider les workflows stable/Netlify et PlayCanvas Chromium sur le HEAD final.",
+      "Vérifier que les deux coursiers quittent l'état hauling après livraison et que off_shift survit au second save/load v14."
     ],
     "completionGates": [
       "Le second job peut réserver le reliquat d'une pile après un premier job ; somme réservée + nouvelle quantité n'excède jamais la quantité réelle.",
@@ -64,7 +65,8 @@
       "Les deux ItemEntity portions suivent des IDs déterministes et arrivent une seule fois à destination.",
       "Deux coursiers reçoivent l'état workforce approprié à leurs jobs actifs.",
       "Sauvegarde/reprise v14 en cours de trajet puis après livraison conserve jobs, owners, réservations, cargo et quantité.",
-      "Suite complète, TypeScript, A*, audit 120 jours, build Netlify et runtime PlayCanvas/Ammo PASS sur le même SHA."
+      "Suite complète, TypeScript, A*, audit 120 jours, build Netlify et runtime PlayCanvas/Ammo PASS sur le même SHA.",
+      "Après la fin des deux jobs, le store place les deux coursiers en off_shift et la sauvegarde restaurée conserve cet état."
     ],
     "completedAtCommit": null,
     "result": "Code et test d'intégration ajoutés ; Vitest complet, TS strict et build production PASS sur le HEAD code. Workflows A*/économie/Netlify et Chromium en cours lors du dernier relevé."
