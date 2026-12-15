@@ -308,11 +308,13 @@ jobs:
             const physicalCartProjection = await page.locator('canvas.pc-preview__canvas').evaluate(canvas => ({
               cartCount: Number(canvas.dataset.playcanvasPhysicalCartCount ?? 0),
               cargoItemCount: Number(canvas.dataset.playcanvasPhysicalCartCargoItemCount ?? 0),
+              cargoQuantity: Number(canvas.dataset.playcanvasPhysicalCartCargoQuantity ?? 0),
               activeHaulCount: Number(canvas.dataset.playcanvasPhysicalCartActiveHaulCount ?? 0)
             }));
             evidence.stages.physicalCart = physicalCartProjection;
             if (!Number.isSafeInteger(physicalCartProjection.cartCount) || physicalCartProjection.cartCount < 1
                 || !Number.isSafeInteger(physicalCartProjection.cargoItemCount) || physicalCartProjection.cargoItemCount < 0
+                || !Number.isSafeInteger(physicalCartProjection.cargoQuantity) || physicalCartProjection.cargoQuantity < 0
                 || !Number.isSafeInteger(physicalCartProjection.activeHaulCount) || physicalCartProjection.activeHaulCount < 0) {
               throw new Error(`PlayCanvas did not project the persisted Basse-Rive physical cart: ${JSON.stringify(physicalCartProjection)}`);
             }
