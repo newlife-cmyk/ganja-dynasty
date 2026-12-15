@@ -4,7 +4,7 @@ import { buildPlayCanvasRegionalWorldLayout } from './playCanvasWorldLayout';
 import { PLAYCANVAS_GREENHOUSE_LAYOUT } from './playCanvasGreenhouseLayout';
 import { getPlayCanvasShipmentPose } from './playCanvasShipmentPath';
 import { SCULTA_MODEL_ASSETS } from '../../systems/assets/scultaModelManifest';
-import { getPlayCanvasCartCargoVisual, PLAYCANVAS_CART_VISUAL_PROFILES } from './playCanvasCartVisualProfile';
+import { getPlayCanvasCartCargoVisual, PLAYCANVAS_CART_VISUAL_PROFILES, type PlayCanvasCartVisualProfile } from './playCanvasCartVisualProfile';
 import { advancePlayCanvasResidentMotion, createPlayCanvasResidentMotion, type PlayCanvasResidentMotion } from './playCanvasResidentMotion';
 import { createWorldForestLayout } from '../../world/forestLayout';
 import { getVillageArrival } from '../../world/travelRoutes';
@@ -1111,7 +1111,7 @@ export async function createPlayCanvasWorld(
     .filter(item => item.zoneId === initialSnapshot.zone);
   let shipmentCartModel: RenderContainer | null = null;
   let physicalCartModel: RenderContainer | null = null;
-  let physicalCartVisualProfile = PLAYCANVAS_CART_VISUAL_PROFILES.legacy;
+  let physicalCartVisualProfile: PlayCanvasCartVisualProfile = PLAYCANVAS_CART_VISUAL_PROFILES.legacy;
   const shipmentNodes = new Map<string, PlayCanvasEntity>();
   const physicalCartNodes = new Map<string, {
     root: PlayCanvasEntity;
