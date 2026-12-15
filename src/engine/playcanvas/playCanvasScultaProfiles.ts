@@ -5,6 +5,15 @@ export const SCULTA_COURIER_CART_HANDLE_YAW_OFFSET_RADIANS = Math.PI;
 export const SCULTA_COURIER_CART_SLOT_CAPACITY = 16;
 export const SCULTA_COURIER_CART_CARGO_MARKER_SIZE_METRES = [0.19, 0.18, 0.20] as const;
 
+// Measured from the top face of deck_plank_1 in courier-handcart.glb.
+// Cargo marker centres are lifted by half their world-space height so their
+// bottoms sit exactly on this surface after the GLB's inherited scale.
+export const SCULTA_COURIER_CART_AUTHORED_DECK_SURFACE_Y_METRES = 1.0975;
+export const SCULTA_COURIER_CART_CARGO_SLOT_CENTER_Y_METRES =
+  SCULTA_COURIER_CART_AUTHORED_DECK_SURFACE_Y_METRES
+  + (SCULTA_COURIER_CART_CARGO_MARKER_SIZE_METRES[1] / 2)
+    / (CART_VISUAL.wheelRadius / SCULTA_COURIER_CART_AUTHORED_WHEEL_RADIUS_METRES);
+
 export interface PlayCanvasCartWorldPosition {
   x: number;
   y: number;
@@ -55,7 +64,7 @@ export function getScultaCourierCartCargoLocalPosition(
   const row = Math.floor(index / 4);
   return [
     (column - 1.5) * 0.24,
-    1.15,
+    SCULTA_COURIER_CART_CARGO_SLOT_CENTER_Y_METRES,
     (row - 1.5) * 0.36,
   ];
 }
