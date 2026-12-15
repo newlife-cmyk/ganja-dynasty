@@ -24,6 +24,7 @@ import { VillagerAvatar } from '../entities/npcs/VillagerAvatar';
 import { createRoadJunctionsGeometry, createRoadRibbonGeometry } from './roadGeometry';
 import { createWorldForestLayout } from './forestLayout';
 import { createWorldGroundCoverLayout } from './groundCoverLayout';
+import { createTerrainVertexColors } from './terrainSurface';
 
 const STONE = new THREE.MeshStandardMaterial({ color: '#777568', roughness: 0.98 });
 const DARK_WOOD = new THREE.MeshStandardMaterial({ color: '#443426', roughness: 0.94 });
@@ -108,47 +109,61 @@ function RoadPbrSurface({ points, width, textureKind, y, tileWorldSize = 4 }: {
 
 
 /**
- * Tiled world soil: the same physically-based source texture is repeated in world
- * metres instead of being stretched once across the 760 x 620 metre terrain.
+ * Regional terrain uses the real packed-earth PBR set instead of stretching a
+ * tiny procedural swatch across the 760 × 620 m world. 5 m physical tiling,
+ * triplanar-like macro colour breakup and anisotropic mipmaps keep the ground
+ * detailed in motion without changing the level surface used by Rapier/A*.
  */
 function WorldTerrain() {
   const renderer = useThree(state => state.gl);
+  const [sourceColor, sourceNormal, sourceRoughness] = useTexture([...ROAD_TEXTURE_PATHS['packed-earth']]) as [THREE.Texture, THREE.Texture, THREE.Texture];
   const terrainProfile = useMemo(() => selectGraphicsProfile({
     ...readBrowserGraphicsHints(),
     maxTextureSize: renderer.capabilities.maxTextureSize,
     maxAnisotropy: renderer.capabilities.getMaxAnisotropy(),
   }), [renderer]);
   const material = useMemo(() => {
-    const result = soilMaterial.clone();
-    for (const key of ['map', 'roughnessMap', 'bumpMap'] as const) {
-      const source = result[key];
-      if (!source) continue;
-      const texture = source.clone();
+    const color = sourceColor.clone();
+    const normal = sourceNormal.clone();
+    const roughness = sourceRoughness.clone();
+    const maps = [color, normal, roughness];
+    maps.forEach((texture, index) => {
       texture.wrapS = THREE.RepeatWrapping;
       texture.wrapT = THREE.RepeatWrapping;
-      texture.repeat.set(46, 38);
-      texture.colorSpace = key === 'map' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      texture.repeat.set(OPEN_WORLD_BOUNDS.width / 5, OPEN_WORLD_BOUNDS.depth / 5);
+      texture.colorSpace = index === 0 ? THREE.SRGBColorSpace : THREE.NoColorSpace;
       texture.anisotropy = terrainProfile.anisotropy;
       texture.generateMipmaps = true;
       texture.minFilter = THREE.LinearMipmapLinearFilter;
       texture.magFilter = THREE.LinearFilter;
       texture.needsUpdate = true;
-      result[key] = texture as never;
-    }
-    result.bumpScale = 0.018;
-    result.roughness = 1;
+    });
+    const result = new THREE.MeshStandardMaterial({
+      map: color,
+      normalMap: normal,
+      roughnessMap: roughness,
+      roughness: 0.98,
+      metalness: 0,
+      normalScale: new THREE.Vector2(0.52, 0.52),
+      vertexColors: true,
+    });
     return result;
-  }, [terrainProfile.anisotropy]);
+  }, [sourceColor, sourceNormal, sourceRoughness, terrainProfile.anisotropy]);
+  const geometry = useMemo(() => {
+    const result = new THREE.PlaneGeometry(OPEN_WORLD_BOUNDS.width, OPEN_WORLD_BOUNDS.depth, 96, 80);
+    const positions = result.getAttribute('position');
+    result.setAttribute('color', new THREE.BufferAttribute(createTerrainVertexColors(positions.array), 3));
+    result.computeVertexNormals();
+    return result;
+  }, []);
   useEffect(() => () => {
     material.map?.dispose();
+    material.normalMap?.dispose();
     material.roughnessMap?.dispose();
-    material.bumpMap?.dispose();
     material.dispose();
-  }, [material]);
-  return <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, WORLD_SURFACE_Y, 0]} receiveShadow>
-    <planeGeometry args={[OPEN_WORLD_BOUNDS.width, OPEN_WORLD_BOUNDS.depth, 1, 1]} />
-    <primitive object={material} attach="material" />
-  </mesh>;
+    geometry.dispose();
+  }, [material, geometry]);
+  return <mesh geometry={geometry} material={material} rotation={[-Math.PI / 2, 0, 0]} position={[0, WORLD_SURFACE_Y, 0]} receiveShadow />;
 }
 
 /**
