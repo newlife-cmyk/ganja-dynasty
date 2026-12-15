@@ -1,6 +1,6 @@
 ---
 name: world-rendering-and-performance
-description: "Guide la scène 3D, les composants React Three Fiber, Three.js, Rapier, caméra, collisions, LOD, matériaux, éclairage, végétation et profilage. À utiliser pour toute modification de rendu, monde visible, contrôleur physique ou performance temps réel."
+description: "Guide le rendu 3D PlayCanvas de production, le monde, les matériaux, la caméra, collisions, LOD, éclairage, végétation et profilage. À utiliser pour une modification de rendu, monde visible ou performance temps réel ; Three/R3F/Rapier ne concerne que le rollback explicite."
 metadata:
   project: ganja-dynasty
   skill_version: "1.0"
@@ -10,7 +10,7 @@ metadata:
 
 ## Quand activer ce skill
 
-Active-le pour une scène, un composant R3F, une géométrie 3D, un matériau, une caméra, des collisions, le streaming de zones, le LOD, l'éclairage ou une optimisation CPU/GPU.
+Active-le pour une scène PlayCanvas, une géométrie 3D, un matériau, une caméra, des collisions, le streaming de zones, le LOD, l'éclairage ou une optimisation CPU/GPU. Les systèmes R3F/Three/Rapier ne sont concernés que par le rollback explicite.
 
 ## Stack et runtime de production
 
