@@ -1891,7 +1891,11 @@ export async function createPlayCanvasWorld(
       const cameraHit = physicsSystem.raycastFirst(
         new pc.Vec3(position.x, targetY, position.z),
         new pc.Vec3(desiredX, desiredY, desiredZ),
-        { filterCallback: (entity: PlayCanvasEntity) => entity !== playerEntity && worldEntityTargets.get(entity)?.kind !== 'resident' && !(worldEntityTargets.get(entity)?.kind === 'container' && physicalCartNodes.has(worldEntityTargets.get(entity)!.id)) },
+        { filterCallback: (entity: PlayCanvasEntity) => {
+          const target = worldEntityTargets.get(entity);
+          return entity !== playerEntity && target?.kind !== 'resident'
+            && !(target?.kind === 'container' && physicalCartNodes.has(target.id));
+        } },
       );
       const actualDistance = cameraHit
         ? Math.max(0.85, distance * cameraHit.hitFraction - 0.18)
