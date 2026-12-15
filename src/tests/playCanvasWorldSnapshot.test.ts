@@ -260,8 +260,10 @@ describe('PlayCanvas authoritative world snapshot', () => {
       quantity: cargo.quantity,
       reservedQuantity: 0,
       condition: cargo.condition,
+      ...(cargo.ownerId ? { ownerId: cargo.ownerId } : {}),
       ...(cargo.lotId ? { lotId: cargo.lotId } : {}),
       ...(cargo.quality !== undefined ? { quality: cargo.quality } : {}),
+      ...(cargo.moisturePercent !== undefined ? { moisturePercent: cargo.moisturePercent } : {}),
     }]);
     expect(projected?.contents.find(entry => entry.definitionId === cargo.definitionId)?.itemIds).toEqual([cargoId]);
     expect(snapshot.items.some(item => item.id === cargoId)).toBe(false);
