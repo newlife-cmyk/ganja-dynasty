@@ -32,7 +32,8 @@ Index des **41 Skills métier canoniques** : 39 Skills issues de la fusion des 6
 | [physical-household-wallets-and-market-shopping](./physical-household-wallets-and-market-shopping/SKILL.md) | portefeuilles partagés, achats alimentaires et biens du foyer, prix qualité/saison et courses physiques au marché |
 | [physical-organic-compost-and-soil](./physical-organic-compost-and-soil/SKILL.md) | compost physique, maturation, retournement, quarantaine, traçabilité et amendement des parcelles |
 | [physical-world-items-and-interactions](./physical-world-items-and-interactions/SKILL.md) | objets identifiés, conteneurs et interactions physiques |
-| [playcanvas-engine-migration](./playcanvas-engine-migration/SKILL.md) | migration renderer PlayCanvas |\n| [playcanvas-shader-debugging](./playcanvas-shader-debugging/SKILL.md) | diagnostic shader/matériaux WebGL2 et WebGPU sur le pin PlayCanvas |
+| [playcanvas-engine-migration](./playcanvas-engine-migration/SKILL.md) | migration renderer PlayCanvas |
+| [playcanvas-shader-debugging](./playcanvas-shader-debugging/SKILL.md) | diagnostic shader/matériaux WebGL2 et WebGPU sur le pin PlayCanvas |
 | [engine-runtime-device-and-renderer-parity](./engine-runtime-device-and-renderer-parity/SKILL.md) | lifecycle device, recovery GPU, fallback et parité renderer |
 | [project-onboarding](./project-onboarding/SKILL.md) | reprise, audit et transfert |
 | [quality-engineering-and-release](./quality-engineering-and-release/SKILL.md) | tests, audit et livraison |
