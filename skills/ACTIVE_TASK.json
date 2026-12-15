@@ -1,74 +1,72 @@
 {
   "schemaVersion": 1,
-  "taskId": "sculta-modeling",
-  "goal": "Intégrer Sculta comme outil de modélisation paramétrique du projet, créer un kit d'assets industriels/logistiques, automatiser leurs exports GLB stricts et préparer la connexion MCP Proxima sans dépendance runtime.",
+  "taskId": "playcanvas-cart-cargo-projection",
+  "goal": "Intégrer les modèles Sculta dans les projections PlayCanvas des charrettes physiques et des postes industriels existants sans modifier l'autorité des ItemEntity, ContainerEntity, jobs, capacités ou sauvegardes; certifier ensuite le flux des deux coursiers en Chromium.",
   "selectedCanonicalSkills": [
     "project-onboarding",
-    "ai-tooling-and-plugin-integrations",
-    "asset-pipeline",
-    "world-rendering-and-performance",
     "playcanvas-engine-migration",
-    "open-world-settlement-design",
+    "engine-runtime-device-and-renderer-parity",
+    "world-rendering-and-performance",
+    "asset-pipeline",
+    "authoritative-gameplay-backend",
+    "physical-world-items-and-interactions",
+    "world-item-automation-and-simulation",
+    "persistence-and-transactions",
+    "npc-ai-and-navigation",
+    "recruitment-and-village-employment",
+    "autonomous-physical-logistics",
+    "world-authoring-and-telemetry",
     "quality-engineering-and-release"
   ],
-  "selectedSourceModules": [
-    "pipeline_assets_3d",
-    "outils_editeur",
-    "performance_profiling",
-    "securite_privacy_et_supply_chain",
-    "git_et_versioning",
-    "documentation",
-    "release_qa_et_telemetrie"
-  ],
+  "selectedSourceModules": [],
   "loadedCanonicalSkills": [
     "project-onboarding",
-    "ai-tooling-and-plugin-integrations",
-    "asset-pipeline",
-    "world-rendering-and-performance",
     "playcanvas-engine-migration",
-    "open-world-settlement-design",
+    "engine-runtime-device-and-renderer-parity",
+    "world-rendering-and-performance",
+    "asset-pipeline",
+    "authoritative-gameplay-backend",
+    "physical-world-items-and-interactions",
+    "world-item-automation-and-simulation",
+    "persistence-and-transactions",
+    "npc-ai-and-navigation",
+    "recruitment-and-village-employment",
+    "autonomous-physical-logistics",
+    "world-authoring-and-telemetry",
     "quality-engineering-and-release"
   ],
-  "loadedSourceModules": [
-    "pipeline_assets_3d",
-    "outils_editeur",
-    "performance_profiling",
-    "securite_privacy_et_supply_chain",
-    "git_et_versioning",
-    "documentation",
-    "release_qa_et_telemetrie"
-  ],
+  "loadedSourceModules": [],
   "selectionRationale": {
-    "route": "Profil exact sculta-modeling ajouté à TASK_ROUTING.json; taskId doit correspondre à cette clé.",
-    "ownership": "Sculta est un outil externe de conception hard-surface; PlayCanvas importe les GLB, TypeScript/Zustand et le Command Gateway restent autoritaires pour le gameplay.",
-    "git": "Tranche rebasée sur main@019dfcc005fe1d0ecc9cd39d68f534e507b8749f; branche dédiée feature/sculta-model-pipeline; CLI sculta-3d@0.4.6; aucun moteur ou paquet Sculta dans le runtime."
+    "route": "Profil exact playcanvas-cart-cargo-projection de skills/TASK_ROUTING.json.",
+    "ownership": "Les ContainerEntity, ItemEntity, jobs, réservations, capacités, transforms et sauvegardes restent autoritaires dans PhysicalWorld; PlayCanvas ne fait que projeter les visuals.",
+    "git": "Branche work/playcanvas-sculta-runtime créée depuis main@d6a6b91a65c5c4f105a090990827a520952c5cd6; branche courte unique pour cette tranche; renderer actif PlayCanvas 2.24.4; SAVE_VERSION=14 inchangée.",
+    "assets": "Les GLB Sculta sont déjà commités et validés par CI; leur absence doit conserver le fallback déterministe existant."
   },
-  "readReceipt": "Skills canoniques lus : project-onboarding, ai-tooling-and-plugin-integrations, asset-pipeline, world-rendering-and-performance, playcanvas-engine-migration, open-world-settlement-design, quality-engineering-and-release. Modules source lus : pipeline_assets_3d, outils_editeur, performance_profiling, securite_privacy_et_supply_chain, git_et_versioning, documentation, release_qa_et_telemetrie. Documents et code : AGENTS.md, MEMORY.md, NEXT_TASK.md, package.json, README.md, CHECKS.md, skills/TASK_ROUTING.json, docs/architecture/visual-world-and-assets.md, src/systems/assets/worldAssetManifest.ts, src/engine/playcanvas/PlayCanvasWorldRuntime.ts; sources upstream Sculta v0.4.6 SKILL.md, docs/agent-setup.md et docs/how-to/connect-ai-agents.md.",
+  "readReceipt": "Skills canoniques lus: project-onboarding, playcanvas-engine-migration, engine-runtime-device-and-renderer-parity, world-rendering-and-performance, asset-pipeline, authoritative-gameplay-backend, physical-world-items-and-interactions, world-item-automation-and-simulation, persistence-and-transactions, npc-ai-and-navigation, recruitment-and-village-employment, autonomous-physical-logistics, world-authoring-and-telemetry, quality-engineering-and-release. Skills agent lus: using-agent-skills, context-engineering, git-workflow-and-versioning, test-driven-development, incremental-implementation, planning-and-task-breakdown, code-review-and-quality, doubt-driven-development, source-driven-development. Documents et code: AGENTS.md, MEMORY.md, NEXT_TASK.md, CHECKS.md, skills/TASK_ROUTING.json, docs/adr/0004-playcanvas-renderer-migration.md, docs/ai/PLAYCANVAS_PROJECT_ADAPTATIONS.md, docs/ai/SCULTA_INTEGRATION.md, docs/architecture/physical-items-and-interactions.md, docs/architecture/world-item-automation-matrix.md, src/engine/playcanvas/PlayCanvasWorldRuntime.ts, src/engine/playcanvas/playCanvasWorldSnapshot.ts, src/simulation/cartVisual.ts, src/simulation/physicalWorldFactory.ts, src/simulation/physicalHempIndustry.ts, src/simulation/physicalHempIndustryLayout.ts, src/tests/playCanvasPhysicalCartProjection.test.ts, src/tests/basseRiveSecondCourier.test.ts, src/systems/assets/scultaModelManifest.ts.",
   "currentSlice": {
-    "task": "Intégration Sculta, génération stricte et intégration des cinq assets hard-surface dans PlayCanvas.",
-    "status": "completed",
-    "branch": "feature/sculta-model-pipeline",
+    "task": "Première tranche: profil visuel Sculta de la charrette, échelle déterminée par le rayon réel des roues, orientation des brancards, slots de cargo projetés sous le même ContainerEntity; préparer ensuite les quatre props sur stations/conteneurs réels.",
+    "status": "in_progress",
+    "branch": "work/playcanvas-sculta-runtime",
     "baseHeads": {
-      "main": "019dfcc005fe1d0ecc9cd39d68f534e507b8749f"
+      "main": "d6a6b91a65c5c4f105a090990827a520952c5cd6"
     },
     "changesInProgress": [
-      "Sculta skill et routage AI",
-      "Sources paramétriques charrette, pressoir, décortiqueuse, claie, caisse",
-      "Générateur CLI strict, validateur GLB/SHA-256, previews PNG et blueprints SVG",
-      "Catalogue d'assets et manifeste TypeScript PlayCanvas",
-      "Workflow CI de production et de publication des assets"
+      "Tests purs du profil charrette Sculta et des emplacements de cargo avant intégration runtime.",
+      "Chargement PlayCanvas du GLB charrette avec fallback vers la charrette existante.",
+      "Séparation racine gameplay/collider et sous-arbre visuel Sculta; IDs cargo conservés.",
+      "Projections des quatre accessoires sur vrais postes/conteneurs existants.",
+      "Playtest Chromium des deux coursiers, transports et sauvegarde v14."
     ],
     "completionGates": [
-      "Skill Sculta et route IA présents, modules sources chargés.",
-      "Cinq sources paramétriques et cinq GLB générés en Sculta strict WT=ok NM=0.",
-      "GLB v2, buffers PBR, triangles, tailles et SHA-256 validés.",
-      "Assets GLB commités et inventoriés dans le catalogue central.",
-      "Build Sculta dédié, stable/Netlify, A* et économie 120 jours PASS.",
-      "Runtime PlayCanvas Chromium/Ammo et TypeScript PASS.",
-      "Aucune dépendance Sculta runtime et aucune mutation de l'autorité gameplay."
-    ],
-    "completedAtCommit": "8a02fef018ac7ffaa280767b981a1d5112e73ff7",
-    "result": "Pipeline Sculta 0.4.6 installé dans le dépôt, cinq GLB stricts générés et commités, catalogue/manifest/CI intégrés, stable et runtime navigateur PASS. L'intégration visuelle PlayCanvas reste la prochaine tâche."
+      "Profil pur testé: rayon de roue, échelle, yaw, pivot au sol et slots de cargo limités au plateau.",
+      "Deux ContainerEntity de type cart restent distincts par ID, propriétaire, transform, capacité et cargo.",
+      "Le renderer conserve les exacts ItemEntity IDs et ne crée aucun stock ou job.",
+      "Les colliders gameplay restent séparés du GLB et compatibles A*/interactions.",
+      "Les cinq modèles chargés sans 404; fallback déterministe sur erreur.",
+      "Les quatre props sont liés seulement à des workstations ou containers métier existants.",
+      "Playwright Chromium prouve deux coursiers actifs, livraison et save/reload v14.",
+      "Stable, TypeScript, build Netlify et runtime PlayCanvas passent sur le même SHA."
+    ]
   },
   "completionGates": [
     "Skill Sculta et route IA présents, modules sources chargés.",
