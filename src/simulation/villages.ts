@@ -252,6 +252,45 @@ function startWorkshopTask(w:VillageWorld,r:Resident,day:number,hour:number,phys
  log(w,day,hour,`${r.name} prépare ${selected.label} : collecte ${formatWorkshopGoods(selected.inputs)||'les ressources du site'}.`,'work');
  return true;
 }
+const MARKET_SHELF_CAPACITY_PER_GOOD=12;
+const MARKET_RESTOCK_LIMIT_PER_GOOD_PER_SHIFT=6;
+
+/**
+ * A staffed merchant moves only goods backed by an active, stockout-derived
+ * demand from the village warehouse to the market shelf. The transfer is
+ * inventory-neutral: no products or money are created by restocking.
+ */
+function restockMarketDemand(
+ w:VillageWorld,
+ settlement:Settlement,
+ day:number,
+ hour:number,
+ merchantName:string,
+):{good:Material;amount:number}[]{
+ if(hour!==9&&hour!==14)return [];
+ const demand=settlement.marketDemand??{};
+ if(Object.keys(demand).length===0)return [];
+ const shelf=settlement.marketStock??(settlement.marketStock=stock());
+ const movedGoods:{good:Material;amount:number}[]=[];
+ for(const good of goods){
+  const requested=demand[good];
+  const outstanding=Number.isSafeInteger(requested)?Math.max(0,Number(requested)-Math.max(0,Math.floor(shelf[good]??0))):0;
+  if(outstanding<=0)continue;
+  const warehouseStock=Math.max(0,Math.floor(settlement.stock[good]??0));
+  const shelfStock=Math.max(0,Math.floor(shelf[good]??0));
+  const shelfCapacity=Math.max(0,MARKET_SHELF_CAPACITY_PER_GOOD-shelfStock);
+  const amount=Math.min(outstanding,warehouseStock,shelfCapacity,MARKET_RESTOCK_LIMIT_PER_GOOD_PER_SHIFT);
+  if(amount<=0)continue;
+  settlement.stock[good]=warehouseStock-amount;
+  shelf[good]=shelfStock+amount;
+  movedGoods.push({good,amount});
+ }
+ for(const entry of movedGoods){
+  log(w,day,hour,`${merchantName} réapprovisionne l’étal de ${settlement.name} : ${entry.amount} ${entry.good.replaceAll('_',' ')} prélevé(s) sur la réserve.`,'trade');
+ }
+ return movedGoods;
+}
+
 function workResident(w:VillageWorld,r:Resident,day:number,hour:number,physicalByVillage?:WorkshopPhysicalStockByVillage,incidents?:readonly WorkshopIncident[]){
  const settlement=w.settlements[r.village];
  const facility:WorkshopFacility|undefined=r.profession==='meunier'?'mill':r.profession==='boulanger'?'bakery':undefined;
@@ -296,7 +335,17 @@ function workResident(w:VillageWorld,r:Resident,day:number,hour:number,physicalB
  }
  const scheduled=startWorkshopTask(w,r,day,hour,physicalByVillage);
  if(scheduled)return;
- if(r.profession==='marchand'&&(hour===9||hour===14)){r.activity=`inspecte les stocks et les commandes de ${settlement.name}`;setWorkforce(r,'working','Inspection des stocks et de la demande du marché.');}
+ if(r.profession==='marchand'&&(hour===9||hour===14)){
+  const restocked=restockMarketDemand(w,settlement,day,hour,r.name);
+  if(restocked.length>0){
+   const summary=restocked.map(entry=>`${entry.amount} ${entry.good.replaceAll('_',' ')}`).join(', ');
+   r.activity=`réapprovisionne l’étal de ${settlement.name}`;
+   setWorkforce(r,'working',`Réserve vers étal : ${summary}.`);
+  }else{
+   r.activity=`inspecte les stocks et les commandes de ${settlement.name}`;
+   setWorkforce(r,'working','Inspection des stocks et de la demande du marché.');
+  }
+ }
  else if(r.profession==='carrier'&&hour===8){r.activity='inspecte la carrière et prépare les outils';setWorkforce(r,'working','Préparation de la tournée logistique.');}
  else if(r.profession==='coursier'){r.activity='se tient prêt pour une tournée de transport physique';setWorkforce(r,'waiting_order','En attente d’une demande du répartiteur logistique physique.');}
  else {r.activity=`attend une tâche compatible à ${r.workplace}`;setWorkforce(r,'waiting_order','Aucune recette ou commande éligible à cet horaire.');}
