@@ -12,7 +12,7 @@ const exists = async (file) => {
   try { await access(resolve(root, file), constants.R_OK); return true; } catch { return false; }
 };
 
-const [pkg, app, main, runtime, preview, vite, adr, smokeSource] = await Promise.all([
+const [pkg, app, main, runtime, preview, vite, adr, smokeSource, scultaManifest, scultaProfile] = await Promise.all([
   read('package.json'),
   read('src/ui/App.tsx'),
   read('src/main.tsx'),
@@ -21,6 +21,8 @@ const [pkg, app, main, runtime, preview, vite, adr, smokeSource] = await Promise
   read('vite.config.ts'),
   read('docs/adr/0004-playcanvas-renderer-migration.md'),
   read('tools/verify-renderer-react-recovery.mjs'),
+  read('src/systems/assets/scultaModelManifest.ts'),
+  read('src/engine/playcanvas/playCanvasScultaProfiles.ts'),
 ]);
 
 const pkgJson = JSON.parse(pkg);
@@ -65,7 +67,7 @@ ok('actual and target pixel ratios are both reported from the graphics back buff
 ok('warm-up gate counts completed frameend renders, not update callbacks', runtime.includes("app.on('frameend', onFrameEnd)") && /warmupFrames\s*>=\s*45/.test(runtime) && runtime.includes('images réellement terminées'));
 ok('PBR roughness maps are interpreted with glossInvert', runtime.includes('material.glossMap = roughnessMap') && runtime.includes('material.glossInvert = true'));
 ok('preview reports renderer capabilities and preloaded asset progress', preview.includes('DYNAMIC SKY / IBL / PBR / SHADOWS') && preview.includes('status.loadedAssets') && preview.includes('status.totalAssets'));
-ok('production Chromium smoke opens the real diagnostics panel before requiring 30/30 assets and warmup evidence', smokeSource.includes('getByRole(\'button\', { name: \'DIAGNOSTIC\' }).click()') && smokeSource.includes('expected 30/30 (27 PBR textures + 3 GLB)') && smokeSource.includes('evidence.totalAssets !== 30'));
+ok('production Chromium smoke opens the real diagnostics panel before requiring 30/30 assets and warmup evidence', smokeSource.includes('getByRole(\'button\', { name: \'DIAGNOSTIC\' }).click()') && smokeSource.includes('expected 31/31 (27 PBR textures + 3 legacy GLB + 1 Sculta cart)') && smokeSource.includes('evidence.totalAssets !== 31'));
 ok('save schema stays at v14', (await read('src/systems/save/saveGame.ts')).includes('export const SAVE_VERSION = 14'));
 ok('Netlify build uses the existing bootstrap', Boolean(pkgJson.scripts?.['build:netlify']));
 ok('Static environment uses separate spatial regional and greenhouse batch groups', runtime.includes("app.batcher.addGroup('Ganja Dynasty · static regional chunks', false, 128)") && runtime.includes("app.batcher.addGroup('Ganja Dynasty · Serre 7 static geometry', false, 64)") && runtime.includes('app.batcher.generate([staticBatchGroup.id, greenhouseBatchGroup.id])'));
@@ -91,9 +93,17 @@ const modelResults = await Promise.all(modelUrls.map(async (url) => ({ url, exis
 const missingModels = modelResults.filter((item) => !item.exists).map((item) => item.url);
 ok('all four GLB containers exist', missingModels.length === 0, missingModels.length ? missingModels.join(', ') : '4/4');
 ok('procedural preview GLB provenance and regeneration are documented', await exists('public/models/engine-preview/README.md') && (await read('public/models/engine-preview/README.md')).includes('tools/generate_playcanvas_preview_assets.py'));
-ok('preload budget is 30 standalone assets (27 used PBR textures + 3 GLB containers)', runtime.includes('const totalAssets = 30') && runtime.includes('27 used PBR texture maps') && runtime.includes('cottage, oak and medieval cart GLB containers'));
+ok('preload budget is 30 standalone assets (27 used PBR textures + 3 GLB containers)', runtime.includes('const totalAssets = 31') && runtime.includes('27 used PBR texture maps') && runtime.includes('3 legacy GLBs + the Sculta physical handcart'));
 ok('unused glass, dark-wood and linen-clay maps are not preloaded', !/\['(?:darkWood|glass|linenClay)[A-Za-z]+',/.test(runtime));
 ok('migration ADR records PlayCanvas as production default and legacy as explicit rollback', adr.includes('renderer par défaut activée en preview.49') && adr.includes('`?renderer=three-legacy`'));
+
+const scultaCartUrl = '/models/sculta/courier-handcart.glb';
+const scultaCartExists = await exists(`public${scultaCartUrl}`);
+ok('Sculta courier handcart GLB exists and is referenced by the visual-only manifest', scultaCartExists && scultaManifest.includes(scultaCartUrl) && scultaManifest.includes('gameplayAuthority: "visual-only"'), scultaCartExists ? scultaCartUrl : 'missing');
+ok('PlayCanvas loads the Sculta cart before app start with explicit deterministic legacy fallback', runtime.includes('SCULTA_MODEL_ASSETS.courierHandcart.url') && runtime.includes("canvas.dataset.playcanvasScultaCartAsset = 'fallback'") && runtime.includes('return null;') && runtime.includes('scultaCourierCartModel = loadedScultaCartModel'));
+ok('Sculta handcart profile is wheel-radius scaled, ground-pivoted and owner-facing', scultaProfile.includes('CART_VISUAL.wheelRadius / SCULTA_COURIER_CART_AUTHORED_WHEEL_RADIUS_METRES') && scultaProfile.includes('localGroundOffsetY: 0') && scultaProfile.includes('headingRadians + SCULTA_COURIER_CART_HANDLE_YAW_OFFSET_RADIANS'));
+ok('physical cart collider and ContainerEntity identity stay on a model-independent root', runtime.includes("root.addComponent('collision'") && runtime.includes("worldEntityTargets.set(root, { kind: 'container', id: cart.id })") && runtime.includes('instantiateContainer(') && runtime.includes('undefined,\n            root,'));
+ok('Sculta cargo is projected by existing ItemEntity ID and bounded to 16 cart slots', runtime.includes('`entityId:cargo:${cart.id}:${item.id}`') && scultaProfile.includes('SCULTA_COURIER_CART_SLOT_CAPACITY = 16') && scultaProfile.includes('index >= SCULTA_COURIER_CART_SLOT_CAPACITY'));
 
 const failed = checks.filter((check) => !check.passed);
 for (const check of checks) {
