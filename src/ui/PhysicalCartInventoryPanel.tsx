@@ -2,8 +2,14 @@ import { useEffect } from 'react';
 import { getContainerLoad, getReservedHaulCapacity, getReservedItemQuantity } from '../simulation/physicalWorldCore';
 import { BUD_BACKPACK_ID } from '../simulation/physicalWorldFactory';
 import { useGameStore } from '../core/store';
+import type { Resident } from '../simulation/villages';
 
 type TransferDirection = 'to-cart' | 'to-backpack';
+
+export function resolvePhysicalCartOwnerLabel(ownerId: string | undefined, residents: readonly Resident[]): string {
+  const residentId = ownerId?.startsWith('resident:') ? ownerId.slice('resident:'.length) : undefined;
+  return (residentId ? residents.find(resident => resident.id === residentId)?.name : undefined) ?? 'ÉQUIPE LOGISTIQUE';
+}
 
 function ItemRows({
   containerId,
@@ -62,9 +68,12 @@ export function PhysicalCartInventoryPanel() {
   const cartId = useGameStore(state => state.activePhysicalCartId);
   const zone = useGameStore(state => state.zone);
   const world = useGameStore(state => state.physicalWorld);
+  const residents = useGameStore(state => state.economy.community.residents);
   const transferItem = useGameStore(state => state.transferPhysicalCartItem);
   const close = useGameStore(state => state.closePhysicalCartInventory);
   const cart = cartId ? world.containers[cartId] : undefined;
+  const cartOwnerId = cart?.access.policy === 'owner' ? cart.access.ownerId : undefined;
+  const ownerLabel = resolvePhysicalCartOwnerLabel(cartOwnerId, residents);
   const actor = world.actors.bud;
   const approach = cart?.interactionPosition ?? cart?.position;
 
@@ -97,7 +106,7 @@ export function PhysicalCartInventoryPanel() {
       data-cart-id={cart.id}
     >
       <header className="pc-cart-panel__header">
-        <div><small>TRANSPORT PHYSIQUE · MIREILLE</small><h2>Inventaire de la charrette</h2>
+        <div><small data-cart-owner-id={cartOwnerId ?? ''}>TRANSPORT PHYSIQUE · {ownerLabel.toLocaleUpperCase('fr-FR')}</small><h2>Inventaire de la charrette</h2>
           <p>Les objets affichés sont les ItemEntity persistantes du monde.</p></div>
         <button type="button" className="pc-cart-panel__close" onClick={close} aria-label="Fermer l’inventaire">×</button>
       </header>

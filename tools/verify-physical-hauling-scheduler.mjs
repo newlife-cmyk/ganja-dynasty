@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process';
 const buildDir = await mkdtemp(join(tmpdir(), 'ganja-haul-scheduler-'));
 const files = [
   'physicalWorldCore.ts', 'physicalWorldCommands.ts', 'physicalWorldFactory.ts', 'physicalWorldSpatial.ts',
-  'localPedestrianNavigation.ts', 'physicalHaulingScheduler.ts',
+  'localPedestrianNavigation.ts', 'physicalHaulingScheduler.ts', 'villages.ts', 'villageEmployment.ts', 'residentTravel.ts',
 ].map(name => fileURLToPath(new URL(`../src/simulation/${name}`, import.meta.url)));
 const compile = spawnSync('tsc', ['--strict','--target','ES2022','--module','CommonJS','--moduleResolution','Node','--skipLibCheck','--outDir',buildDir,...files], {encoding:'utf8'});
 if (compile.status !== 0) throw new Error(`scheduler compile failed:\n${compile.stdout}\n${compile.stderr}`);
@@ -18,38 +18,38 @@ const require = createRequire(import.meta.url);
 const factory = require(join(buildDir,'simulation/physicalWorldFactory.js'));
 const spatial = require(join(buildDir,'simulation/physicalWorldSpatial.js'));
 const scheduler = require(join(buildDir,'simulation/physicalHaulingScheduler.js'));
+const villages = require(join(buildDir,'simulation/villages.js'));
+const recruitment = require(join(buildDir,'simulation/villageEmployment.js'));
 const core = require(join(buildDir,'simulation/physicalWorldCore.js'));
 const context = spatial.createBasseRivePhysicalCommandContext();
+const recruitmentPostId = recruitment.BASSE_RIVE_COURIER_POST_ID;
+let community = recruitment.buildRecruitmentOffice(villages.initialVillageWorld(), 'basse_rive', 1).world;
+const firstHire = recruitment.hireItinerantForPost(community, 'basse_rive', recruitmentPostId, 1);
+assert.equal(firstHire.success, true, 'the first courier must be hired through the public recruitment domain');
+community = firstHire.world;
+recruitment.advanceRecruitmentArrivals(community, 8, 7);
+const secondHire = recruitment.hireItinerantForPost(community, 'basse_rive', recruitmentPostId, 8);
+assert.equal(secondHire.success, true, 'the second courier must arrive with the real caravan before hiring');
+const secondCourier = secondHire.world.residents.find(resident => resident.id === secondHire.residentId);
+assert.ok(secondCourier, 'the second hired courier must remain a resident in the community');
 let world = factory.createBasseRivePhysicalWorld().state;
-const workerId = 'resident:scheduler-worker-02';
-const basketId = 'scheduler-worker-02-basket';
-const cartId = 'scheduler-worker-02-cart';
+world = factory.provisionBasseRiveCourierCartForResident(world, secondCourier);
+assert.ok(world, 'the second courier must receive a physical actor and cart after hiring');
+const workerId = `resident:${secondCourier.id}`;
+const cartId = `basse-rive-courier-cart:${secondCourier.id}`;
 const courierPosition = world.actors[factory.BASSE_RIVE_COURIER_ACTOR_ID].position;
 const prioritySource = world.items[factory.SCRAP_WORLD_ITEM_ID];
 const prioritySourcePosition = prioritySource.interactionPosition ?? prioritySource.location.position;
-const workerPosition = { ...courierPosition };
+const workerPosition = world.actors[workerId].position;
 assert.ok(
   Math.hypot(courierPosition.x - prioritySourcePosition.x, courierPosition.z - prioritySourcePosition.z)
     <= Math.hypot(workerPosition.x - prioritySourcePosition.x, workerPosition.z - prioritySourcePosition.z),
-  'the authored courier is tied for nearest and wins the stable actor-ID tie-break',
+  'the original courier is no farther from the scrap than the second courier at the same authored home',
 );
 const capsule = world.items[factory.GREENHOUSE_CAPSULE_WORLD_ITEM_ID];
 const capsulePosition = capsule.location.position;
-world = {
-  ...world,
-  worldVersion: world.worldVersion + 1,
-  actors: { ...world.actors, [workerId]: { id: workerId, position: workerPosition, interactionRangeMetres: 1.8 } },
-  containers: {
-    ...world.containers,
-    [basketId]: { id: basketId, kind: 'basket', itemIds: [], capacityMassKg: 12, capacityVolumeLitres: 16, maxSlots: 8, access: { policy: 'owner', ownerId: workerId }, version: 0 },
-    [cartId]: {
-      id: cartId, kind: 'cart', itemIds: [], capacityMassKg: 48, capacityVolumeLitres: 64, maxSlots: 16,
-      access: { policy: 'owner', ownerId: workerId },
-      position: { x: workerPosition.x, y: workerPosition.y, z: workerPosition.z - factory.BASSE_RIVE_COURIER_CART_TRAILING_METRES },
-      interactionPosition: { ...workerPosition }, version: 0,
-    },
-  },
-};
+assert.equal(world.containers[cartId].kind, 'cart', 'the second courier has a distinct cart provisioned by recruitment');
+assert.equal(world.containers[cartId].access.ownerId, workerId, 'the second physical cart belongs to the recruited resident');
 const scrap = world.items[factory.SCRAP_WORLD_ITEM_ID];
 const secondScrapId = 'scheduler-second-scrap-stack';
 world = { ...world, items: { ...world.items, [secondScrapId]: { ...scrap, id: secondScrapId, quantity: 1, location: { ...scrap.location, position: { x: scrap.location.position.x + 0.2, y: scrap.location.position.y, z: scrap.location.position.z + 0.1 } }, provenance: [...scrap.provenance, 'test:second-worker'], version: 0 } } };
@@ -112,5 +112,5 @@ const fallback = scheduler.dispatchPhysicalHaulingRequests(fallbackWorld, factor
 ], context);
 assert.equal(fallback.assigned.length, 1, 'a full cart does not make its worker unavailable');
 assert.equal(fallback.state.haulingJobs['haul:cart-full-fallback'].workerContainerId, factory.BASSE_RIVE_COURIER_BASKET_ID, 'the dispatcher falls back to the legacy basket when cart capacity is exhausted');
-console.log(JSON.stringify({ assertions: 17, assigned: result.assigned, reservedDestinationCapacity: reserved, capacityRace: { assigned: oneSlot.assigned.length, rejected: oneSlot.failures.length }, failures: result.failures }, null, 2));
+console.log(JSON.stringify({ assertions: 20, realCouriers: [factory.BASSE_RIVE_COURIER_ACTOR_ID, workerId], assigned: result.assigned, reservedDestinationCapacity: reserved, capacityRace: { assigned: oneSlot.assigned.length, rejected: oneSlot.failures.length }, failures: result.failures }, null, 2));
 await rm(buildDir, { recursive: true, force: true });

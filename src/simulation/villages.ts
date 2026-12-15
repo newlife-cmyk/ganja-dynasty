@@ -7,7 +7,7 @@ import { normalizeWorkshopOrders, nextWorkshopOrderId, getWorkshopOrderRecipe, s
 /** Deterministic village simulation. Quantities are physical units; recipes debit inputs atomically. */
 export type VillageKey = 'val_morne' | 'basse_rive' | 'hautes_tiges';
 export type Material = 'compost'|'fumier'|'chanvre_graine'|'tige_chanvre'|'fibre'|'chenevotte'|'poussiere_chanvre'|'fil'|'toile'|'papier'|'vetement'|'vetement_occasion'|'corde'|'bloc_chanvre'|'isolant_chanvre'|'panneau'|'element_charpente'|'manche_outil'|'huile_chanvre'|'savon'|'baume'|'ble'|'farine'|'pain'|'pierre_calcaire'|'chaux'|'eau'|'ration';
-export type Profession = 'cultivateur'|'teilleur'|'papetier'|'meunier'|'boulanger'|'fileuse'|'tisserand'|'cordier'|'tailleur'|'carrier'|'macon'|'tavernier'|'marchand'|'herboriste'|'pressier'|'artisan'|'habitant'|'mendiant';
+export type Profession = 'cultivateur'|'teilleur'|'papetier'|'meunier'|'boulanger'|'fileuse'|'tisserand'|'cordier'|'tailleur'|'carrier'|'macon'|'tavernier'|'marchand'|'herboriste'|'pressier'|'artisan'|'coursier'|'habitant'|'mendiant';
 export type ResidentType = 'permanent'|'itinerant';
 export type LifeStage = 'actif'|'apprenti'|'enfant'|'aîné';
 export interface Needs { hunger:number; rest:number; social:number; health:number; clothing:number; }
@@ -298,6 +298,7 @@ function workResident(w:VillageWorld,r:Resident,day:number,hour:number,physicalB
  if(scheduled)return;
  if(r.profession==='marchand'&&(hour===9||hour===14)){r.activity=`inspecte les stocks et les commandes de ${settlement.name}`;setWorkforce(r,'working','Inspection des stocks et de la demande du marché.');}
  else if(r.profession==='carrier'&&hour===8){r.activity='inspecte la carrière et prépare les outils';setWorkforce(r,'working','Préparation de la tournée logistique.');}
+ else if(r.profession==='coursier'){r.activity='se tient prêt pour une tournée de transport physique';setWorkforce(r,'waiting_order','En attente d’une demande du répartiteur logistique physique.');}
  else {r.activity=`attend une tâche compatible à ${r.workplace}`;setWorkforce(r,'waiting_order','Aucune recette ou commande éligible à cet horaire.');}
 }
 
@@ -786,7 +787,7 @@ export function updateMarketPrices(settlement:Settlement,physicalByVillage?:Work
 }
 const WEEKLY_WAGE:Partial<Record<Profession,number>>={
  cultivateur:4,teilleur:5,papetier:5,meunier:4,boulanger:4,fileuse:4,tisserand:5,cordier:4,tailleur:5,
- carrier:5,macon:5,tavernier:4,marchand:4,herboriste:4,pressier:4,artisan:5,
+ carrier:5,macon:5,tavernier:4,marchand:4,herboriste:4,pressier:4,artisan:5,coursier:5,
 };
 function wageDueFor(r:Resident):number{
  if(r.lifeStage==='apprenti')return 1;
@@ -1032,7 +1033,7 @@ export function normalizeVillageWorld(input:unknown):VillageWorld{
   settlement.marketSales=clamp(raw.marketSales??0);settlement.marketRevenue=clampMoney(raw.marketRevenue??0);settlement.marketUnmetDemand=clamp(raw.marketUnmetDemand??0);settlement.marketStockouts=clamp(raw.marketStockouts??0);settlement.marketUnaffordable=clamp(raw.marketUnaffordable??0);
   settlement.ecology={soil:clamp(raw.ecology?.soil??70,0,100),water:clamp(raw.ecology?.water??70,0,100),organicMatter:clamp(raw.ecology?.organicMatter??25,0,100),wasteRecovered:clamp(raw.ecology?.wasteRecovered??0),waterUsed:clamp(raw.ecology?.waterUsed??0)};
  }
- const validProfessions:Profession[]=['cultivateur','teilleur','papetier','meunier','boulanger','fileuse','tisserand','cordier','tailleur','carrier','macon','tavernier','marchand','herboriste','pressier','artisan','habitant','mendiant'];
+ const validProfessions:Profession[]=['cultivateur','teilleur','papetier','meunier','boulanger','fileuse','tisserand','cordier','tailleur','carrier','macon','tavernier','marchand','herboriste','pressier','artisan','coursier','habitant','mendiant'];
  for(const r of world.residents){
   if(!validProfessions.includes(r.profession))r.profession='habitant';
   r.residentType=r.residentType==='itinerant'||r.profession==='mendiant'?'itinerant':'permanent';
@@ -1256,7 +1257,7 @@ export function isVillageWorld(value:unknown):value is VillageWorld{
   if(order.status!=='blocked'&&order.blockedReason!==undefined)return false;
   orderIds.add(order.id);return true;
  }))return false;
- const validProfessions:Profession[]=['cultivateur','teilleur','papetier','meunier','boulanger','fileuse','tisserand','cordier','tailleur','carrier','macon','tavernier','marchand','herboriste','pressier','artisan','habitant','mendiant'];
+ const validProfessions:Profession[]=['cultivateur','teilleur','papetier','meunier','boulanger','fileuse','tisserand','cordier','tailleur','carrier','macon','tavernier','marchand','herboriste','pressier','artisan','coursier','habitant','mendiant'];
  const validStages:LifeStage[]=['actif','apprenti','enfant','aîné'];
  const idsSeen=new Set<string>();
  if(!w.residents.every(r=>{
