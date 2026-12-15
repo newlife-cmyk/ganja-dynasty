@@ -311,14 +311,44 @@ jobs:
               cargoItemCount: Number(canvas.dataset.playcanvasPhysicalCartCargoItemCount ?? 0),
               cargoQuantity: Number(canvas.dataset.playcanvasPhysicalCartCargoQuantity ?? 0),
               activeHaulCount: Number(canvas.dataset.playcanvasPhysicalCartActiveHaulCount ?? 0),
-              collisionCount: Number(canvas.dataset.playcanvasPhysicalCartCollisionCount ?? 0)
+              collisionCount: Number(canvas.dataset.playcanvasPhysicalCartCollisionCount ?? 0),
+              visualProfile: canvas.dataset.playcanvasPhysicalCartVisualProfile ?? null,
+              scultaAsset: canvas.dataset.playcanvasScultaCartAsset ?? null,
+              scultaVisualCount: Number(canvas.dataset.playcanvasPhysicalCartScultaVisualCount ?? 0),
+              fallbackVisualCount: Number(canvas.dataset.playcanvasPhysicalCartFallbackVisualCount ?? 0),
+              cargoOverflowCount: Number(canvas.dataset.playcanvasPhysicalCartCargoOverflowCount ?? 0),
+              projectedCarts: JSON.parse(canvas.dataset.playcanvasProjectedPhysicalCarts ?? '[]'),
+              industryVisualCount: Number(canvas.dataset.playcanvasScultaIndustryVisualCount ?? 0),
+              industryFallbackCount: Number(canvas.dataset.playcanvasScultaIndustryFallbackCount ?? 0),
+              industryBindings: JSON.parse(canvas.dataset.playcanvasScultaIndustryBindings ?? '[]')
             }));
             evidence.stages.physicalCart = physicalCartProjection;
+            try {
+              await page.locator('canvas.pc-preview__canvas').screenshot({
+                path: 'reports/playcanvas-player-runtime/playcanvas-sculta-world-projection.png',
+                timeout: 6000,
+              });
+              evidence.screenshots.push('reports/playcanvas-player-runtime/playcanvas-sculta-world-projection.png');
+            } catch (error) {
+              evidence.screenshotErrors.push({
+                path: 'reports/playcanvas-player-runtime/playcanvas-sculta-world-projection.png',
+                message: error instanceof Error ? error.message : String(error),
+              });
+            }
             if (!Number.isSafeInteger(physicalCartProjection.cartCount) || physicalCartProjection.cartCount < 1
                 || !Number.isSafeInteger(physicalCartProjection.cargoItemCount) || physicalCartProjection.cargoItemCount < 0
                 || !Number.isSafeInteger(physicalCartProjection.cargoQuantity) || physicalCartProjection.cargoQuantity < 0
                 || !Number.isSafeInteger(physicalCartProjection.activeHaulCount) || physicalCartProjection.activeHaulCount < 0
-                || physicalCartProjection.collisionCount !== physicalCartProjection.cartCount) {
+                || physicalCartProjection.collisionCount !== physicalCartProjection.cartCount
+                || physicalCartProjection.scultaAsset !== 'loaded'
+                || physicalCartProjection.visualProfile !== 'sculta-courier-handcart-v1'
+                || physicalCartProjection.scultaVisualCount !== physicalCartProjection.cartCount
+                || physicalCartProjection.fallbackVisualCount !== 0
+                || physicalCartProjection.cargoOverflowCount !== 0
+                || !Array.isArray(physicalCartProjection.projectedCarts)
+                || physicalCartProjection.industryVisualCount < 6
+                || physicalCartProjection.industryFallbackCount !== 0
+                || physicalCartProjection.industryBindings.length < 3) {
               throw new Error(`PlayCanvas did not project the persisted Basse-Rive physical cart: ${JSON.stringify(physicalCartProjection)}`);
             }
 

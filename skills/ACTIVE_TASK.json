@@ -51,11 +51,12 @@
       "main": "d6a6b91a65c5c4f105a090990827a520952c5cd6"
     },
     "changesInProgress": [
-      "Profil pur ajouté et testé pour l'échelle, le yaw, le pivot sol et 16 slots de cargo.",
-      "GLB charrette Sculta préchargé avec fallback déterministe sur la charrette de compatibilité.",
-      "Racine ContainerEntity/collider séparée du sous-arbre visuel Sculta; cargo projeté par ID exact.",
-      "Prochain: projeter pressoir, décortiqueuse, claie et caisse sur les vrais postes/conteneurs.",
-      "Prouver les deux coursiers, transports et sauvegarde v14 dans Chromium."
+      "Charrette Sculta projetée par ContainerEntity physique; collider séparé, orientation vers le coursier, échelle sur roue 18 cm.",
+      "Profils Sculta industriels testés selon les bounds GLB et empreintes des postes.",
+      "Pressoir, décortiqueuse et claie chargés avant démarrage puis liés par tags aux WorkstationSnapshot réels.",
+      "Caisses Sculta attachées uniquement aux ContainerEntity de sortie correspondants.",
+      "Le preload et le smoke PlayCanvas attendent 35 ressources; Chromium vérifie les profils, les bindings et l'absence de fallback.",
+      "Prochain: étendre le playtest à deux coursiers actifs et certifier leurs deux conteneurs distincts, trajets et persistance v14."
     ],
     "completionGates": [
       "Profil pur testé: rayon de roue, échelle, yaw, pivot au sol et slots de cargo limités au plateau.",

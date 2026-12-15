@@ -1,7 +1,14 @@
 import { getUnmaskedRenderer, isSoftwareRenderer, requiresLowTierProfile, resolvePlayCanvasPixelRatio } from './deviceInfo';
 import type { PlayCanvasWorldSnapshot } from './playCanvasWorldSnapshot';
-import { getScultaCourierCartCargoLocalPosition, resolveScultaCourierCartVisualPose } from './playCanvasScultaProfiles';
-import { SCULTA_MODEL_ASSETS } from '../../systems/assets/scultaModelManifest';
+import {
+  getScultaCourierCartCargoLocalPosition,
+  getScultaIndustryOutputContainerIds,
+  resolveScultaCourierCartVisualPose,
+  resolveScultaWorkstationModelKey,
+  SCULTA_INDUSTRIAL_VISUAL_PROFILES,
+  type ScultaIndustrialModelKey,
+} from './playCanvasScultaProfiles';
+import { SCULTA_MODEL_ASSETS, type ScultaModelAssetKey } from '../../systems/assets/scultaModelManifest';
 import { buildPlayCanvasRegionalWorldLayout } from './playCanvasWorldLayout';
 import { PLAYCANVAS_GREENHOUSE_LAYOUT } from './playCanvasGreenhouseLayout';
 import { getPlayCanvasShipmentPose } from './playCanvasShipmentPath';
@@ -1111,6 +1118,7 @@ export async function createPlayCanvasWorld(
     .filter(item => item.zoneId === initialSnapshot.zone);
   let cartModel: RenderContainer | null = null;
   let scultaCourierCartModel: RenderContainer | null = null;
+  let scultaIndustrialModels: Partial<Record<ScultaIndustrialModelKey, RenderContainer>> = {};
   const shipmentNodes = new Map<string, PlayCanvasEntity>();
   const physicalCartNodes = new Map<string, {
     root: PlayCanvasEntity;
@@ -1404,47 +1412,116 @@ export async function createPlayCanvasWorld(
       },
     );
 
+    const regionalWorkstations = snapshot.zone === 'zone_verte' ? snapshot.workstations : [];
+    const scultaOutputContainerIds = getScultaIndustryOutputContainerIds(regionalWorkstations);
+
     synchronizeProjection(
       containerNodes,
       snapshot.zone === 'zone_verte' ? snapshot.containers.filter(container => container.kind !== 'cart') : [],
       container => {
-        const entity = addPrimitive(
-          pc, app, `Physical container · ${container.id}`, 'box',
-          [container.position.x, container.position.y + 0.34, container.position.z],
-          [0.72, 0.68, 0.58], containerMarkerMaterial,
-          { cast: true, receive: true }, undefined, projectionRoot,
-        );
-        entity.addComponent('collision', { type: 'box', halfExtents: new pc.Vec3(0.38, 0.36, 0.30) });
-        entity.addComponent('rigidbody', { type: 'kinematic' });
-        worldEntityTargets.set(entity, { kind: 'container', id: container.id });
-        return entity;
+        const root = new pc.Entity(`entityId:container:${container.id}`);
+        root.setLocalPosition(container.position.x, container.position.y, container.position.z);
+        root.addComponent('collision', {
+          type: 'box',
+          halfExtents: new pc.Vec3(0.38, 0.36, 0.30),
+          linearOffset: new pc.Vec3(0, 0.34, 0),
+        });
+        root.addComponent('rigidbody', { type: 'kinematic' });
+        projectionRoot.addChild(root);
+
+        const crateModel = scultaOutputContainerIds.has(container.id)
+          ? scultaIndustrialModels.hempStorageCrate
+          : undefined;
+        if (crateModel) {
+          const crateProfile = SCULTA_INDUSTRIAL_VISUAL_PROFILES.hempStorageCrate;
+          instantiateContainer(
+            crateModel,
+            app,
+            `visual:sculta-storage-crate:${container.id}`,
+            [0, 0, 0],
+            crateProfile.scale,
+            crateProfile.yawOffsetRadians * 180 / Math.PI,
+            undefined,
+            root,
+          );
+        } else {
+          addPrimitive(
+            pc, app, `Physical container marker · ${container.id}`, 'box',
+            [0, 0.34, 0],
+            [0.72, 0.68, 0.58], containerMarkerMaterial,
+            { cast: true, receive: true }, undefined, root,
+          );
+        }
+        worldEntityTargets.set(root, { kind: 'container', id: container.id });
+        return root;
       },
       (entity, container) => {
         entity.name = `entityId:container:${container.id} · ${container.itemCount} stacks`;
-        entity.setLocalPosition(container.position.x, container.position.y + 0.34, container.position.z);
+        entity.setLocalPosition(container.position.x, container.position.y, container.position.z);
       },
     );
 
+    const scultaWorkstationBindings = regionalWorkstations.flatMap(station => {
+      const modelKey = resolveScultaWorkstationModelKey(station.tags);
+      return modelKey ? [{ stationId: station.id, modelKey, outputContainerId: station.outputContainerId }] : [];
+    });
+
     synchronizeProjection(
       workstationNodes,
-      snapshot.zone === 'zone_verte' ? snapshot.workstations : [],
+      regionalWorkstations,
       station => {
-        const entity = addPrimitive(
-          pc, app, `Physical workstation · ${station.id}`, 'cylinder',
-          [station.position.x, station.position.y + 0.48, station.position.z],
-          [0.52, 0.96, 0.52],
-          station.operationalStatus === 'failed' ? failedWorkstationMarkerMaterial : workstationMarkerMaterial,
-          { cast: true, receive: true }, undefined, projectionRoot,
-        );
-        entity.addComponent('collision', { type: 'box', halfExtents: new pc.Vec3(0.30, 0.50, 0.30) });
-        entity.addComponent('rigidbody', { type: 'kinematic' });
-        worldEntityTargets.set(entity, { kind: 'workstation', id: station.id });
-        return entity;
+        const root = new pc.Entity(`entityId:workstation:${station.id}`);
+        root.setLocalPosition(station.position.x, station.position.y, station.position.z);
+        root.addComponent('collision', {
+          type: 'box',
+          halfExtents: new pc.Vec3(0.30, 0.50, 0.30),
+          linearOffset: new pc.Vec3(0, 0.48, 0),
+        });
+        root.addComponent('rigidbody', { type: 'kinematic' });
+        projectionRoot.addChild(root);
+
+        const modelKey = resolveScultaWorkstationModelKey(station.tags);
+        const model = modelKey ? scultaIndustrialModels[modelKey] : undefined;
+        if (modelKey && model) {
+          const modelProfile = SCULTA_INDUSTRIAL_VISUAL_PROFILES[modelKey];
+          instantiateContainer(
+            model,
+            app,
+            `visual:sculta:${modelKey}:${station.id}`,
+            [0, 0, 0],
+            modelProfile.scale,
+            modelProfile.yawOffsetRadians * 180 / Math.PI,
+            undefined,
+            root,
+          );
+        } else {
+          addPrimitive(
+            pc, app, `Physical workstation marker · ${station.id}`, 'cylinder',
+            [0, 0.48, 0],
+            [0.52, 0.96, 0.52],
+            station.operationalStatus === 'failed' ? failedWorkstationMarkerMaterial : workstationMarkerMaterial,
+            { cast: true, receive: true }, undefined, root,
+          );
+        }
+        worldEntityTargets.set(root, { kind: 'workstation', id: station.id });
+        return root;
       },
       (entity, station) => {
         entity.name = `entityId:workstation:${station.id} · ${station.operationalStatus ?? 'legacy'} · ${Math.round(station.condition)}%`;
-        entity.setLocalPosition(station.position.x, station.position.y + 0.48, station.position.z);
+        entity.setLocalPosition(station.position.x, station.position.y, station.position.z);
       },
+    );
+
+    const scultaOutputContainerCount = [...scultaOutputContainerIds]
+      .filter(id => snapshot.containers.some(container => container.id === id)).length;
+    const scultaLoadedMachineCount = scultaWorkstationBindings
+      .filter(binding => !!scultaIndustrialModels[binding.modelKey]).length;
+    const scultaLoadedCrateCount = scultaIndustrialModels.hempStorageCrate ? scultaOutputContainerCount : 0;
+    canvas.dataset.playcanvasScultaIndustryBindings = JSON.stringify(scultaWorkstationBindings);
+    canvas.dataset.playcanvasScultaIndustryVisualCount = String(scultaLoadedMachineCount + scultaLoadedCrateCount);
+    canvas.dataset.playcanvasScultaIndustryFallbackCount = String(
+      (scultaWorkstationBindings.length - scultaLoadedMachineCount)
+      + (scultaOutputContainerCount - scultaLoadedCrateCount),
     );
 
     synchronizeProjection(
@@ -1551,10 +1628,17 @@ export async function createPlayCanvasWorld(
   app.scene.exposure = 1.0;
   app.scene.fog.type = pc.FOG_NONE; // DynamicSkyEffect provides height-aware aerial haze.
 
-  const totalAssets = 31; // 27 used PBR texture maps + 3 legacy GLBs + the Sculta physical handcart.
-  onStatus({ phase: 'device-ready', message: 'Périphérique prêt. Préchargement du quartier, des transports et des matériaux PBR…', backend, gpu, quality, pixelRatio: device.maxPixelRatio, loadedAssets: 0, totalAssets });
-  onStatus({ phase: 'loading-world', message: 'Préchargement des 27 cartes PBR, des modèles du village et de la charrette physique Sculta…', backend, gpu, quality, pixelRatio: device.maxPixelRatio, loadedAssets: 0, totalAssets });
-  canvas.dataset.playcanvasScultaCartAsset = 'loading';
+  const totalAssets = 35; // 27 used PBR texture maps + 3 legacy GLBs + 5 Sculta GLBs.
+  onStatus({ phase: 'device-ready', message: 'Périphérique prêt. Préchargement du quartier, des transports, des machines et des matériaux PBR…', backend, gpu, quality, pixelRatio: device.maxPixelRatio, loadedAssets: 0, totalAssets });
+  onStatus({ phase: 'loading-world', message: 'Préchargement des 27 cartes PBR, des modèles du village, des machines et équipements Sculta…', backend, gpu, quality, pixelRatio: device.maxPixelRatio, loadedAssets: 0, totalAssets });
+  const scultaAssetDatasetKeys: Record<ScultaModelAssetKey, string> = {
+    courierHandcart: 'playcanvasScultaCartAsset',
+    hempSeedOilPress: 'playcanvasScultaOilPressAsset',
+    hempFiberDecorticator: 'playcanvasScultaDecorticatorAsset',
+    hempDryingRack: 'playcanvasScultaDryingRackAsset',
+    hempStorageCrate: 'playcanvasScultaStorageCrateAsset',
+  };
+  for (const datasetKey of Object.values(scultaAssetDatasetKeys)) canvas.dataset[datasetKey] = 'loading';
 
   let loadedAssets = 0;
   const reportAsset = () => {
@@ -1593,29 +1677,46 @@ export async function createPlayCanvasWorld(
       reportAsset();
       return model;
     });
-    const scultaCartPromise = loadContainer(
-      app,
-      SCULTA_MODEL_ASSETS.courierHandcart.url,
-      'sculta-courier-handcart.glb',
-    ).then(model => {
-      canvas.dataset.playcanvasScultaCartAsset = 'loaded';
-      reportAsset();
-      return model;
-    }).catch(error => {
-      // This is a visual enhancement only. A failed Sculta request must not
-      // prevent the village or its authoritative physical cart from loading.
-      canvas.dataset.playcanvasScultaCartAsset = 'fallback';
-      canvas.dataset.playcanvasScultaCartAssetError = error instanceof Error ? error.message.slice(0, 240) : 'GLB unavailable';
-      reportAsset();
-      return null;
-    });
-    const [maps, [cottageModel, treeModel, loadedCartModel], loadedScultaCartModel] = await Promise.all([
+    const loadOptionalScultaModel = async (key: ScultaModelAssetKey) => {
+      const dataKey = scultaAssetDatasetKeys[key];
+      try {
+        const model = await loadContainer(app, SCULTA_MODEL_ASSETS[key].url, `sculta-${SCULTA_MODEL_ASSETS[key].id}.glb`);
+        canvas.dataset[dataKey] = 'loaded';
+        reportAsset();
+        return model;
+      } catch (error) {
+        // Sculta is a visual-only enhancement. The physical entity and its
+        // collider remain usable with the established primitive/legacy fallback.
+        canvas.dataset[dataKey] = 'fallback';
+        canvas.dataset[`${dataKey}Error`] = error instanceof Error ? error.message.slice(0, 240) : 'GLB unavailable';
+        return null;
+      }
+    };
+    const [
+      loadedScultaCartModel,
+      loadedScultaOilPressModel,
+      loadedScultaDecorticatorModel,
+      loadedScultaDryingRackModel,
+      loadedScultaStorageCrateModel,
+    ] = await Promise.all([
+      loadOptionalScultaModel('courierHandcart'),
+      loadOptionalScultaModel('hempSeedOilPress'),
+      loadOptionalScultaModel('hempFiberDecorticator'),
+      loadOptionalScultaModel('hempDryingRack'),
+      loadOptionalScultaModel('hempStorageCrate'),
+    ]);
+    const [maps, [cottageModel, treeModel, loadedCartModel]] = await Promise.all([
       texturePromise,
       Promise.all(modelPromises),
-      scultaCartPromise,
     ]);
     cartModel = loadedCartModel;
     scultaCourierCartModel = loadedScultaCartModel;
+    scultaIndustrialModels = {
+      hempSeedOilPress: loadedScultaOilPressModel ?? undefined,
+      hempFiberDecorticator: loadedScultaDecorticatorModel ?? undefined,
+      hempDryingRack: loadedScultaDryingRackModel ?? undefined,
+      hempStorageCrate: loadedScultaStorageCrateModel ?? undefined,
+    };
 
     const camera = createCamera(pc, app);
     const sun = createSun(pc, app);

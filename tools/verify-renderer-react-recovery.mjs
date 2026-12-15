@@ -135,15 +135,15 @@ const cases = [
     await page.waitForFunction(() => {
       const progress = document.querySelector('.pc-preview__asset-progress')?.innerText ?? '';
       const match = progress.match(/(\d+)\s*\/\s*(\d+)/);
-      return Boolean(match) && Number(match[1]) === 31 && Number(match[2]) === 31;
+      return Boolean(match) && Number(match[1]) === 35 && Number(match[2]) === 35;
     }, undefined, { timeout: 90000 });
     evidence.assetsReadyAt = new Date().toISOString();
     evidence.assetProgress = await page.locator('.pc-preview__asset-progress').innerText();
     const assetCounts = evidence.assetProgress.match(/(\d+)\s*\/\s*(\d+)/);
     evidence.loadedAssets = assetCounts ? Number(assetCounts[1]) : null;
     evidence.totalAssets = assetCounts ? Number(assetCounts[2]) : null;
-    if (evidence.loadedAssets !== 31 || evidence.totalAssets !== 31) {
-      throw new Error(`PlayCanvas preload manifest mismatch: ${evidence.assetProgress}; expected 31/31 (27 PBR textures + 3 legacy GLB + 1 Sculta cart).`);
+    if (evidence.loadedAssets !== 35 || evidence.totalAssets !== 35) {
+      throw new Error(`PlayCanvas preload manifest mismatch: ${evidence.assetProgress}; expected 35/35 (27 PBR textures + 3 legacy GLB + 5 Sculta GLB).`);
     }
     await page.waitForFunction(() => {
       const status = document.querySelector('.pc-preview__state')?.textContent?.trim() ?? '';

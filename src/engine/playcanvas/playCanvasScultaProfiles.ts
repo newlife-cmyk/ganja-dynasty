@@ -58,3 +58,66 @@ export function getScultaCourierCartCargoLocalPosition(
     (row - 1.5) * 0.36,
   ];
 }
+
+
+export type ScultaIndustrialWorkstationModelKey =
+  | 'hempSeedOilPress'
+  | 'hempFiberDecorticator'
+  | 'hempDryingRack';
+export type ScultaIndustrialModelKey =
+  | ScultaIndustrialWorkstationModelKey
+  | 'hempStorageCrate';
+
+export interface ScultaIndustrialWorkstationReference {
+  tags: readonly string[];
+  outputContainerId: string;
+}
+
+export const SCULTA_INDUSTRIAL_AUTHORED_BOUNDS_METRES: Readonly<Record<
+  ScultaIndustrialModelKey,
+  readonly [number, number, number]
+>> = Object.freeze({
+  hempSeedOilPress: [1.62, 2.595, 1.38],
+  hempFiberDecorticator: [2.035, 2.17, 1.68],
+  hempDryingRack: [2.42, 2.40, 0.495],
+  hempStorageCrate: [0.93, 0.72, 0.8625],
+});
+
+/**
+ * Uniform scales were measured against the authored GLB accessor bounds and
+ * the shared machine/apron layout. Machine fronts are authored toward -Z;
+ * the established worker approach apron is at +Z, hence a local 180° turn.
+ */
+export const SCULTA_INDUSTRIAL_VISUAL_PROFILES: Readonly<Record<
+  ScultaIndustrialModelKey,
+  { scale: number; yawOffsetRadians: number }
+>> = Object.freeze({
+  hempSeedOilPress: { scale: 0.42, yawOffsetRadians: Math.PI },
+  hempFiberDecorticator: { scale: 0.37, yawOffsetRadians: Math.PI },
+  hempDryingRack: { scale: 0.34, yawOffsetRadians: Math.PI },
+  hempStorageCrate: { scale: 0.66, yawOffsetRadians: Math.PI },
+});
+
+export function resolveScultaWorkstationModelKey(
+  tags: readonly string[],
+): ScultaIndustrialWorkstationModelKey | null {
+  if (tags.includes('hemp-seed-press')) return 'hempSeedOilPress';
+  if (tags.includes('hemp-stalk-decortication') || tags.includes('hemp-stalk-breaking')) {
+    return 'hempFiberDecorticator';
+  }
+  if (tags.includes('hemp-stalk-drying')) return 'hempDryingRack';
+  return null;
+}
+
+/** Only existing output ContainerEntity IDs of supported hemp stations receive a crate. */
+export function getScultaIndustryOutputContainerIds(
+  workstations: readonly ScultaIndustrialWorkstationReference[],
+): ReadonlySet<string> {
+  const outputIds = new Set<string>();
+  for (const workstation of workstations) {
+    if (resolveScultaWorkstationModelKey(workstation.tags)) {
+      outputIds.add(workstation.outputContainerId);
+    }
+  }
+  return outputIds;
+}
