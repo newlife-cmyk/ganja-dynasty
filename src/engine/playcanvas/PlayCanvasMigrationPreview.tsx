@@ -506,8 +506,12 @@ export function PlayCanvasMigrationPreview() {
     window.addEventListener('gd:dual-courier-advance', advanceHours);
     window.addEventListener('gd:dual-courier-dispatch', dispatchCouriers);
     window.addEventListener('gd:dual-courier-refresh', publishSnapshot);
+    // Keep read-only browser evidence synchronized with public UI actions,
+    // simulation ticks and save hydration without exposing a mutation shortcut.
+    const unsubscribeStore = useGameStore.subscribe(() => publishSnapshot());
     publishSnapshot();
     return () => {
+      unsubscribeStore();
       window.removeEventListener('gd:dual-courier-advance', advanceHours);
       window.removeEventListener('gd:dual-courier-dispatch', dispatchCouriers);
       window.removeEventListener('gd:dual-courier-refresh', publishSnapshot);
