@@ -1274,6 +1274,8 @@ export async function createPlayCanvasWorld(
     canvas.dataset.playcanvasPhysicalCartCargoItemCount = String(cargoItemCount);
     canvas.dataset.playcanvasPhysicalCartCargoQuantity = String(cargoQuantityTotal);
     canvas.dataset.playcanvasPhysicalCartActiveHaulCount = String(carts.filter(cart => !!cart.haulingJob).length);
+    canvas.dataset.playcanvasPhysicalCartCollisionCount = String([...physicalCartNodes.values()]
+      .filter(visual => !!visual.root.collision && visual.root.rigidbody?.type === 'kinematic').length);
   };
 
   const updateWorld = (snapshot: PlayCanvasWorldSnapshot) => {
