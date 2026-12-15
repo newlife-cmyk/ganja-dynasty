@@ -199,7 +199,9 @@ export function PlayCanvasMigrationPreview() {
       }
 
       // Reuse the physical ferraille stack already restored from the real v14 save.
-      const position: [number, number, number] = [approach.x, approach.y, approach.z];
+      // Container interaction points sit at ground height; preserve Bud's capsule-root Y
+      // so the test does not teleport the player camera below the terrain surface.
+      const position: [number, number, number] = [approach.x, actor.position.y, approach.z];
       playerPosition.current = position;
       state.setPlayerPosition(position);
       runtimeRef.current?.setCameraYaw(Math.atan2(
@@ -223,7 +225,7 @@ export function PlayCanvasMigrationPreview() {
       }
       const position: [number, number, number] = [
         approach.x + actor.interactionRangeMetres + 1,
-        approach.y,
+        actor.position.y,
         approach.z,
       ];
       playerPosition.current = position;
