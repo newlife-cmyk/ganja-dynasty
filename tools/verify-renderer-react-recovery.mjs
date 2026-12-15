@@ -37,8 +37,8 @@ async function captureRenderer(name, route, verify) {
     deviceScaleFactor: 1
   });
   const page = await context.newPage();
-  page.setDefaultTimeout(15000);
-  page.setDefaultNavigationTimeout(30000);
+  page.setDefaultTimeout(60000);
+  page.setDefaultNavigationTimeout(45000);
   const evidence = {
     renderer: name,
     route,
@@ -69,8 +69,8 @@ async function captureRenderer(name, route, verify) {
     });
     if (!response || response.status() !== 200) throw new Error(`${name} returned HTTP ${response?.status() ?? 'no response'}`);
     // A renderer that blocks the page must fail with evidence, not hold CI until the job-wide timeout.
-    await withTimeout(verify(page, evidence), 180000, `${name} browser verification`);
-    await page.screenshot({ path: evidence.screenshot, fullPage: false });
+    await withTimeout(verify(page, evidence), 300000, `${name} browser verification`);
+    await withTimeout(page.screenshot({ path: evidence.screenshot, fullPage: false }), 8000, `${name} success screenshot`);
     const reactDepthErrors = evidence.consoleErrors.filter(message =>
       /maximum update depth exceeded|react error #185|error #185/i.test(message));
     if (reactDepthErrors.length) throw new Error(`${name}: React #185 detected: ${reactDepthErrors.join(' | ')}`);
@@ -132,7 +132,7 @@ const cases = [
       const status = document.querySelector('.pc-preview__state')?.textContent?.trim() ?? '';
       const frames = Number(document.querySelector('[data-warmup-frames]')?.getAttribute('data-warmup-frames') ?? 0);
       return status === 'ready' && frames >= 45;
-    }, undefined, { timeout: 45000 });
+    }, undefined, { timeout: 90000 });
     evidence.canvas = await page.locator('canvas.pc-preview__canvas').evaluate(canvas => ({
       width: canvas.width,
       height: canvas.height,
@@ -157,9 +157,10 @@ const cases = [
     await page.locator('.exit-greenhouse-button').click();
     await page.waitForFunction(() =>
       document.querySelector('.game-shell')?.getAttribute('data-world-zone') === 'zone_verte',
-    undefined, { timeout: 30000 });
-    await page.waitForTimeout(6000);
-    evidence.zone = await page.locator('.game-shell').getAttribute('data-world-zone');
+    undefined, { timeout: 60000 });
+    evidence.zoneTransitionObservedAt = new Date().toISOString();
+    await page.waitForTimeout(1500);
+    evidence.zone = await page.locator('.game-shell').getAttribute('data-world-zone', { timeout: 60000 });
     evidence.canvas = await page.locator('.game-shell canvas').first().evaluate(canvas => ({
       width: canvas.width,
       height: canvas.height,

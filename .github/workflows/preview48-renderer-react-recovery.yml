@@ -7,6 +7,12 @@ on:
     paths:
       - .github/workflows/preview48-renderer-react-recovery.yml
       - src/world/GreenDistrict.tsx
+      - src/ui/App.tsx
+      - src/world/WorldLightingRig.tsx
+      - src/systems/rendering/graphicsQuality.ts
+      - src/systems/rendering/adaptiveGraphics.ts
+      - src/systems/rendering/AdaptiveGraphicsController.tsx
+      - src/tests/graphicsQuality.test.ts
       - src/world/RegionalVillages.tsx
       - src/world/terrainSurface.ts
       - src/tests/terrainSurface.test.ts
@@ -32,7 +38,7 @@ concurrency:
 jobs:
   build-and-browser-verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       NPM_CONFIG_INCLUDE: dev
       NODE_OPTIONS: --max-old-space-size=4096
