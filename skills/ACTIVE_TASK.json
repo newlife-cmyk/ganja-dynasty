@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "taskId": "sculta-model-pipeline",
+  "taskId": "sculta-modeling",
   "goal": "Intégrer Sculta comme outil de modélisation paramétrique du projet, créer un kit d'assets industriels/logistiques, automatiser leurs exports GLB stricts et préparer la connexion MCP Proxima sans dépendance runtime.",
   "selectedCanonicalSkills": [
     "project-onboarding",
@@ -39,13 +39,13 @@
     "release_qa_et_telemetrie"
   ],
   "selectionRationale": {
-    "route": "Profil sculta-modeling ajouté à TASK_ROUTING.json.",
+    "route": "Profil exact sculta-modeling ajouté à TASK_ROUTING.json; taskId doit correspondre à cette clé.",
     "ownership": "Sculta est un outil externe de conception hard-surface; PlayCanvas importe les GLB, TypeScript/Zustand et le Command Gateway restent autoritaires pour le gameplay.",
     "git": "Tranche rebasée sur main@019dfcc005fe1d0ecc9cd39d68f534e507b8749f; branche dédiée feature/sculta-model-pipeline; CLI sculta-3d@0.4.6; aucun moteur ou paquet Sculta dans le runtime."
   },
   "readReceipt": "Skills canoniques lus : project-onboarding, ai-tooling-and-plugin-integrations, asset-pipeline, world-rendering-and-performance, playcanvas-engine-migration, open-world-settlement-design, quality-engineering-and-release. Modules source lus : pipeline_assets_3d, outils_editeur, performance_profiling, securite_privacy_et_supply_chain, git_et_versioning, documentation, release_qa_et_telemetrie. Documents et code : AGENTS.md, MEMORY.md, NEXT_TASK.md, package.json, README.md, CHECKS.md, skills/TASK_ROUTING.json, docs/architecture/visual-world-and-assets.md, src/systems/assets/worldAssetManifest.ts, src/engine/playcanvas/PlayCanvasWorldRuntime.ts; sources upstream Sculta v0.4.6 SKILL.md, docs/agent-setup.md et docs/how-to/connect-ai-agents.md.",
   "currentSlice": {
-    "task": "Intégration Sculta, génération stricte des cinq assets hard-surface et préparation du pipeline de modèles paramétriques PlayCanvas.",
+    "task": "Intégration Sculta, génération stricte et intégration des cinq assets hard-surface dans PlayCanvas.",
     "status": "in_progress",
     "branch": "feature/sculta-model-pipeline",
     "baseHeads": {
