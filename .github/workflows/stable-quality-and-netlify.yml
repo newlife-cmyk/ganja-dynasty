@@ -29,7 +29,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ganja-main-stable-release
+  # Isolate each PR: a logistics PR must not cancel an unrelated documentation/skills PR.
+  group: ganja-main-stable-release-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:

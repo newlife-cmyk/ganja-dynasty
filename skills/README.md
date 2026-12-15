@@ -1,6 +1,6 @@
 # Agent Skills — Ganja Dynasty
 
-Index des **40 Skills métier canoniques** : 39 Skills issues de la fusion des 60 modules source + 1 Skill moteur dédiée au projet. Un agent commence par `../MEMORY.md`, `../NEXT_TASK.md`, `../AGENTS.md` et `npm run context`, puis charge les skills spécialisés nécessaires ; pour un flux multi-domaines d’objets, appliquer le trio obligatoire backend + items physiques + automation.
+Index des **41 Skills métier canoniques** : 39 Skills issues de la fusion des 60 modules source + 1 Skill moteur dédiée au projet + 1 Skill de diagnostic shader PlayCanvas. Un agent commence par `../MEMORY.md`, `../NEXT_TASK.md`, `../AGENTS.md` et `npm run context`, puis charge les skills spécialisés nécessaires ; pour un flux multi-domaines d’objets, appliquer le trio obligatoire backend + items physiques + automation.
 
 | Skill | Quand le charger |
 |---|---|
@@ -33,6 +33,7 @@ Index des **40 Skills métier canoniques** : 39 Skills issues de la fusion des 6
 | [physical-organic-compost-and-soil](./physical-organic-compost-and-soil/SKILL.md) | compost physique, maturation, retournement, quarantaine, traçabilité et amendement des parcelles |
 | [physical-world-items-and-interactions](./physical-world-items-and-interactions/SKILL.md) | objets identifiés, conteneurs et interactions physiques |
 | [playcanvas-engine-migration](./playcanvas-engine-migration/SKILL.md) | migration renderer PlayCanvas |
+| [playcanvas-shader-debugging](./playcanvas-shader-debugging/SKILL.md) | diagnostic shader/matériaux WebGL2 et WebGPU sur le pin PlayCanvas |
 | [engine-runtime-device-and-renderer-parity](./engine-runtime-device-and-renderer-parity/SKILL.md) | lifecycle device, recovery GPU, fallback et parité renderer |
 | [project-onboarding](./project-onboarding/SKILL.md) | reprise, audit et transfert |
 | [quality-engineering-and-release](./quality-engineering-and-release/SKILL.md) | tests, audit et livraison |
@@ -85,3 +86,11 @@ npm run check:skills
 - [Playtest navigateur](../.agents/skills/ganja-dynasty-browser-playtest/SKILL.md) — validation runtime, interactions, save/load et preuves navigateur.
 
 Elles pilotent les Skills canoniques mais ne remplacent pas le routeur ni les procédures métier.
+
+
+## Pack GPT Skills 1.0.0
+
+- 16 Skills PlayCanvas officielles conservées sans réécriture sous `.agents/skills/`, avec provenance et licence upstream.
+- 15 Skills projet du ZIP fusionnées dans le registre canonique ; pas de doublon `.agents/skills/` pour les mêmes domaines.
+- Le README source du ZIP indique « 10 » compétences spécifiques, mais son manifeste et son index détaillé en contiennent 15.
+- Carte de fusion, mode d'utilisation et instructions ChatGPT : [GPT_SKILLS_PACK_INTEGRATION.md](../docs/ai/GPT_SKILLS_PACK_INTEGRATION.md), [GPT_SKILLS_KNOWLEDGE.md](../docs/ai/GPT_SKILLS_KNOWLEDGE.md), [GPT_PROJECT_INSTRUCTIONS.md](../docs/ai/GPT_PROJECT_INSTRUCTIONS.md).

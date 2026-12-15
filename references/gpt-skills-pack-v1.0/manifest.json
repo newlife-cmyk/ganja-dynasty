@@ -1,0 +1,34 @@
+{
+  "pack": "GANJA DYNASTY GPT Skills Pack",
+  "version": "1.0",
+  "date": "2026-12-15",
+  "totalSkills": 31,
+  "officialPlayCanvasAdaptations": 16,
+  "projectSpecificSkills": 15,
+  "discrepancy": "README_FR says 10 project skills; the manifest and detailed knowledge index list 15.",
+  "officialSources": {
+    "repository": "https://github.com/playcanvas/skills",
+    "commit": "252866cbe3b0ce5061e62f8292c84e73a17c2560",
+    "packageVersion": "0.7.1",
+    "license": "MIT"
+  },
+  "projectSkills": [
+    "npc-ai-simulation",
+    "behavior-trees-utility-ai",
+    "navigation-pathfinding",
+    "economy-production-logistics",
+    "rpg-systems-progression",
+    "save-systems",
+    "procedural-world-design",
+    "web-game-playtesting",
+    "github-only-engineering",
+    "performance-optimization",
+    "gameplay-test-design",
+    "asset-pipeline-quality",
+    "architecture-integration",
+    "world-building-roads",
+    "webgl-shader-debugging"
+  ],
+  "canonicalRoute": "skills/TASK_ROUTING.json",
+  "integrationGuide": "docs/ai/GPT_SKILLS_PACK_INTEGRATION.md"
+}

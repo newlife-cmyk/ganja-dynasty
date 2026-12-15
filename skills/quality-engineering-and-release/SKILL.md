@@ -39,3 +39,25 @@ Une feature qui touche à un item doit tester identité, parent unique, quantit�
 ## Matrice universelle des items et automatisations
 
 Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. Les tests de release vérifient identité unique, conservation, retries, save/reload, accès, capacités, LOD et renderer désactivé sur chaque verticale physique.
+
+
+## Conception de tests gameplay et playtests navigateur — fusion du pack GPT
+
+### Tests ciblés
+
+1. Nommer l'invariant ou le comportement précis.
+2. Construire la fixture la plus petite possible avec seed/données déterministes.
+3. Définir état initial, action, résultat attendu, timeout et motif d'échec.
+4. Tester les limites pertinentes : stock nul, capacité pleine, destination invalide, interruption, réservations simultanées, asset absent et reload.
+5. Préférer tests purs pour économie, scoring IA, graphe et migration ; utiliser l'intégration pour deux ou trois systèmes qui collaborent.
+6. Réserver les simulations mondiales aux jalons et changements de règles globales.
+
+### Niveaux de playtest
+
+- Statique/typecheck/lint configuré.
+- Unitaires pour règles pures et migrations.
+- Intégration entre systèmes.
+- Navigateur réel : chargement, assets HTTP, console, WebGL/device, inputs, caméra, interactions, save/load.
+- Vérification visuelle avec caméra, viewport, qualité et temps d'environnement fixes.
+
+Utiliser les vraies commandes du dépôt et le build de production servi sur HTTP. Consigner commit exact, navigateur, viewport/DPR, backend réellement initialisé, console/réseau, actions, état autoritaire avant/après et artefacts. GitHub source review ou un fichier workflow ne prouvent pas le rendu local ; en l'absence de navigateur/visuel, écrire explicitement NOT RUN. Ne jamais forcer le résultat en modifiant le DOM ou le store hors du parcours joueur.

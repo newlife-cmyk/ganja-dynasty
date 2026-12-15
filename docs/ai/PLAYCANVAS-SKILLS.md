@@ -44,3 +44,18 @@ Les références React et Direct Engine sont conservées et doivent être choisi
 - L'état économique, les items, les commandes, les réservations, la navigation et la sauvegarde restent autoritaires dans la simulation/TypeScript. Le renderer PlayCanvas ne fait que projeter ces données.
 - Respecter l'ADR 0004 et le fallback explicite Three tant que la matrice de parité n'est pas entièrement verte.
 - Le dépôt conserve son Node 22.16.0. Aucun package npm @playcanvas/skills n'est installé : l'intégration porte sur les documents Markdown, pas sur un plugin ou un runtime.
+
+## Activation ciblée dans GANJA DYNASTY
+
+Le routeur métier reste `skills/TASK_ROUTING.json`. Résoudre et lire d'abord le profil GANJA DYNASTY, puis ajouter les Skills PlayCanvas officiels nécessaires à l'action. Le mapping par opération se trouve dans [SKILL_ROUTING.md](../../ai/production-control/SKILL_ROUTING.md).
+
+Les erreurs shader ont en plus un Skill propre au projet : [playcanvas-shader-debugging](../../skills/playcanvas-shader-debugging/SKILL.md). Il exige le pin exact 2.24.4, la sortie de compilation réelle, une reproduction minimale et un rendu browser prouvé ou un statut explicitement NOT RUN.
+
+### Limite d'autodécouverte
+
+Le dépôt versionne ces Skills, mais un Projet ChatGPT ne garantit pas de les charger automatiquement. Utiliser [GPT_PROJECT_INSTRUCTIONS.md](./GPT_PROJECT_INSTRUCTIONS.md) et [GPT_SKILLS_KNOWLEDGE.md](./GPT_SKILLS_KNOWLEDGE.md) comme sources de contexte ; lire explicitement les chemins du profil et les Skills officiels retenus.
+
+
+## Adaptations spécifiques GANJA DYNASTY
+
+Les 16 règles projet issues du pack utilisateur sont conservées séparément des sources upstream dans [PLAYCANVAS_PROJECT_ADAPTATIONS.md](./PLAYCANVAS_PROJECT_ADAPTATIONS.md). Lire la section correspondant au Skill officiel sélectionné pour appliquer les contraintes de BUD, grounding, assets, scène, éclairage, effets, mesures et validation, sans modifier la source PlayCanvas.

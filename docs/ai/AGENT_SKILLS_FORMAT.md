@@ -21,10 +21,10 @@ Les compétences doivent être atomiques, orientées tâches, testables et assez
 ## Workflow agent
 
 1. Lire `MEMORY.md`, `NEXT_TASK.md`, `AGENTS.md` et exécuter `npm run context`.
-2. Lire au plus deux skills adaptés à la tâche.
-3. Vérifier le code et les tests associés avant de suivre une affirmation historique.
-4. Ne modifier une dépendance qu'après revue de licence, maintenance, compatibilité Vite/Netlify, empreinte et benchmark.
-5. Mettre à jour mémoire, tâche suivante, tests et rapport dans le même commit.
+2. Résoudre un identifiant exact dans `skills/TASK_ROUTING.json` et charger intégralement tous les Skills canoniques et modules source rendus par le resolver ; aucun plafond fixe de nombre de Skills métier ne s'applique.
+3. Pour une tâche PlayCanvas, ajouter uniquement les Skills officiels correspondants sous `.agents/skills/`, puis choisir la référence React ou Direct Engine selon la surface réellement touchée.
+4. Vérifier le code et les tests associés avant de suivre une affirmation historique ; enregistrer les lectures réellement effectuées dans `skills/ACTIVE_TASK.json`.
+5. Ne modifier une dépendance qu'après revue de licence, maintenance, compatibilité Vite/Netlify, empreinte et benchmark.
 
 ## Packs Agent Skills upstream
 
@@ -40,3 +40,10 @@ Toute intégration upstream doit être épinglée à un commit, faire apparaîtr
 - [Microsoft Skills — structure et divulgation progressive](https://github.com/microsoft/skills/blob/main/.github/docs/skills.md)
 
 Les plugins/outils d’agents sont documentés séparément dans [`../../ai/plugins/PLUGIN_REGISTRY.md`](../../ai/plugins/PLUGIN_REGISTRY.md); ils ne sont pas des dépendances obligatoires du runtime.
+
+
+## Routage et activation
+
+Le registre canonique est `skills/TASK_ROUTING.json`. Le projet contient 41 Skills métier et 16 Skills PlayCanvas officiels épinglés dans `.agents/skills/`. Les Skills méta du projet orchestrent les sessions et le playtest, sans créer de seconde table de routage.
+
+Après chaque sélection, renseigner `skills/ACTIVE_TASK.json` avec la liste exacte des Skills/modules choisis et réellement lus. Lancer `npm run check:skills`. Un Projet ChatGPT ne doit pas être supposé autodécouvrir ou activer automatiquement `.agents/skills/` ; lire explicitement les fichiers pertinents.

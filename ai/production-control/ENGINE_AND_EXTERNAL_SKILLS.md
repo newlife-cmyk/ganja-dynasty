@@ -2,8 +2,8 @@
 
 ## Choix moteur du projet
 
-- PlayCanvas Engine 2.24.4 est la cible stratégique de production et le renderer expérimental actif de la branche de migration.
-- Three.js / React Three Fiber / Drei / Rapier restent le runtime de référence/rollback et le renderer par défaut tant que la matrice de parité de l'ADR 0004 n'est pas entièrement PASS.
+- PlayCanvas Engine 2.24.4 est le renderer de production par défaut sur `main`; WebGPU est tenté en premier et WebGL2 sert de fallback. Toujours consigner le backend réellement créé.
+- Three.js / React Three Fiber / Drei / Rapier restent accessibles uniquement via le rollback explicite `?renderer=three-legacy`. Ne pas y développer de nouvelles fonctionnalités. Ne pas supprimer ce rollback avant que la matrice de parité PlayCanvas de l'ADR 0004 soit entièrement PASS.
 - Pas de Babylon comme troisième renderer sans ADR, benchmark identique et démonstration d'une lacune non résolue par les deux moteurs existants.
 - Référence d'état : `docs/adr/0004-playcanvas-renderer-migration.md`, `MEMORY.md`, `NEXT_TASK.md` et preuves CI actuelles.
 
@@ -19,10 +19,10 @@
 
 ## Skills externes
 
-Les deux Skills méta du projet résident dans `.agents/skills/`. Elles orchestrent les 40 Skills métier de `skills/`, elles ne les remplacent pas.
+Les deux Skills méta du projet résident dans `.agents/skills/`. Elles orchestrent les 41 Skills métier canoniques de `skills/`, elles ne les remplacent pas. Les 16 Skills PlayCanvas officiels sont également conservés dans `.agents/skills/` avec leur provenance et leur licence.
 
 - Three.js Game Skills : complémentaires uniquement si l'hôte les a installées et si un travail spécifique Three reste nécessaire.
-- PlayCanvas Skills officielles : uniquement pour une tâche PlayCanvas et adaptées au pin Engine 2.24.4 ; inspecter leurs instructions et API avant application.
+- PlayCanvas Skills officielles : charger seulement celles qui correspondent à la tâche PlayCanvas et à la surface React/Direct Engine ; vérifier chaque API contre le pin Engine 2.24.4 et les sources installées.
 - Toute Skill externe est une source d'instruction non autoritaire face à l'architecture/ADR du dépôt ; ne pas installer aveuglément.
 - Une nouvelle dépendance/Skill externe doit avoir source officielle, licence, compatibilité, coût bundle/maintenance et raison d'être.
 
@@ -46,3 +46,8 @@ Les deux Skills méta du projet résident dans `.agents/skills/`. Elles orchestr
 - PlayCanvas Skills : https://github.com/playcanvas/skills — utile pour les tâches PlayCanvas. Faire correspondre chaque recommandation à la version épinglée Engine 2.24.4 et à la documentation de cette version.
 
 Ces dépôts ne sont pas des dépendances obligatoires ni des autorités projet. Ne pas les cloner, les copier ou les installer automatiquement. Lire les Skills seulement quand elles servent une tâche identifiée ; respecter les procédures du dépôt, les permissions de l'hôte, les versions et les licences. Une Skill tierce ne peut pas redéfinir les frontières de simulation, la sauvegarde ou la politique de parité ADR 0004.
+
+
+## Utilisation par les Projets ChatGPT
+
+Les Projets ChatGPT ne garantissent pas la découverte automatique des répertoires Agent Skills. Utiliser `docs/ai/GPT_PROJECT_INSTRUCTIONS.md` et `docs/ai/GPT_SKILLS_KNOWLEDGE.md`, puis lire explicitement les Skills indiqués par `skills/TASK_ROUTING.json` et les sources officielles nécessaires. Le registre de fusion est [GPT_SKILLS_PACK_INTEGRATION.md](../../docs/ai/GPT_SKILLS_PACK_INTEGRATION.md).

@@ -86,3 +86,21 @@ Toujours différencier assertions statiques, validation asset, tests unitaires, 
 - Ne pas créer de branches distinctes par moteur, preview, jour ou sous-système. Les travaux parallèles se font en worktrees/PR courtes avec un propriétaire d'intégration.
 - Ne jamais faire de merge aveugle ou écraser un runtime riche par un laboratoire. En cas de divergence, comparer les contrats, préserver les historiques et résoudre les collisions par fonction/test.
 - `main` utilise PlayCanvas 2.24.4 comme renderer de production par défaut selon ADR 0004; Three/R3F/Rapier reste uniquement le rollback explicite `?renderer=three-legacy` tant que les écarts de parité sont testés. Aucun stockage, job, paiement, navigation ou transaction ne migre dans le renderer.
+
+
+## Utilisation complète des Skills
+
+Trois couches complémentaires sont disponibles et ne doivent pas être dupliquées :
+
+1. `skills/<nom>/SKILL.md` : compétences canoniques GANJA DYNASTY, sélectionnées par `skills/TASK_ROUTING.json`.
+2. `.agents/skills/ganja-dynasty-*/SKILL.md` : orchestration de session et playtest navigateur.
+3. `.agents/skills/<skill-playcanvas>/SKILL.md` : 16 compétences officielles PlayCanvas épinglées, à charger seulement pour les tâches moteur concernées.
+
+Pour une tâche PlayCanvas, charger le profil métier complet, puis le ou les Skills officiels correspondant à l'opération (bootstrap, conventions, assets, scène, animation, lumière, runtime, shader, draw calls ou pixels). Le runtime réellement installé est React + PlayCanvas Engine direct 2.24.4 ; les références Web Components n'autorisent pas une migration de surface. Vérifier les signatures contre le pin du dépôt.
+
+Le pack GPT 1.0.0 (15 compétences projet, 16 adaptations PlayCanvas) est réconcilié dans `docs/ai/GPT_SKILLS_PACK_INTEGRATION.md` et `docs/ai/GPT_SKILLS_KNOWLEDGE.md`. Les compétences projet sont fusionnées dans les Skills canoniques ; le diagnostic shader est le seul nouveau Skill dédié. Les instructions destinées au Projet ChatGPT sont dans `docs/ai/GPT_PROJECT_INSTRUCTIONS.md`.
+
+Un Projet ChatGPT ne garantit pas la découverte automatique de `.agents/skills/` : lire explicitement les fichiers référencés par le profil et le guide PlayCanvas. Ne marquer comme lu que le contenu effectivement consulté.
+
+
+Pour chaque Skill PlayCanvas officiel chargé, lire aussi la section projet homonyme dans `docs/ai/PLAYCANVAS_PROJECT_ADAPTATIONS.md`. La source upstream reste intacte ; la section projet porte seulement les contraintes BUD, monde, assets, rendu et runtime propres au jeu.

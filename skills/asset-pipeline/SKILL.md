@@ -33,3 +33,10 @@ Chaque modèle d'objet manipulable est référencé par un `visualProfileId` li�
 ## Matrice universelle des items et automatisations
 
 Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. Chaque asset interactif doit posséder un `visualProfileId` stable relié au `definitionId` et à l’ID runtime ; GLB/collider/pivot/sockets ne créent aucun item ni stock.
+
+
+## Qualité, provenance et reproductibilité des assets — fusion du pack GPT
+
+Conserver la source intacte et consigner son origine, sa licence et son SHA-256. Inspecter le modèle, UV, matériaux, skinning, morph targets et animations avant de le modifier. Les opérations d'optimisation sont exécutées sur une copie avec versions d'outils épinglées ; enregistrer options, extensions, dimensions, tailles avant/après et empreintes.
+
+Utiliser glTF Transform/Khronos Validator seulement si installés et compatibles avec les assets et l'export attendu. Vérifier les extensions réellement supportées par PlayCanvas et configurer les décodeurs correspondants. Ne jamais simplifier un mesh skinné ou des morph targets sans validation de la déformation et des poses. Si l'environnement GPT/GitHub ne peut pas exécuter les outils d'assets, préparer le script/pipeline mais marquer l'inspection et la validation runtime comme non exécutées.

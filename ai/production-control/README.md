@@ -34,7 +34,14 @@ npm run check:skills
 npm run check:docs
 ```
 
-Le resolver canonique reste `tools/resolve-agent-skills.mjs`. Les 40 Skills métier restent dans `skills/`; les Skills méta seulement résident dans `.agents/skills/`.
+Le resolver canonique reste `tools/resolve-agent-skills.mjs`. Les 41 Skills métier restent dans `skills/`; les Skills méta seulement résident dans `.agents/skills/`.
+
+## Consignes et connaissance du Projet ChatGPT
+
+- [Instructions du Projet](../../docs/ai/GPT_PROJECT_INSTRUCTIONS.md)
+- [Bibliothèque GPT Skills](../../docs/ai/GPT_SKILLS_KNOWLEDGE.md)
+- [Carte de fusion du pack 1.0.0](../../docs/ai/GPT_SKILLS_PACK_INTEGRATION.md)
+- [Sources PlayCanvas officielles](../../docs/ai/PLAYCANVAS-SKILLS.md)
 
 ## Prompts et modèles
 
