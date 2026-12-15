@@ -8,8 +8,8 @@
     "renderer": "production default; WebGPU requested first, WebGL2 fallback"
   },
   "counts": {
-    "trackedAssets": 42,
-    "glb": 4,
+    "trackedAssets": 47,
+    "glb": 9,
     "png": 36,
     "webp": 2,
     "directPlayCanvasRuntime": 30
@@ -134,6 +134,171 @@
       "validation": {
         "structural": "pending automated CI validation",
         "visual": "not approved by recorded browser capture"
+      }
+    },
+    {
+      "path": "public/models/sculta/courier-handcart.glb",
+      "fileBytes": 43188,
+      "gitBlobSha1": "13fd989d77a1a6f5274e1cdee33674aff5f0fae4",
+      "cataloguedAt": "2026-12-15",
+      "id": "model-sculta-courier-handcart",
+      "name": "Charrette de coursier paramétrique Sculta",
+      "category": "vehicle",
+      "runtime": false,
+      "generator": "sculta-3d@0.4.6",
+      "expectedTriangles": 1368,
+      "expectedDimensions": null,
+      "proposedBoundsMetres": [
+        2.05,
+        3.25,
+        1.45
+      ],
+      "quality": "Parametric Sculta hard-surface asset; generated and structurally validated, but not loaded or visually approved in the PlayCanvas game runtime.",
+      "format": "glb",
+      "source": {
+        "kind": "repository-authored-parametric-source",
+        "generator": "assets/sculta/models/courier-handcart.sculta",
+        "externalUrl": "https://github.com/wrong-nebula/sculta"
+      },
+      "author": "GANJA DYNASTY project parametric source; generated with Sculta 0.4.6",
+      "licence": {
+        "status": "Project-authored .sculta source; Sculta 0.4.6 is a GPL-3.0-or-later development tool. Review downstream generated-asset terms before external redistribution."
+      },
+      "validation": {
+        "structural": "Sculta strict WT=ok NM=0; glTF 2.0 embedded-buffer, PBR-material, triangle and SHA-256 checks passed in CI.",
+        "visual": "Four-view Sculta preview generated; PlayCanvas browser visual approval not yet recorded."
+      }
+    },
+    {
+      "path": "public/models/sculta/hemp-drying-rack.glb",
+      "fileBytes": 19888,
+      "gitBlobSha1": "995c1c18c4912c0c700b01c176a758c5a26c0d21",
+      "cataloguedAt": "2026-12-15",
+      "id": "model-sculta-hemp-drying-rack",
+      "name": "Claie de séchage modulaire",
+      "category": "agriculture",
+      "runtime": false,
+      "generator": "sculta-3d@0.4.6",
+      "expectedTriangles": 408,
+      "expectedDimensions": null,
+      "proposedBoundsMetres": [
+        2.55,
+        0.95,
+        2.25
+      ],
+      "quality": "Parametric Sculta hard-surface asset; generated and structurally validated, but not loaded or visually approved in the PlayCanvas game runtime.",
+      "format": "glb",
+      "source": {
+        "kind": "repository-authored-parametric-source",
+        "generator": "assets/sculta/models/hemp-drying-rack.sculta",
+        "externalUrl": "https://github.com/wrong-nebula/sculta"
+      },
+      "author": "GANJA DYNASTY project parametric source; generated with Sculta 0.4.6",
+      "licence": {
+        "status": "Project-authored .sculta source; Sculta 0.4.6 is a GPL-3.0-or-later development tool. Review downstream generated-asset terms before external redistribution."
+      },
+      "validation": {
+        "structural": "Sculta strict WT=ok NM=0; glTF 2.0 embedded-buffer, PBR-material, triangle and SHA-256 checks passed in CI.",
+        "visual": "Four-view Sculta preview generated; PlayCanvas browser visual approval not yet recorded."
+      }
+    },
+    {
+      "path": "public/models/sculta/hemp-fiber-decorticator.glb",
+      "fileBytes": 67400,
+      "gitBlobSha1": "e1911435ccb3f87556e9aa6a3c09f9852b114913",
+      "cataloguedAt": "2026-12-15",
+      "id": "model-sculta-hemp-fiber-decorticator",
+      "name": "Décortiqueuse mécanique de fibres de chanvre",
+      "category": "industrial-equipment",
+      "runtime": false,
+      "generator": "sculta-3d@0.4.6",
+      "expectedTriangles": 2200,
+      "expectedDimensions": null,
+      "proposedBoundsMetres": [
+        1.95,
+        1.65,
+        2.25
+      ],
+      "quality": "Parametric Sculta hard-surface asset; generated and structurally validated, but not loaded or visually approved in the PlayCanvas game runtime.",
+      "format": "glb",
+      "source": {
+        "kind": "repository-authored-parametric-source",
+        "generator": "assets/sculta/models/hemp-fiber-decorticator.sculta",
+        "externalUrl": "https://github.com/wrong-nebula/sculta"
+      },
+      "author": "GANJA DYNASTY project parametric source; generated with Sculta 0.4.6",
+      "licence": {
+        "status": "Project-authored .sculta source; Sculta 0.4.6 is a GPL-3.0-or-later development tool. Review downstream generated-asset terms before external redistribution."
+      },
+      "validation": {
+        "structural": "Sculta strict WT=ok NM=0; glTF 2.0 embedded-buffer, PBR-material, triangle and SHA-256 checks passed in CI.",
+        "visual": "Four-view Sculta preview generated; PlayCanvas browser visual approval not yet recorded."
+      }
+    },
+    {
+      "path": "public/models/sculta/hemp-seed-oil-press.glb",
+      "fileBytes": 173816,
+      "gitBlobSha1": "b132fef92f6d739e6684afa91e4e701529e0d059",
+      "cataloguedAt": "2026-12-15",
+      "id": "model-sculta-hemp-seed-oil-press",
+      "name": "Pressoir manuel à huile de graines de chanvre",
+      "category": "industrial-equipment",
+      "runtime": false,
+      "generator": "sculta-3d@0.4.6",
+      "expectedTriangles": 6620,
+      "expectedDimensions": null,
+      "proposedBoundsMetres": [
+        1.75,
+        1.65,
+        2.75
+      ],
+      "quality": "Parametric Sculta hard-surface asset; generated and structurally validated, but not loaded or visually approved in the PlayCanvas game runtime.",
+      "format": "glb",
+      "source": {
+        "kind": "repository-authored-parametric-source",
+        "generator": "assets/sculta/models/hemp-seed-oil-press.sculta",
+        "externalUrl": "https://github.com/wrong-nebula/sculta"
+      },
+      "author": "GANJA DYNASTY project parametric source; generated with Sculta 0.4.6",
+      "licence": {
+        "status": "Project-authored .sculta source; Sculta 0.4.6 is a GPL-3.0-or-later development tool. Review downstream generated-asset terms before external redistribution."
+      },
+      "validation": {
+        "structural": "Sculta strict WT=ok NM=0; glTF 2.0 embedded-buffer, PBR-material, triangle and SHA-256 checks passed in CI.",
+        "visual": "Four-view Sculta preview generated; PlayCanvas browser visual approval not yet recorded."
+      }
+    },
+    {
+      "path": "public/models/sculta/hemp-storage-crate.glb",
+      "fileBytes": 13084,
+      "gitBlobSha1": "d2d37bc87484ede959e1bd24331607efbef827ea",
+      "cataloguedAt": "2026-12-15",
+      "id": "model-sculta-hemp-storage-crate",
+      "name": "Caisse de stockage renforcée",
+      "category": "storage",
+      "runtime": false,
+      "generator": "sculta-3d@0.4.6",
+      "expectedTriangles": 96,
+      "expectedDimensions": null,
+      "proposedBoundsMetres": [
+        0.92,
+        0.82,
+        0.88
+      ],
+      "quality": "Parametric Sculta hard-surface asset; generated and structurally validated, but not loaded or visually approved in the PlayCanvas game runtime.",
+      "format": "glb",
+      "source": {
+        "kind": "repository-authored-parametric-source",
+        "generator": "assets/sculta/models/hemp-storage-crate.sculta",
+        "externalUrl": "https://github.com/wrong-nebula/sculta"
+      },
+      "author": "GANJA DYNASTY project parametric source; generated with Sculta 0.4.6",
+      "licence": {
+        "status": "Project-authored .sculta source; Sculta 0.4.6 is a GPL-3.0-or-later development tool. Review downstream generated-asset terms before external redistribution."
+      },
+      "validation": {
+        "structural": "Sculta strict WT=ok NM=0; glTF 2.0 embedded-buffer, PBR-material, triangle and SHA-256 checks passed in CI.",
+        "visual": "Four-view Sculta preview generated; PlayCanvas browser visual approval not yet recorded."
       }
     },
     {
