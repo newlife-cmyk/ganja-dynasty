@@ -668,7 +668,7 @@ jobs:
             try {
               await page.waitForFunction(() => {
                 const root = document.querySelector('[data-testid="playcanvas-preview"]');
-                return Number(root?.getAttribute('data-player-x')) >= 1.7;
+                return Number(root?.getAttribute('data-player-x')) >= 1.9;
               }, null, { polling: 100, timeout: 120000 });
             } catch (error) {
               const canvas = await page.locator('canvas.pc-preview__canvas').evaluate(element => ({
@@ -694,8 +694,9 @@ jobs:
               1 - pickupApproach.z
             );
             evidence.stages.scrapApproach = { ...pickupApproach, scrapDistanceMetres: scrapDistance };
-            if (scrapDistance >= 3.35) {
-              throw new Error(`Bud did not naturally reach the authored scrap pallet's 3.5 m interaction range (distance ${scrapDistance.toFixed(3)} m).`);
+            const safeScrapApproachDistanceMetres = 3.35;
+            if (scrapDistance >= safeScrapApproachDistanceMetres) {
+              throw new Error(`Bud did not naturally reach the conservative ${safeScrapApproachDistanceMetres.toFixed(2)} m approach envelope inside the 3.5 m interaction range (distance ${scrapDistance.toFixed(3)} m).`);
             }
 
             const scrapCanvas = page.locator('canvas.pc-preview__canvas');
