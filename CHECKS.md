@@ -1,4 +1,4 @@
-# Contrôles de qualité — preview.47 (socle gameplay preview.46)
+# Contrôles de qualité — preview.48 (socle gameplay preview.47)
 
 ## Build et cohérence
 
@@ -189,3 +189,10 @@ HEAD hotfix : `e76e05f1715dd16ae6fce8d5ad0e51298c375a34`.
 - Run de validation courant : https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49360988903
 - Head testé : a93899eb0dc4381e12982bd0fdfd3e2380ae0032.
 - Ne pas confondre cette validation en cours avec la certification antérieure du hotfix PlayCanvas 49350914107 ; cette dernière ne prouve ni la parité gameplay, ni le warm-up shader 45/45, ni les performances sur GPU matériel.
+
+
+## Certification de release preview.48 — 15/12/2026
+
+- Run `49433322583` SUCCESS : la version métier était encore `.47` au moment de ce premier build certifié ; les artefacts correspondants sont archivés dans `GIT_HISTORY.md` avec SHA-256.
+- Contrat de version preview.48 : `package.json`, `src/version.ts` et `index.html` synchronisés au commit `4b07682b7065d08591ed91dba6451c490d41debd`. La nouvelle CI doit régénérer les deux archives avec `BUILD_INFO.version=0.12.3-preview.48`.
+- La première certification de build/runtime vérifie le renderer Three sur le parcours Serre 7 → zone verte et PlayCanvas sur sa scène de laboratoire. L'audit A* et l'économie 120 jours passe. Les valeurs SwiftShader ne constituent pas un benchmark GPU matériel.
