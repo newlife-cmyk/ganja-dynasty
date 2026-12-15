@@ -2169,6 +2169,8 @@ export async function createPlayCanvasWorld(
     const pointerUp = (event: PointerEvent) => {
       if (dragging && !pointerMoved && event.button === 0) {
         const target = pickWorldTarget(event.clientX, event.clientY);
+        canvas.dataset.playcanvasLastInteractTargetKind = target?.kind ?? 'none';
+        canvas.dataset.playcanvasLastInteractTargetId = target?.id ?? '';
         if (target) onInteractTarget(target);
       }
       dragging = false;
