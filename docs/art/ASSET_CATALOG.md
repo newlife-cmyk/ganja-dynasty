@@ -8,10 +8,10 @@ Ce catalogue décrit les fichiers réellement suivis par Git. Il sépare leur in
 
 | Catégorie | Fichiers | Intégration |
 |---|---:|---|
-| Modèles GLB | 4 | 3 chargés directement par PlayCanvas ; 1 prototype non chargé |
+| Modèles GLB | 9 | 3 chargés directement par PlayCanvas ; 6 prototypes/outils non chargés |
 | Textures PNG | 36 | 27 chargées par URL par PlayCanvas ; 9 non chargées directement par ce runtime |
 | Références personnage WebP | 2 | références seulement, pas d'assets runtime |
-| **Total** | **42** | empreintes Git blob conservées dans le manifeste JSON |
+| **Total** | **47** | empreintes Git blob conservées dans le manifeste JSON |
 
 Le manifeste exhaustif avec chemins, tailles, SHA Git blob, générateur, usage, dimensions attendues et statut de licence se trouve dans [`asset-catalog.json`](./asset-catalog.json).
 
@@ -23,6 +23,11 @@ Le manifeste exhaustif avec chemins, tailles, SHA Git blob, générateur, usage,
 | `public/models/engine-preview/medieval-cart.glb` | 46.4 KiB | 2 388 | chargé par PlayCanvas de production |
 | `public/models/engine-preview/oak-tree.glb` | 119.1 KiB | 6 452 | chargé par PlayCanvas de production |
 | `public/models/hemp-village-cottage.glb` | 3.53 MiB | 2 418 | chargé par PlayCanvas de production |
+| `public/models/sculta/courier-handcart.glb` | 42.2 KiB | 1 368 | charrette Sculta, non chargée |
+| `public/models/sculta/hemp-seed-oil-press.glb` | 169.7 KiB | 6 620 | pressoir Sculta, non chargé |
+| `public/models/sculta/hemp-fiber-decorticator.glb` | 65.8 KiB | 2 200 | décortiqueuse Sculta, non chargée |
+| `public/models/sculta/hemp-drying-rack.glb` | 19.4 KiB | 408 | claie de séchage Sculta, non chargée |
+| `public/models/sculta/hemp-storage-crate.glb` | 12.8 KiB | 96 | caisse Sculta, non chargée |
 
 - Le cottage a des métadonnées dédiées : [5.7778,4.19,5.925] m, 8 groupes de matériaux et 24 PNG embarqués. La fiche indique une validation structurelle historique ; la validation courante passe désormais par le nouveau script CI.
 - Le chêne et la charrette sont chargés par `PlayCanvasWorldRuntime.ts`, malgré le répertoire historique `engine-preview/`. Ils restent des prototypes procéduraux visuellement non certifiés.
@@ -42,7 +47,7 @@ Les textures du cottage sont générées par `tools/build_village_assets.py` ; l
 
 Convention colorimétrique du runtime : albedo/base-color en sRGB ; normal et roughness en données linéaires. Dans le matériau PlayCanvas, la roughness map est affectée à `glossMap` avec `glossInvert=true`.
 
-Le catalogue conserve la liste individuelle des 36 fichiers et leurs empreintes exactes. Les neuf PNG non chargés par URL ne doivent pas être supprimés : ils peuvent encore servir à la voie de rollback Three et aux textures embarquées dans le cottage.
+Le catalogue conserve la liste individuelle des fichiers suivis et leurs empreintes exactes. Les neuf PNG non chargés par URL ne doivent pas être supprimés : ils peuvent encore servir à la voie de rollback Three et aux textures embarquées dans le cottage.
 
 ## Références Bud
 
@@ -69,7 +74,7 @@ Cette vérification structurelle ne prouve pas le rendu dans un navigateur, l'ap
 2. Le chêne et la charrette utilisés par le runtime restent des prototypes procéduraux.
 3. La parcelle de chanvre GLB existe comme ressource de test, mais la scène PlayCanvas utilise actuellement ses données de culture/projections et ne charge pas ce modèle.
 4. Le terrain du runtime PlayCanvas est actuellement une surface plane couvrant les limites du monde ; le terrain heightfield/relief n'est pas encore intégré.
-5. Le cottage est le seul bâtiment GLB listé ici ; d'autres volumes restent construits par géométrie procédurale du runtime.
+5. Le cottage reste le seul bâtiment GLB de production listé ici ; d'autres volumes restent construits par géométrie procédurale du runtime.
 6. Aucun registre de licence externe ou d'auteur individuel n'est disponible pour les deux références Bud.
 
 ## Règles d'intégration
@@ -78,3 +83,10 @@ Cette vérification structurelle ne prouve pas le rendu dans un navigateur, l'ap
 - Toute nouvelle ressource reçoit un ID stable, une provenance, une licence documentée, un hash Git, un profil de validation et un statut runtime explicite.
 - Aucun URL externe ne doit devenir une dépendance de chargement du jeu.
 - Les optimiseurs Draco/Meshopt/KTX2 ne sont activés qu'après vérification des décodeurs sur PlayCanvas 2.24.4 et comparaison visuelle/mémoire.
+
+
+## Kit Sculta paramétrique — hors runtime
+
+Les cinq modèles supplémentaires sous `public/models/sculta/` sont générés depuis les sources modifiables `assets/sculta/models/*.sculta` avec `sculta-3d@0.4.6`. La CI valide la géométrie en mode strict (`WT=ok`, `NM=0`), la structure glTF 2.0, les buffers embarqués, les matériaux PBR et les empreintes.
+
+Ils sont inventoriés comme `runtime=false` : les URLs préparées dans `scultaModelManifest.ts` ne sont pas encore utilisées par `PlayCanvasWorldRuntime.ts`. Cette distinction évite de confondre présence dans le dépôt et chargement réel dans le jeu. Les aperçus et plans SVG sont produits dans les artefacts du workflow Sculta ; une validation visuelle dans la scène PlayCanvas reste à faire.
