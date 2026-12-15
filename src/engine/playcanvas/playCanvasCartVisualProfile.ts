@@ -49,11 +49,11 @@ export function getPlayCanvasCartCargoVisual(
   index: number,
   profile: PlayCanvasCartVisualProfile,
 ): { position: [number, number, number]; scale: [number, number, number] } {
-  if (!Number.isSafeInteger(index) || index < 0) {
-    throw new RangeError('Un index de cargo PlayCanvas doit être un entier positif ou nul.');
+  if (!Number.isSafeInteger(index) || index < 0 || index >= 16) {
+    throw new RangeError('Un index de cargo PlayCanvas doit correspondre à un des 16 emplacements de charrette.');
   }
 
-  // Physical carts expose at most 16 slots: 8 per deck layer, 4 columns × 2 rows.
+  // Physical carts expose exactly 16 slots: 8 per deck layer, 4 columns × 2 rows.
   const slot = index % 8;
   const layer = Math.floor(index / 8);
   const column = slot % 4;
