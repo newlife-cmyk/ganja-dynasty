@@ -83,3 +83,8 @@ Les sources officielles, leur licence et les références sont conservées sous 
 ## Limites de preuve
 
 GitHub code review, un fichier workflow ou un build vert ne prouvent pas à eux seuls la qualité visuelle, le runtime navigateur sur matériel réel, WebGPU opérationnel, ou le benchmark de performance. Lier chaque résultat au SHA, au workflow et aux étapes réellement terminées.
+
+
+## Adaptations PlayCanvas GANJA DYNASTY
+
+Les 16 fiches PlayCanvas du pack contiennent des contraintes propres à BUD, aux assets, à Basse-Rive, au chargement/streaming, à la lisibilité, aux effets, au profiling et au lightmapping. Elles sont conservées sous forme de compléments versionnés dans [PLAYCANVAS_PROJECT_ADAPTATIONS.md](./PLAYCANVAS_PROJECT_ADAPTATIONS.md). Pour chaque opération, charger le Skill officiel de même nom sous `.agents/skills/` et uniquement la section projet correspondante. Le Skill officiel est la référence API ; le complément local est la référence gameplay/artistique du projet.

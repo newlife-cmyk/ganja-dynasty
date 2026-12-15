@@ -57,3 +57,8 @@ Après le resolver métier, charger seulement le Skill officiel correspondant à
 Ne pas charger les 16 Skills à chaque tâche. La correspondance n'implique pas que la fonctionnalité existe déjà. API, chunks et exemples sont vérifiés sur le package installé et les sources associées à PlayCanvas 2.24.4. La compilation TypeScript ou un build vert ne prouve pas une compilation shader ni un rendu correct.
 
 Références : [inventaire amont et provenance](../../docs/ai/PLAYCANVAS-SKILLS.md), [intégration du pack GPT](../../docs/ai/GPT_SKILLS_PACK_INTEGRATION.md), [instructions du Projet ChatGPT](../../docs/ai/GPT_PROJECT_INSTRUCTIONS.md).
+
+
+## Complément projet obligatoire
+
+Pour chaque entrée de la table ci-dessus, lire le Skill officiel dans `.agents/skills/<nom>/SKILL.md` et la section portant le même nom dans [PLAYCANVAS_PROJECT_ADAPTATIONS.md](../../docs/ai/PLAYCANVAS_PROJECT_ADAPTATIONS.md). Ne charger que la section utile : la doc upstream porte l'API moteur, la section locale apporte les invariants de GANJA DYNASTY.

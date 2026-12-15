@@ -34,3 +34,8 @@ Pour garder une bibliothèque de connaissance compacte, ajouter `GPT_SKILLS_KNOW
 - Ne pas ajouter de dépendance sans licence, maintenance, compatibilité, taille et coût vérifiés.
 - Distinguer analyse statique, tests, build, runtime navigateur, vérification visuelle et benchmark matériel.
 - Aucun test, build, commit, capture ou déploiement ne peut être déclaré réussi sans preuve sur le SHA exact.
+
+
+## Adaptations PlayCanvas du pack utilisateur
+
+Pour toute tâche moteur, associer le Skill officiel retenu à la section homonyme de [PLAYCANVAS_PROJECT_ADAPTATIONS.md](./PLAYCANVAS_PROJECT_ADAPTATIONS.md). Ce supplément contient les exigences BUD, assets, monde, DA, effets et validation venant du pack GPT Skills 1.0. Il ne faut pas lire toutes les sections à chaque tâche.

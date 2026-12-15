@@ -54,3 +54,8 @@ Les erreurs shader ont en plus un Skill propre au projet : [playcanvas-shader-de
 ### Limite d'autodécouverte
 
 Le dépôt versionne ces Skills, mais un Projet ChatGPT ne garantit pas de les charger automatiquement. Utiliser [GPT_PROJECT_INSTRUCTIONS.md](./GPT_PROJECT_INSTRUCTIONS.md) et [GPT_SKILLS_KNOWLEDGE.md](./GPT_SKILLS_KNOWLEDGE.md) comme sources de contexte ; lire explicitement les chemins du profil et les Skills officiels retenus.
+
+
+## Adaptations spécifiques GANJA DYNASTY
+
+Les 16 règles projet issues du pack utilisateur sont conservées séparément des sources upstream dans [PLAYCANVAS_PROJECT_ADAPTATIONS.md](./PLAYCANVAS_PROJECT_ADAPTATIONS.md). Lire la section correspondant au Skill officiel sélectionné pour appliquer les contraintes de BUD, grounding, assets, scène, éclairage, effets, mesures et validation, sans modifier la source PlayCanvas.

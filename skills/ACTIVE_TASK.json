@@ -23,7 +23,7 @@
     "ownership": "skills/TASK_ROUTING.json reste l'unique routeur métier ; .agents/skills contient les 2 skills méta Ganja et les sources PlayCanvas amont ; docs/ai contient les consignes et la carte du pack GPT.",
     "git": "Branche courte work/gpt-skills-pack-integration issue de main@963dae09dad69cbb00b505b8921996290dd276e5."
   },
-  "readReceipt": "Lecture effective : AGENTS.md, MEMORY.md, NEXT_TASK.md, package.json, skills/README.md, TASK_ROUTING.json, ACTIVE_TASK.json, docs/ai/AGENT_SKILLS_FORMAT.md, ai/production-control/README.md, SKILL_ROUTING.md, ENGINE_AND_EXTERNAL_SKILLS.md, skills project-onboarding, ai-tooling-and-plugin-integrations, playcanvas-engine-migration, world-rendering-and-performance, npc-ai-and-navigation, simulation-economy, rpg-combat-and-character-progression, asset-pipeline, quality-engineering-and-release, open-world-settlement-design ; GPT_SKILLS_KNOWLEDGE.md, GPT_PROJECT_INSTRUCTIONS.md, SOURCES_AND_SCOPE.md, AGENTS.md, README_FR.md et les 15 Skills projet du ZIP ; provenance, licence et guide PlayCanvas upstream.",
+  "readReceipt": "Lecture effective : AGENTS.md, MEMORY.md, NEXT_TASK.md, package.json, skills/README.md, TASK_ROUTING.json, ACTIVE_TASK.json, docs/ai/AGENT_SKILLS_FORMAT.md, ai/production-control/README.md, SKILL_ROUTING.md, ENGINE_AND_EXTERNAL_SKILLS.md, skills project-onboarding, ai-tooling-and-plugin-integrations, playcanvas-engine-migration, world-rendering-and-performance, npc-ai-and-navigation, simulation-economy, rpg-combat-and-character-progression, asset-pipeline, quality-engineering-and-release, open-world-settlement-design ; GPT_SKILLS_KNOWLEDGE.md, GPT_PROJECT_INSTRUCTIONS.md, SOURCES_AND_SCOPE.md, AGENTS.md, README_FR.md et les 15 Skills projet du ZIP ; provenance, licence et guide PlayCanvas upstream.; examen des 16 fiches PlayCanvas adaptées du ZIP et intégration de leurs contraintes propres au jeu dans docs/ai/PLAYCANVAS_PROJECT_ADAPTATIONS.md",
   "currentSlice": {
     "task": "Fusion du pack GPT Skills 1.0.0 avec le registre Agent Skills et les 16 sources PlayCanvas officielles.",
     "status": "in_progress",
@@ -32,7 +32,8 @@
       "Conserver les 16 Skills PlayCanvas officiels et leurs références sans les écraser par les adaptations du ZIP.",
       "Fusionner les 15 compétences métier du ZIP dans les Skills canoniques existants et ajouter le diagnostic shader manquant.",
       "Publier la carte de fusion, la bibliothèque compacte Projet ChatGPT et les règles de chargement explicite.",
-      "Actualiser MEMORY, NEXT_TASK, routeur et reçu de lecture sans toucher au runtime."
+      "Actualiser MEMORY, NEXT_TASK, routeur et reçu de lecture sans toucher au runtime.",
+      "Préserver les adaptations propres au jeu des 16 Skills PlayCanvas en complément sectionné des sources officielles, sans les écraser."
     ],
     "completionGates": [
       "41 Skills canoniques indexés et tous les profils routés vers des noms existants.",

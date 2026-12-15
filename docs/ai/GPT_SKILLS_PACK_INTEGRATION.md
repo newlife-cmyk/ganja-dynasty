@@ -60,3 +60,8 @@ Les fichiers de projet ChatGPT ne garantissent pas la découverte ou l'exécutio
 - Agent Skills specification : https://agentskills.io/specification
 - Sources gameplay originales du ZIP : pack utilisateur GPT Skills 1.0.0.
 - Autres références du pack : https://github.com/gamedev-skills/awesome-gamedev-agent-skills, glTF Transform, Khronos glTF Validator et Recast Navigation JS. Ces références ne sont pas des dépendances obligatoires et tout nouvel usage nécessite une revue de licence, maintenance, compatibilité, footprint et preuve de besoin.
+
+
+## Compléments PlayCanvas propres au jeu
+
+Les 16 fiches PlayCanvas du ZIP n'ont pas écrasé les 16 sources officielles. Leurs adaptations GANJA DYNASTY ont été réconciliées dans [PLAYCANVAS_PROJECT_ADAPTATIONS.md](./PLAYCANVAS_PROJECT_ADAPTATIONS.md), organisé par nom de Skill officiel : bootstrap/surface, conventions et ownership, exemples versionnés, reuse, GLB/BUD, inspection runtime, chargement, calibration, animation BUD, assembly monde, direction artistique, VFX, pixels, draw calls, shader et lightmapping. Pour une tâche moteur, lire le Skill officiel correspondant et sa section locale ; ne pas charger les 16 sections sans nécessité.
