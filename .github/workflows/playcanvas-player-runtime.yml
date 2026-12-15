@@ -274,6 +274,23 @@ jobs:
               throw new Error('Entering Basse-Rive changed the persistent player actor or restarted PlayCanvas.');
             }
 
+            await page.waitForFunction(() => {
+              const canvas = document.querySelector('canvas.pc-preview__canvas');
+              return Number(canvas?.dataset.playcanvasResidentCount ?? 0) > 0;
+            }, null, { polling: 100, timeout: 30000 });
+            const residentProjection = await page.locator('canvas.pc-preview__canvas').evaluate(canvas => ({
+              count: Number(canvas.dataset.playcanvasResidentCount ?? 0),
+              walking: Number(canvas.dataset.playcanvasResidentWalkingCount ?? 0),
+              carrying: Number(canvas.dataset.playcanvasResidentCarryingCount ?? 0),
+              working: Number(canvas.dataset.playcanvasResidentWorkingCount ?? 0),
+              blocked: Number(canvas.dataset.playcanvasResidentBlockedCount ?? 0),
+              resting: Number(canvas.dataset.playcanvasResidentRestingCount ?? 0)
+            }));
+            evidence.stages.residents = residentProjection;
+            if (!Number.isSafeInteger(residentProjection.count) || residentProjection.count < 1) {
+              throw new Error(`PlayCanvas did not project any authoritative Basse-Rive residents: ${JSON.stringify(residentProjection)}`);
+            }
+
             // Exercise the real raycast-to-store pickup pipeline using the closest
             // world item that PlayCanvas projects inside the visible canvas.
             // Picking telemetry is updated by the camera itself; opening the optional
