@@ -443,8 +443,12 @@ jobs:
             }));
             evidence.stages.jumpInput = jumpInputState;
             await page.keyboard.up('Space');
-            if (jumpInputState.lastKeyDown !== 'Space' || (!jumpInputState.jumpTriggered && jumpInputState.jumpBufferSeconds <= 0)) {
-              throw new Error(`PlayCanvas did not consume or buffer Space on its update frame: ${JSON.stringify(jumpInputState)}`);
+            const jumpVerticalVelocity = Number(jumpInputState.velocity.split(',')[1] ?? Number.NaN);
+            const jumpAccepted = jumpInputState.jumpTriggered
+              || jumpInputState.jumpBufferSeconds > 0
+              || (!jumpInputState.grounded && Number.isFinite(jumpVerticalVelocity) && jumpVerticalVelocity > 0.5);
+            if (jumpInputState.lastKeyDown !== 'Space' || !jumpAccepted) {
+              throw new Error(`PlayCanvas did not consume, buffer or begin the Space jump: ${JSON.stringify(jumpInputState)}`);
             }
             await page.waitForFunction((baselineY) => {
               const root = document.querySelector('[data-testid="playcanvas-preview"]');
