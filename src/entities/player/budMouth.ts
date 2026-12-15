@@ -38,7 +38,7 @@ export function getBudMouthOpenInfluence(mouthOpen: number): number {
 export function getBudMouthOpeningTransform(influence: number): { scaleY: number; offsetY: number } {
   const amount = Number.isFinite(influence) ? Math.max(0, Math.min(1, influence)) : 0;
   const scaleY = 1 + amount * 0.5;
-  return { scaleY, offsetY: BUD_MOUTH_CENTER_Y * (1 - scaleY) };
+  return { scaleY, offsetY: amount === 0 ? 0 : BUD_MOUTH_CENTER_Y * (1 - scaleY) };
 }
 
 /** A curved aperture mesh projected vertex-by-vertex onto the flower surface. */

@@ -14,6 +14,7 @@ description: "À utiliser pour migrer et développer le rendu 3D GANJA DYNASTY v
 - `../../docs/research/browser-engine-rendering-decision-2026-12.md`
 - `../asset-pipeline/SKILL.md`
 - `../world-rendering-and-performance/SKILL.md`
+- `../engine-runtime-device-and-renderer-parity/SKILL.md`
 
 ## Contract migration
 
@@ -62,3 +63,24 @@ PlayCanvas n'est qu'un adaptateur de rendu. Aucun ECS PlayCanvas, script de mesh
 ## Matrice universelle des items et automatisations
 
 Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/architecture/world-item-automation-matrix.md) et appliquer le contrat backend et items physiques pour tout flux qui traverse ce domaine. PlayCanvas lit des snapshots des entités métier ; `renderInstance → entityId` doit être conservé sans que le moteur devienne propriétaire des stocks/jobs.
+
+
+## Cycle de vie du device et parité
+
+Lire obligatoirement [engine-runtime-device-and-renderer-parity](../engine-runtime-device-and-renderer-parity/SKILL.md) pour toute modification du boot, device WebGPU/WebGL2, Ammo/physics backend, resize/DPR, asset upload, shaders, restore/lost context, teardown ou validation de parité. Le statut `ready` ne peut être émis avant une vraie frame stable et les dépendances requises.
+
+
+## Bootstrap AppBase et assets de préchargement
+
+- `AppOptions.batchManager` est obligatoire pour ce runtime standalone : affecter `pc.BatchManager` avant `app.init(options)`.
+- Vérifier `app.batcher` avant `addGroup`; l'erreur doit identifier explicitement le gestionnaire absent.
+- Chaque texture du manifeste PBR doit être décodable et versionnée dans Git. Une génération d'asset nécessaire au runtime ne peut pas rester uniquement dans le workspace CI : générer, vérifier le PNG (dimensions, mode, décodage), committer l'asset et faire échouer le smoke si les 31 ressources ne sont pas chargées.
+- Le navigateur Playwright doit distinguer `ready`, `warming up` et `error`; le texte UI localisé `warming up` ne doit pas être confondu avec la phase littérale `ready`.
+
+## Profil GPU logiciel et tronc stable — preview.48
+
+- L'identification GPU est best-effort : SwiftShader, llvmpipe, softpipe, Microsoft Basic Render Driver et WARP déclenchent Low et DPR <= 0.60.
+- Si le navigateur masque le nom GPU, deux fenêtres consécutives à FPS <= 10 et P95 >= 80 ms déclenchent Low après les images de chauffe minimales.
+- Le profil logiciel réduit shadow map, IBL/haze, TAA et bloom coûteux ; les GPU matériels gardent les ombres solaires.
+- Le tick, jobs, quantités, ItemEntity, réservations, monnaie, économie et A* restent autoritaires dans TypeScript/Zustand.
+- `main` est le seul tronc stable ; les PR `work/*` ou `fix/*` sont courtes, après validation elles fusionnent vers `main` et ne deviennent pas des branches de preview durables.

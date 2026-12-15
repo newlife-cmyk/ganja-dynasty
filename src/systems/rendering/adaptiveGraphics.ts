@@ -25,7 +25,8 @@ const SHADOW_REFRESH_SECONDS: Record<GraphicsTier, number> = { low: 0.9, balance
 
 function pixelRatioFor(profile: GraphicsProfile, tier: GraphicsTier): number {
   const cap = tier === 'high' ? profile.maxDpr : tier === 'balanced' ? 1.2 : 1;
-  return Math.max(0.75, Math.min(profile.maxDpr, cap));
+  const floor = profile.softwareRenderer ? 0.5 : 0.75;
+  return Math.max(floor, Math.min(profile.maxDpr, cap));
 }
 
 export function initialAdaptivePixelRatio(profile: GraphicsProfile): number {

@@ -14,7 +14,7 @@ import {
 export function AdaptiveGraphicsController({ onPixelRatioChange }: { onPixelRatioChange?: (ratio: number) => void }) {
   const { gl, setDpr } = useThree();
   const profile = useMemo(() => selectGraphicsProfile({
-    ...readBrowserGraphicsHints(),
+    ...readBrowserGraphicsHints(gl.getContext()),
     maxTextureSize: gl.capabilities.maxTextureSize,
     maxAnisotropy: gl.capabilities.getMaxAnisotropy(),
   }), [gl]);
@@ -27,6 +27,7 @@ export function AdaptiveGraphicsController({ onPixelRatioChange }: { onPixelRati
     lastTier.current = initial.adaptiveTier;
     lastPixelRatio.current = initial.pixelRatio;
     publishAdaptiveGraphicsState(initial);
+    if (profile.softwareRenderer) gl.shadowMap.enabled = false;
     applyAdaptivePixelRatio(gl, setDpr, initial.pixelRatio);
     onPixelRatioChange?.(initial.pixelRatio);
     return () => resetAdaptiveGraphicsState();

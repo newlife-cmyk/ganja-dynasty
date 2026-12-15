@@ -60,3 +60,8 @@ Les domaines gardent un propriétaire unique : items/containers, production, job
 - QA : vérifie la même chaîne headless et en navigateur, les échecs et save/reload.
 
 Le document de référence est `docs/architecture/world-item-automation-matrix.md`. Aucun agent ne peut créer un stock de confort pour faire fonctionner sa partie ; un fournisseur/dépendance externe doit être déclaré dans `ai/plugins/PLUGIN_REGISTRY.md`, rester optionnel et respecter les permissions minimales.
+
+
+## Contrôle de production intégré
+
+Le processus complet de session, découverte des outils, routage de Skills, mémoire et permissions est centralisé dans [ai/production-control](production-control/README.md). L'orchestrateur commence par `.agents/skills/ganja-dynasty-production-orchestrator/SKILL.md`; les modifications visibles utilisent `.agents/skills/ganja-dynasty-browser-playtest/SKILL.md`. Les Skills méta guident les rôles, sans simuler de sous-agents si le host n'en propose pas.

@@ -1,0 +1,173 @@
+name: Stable gameplay, engine migration and Netlify release
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/stable-quality-and-netlify.yml
+      - src/**
+      - tests/**
+      - tools/**
+      - scripts/**
+      - docs/**
+      - skills/**
+      - .agents/**
+      - ai/production-control/**
+      - public/**
+      - package.json
+      - package-lock.json
+      - index.html
+      - netlify.toml
+      - vite.config.ts
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ganja-main-stable-release
+  cancel-in-progress: true
+
+jobs:
+  build-and-browser-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      NPM_CONFIG_INCLUDE: dev
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - name: Checkout current commit
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up pinned Node and npm
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Verify toolchain and install exact project dependencies
+        shell: bash
+        run: |
+          node --version
+          npm --version
+          test "$(node --version)" = "v22.16.0"
+          test "$(npm --version)" = "10.9.2"
+          npm ci --include=dev --no-audit --no-fund
+
+      - name: Audit dependency advisories
+        run: npm audit --audit-level=low
+
+      - name: Validate skills and repository contracts
+        run: |
+          npm run doctor:agent
+          npm run context
+          npm run check:production-control
+          npm run audit:agent-skills
+          npm run check:skills
+          npm run check:docs
+          npm run check:source-imports
+          npm run check:dependencies
+          npm run check:playcanvas-preview
+          npm run check:simulation-types
+          npm run check:playcanvas-world-snapshot
+          npm run check:playcanvas-world-layout
+          npm run check:playcanvas-player-movement
+          npm run check:physical-water-contention
+
+      - name: Run full unit and regression suite
+        run: npm test
+
+      - name: Verify A* detours and autonomous production jobs
+        run: |
+          npm run check:pedestrian-navigation
+          npm run check:road-geometry
+          npm run check:autonomous-workforce
+          npm run check:physical-world-commands
+          npm run check:physical-hauling-scheduler
+          npm run check:physical-workstation-supply
+          npm run check:physical-household-food
+          npm run check:physical-hemp-seed-chain
+          npm run check:physical-industrial-preventive-maintenance
+
+      - name: Audit 120 days of authoritative economy and material conservation
+        env:
+          ECONOMY_AUDIT_DAYS: '120'
+        run: npm run audit:economy
+
+      - name: Build and smoke-test the Netlify production output
+        env:
+          NETLIFY: 'true'
+        run: npm run build:netlify
+
+      - name: Verify and package the two Netlify Drop builds
+        env:
+          GD_SOURCE_REF: ${{ github.ref_name }}
+          GD_COMMIT: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/verify-netlify-comparison-packager.mjs
+          node scripts/build-netlify-comparison.mjs
+          mkdir -p artifacts
+          (cd dist-netlify-playcanvas && zip -X -qr ../artifacts/GANJA_DYNASTY_PLAYCANVAS_NETLIFY.zip .)
+          (cd dist-netlify-threejs && zip -X -qr ../artifacts/GANJA_DYNASTY_THREEJS_NETLIFY.zip .)
+          unzip -t artifacts/GANJA_DYNASTY_PLAYCANVAS_NETLIFY.zip
+          unzip -t artifacts/GANJA_DYNASTY_THREEJS_NETLIFY.zip
+          for archive in artifacts/GANJA_DYNASTY_PLAYCANVAS_NETLIFY.zip artifacts/GANJA_DYNASTY_THREEJS_NETLIFY.zip; do
+            unzip -Z1 "$archive" | grep -Fxq index.html
+            echo "$(basename "$archive"): $(stat -c%s "$archive") bytes"
+          done
+          sha256sum artifacts/GANJA_DYNASTY_PLAYCANVAS_NETLIFY.zip artifacts/GANJA_DYNASTY_THREEJS_NETLIFY.zip > artifacts/SHA256SUMS.txt
+
+      - name: Install ephemeral Playwright Chromium
+        run: |
+          npm install --prefix /tmp/ganja-preview48-browser --no-save --no-audit --no-fund playwright
+          /tmp/ganja-preview48-browser/node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Start the production Vite preview and verify both renderers
+        shell: bash
+        env:
+          PLAYWRIGHT_MODULE: /tmp/ganja-preview48-browser/node_modules/playwright/index.mjs
+          BASE_URL: http://127.0.0.1:4173
+          RENDERER_EVIDENCE_DIR: artifacts/stable-engine-evidence
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/stable-engine-evidence
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > artifacts/stable-engine-evidence/vite-preview.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent "$BASE_URL/" >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent "$BASE_URL/" >/dev/null
+          node tools/verify-renderer-react-recovery.mjs
+
+      - name: Upload ready-to-deploy Netlify Drop archives and checksums
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ganja-dynasty-netlify-drops-${{ github.sha }}
+          path: |
+            artifacts/GANJA_DYNASTY_PLAYCANVAS_NETLIFY.zip
+            artifacts/GANJA_DYNASTY_THREEJS_NETLIFY.zip
+            artifacts/BUILD_COMPARISON.json
+            artifacts/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload build and renderer runtime evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ganja-stable-engine-browser-evidence-${{ github.sha }}
+          path: |
+            artifacts/stable-engine-evidence/
+            dist/index.html
+          if-no-files-found: warn
+          retention-days: 14

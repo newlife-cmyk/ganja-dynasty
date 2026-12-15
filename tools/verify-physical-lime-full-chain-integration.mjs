@@ -93,8 +93,13 @@ try {
     'binder pallet starts empty; no finished binder fixture is inserted');
   verify(world.containers[construction.HEMP_LIME_WATER_RESERVOIR_ID].itemIds.length === 0,
     'lime-water reservoir starts empty; water must be drawn from the real well');
+  verify(lime.PHYSICAL_LIME_WATER_SOURCE_RESERVE_ML === compost.PHYSICAL_COMPOST_WATER_SOURCE_RESERVE_ML
+    && compost.PHYSICAL_COMPOST_WATER_SOURCE_RESERVE_ML === 1500,
+    'lime automation and all manual water draws share one authoritative 1.5 L spring reserve');
   verify(world.organicCompost?.waterSource?.availableMillilitres > lime.PHYSICAL_LIME_WATER_SOURCE_RESERVE_ML,
     'the normal finite spring contains enough water above its protected reserve');
+  equal(world.workstations[lime.PHYSICAL_LIME_SLACKER_ID].autoSupply.sourceReserveByDefinitionId?.[compost.PHYSICAL_COMPOST_WATER_ITEM_ID], 500,
+    'slaker supply continues to leave the separate 500 ml cistern reserve for the hemp-lime mixer');
 
   const tickFailures = [];
   const startTick = world.worldTick;

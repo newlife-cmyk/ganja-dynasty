@@ -23,6 +23,12 @@ Ce document définit un langage visuel et un pipeline vérifiable. Il ne préten
 - Exposition et tone mapping doivent préserver simultanément les détails du ciel, des façades et des zones d'ombre. Éviter un bloom permanent fort et une profondeur de champ permanente en gameplay.
 - Tester explicitement l'aube, midi, coucher, nuit, brouillard et pluie; ne jamais conclure sur une seule capture de midi.
 
+### Fondations atmosphériques — première passe Three.js
+
+Le ciel plat en dôme a été remplacé dans la branche de remise à niveau par une texture équirectangulaire 1024×512 déterministe, avec gradient vertical, nuages diffus et voile chaud à l'horizon. Le même environnement nourrit les reflets PBR à faible intensité; la lumière solaire reste directionnelle et le fill secondaire ne projette pas d'ombres. Cette passe retire aussi le mesh de ciel qui ajoutait un draw call.
+
+La texture est générée à l'initialisation, sans asset externe ni shader custom. Le rendu doit être vérifié sur capture de scène réelle, y compris les matériaux bois/pierre/métal, et profiler frame P50/P95, temps de démarrage et mémoire texture avant/après. Cette implémentation n'est pas un système météo ni un cycle jour/nuit : l'étape future reliera lumière/ciel à un snapshot déterministe.
+
 ## 3. Matériaux et textures PBR
 
 - Base color : sRGB. Normal, roughness, metallic, AO, masks : espaces de données linéaires.

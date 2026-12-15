@@ -1,30 +1,41 @@
-## Livré — preview.39
+## Livré — statut vérifié au 14 décembre 2026
 
-- Quarantaine des poussières de combustible pour le four à chaux de Basse-Rive : filtres de qualité, buffer physique fini, acheminement A*, identité/provenance, événements et audit persistants, HUD/projection.
-- Les recommandations `dry`, `reject` et `compost` sont des décisions enregistrées uniquement ; les lignes de traitement correctif ne sont pas encore implémentées.
+- **Quarantaine et traitement du combustible du four à chaux de Basse-Rive :** filtre qualité, bay physique fini, transport A*, audit persistant, séchage au tick, re-mesure, remise au kiln si conforme, compostage uniquement via la vraie recette, ou mise au rebut dans un bay physique fini. Validateurs : quarantaine 95 assertions, traitement 60.
+- **Maintenance corrective et préventive de la ligne minérale :** incident/pause/reprise du concasseur (79 assertions), procédures physiques multipièces du four, slaker et broyeur (190), politiques préventives et fenêtre de service sur les quatre machines (76). Le magasin de pièces est fini, l'outillage/EPI est réservé et la remise en service reprend les ordres avec leurs réservations.
+- **Réserve source d'eau :** le puisage du puits physique conserve désormais 1 500 ml minimum dans la transaction commune, que l'appel vienne de BUD ou du worker de chaux. Le slaker conserve en plus son tampon aval distinct de 500 ml pour le mélangeur. Test source : 30 assertions; chaîne chaux intégrée : 85.
 
-## Prochaines priorités — preview.40
+Ces livraisons sont limitées à la verticale physique de Basse-Rive. Elles ne constituent pas encore un planificateur global multi-région, une flotte de mécaniciens ou un réseau de recyclage d'eau.
 
-1. Ajouter les flux correctifs réels de quarantaine : séchage des lots humides, tri/lavage selon profil, rebut sécurisé et compostage uniquement des matières compatibles ; les lots restent bloqués jusqu'à une nouvelle mesure conforme.
-2. Ajouter panne/maintenance/reprise des ateliers concasseur, four, extincteur et broyeur (état machine persistant, outils/pièces, coûts, buffers pleins, interruption de route, reprise après JSON save/load, aucun double débit).
-3. Tester sous charge la compétition entre puits, compost, papeterie, slaker et mélangeur ; allocations atomiques et planchers de réserve par usage.
-4. Étendre les gisements/fours à plusieurs zones et prioriser l'approvisionnement par demande, distance et spécialisation d'ouvrier.
-5. Étendre la construction au-delà du mur 4×2 : fondations, sockets d'ouverture, poteaux/poutres, planchers, charpente et toiture ; pose réelle des objets physiques et reprise après sauvegarde.
-6. Quand les dépendances reproductibles sont restaurées, exécuter Vitest, Vite/Netlify et une session navigateur/WebGL réelle.
+## Prochaines priorités — après preview.47
 
+1. **Quarantaine physique du compost contaminé :** déplacer les ItemEntity des batches `quarantined` du buffer du composteur vers un bac fini dédié par dispatcher A*/réservation. Le registre grade et le refus worker existent déjà; l'item reste aujourd'hui dans le buffer de sortie. Préserver identité/provenance, capacité finie, reprise, JSON et refus de tout compostage ultérieur.
+2. Ajouter le lavage/regrading seulement si une matière, une recette et un bilan physique précis le justifient. Le séchage, la re-mesure, le compostage et le bac de rebut sont déjà actifs pour le combustible du four; les seuils sont des règles de jeu, pas une certification.
+3. Étendre la découverte et l'approvisionnement du combustible, des gisements et des mécaniciens à d'autres régions sans copier les ItemEntity ni leur attribuer des stocks automatiques.
+4. Étendre la maintenance avec plusieurs mécaniciens, files de service, retours multi-sites et capteurs simulés dédiés (pression, fuite, vibration, alignement) ; le service actuel utilise un seul mécanicien à Basse-Rive.
+5. Compléter les autres résidus, opérateurs PNJ et distribution multi-région, puis migrer les consommateurs historiques vers l'unique autorité physique.
+6. Étendre la construction au-delà du mur 4×2 : fondations, sockets d'ouverture, poteaux/poutres, planchers, charpente et toiture ; pose physique et reprise après sauvegarde.
+
+**Compétition du puits terminée :** PR #9 fusionnée en `951b4bd0530a0e58c4909668be1fed23dd725236`, test dédié 48 assertions. BUD prélève 1 000 ml au-dessus du plancher; une commande obsolète est refusée, une commande revalidée respecte le plancher, le worker conserve son job et son seau pendant le blocage, puis reprend après seepage et livre le vrai ItemEntity de 125 ml. La source ne descend jamais sous 1 500 ml.
+
+## Preuves CI — run migration 49316008638 (14 décembre 2026)
+
+La PR #7 est fusionnée dans `bcd988434dacb660a09e5b2462b27d426447e3c7`. Sur sa tête validée, les validateurs ciblés ont passé : eau 30, chaîne minérale 85, papeterie 19, construction chanvre-chaux/nettoyage/mur/bâtisseurs 27+30+24, ravitaillement 27, quarantaine 95, traitement combustible 60, réparation concasseur 79, procédures four/slaker/broyeur 190, préventif quatre machines 76. La même CI a exécuté Vitest complet (60 fichiers, 357 réussis, 4 ignorés), TypeScript strict, build production Netlify et smoke HTTP/SPA. Les détails sont dans `CHECKS.md`.
+
+Limites non certifiées : GPU matériel/WebGPU matériel, Firefox, déploiement Netlify hébergé et performances sur GPU physique.
+ 
 ## P0 — Preview.37 : fin de boucle du combustible et résilience four
 
 - Chaîne de test segmentée champ réel → poussière profilée → auto-supply → transport A* → buffer four → batch cuisson sans fixtures d'items, avec JSON snapshot entre les segments si nécessaire.
-- Stock tampon combustible bas/haut et politique d'arrêt/reprise du four.
-- Quarantaine réelle des poussières humides, contaminées, sans profil ou PCI bas, avec destination de tri/séchage/rebut au lieu de suppression.
-- Reprise des work orders de cuisson/extinction après manque d'eau/combustible, panne ou route coupée; tests anti double-consommation.
-- Réservations hydriques atomiques entre compost, papeterie, slaker et mélangeur.
+- Politique de stock tampon combustible bas/haut : à valider au-delà du test de chaîne actuel.
+- Les étapes quarantaine/séchage/re-mesure/compost/rejet physique du combustible sont implémentées pour les sources authorées de Basse-Rive. Restent la découverte multi-région et le lavage/regrading générique, qui n'existent pas.
+- La reprise de work order après panne mécanique est testée pour le concasseur et les procédures multipièces; manque encore une matrice complète d'interruptions eau/combustible/route pour toutes les stations.
+- Le plancher de 1 500 ml du puits et le tampon aval de 500 ml du mélangeur sont implémentés. L'arbitrage hydrique global et le circuit fermé de réutilisation restent à développer.
 
 # Backlog vivant — Ganja Dynasty
 
 ## P0 — valider le moteur cible
-- [ ] Installer les dépendances et créer/verrouiller `package-lock.json`; passer local/Netlify en `npm ci`.
-- [ ] TSC/Vite, Vitest ciblé/complet, build Netlify sur preview.15.
+- [x] Dépendances reproductibles / `npm ci` vérifiés en CI sur la branche de migration.
+- [x] Vitest complet, TypeScript strict, build production Netlify et smoke HTTP/SPA validés par le run `49316008638` le 14 décembre 2026; revalider à chaque nouveau commit.
 - [ ] Firefox/Chrome : WebGPU, WebGL2 fallback, device refusé, perte/restauration de contexte, démontage/remontage.
 - [ ] Contrôle visuel du ciel, IBL, AGX, roughness, normal maps et ombres en Low/Balanced/High.
 - [ ] Benchmark identique Three/R3F vs PlayCanvas sur la GTX 980 et machine moderne, mêmes PNJ, scène, caméra, durée, viewport.
@@ -51,7 +62,7 @@
 - [ ] Examiner séparément les stocks/consommateurs/export du ledger papier historique et planifier une migration transactionnelle sans fusion ni double comptage.
 - [ ] Parcelles polygonales/splines, rotations, semences, sol, fertilité, météo, saisons et calendrier cultural.
 - [ ] Labour, semis, désherbage, irrigation, récolte, qualité et pertes.
-- [ ] Compost, fumier, paillage et amendements en boucle matière : maturation/retournement/quarantaine et eau physique/hydratation v25–26 ; restent les travailleurs PNJ, le rebut sécurisé et la distribution multi-région.
+- [ ] Compost, fumier, paillage et amendements en boucle matière : maturation/retournement/quarantaine et eau physique/hydratation v25–26 ; restent les travailleurs PNJ, le rebut sécurisé des lots contaminés de compost et la distribution multi-région. Le rejet des lots de combustible du four est un flux séparé et déjà physique.
 - [ ] Travailleur agricole autonome, outils, stockage champ, charrette et transport.
 - [x] Déployer la ligne tiges → fibres → fil → cordage et la branche tow → papier A4 physique — preview.31.
 - [x] Ajouter la chaîne physique chènevotte → blocs chanvre-chaux et la pose transactionnelle d’une cloison 4×2 avec huit ItemEntity curés — preview.32–33 ; pas de miroir ledger.
@@ -96,7 +107,7 @@
 
 ## P1 — carrière et construction physique
 - [ ] Tester la chaîne complète d'approvisionnement de bout en bout sans fixture : récolte → poussières de décortication → transport combustible → four → extinction → broyage → palette mélangeur → production bloc → chantier → pose.
-- [ ] Ajouter bilan énergétique, consommation/stockage du combustible, météo et entretien du four ; préserver les limites de ressource et les files d'attente.
+- [ ] Ajouter bilan énergétique, consommation/stockage du combustible et météo ; l'entretien physique du concasseur/four/slaker/broyeur est désormais présent à Basse-Rive, mais reste à étendre aux autres régions et à plusieurs mécaniciens.
 - [ ] Développer fondations, soubassements, poteaux, linteaux, charpente, planchers, ouvertures, toiture et intérieurs avec sockets persistants.
 - [ ] Ajouter interruption, réaffectation, décès/absence, outils, récupération, démolition et réparation pour les chantiers multi-bâtiments.
 - [ ] Tester résistance, durabilité, qualité et exigences constructives sans appeler les grades internes des certifications.

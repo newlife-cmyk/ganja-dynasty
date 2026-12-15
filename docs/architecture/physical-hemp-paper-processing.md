@@ -48,6 +48,8 @@ Le réservoir de papeterie est une `ContainerEntity` de 12 L, autorisée uniquem
 
 Le dispatcher peut ensuite prendre l'eau du réservoir, la transporter dans le sac du résident et la déposer dans l'entrée de la cuve. Les permissions distinguent le retrait du réservoir, la restitution du lot porté et la consommation par l'acteur automation du seul input de la cuve à pâte. Le reste de la réserve du puits demeure géré par le système d'eau existant ; la cuve et la recette ne créent jamais de liquide.
 
+Le puisage manuel de BUD est soumis au plancher source commun de 1 500 ml, même si la commande n'envoie pas explicitement de minimum. Ce plancher préserve le réapprovisionnement de la cour de chaux ; il est distinct des réserves appliquées ensuite dans le réservoir de chaux. Voir [l'allocation partagée de l'eau](physical-water-resource-allocation.md).
+
 ## Contrats de qualité et accès
 
 `PhysicalHempFiberProfile`/`hempFiberRequirement` restent la source commune de vérité pour le cardage et le pulpage : classe `tow`, grade C et seuils de longueur/humidité/impuretés. Les fibres longues grade A/B ne peuvent pas entrer dans les recettes de papier. `PhysicalHempPulpProfile` et `hempPulpRequirement` filtrent au formage la matière sèche minimale, la contamination maximale (1 000 ppm) et une plage d'humidité de 90–96 %. Le matcher `matchesPhysicalRecipeInput` est partagé par le planificateur de recette, l'auto-supply, le choix automatique et le dépôt manuel dans le store.

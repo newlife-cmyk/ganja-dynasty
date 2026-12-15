@@ -58,6 +58,14 @@ Une portion `compost_amendement_physique` pèse 45 g. Les recettes de maturation
 - Le contrôleur `E` au puits remplit 1 L ; à l'étal du composteur, `E` arrose d'abord le lot actif si une eau réelle est portée et que son humidité est inférieure à 58 %, sinon il garde l'opération de retournement existante.
 - `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` restent inchangés ; le registre eau/compost est additif.
 
+### Allocation partagée du puits — contrat runtime actuel
+
+- Le puits reste une réserve environnementale finie ; le stock transportable est seulement constitué d'ItemEntity réellement puisés.
+- `PHYSICAL_COMPOST_WATER_SOURCE_RESERVE_ML=1_500` est un plancher global imposé à l'intérieur de `drawPhysicalCompostWater`. Un appel manuel sans paramètre et un appel explicite avec `minimumRemainingMillilitres=0` doivent tous deux le respecter.
+- Un consommateur peut demander un plancher plus élevé ; il ne peut pas abaisser le plancher source. Le worker de la cour de chaux référence la même constante.
+- Le slaker conserve séparément un tampon aval de 500 ml dans le réservoir de chaux pour le mélangeur. Ce seuil de conteneur n'est pas le même que le plancher de 1 500 ml du puits.
+- Voir [physical-water-resource-allocation](../../docs/architecture/physical-water-resource-allocation.md) pour les limites et les preuves.
+
 ### Limites explicites après preview.26
 
 Le puisage et l'arrosage sont opérables par BUD. Le retournement autonome par un résident, la quarantaine avec retrait/destruction contrôlée, le réseau de distribution de compost vers les trois villages et la gestion de ruissellement/évaporation restent à faire. Le puits de cette tranche est un nœud source fini avec recharge de suintement déterministe, pas encore un système hydrologique complet.

@@ -285,3 +285,6 @@
   opacity: .46;
   cursor: not-allowed;
 }
+
+/* The HUD is rendered inside the PlayCanvas preview; its status toast must not block engine controls. */
+.pc-preview .toast{pointer-events:none}

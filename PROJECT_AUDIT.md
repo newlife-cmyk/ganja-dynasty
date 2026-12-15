@@ -1,4 +1,46 @@
+# Audit de projet — état courant 0.12.3-preview.48
+
+## Résumé exécutable
+
+PlayCanvas Engine 2.24.4 est le renderer cible de migration. Le portage est plus qu'un laboratoire visuel: le monde PlayCanvas utilise déjà les layouts régionaux et snapshots métier réels, Bud est piloté par Ammo avec persistance, le picking utilise des commandes physiques autoritaires et un reçu idempotent, et le shell React HUD/dialogue/sauvegarde/voyage existe.
+
+La migration n'est toutefois pas terminée. Les habitants autonomes/animations de tâches, charrettes et transports, colliders/portes détaillés, interactions sur toutes les machines, transitions de toutes les régions, streaming/LOD et parité runtime sur matériel doivent encore être fermés. Three/R3F/Rapier reste le chemin de production par défaut et rollback jusqu'à la matrice ADR 0004 complète.
+
+## Tronc Git
+
+- `main` est l'unique branche longue durée et la source commune.
+- La consolidation en cours utilise un merge commit à trois parents: main, PlayCanvas migration, preview48.
+- Les branches preview/migration ne doivent plus être des lignes de développement durables.
+
+## Architecture réelle conservée
+
+- Simulation TypeScript/Zustand: commandes, réservations, ItemEntity, ContainerEntity, jobs, A*, économie, ledger et sauvegarde.
+- PlayCanvas: renderer, scène, caméra, Ammo/rigid bodies, picking et projections des snapshots.
+- Three/R3F/Rapier: rollback comparatif temporaire. Pas d'autorité métier.
+- Sauvegarde v14 et physicalWorld schema1 inchangés.
+- PlayCanvas WebGPU first puis WebGL2 fallback, backend réel et état de warm-up exposés.
+
+## Corrections reprises de preview48
+
+- Sélecteurs Zustand des avatars/résidents stabilisés par useShallow pour éviter le cycle React #185.
+- Profil GPU logiciel (SwiftShader, llvmpipe, WARP), plafond DPR 0.60, effets lourds adaptés et fallback Low après frames lentes lorsque le nom GPU est masqué.
+- Three rollback: ciel atmosphérique, terrain PBR, brume harmonisée et canopées instanciées détaillées.
+- Économie A*/hauling/production et conservation vérifiées dans la CI preview48 antérieure; à rejouer sur l'arbre unifié.
+
+## Risques et critères
+
+- Les performances SwiftShader ne représentent pas un GPU matériel.
+- Les métriques Three/PlayCanvas ne sont pas comparables tant que la scène et la charge ne sont pas identiques.
+- Ne pas retirer Three, changer le renderer par défaut ou le schéma save avant parité zones/physique/PNJ/transport/items/UI/save/context restore.
+- Chaque nouvelle slice doit inclure tests headless, test navigateur quand le renderer est touché, capture runtime et mise à jour des fichiers de reprise.
+
+---
+
+## Audit historique des previews
+
 # Audit complet du projet — preview.47
+
+> **Portée historique :** les sections de base documentent l'audit preview.47. L'état PlayCanvas positif est actualisé en fin de fichier. Le kit de production IA v3 est fusionné dans `ai/production-control/` et validé par CI post-merge.
 
 ## Résumé exécutif
 
@@ -58,3 +100,94 @@ Les contrôles listés dans `CHECKS.md` ont été exécutés individuellement lo
 - Contrats ciblés : pipeline Netlify 39 assertions, avec harness d’intégration synthétique, audit dépendances 289 fichiers / 186 imports, imports relatifs 551 références sur 287 fichiers/configurations, version 6/6, skills 39 canoniques/60 modules.
 - Le parcours complet du wrapper et du smoke test a aussi été exercé avec un harness synthétique (fausse installation, faux build, serveur local stub). Cela teste l'orchestration mais **ne prouve pas** la compilation réelle du projet.
 - Limite réseau reproduite : `npm ping` et `npm install` échouent sur `EAI_AGAIN registry.npmjs.org`. Aucun lockfile factice n'est conservé ; le vrai `npm ci`, `tsc -b`, `vite build`, Vitest et navigateur restent à exécuter sur Netlify ou une machine connectée.
+
+## Migration de production vers PlayCanvas — exécution CI 14 décembre 2026
+
+Branche testée : `feature/playcanvas-production-migration`. Le renderer par défaut de `main` reste Three.js/R3F : aucune bascule publique n'a été effectuée.
+
+### Résultats réels déjà obtenus
+
+| Contrôle | Résultat | Preuve |
+|---|---|---|
+| `npm ci --include=dev` | PASS | workflow `playcanvas-production-migration` |
+| `npm audit --audit-level=low` | PASS | workflow migration |
+| `npm run context` et `npm run check:skills` | PASS | workflow migration |
+| tests snapshot PlayCanvas | PASS | workflow migration |
+| parité layout régional et obstacles | PASS | workflow migration |
+| contrôleur Bud, sprint, saut, diagonale | PASS | workflow migration |
+| écriture de position sur l'acteur physique bud sans mutation stock/jobs | PASS | workflow migration |
+| Vitest | PASS — 55 fichiers, 336 tests réussis, 4 ignorés (340 au total) | sortie Vitest dans le job migration |
+| TypeScript strict `npx tsc -b --pretty false` | PASS | workflow migration |
+| `npm run build:netlify` | PASS | workflow migration |
+| Vite production | PASS — 2 131 modules transformés | build Netlify |
+| `dist/index.html`, bundles et smoke HTTP/SPA | PASS | rapport JSON/log du wrapper Netlify |
+| Chromium PlayCanvas avec Ammo : démarrage, marche, saut, atterrissage, synchronisation Zustand | BLOCKED / en attente de verdict du workflow runtime | `.github/workflows/playcanvas-player-runtime.yml` |
+
+### Interprétation
+
+Le code du portage compile et la suite métier passe. Le backend Ammo, la capsule Bud et la scène PlayCanvas nécessitent encore un verdict d'exécution réel dans Chromium. La compilation et le smoke HTTP ne prouvent pas qu'un rigidbody se comporte comme prévu.
+
+Le portage reste partiel : proxies de Bud/PNJ/cultures/workstations, colliders détaillés des bâtiments/portes, rig/animations, picking/interactions, HUD/dialogues, charrettes/cargo, transitions, save/load, terrain/chunks/HLOD, GPU hardware et benchmarks restent à traiter.
+
+La décision moteur est maintenant PlayCanvas cible; l'acceptation de production et le switch par défaut restent conditionnés par les critères de l'ADR 0004.
+
+## Historique — première exécution Bud et sauvegarde v14 (statut supersédé par l'audit actuel ci-dessous)
+
+HEAD certifié CI : `3c281db700afb4a5eb8c3b982aab0fc19b73057b` sur `feature/playcanvas-production-migration`.
+
+Le pipeline de migration `49251089896` et le navigateur `49251089912` ont tous deux terminé avec succès. La suite complète Vitest, le TypeScript strict, le build `build:netlify`, le smoke HTTP/SPA, et le test navigateur PlayCanvas/Ammo sont verts.
+
+La scène WebGL2 SwiftShader a confirmé :
+- le runtime PlayCanvas `ready` et le même acteur persistant `bud` ;
+- une marche de 0,3573 m synchronisée à la position autoritaire ;
+- un saut avec montée de 0,7327 m et atterrissage à 0,1084 m de l'altitude initiale ;
+- les transitions Serre 7 ↔ Basse-Rive ;
+- le vrai cycle sauvegarder/quitter/recharger v14, restaurant Bud à `(0, 0.65, 2)`, yaw caméra dérivé à 0 et le nombre d'ItemEntity inchangé à 3 ;
+- l'absence de propriété caméra dans le JSON v14.
+
+À ce premier HEAD, seul le refus du sac de graines hors portée était prouvé. Cet état est historique et est remplacé par l'audit actualisé en fin de fichier, qui certifie le ramassage positif réel de la palette de ferraille sans modifier sa position.
+
+Aucune erreur JavaScript, requête réseau échouée ou réponse HTTP >=400 n'a été capturée. Les captures d'écran ont seulement rencontré un timeout de chargement des polices. Cette preuve ne couvre pas de GPU matériel ni un déploiement Netlify hébergé. Three/R3F demeure le renderer par défaut ; la migration PlayCanvas est encore partielle et non certifiée pour bascule publique.
+
+
+
+## Audit actualisé — transaction ItemEntity PlayCanvas et sauvegarde v14 — 14 décembre 2026
+
+Cette section remplace les statuts antérieurs de ce document qui indiquaient que le ramassage positif était encore à faire ou que les workflows navigateur étaient en attente. État du HEAD `5cd7e1e03cb857a9ce1c05bcbb4476f19c082d92`, branche `feature/playcanvas-production-migration`.
+
+HEAD certifié : `5cd7e1e03cb857a9ce1c05bcbb4476f19c082d92`.
+- CI migration `49278316440` : PASS — `npm ci --include=dev`, audit, validation skills, tests snapshots/layout, Vitest complet, TypeScript strict, `npm run build:netlify`, build Vite et smoke HTTP/SPA.
+- CI navigateur `49278316474` : PASS — PlayCanvas/Ammo dans Chromium WebGL2 SwiftShader, mouvement physique, raycast de ramassage positif et nouveau document dans le même contexte navigateur.
+- Bud atteint la palette sans téléportation à `3.31494 m` (portée autorisée 3.5 m) ; cible raycast exacte `basse-rive-scrap-pile-01`. La commande métier confirme `Objet récupéré · 2 unité(s) de ferraille dans la sacoche.`; le compteur monde passe de 3 à 2 et l'acteur reste `bud`.
+- Sauvegarde v14 puis document neuf et rechargement : même ID/definition `ferraille`, quantité 2, provenance `world-node:basse-rive-scrap-pallet` + `quest:district-relay`, condition 100, localisation `bud-backpack`, une seule référence. Bud revient à `(0, 0.65, 2)`, yaw dérivé 0, deux ItemEntity au sol après reprise ; aucun champ caméra ajouté au JSON.
+- Aucune erreur console/page JavaScript, requête échouée ou réponse HTTP >=400. Artefact navigateur : `16747922506` (`ganja-dynasty-playcanvas-bud-runtime`). Captures d'écran non obtenues à cause des délais de rendu/chargement des polices ; non bloquant pour les assertions fonctionnelles.
+- Limite : Chromium utilise SwiftShader/WebGL2. GPU matériel, Firefox, WebGPU matériel et déploiement Netlify hébergé ne sont pas certifiés. Cette réussite ne signifie pas que la migration entière est finie : Three/R3F reste le renderer par défaut tant que la parité complète n'est pas atteinte.
+
+La transaction testée conserve le backend métier comme seule autorité : PlayCanvas effectue le picking et transmet l'identifiant ; le store exécute le transfert. Le renderer ne crée ni ItemEntity, ni stock, ni résultat métier. La migration globale reste partielle : aucun changement du renderer par défaut sur `main`, aucune suppression Three/R3F. Les points de parité restants sont détaillés dans `NEXT_TASK.md` et l'ADR 0004.
+
+
+## Audit de l'outillage de production IA intégré — 14 décembre 2026
+
+PR #5 (`chore/integrate-autonomous-ai-control-v3` → `feature/playcanvas-production-migration`) fusionnée en `f4b8f4482d4b4b3afca02e3209a215624024660c`, sur la branche de migration.
+
+- Le kit v3 est traité comme procédure interne et intégré à `ai/production-control/`; il n'est pas conservé comme ZIP dans le Git.
+- Deux Skills méta structurent les sessions et les playtests sous `.agents/skills/`; la logique métier demeure dans les Skills canoniques de `skills/`.
+- Une 40e Skill métier couvre le lifecycle device, les défaillances GPU, fallbacks, recovery et parité renderer ; elle est reliée aux profils PlayCanvas/renderer.
+- `skills/TASK_ROUTING.json` reste le routeur unique ; `skills/ACTIVE_TASK.json` reste le reçu unique ; `MEMORY.md` et `NEXT_TASK.md` gardent leurs rôles uniques.
+- Les scripts `doctor_agent_env.mjs`, `audit_project_skills.mjs` et `verify-production-control.mjs` sont statiques/non destructifs ; ils ne confèrent aucun accès ni permission.
+- Les anciens fichiers racine AI/architecture/workflow/skills deviennent des index de compatibilité ; les contrats gameplay et les systèmes actifs ne sont pas supprimés.
+- Les anciens états de preview dans certains Skills de reprise/QA sont remplacés par une référence dynamique à MEMORY/CHECKS.
+
+**Aucun comportement gameplay, renderer par défaut, dépendance ou format de sauvegarde n'est changé par cette tranche.** L'état PlayCanvas reste partiel et la preuve positive de ramassage/reprise demeure celle du commit/runs cités dans MEMORY et CHECKS. Validation effective : PR HEAD `249037fd812460a46c565198ece18fa594ab4a49` (migration `49284604476` PASS, browser `49284604663` PASS), puis post-merge migration `49286027524` PASS sur `a911faaee00db1c5ea4bacaa490bc9632bd6c5db` et browser `49285669344` PASS sur `f4b8f4482d4b4b3afca02e3209a215624024660c` (artefact `16750888075`). Le doctor, audit Skills, check Skills et check docs passent ; `check:docs` signale 491 liens locaux sur 371 Markdown, zéro cassé. Les mesures 3D utilisent SwiftShader WebGL2, pas GPU matériel.
+
+
+## CI post-fusion — vérification de la clôture documentaire
+
+- Merge : `f4b8f4482d4b4b3afca02e3209a215624024660c` (PR #5).
+- Les deux jobs PR ont passé sur `249037fd812460a46c565198ece18fa594ab4a49` : migration `49284604476`, navigateur `49284604663` et artefact `16750782120`.
+- Le workflow migration a été renforcé pour lancer `doctor:agent` et `check:docs`, en plus de `check:production-control`, `audit:agent-skills` et `check:skills`. La validation de ces ajouts est déclenchée par le commit final de mise à jour du reçu ci-dessous.
+
+
+### Preuve runtime post-merge vérifiée
+
+Artefact navigateur `16750888075` : PlayCanvas ready, WebGL2 SwiftShader et Ammo ; Bud marche (0.357 m), saute (+0.552 m), atterrit (erreur verticale 0.107 m), atteint la palette à 3.258 m, ramasse 2 unités (monde 3 → 2), sauvegarde v14 et restaure le même ItemEntity après ouverture d'un document neuf. Sac : ID `basse-rive-scrap-pile-01`, quantité 2, provenance conservée, condition 100, localisation `bud-backpack`, une seule référence. Zéro erreur console/page, réseau ou HTTP. Captures d'écran absentes à cause d'un timeout fonts/render ; les assertions fonctionnelles sont PASS.

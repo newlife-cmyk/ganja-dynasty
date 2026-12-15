@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COTTAGE_GEOMETRY } from '../world/architecture/houseGeometry';
 import { distancePointToSegment, ROAD_EDGES } from '../simulation/roadNetwork';
+import { getRoadVisualShoulder } from '../simulation/roadRouting';
 import {
   BASSE_RIVE_WORKSHOPS,
   VILLAGE_BUILDINGS,
@@ -89,7 +90,7 @@ describe('frontages villageoises et chemins de seuil', () => {
       const roadDistance = Math.min(...edge.points.slice(1).map((point, index) =>
         distancePointToSegment(path!.to, edge.points[index], point),
       ));
-      expect(roadDistance).toBeCloseTo(edge.width / 2 + 0.28, 4);
+      expect(roadDistance).toBeCloseTo(edge.width / 2 + getRoadVisualShoulder(edge), 4);
       expectPathClearOfStructures(path!, building.id);
     }
   });
@@ -105,7 +106,7 @@ describe('frontages villageoises et chemins de seuil', () => {
       const roadDistance = Math.min(...edge.points.slice(1).map((point, index) =>
         distancePointToSegment(path!.to, edge.points[index], point),
       ));
-      expect(roadDistance).toBeCloseTo(edge.width / 2 + 0.32, 4);
+      expect(roadDistance).toBeCloseTo(edge.width / 2 + getRoadVisualShoulder(edge) + 0.04, 4);
       expectPathClearOfStructures(path!, workshop.id);
     }
   });

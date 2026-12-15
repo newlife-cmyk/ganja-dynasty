@@ -14,6 +14,15 @@ description: "À utiliser pour concevoir, intégrer, déboguer, profiler et opti
 
 ## Pipeline couleur et éclairage
 
+### Fond atmosphérique Three.js
+
+- Le ciel de production utilise une texture équirectangulaire native en CanvasTexture, sans ShaderMaterial personnalisé. Elle est sRGB, déterministe, mipmappée et partagée entre scene.background et scene.environment pour éclairer les matériaux PBR.
+- Régler scene.environmentIntensity séparément de la lumière solaire. La direction du soleil et les ombres gardent une source directionnelle unique; le fill secondaire reste sans ombres.
+- Le ciel ne doit pas ajouter un dôme géométrique supplémentaire. Vérifier les reflets sur bois, pierre, métal, torchis et sol, et comparer p95/draw calls avant/après.
+- Ne pas réintroduire un shader custom de sky sans reproduction du bug WebGL historique, test de perte/restauration et profiling sur WebGL2.
+- L'environnement et les effets ne possèdent pas l'heure du jeu : utiliser ultérieurement un snapshot météo/horloge déterministe pour les transitions de lumière.
+
+
 Le renderer effectif détermine tone mapping et espace de sortie. Les textures albedo/couleur doivent suivre sRGB; textures normales, roughness, metalness et AO sont des données sans conversion couleur. Éviter les lumières globales dupliquées dans chaque zone. Calibrer les caméras d'ombres sur l'espace jouable et mesurer les coûts.
 
 ## Performance

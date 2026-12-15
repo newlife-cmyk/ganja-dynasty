@@ -41,7 +41,7 @@ Only after the reusable kit has been returned are the incident and maintenance j
 
 Maintenance jobs persist worker identity, physical basket, incident/station/procedure IDs, all spare/tool/safety IDs and reservations, skill requirement, safety/repair countdowns, A* path and progress, timestamps, version and bounded blocked reason. Transfer, reservation and consumption use the existing domain commands and receipts. Same-tick advancement is idempotent.
 
-The specialized maintenance regression runs kiln, slaker and grinder all the way through physical stock delivery, reservation, basket transport, save/load during safety and repair, per-tick countdown, part consumption, tool wear/return, PPE return and incident resolution. It also verifies the underqualified-worker refusal, stock exhaustion persistence and no magical replenishment. The crusher failure/pause/resume regression remains in place.
+The specialized maintenance regression runs kiln, slaker and grinder through physical stock delivery, reservation, basket transport, save/load during safety and repair, per-tick countdown, part consumption, tool wear/return, PPE return and incident resolution. It also verifies underqualified-worker refusal, stock exhaustion persistence and no magical replenishment. The crusher has a separate failure/pause/resume regression. These are distinct test slices; do not interpret the procedure test as covering the same multi-part spare procedure for the crusher.
 
 ## Presentation
 
@@ -68,6 +68,8 @@ Run:
 - `npm run check:physical-lime-diagnostics` — read-only industrial diagnostics, readiness and real measurements (49 assertions).
 - `npm run check:physical-industrial-preventive-maintenance` — four preventive policies, grinder bearing/belt thresholds, priority, safe production window, readiness and physical kiln repair (76 assertions).
 
+CI certification on 14 December 2026 (PR #7 migration run `49316008638`, PASS): crusher recovery 79 assertions; kiln/slaker/grinder specialist procedures 190; four-machine preventive maintenance 76; full Vitest 60 files / 357 passed / 4 skipped; strict TypeScript; Netlify production build and HTTP/SPA smoke. These are Basse-Rive simulations using one mechanic (Mireille) and a finite authored parts store, not a global mechanic workforce.
+
 ## Remaining scope
 
-True live measurements for leaks, pressure, vibration, belt alignment, and instantaneous kiln operation still need dedicated simulation state. Multiple concurrent mechanics and multi-worker service queues remain follow-up tasks; preview.45 implements deterministic priority scheduling with the existing single mechanic/dispatcher. The full Vitest suite, Vite production bundle, Netlify build and browser/WebGL session require dependencies/runtime not currently present and are not claimed as passed.
+True live measurements for leaks, pressure, vibration, belt alignment, and instantaneous kiln operation still need dedicated simulation state. Multiple concurrent mechanics and multi-worker service queues remain follow-up tasks; preview.45 implements deterministic priority scheduling with the existing single mechanic/dispatcher. Multi-worker mechanics, automatic restocking, multi-region maintenance dispatch and live sensor models remain out of scope. The PR #7 CI run also passed the full Vitest suite, strict TypeScript, Netlify production build and HTTP/SPA smoke; it did not certify a hosted deployment or hardware-GPU/browser visual session.

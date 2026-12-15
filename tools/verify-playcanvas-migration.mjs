@@ -42,11 +42,24 @@ ok('dynamic sky is mandatory, not silently optional', runtime.includes('if (!Sky
 ok('dynamic sky generates environment lighting and haze', runtime.includes('activeDynamicSky.lighting = true') && runtime.includes('activeDynamicSky.haze = true'));
 ok('DynamicSkyEffect is owned and explicitly destroyed', runtime.includes('dynamicSky?.destroy()'));
 ok('scene fog API is configured through FogParams.type', runtime.includes('app.scene.fog.type = pc.FOG_NONE') && !/app\.scene\.fog\s*=/.test(runtime));
-ok('solar shadow mapping stays enabled in all quality tiers', runtime.includes('qualityLight.castShadows = true'));
+ok('solar shadows remain active on compatible hardware and disable only for constrained renderers', runtime.includes('qualityLight.castShadows = !runtimeConstrained') && runtime.includes('let runtimeConstrained = isSoftwareRenderer(gpu)') && runtime.includes('runtimeConstrained = true;'));
+ok('solar shadow depth tuning uses the documented shadowBias property', runtime.includes('shadowBias: 0.00035') && !/\\bbias\\s*:/.test(runtime));
 ok('SSAO uses the documented SSAO type switch instead of a nonexistent enabled flag', runtime.includes('cameraFrame!.ssao.type = preset.ssao ? pc.SSAOTYPE_COMBINE : pc.SSAOTYPE_NONE') && !runtime.includes('cameraFrame!.ssao.enabled'));
 ok('quality profiles use 1/2/4 cascades', /cascades:\s*1/.test(runtime) && /cascades:\s*2/.test(runtime) && /cascades:\s*4/.test(runtime));
 ok('shadow maps respect the documented 2048 maximum', /shadowResolution:\s*1024/.test(runtime) && /shadowResolution:\s*2048/.test(runtime) && runtime.match(/shadowResolution:\s*2048/g)?.length >= 2);
-ok('adaptive DPR is applied after AppBase initialization', runtime.indexOf('app.init(options)') < runtime.indexOf('device.maxPixelRatio = Math.min(window.devicePixelRatio || 1, QUALITY[quality].pixelRatio)'));
+ok('adaptive DPR is applied after AppBase initialization with a software-renderer ceiling', runtime.indexOf('app.init(options)') < runtime.indexOf('device.maxPixelRatio = resolvePlayCanvasPixelRatio(window.devicePixelRatio || 1, preset.pixelRatio, runtimeConstrained)') && runtime.includes('resolvePlayCanvasPixelRatio(window.devicePixelRatio || 1, preset.pixelRatio, runtimeConstrained)'));
+ok(
+  'Standalone AppBase validates and initializes BatchManager before spatial groups are added',
+  runtime.includes("typeof pc.BatchManager !== 'function'")
+    && runtime.includes('options.batchManager = pc.BatchManager;')
+    && runtime.includes('if (!app.batcher)')
+    && runtime.indexOf('options.batchManager = pc.BatchManager;') < runtime.indexOf('app.init(options)')
+    && runtime.indexOf('app.init(options)') < runtime.indexOf('if (!app.batcher)')
+    && runtime.indexOf('if (!app.batcher)') < runtime.indexOf("app.batcher.addGroup('Ganja Dynasty · static regional chunks'")
+);
+ok('unknown software renderers are constrained after two slow completed-frame windows', runtime.includes('slowFrameWindows >= 2') && runtime.includes('warmupFrames >= 8') && runtime.includes('frameP95Ms ?? 1000 / Math.max(1, fps)'));
+ok('software profile disables costly shadows, TAA, sky lighting and bloom but leaves physical GPU shadows on', runtime.includes('qualityLight.castShadows = !runtimeConstrained') && runtime.includes('cameraFrame!.taa.enabled = preset.taa && !runtimeConstrained') && runtime.includes('dynamicSky.lighting = !runtimeConstrained') && runtime.includes('cameraFrame!.bloom.intensity = runtimeConstrained ? 0 : preset.bloom'));
+ok('renderer diagnostics expose actual GPU, warmup frames and constrained profile', preview.includes('data-runtime-constrained={status.runtimeConstrained ? "true" : "false"}') && preview.includes('data-warmup-frames={status.warmupFrames ?? 0}') && runtime.includes('warmupFrames,') && runtime.includes('runtimeConstrained,'));
 ok('actual and target pixel ratios are both reported from the graphics back buffer', runtime.includes('pixelRatio: actualPixelRatio') && runtime.includes('targetPixelRatio: device.maxPixelRatio') && runtime.includes('device.width / canvas.clientWidth'));
 ok('warm-up gate counts completed frameend renders, not update callbacks', runtime.includes("app.on('frameend', onFrameEnd)") && /warmupFrames\s*>=\s*45/.test(runtime) && runtime.includes('images réellement terminées'));
 ok('PBR roughness maps are interpreted with glossInvert', runtime.includes('material.glossMap = roughnessMap') && runtime.includes('material.glossInvert = true'));
