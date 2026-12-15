@@ -25,6 +25,7 @@ import { createRoadJunctionsGeometry, createRoadRibbonGeometry } from './roadGeo
 import { createWorldForestLayout } from './forestLayout';
 import { createWorldGroundCoverLayout } from './groundCoverLayout';
 import { createTerrainVertexColors } from './terrainSurface';
+import { createTreeCanopyGeometry, TREE_CANOPY_SPECIES } from './treeCanopyGeometry';
 
 const STONE = new THREE.MeshStandardMaterial({ color: '#777568', roughness: 0.98 });
 const DARK_WOOD = new THREE.MeshStandardMaterial({ color: '#443426', roughness: 0.94 });
@@ -33,16 +34,16 @@ const METAL = new THREE.MeshStandardMaterial({ color: '#5e665d', roughness: 0.48
 const WATER = new THREE.MeshStandardMaterial({ color: '#426f70', roughness: 0.2, metalness: 0.08, transparent: true, opacity: 0.82, depthWrite: false, side: THREE.DoubleSide });
 const BANNER_GREEN = new THREE.MeshStandardMaterial({ color: '#2f5c39', roughness: 0.88, side: THREE.DoubleSide });
 const postGeo = new THREE.CylinderGeometry(0.1, 0.13, 2.8, 8);
-const leafCanopy = new THREE.SphereGeometry(1, 12, 9);
-const treeLeafMaterial = new THREE.MeshStandardMaterial({ color: '#3e633e', roughness: 0.96 });
 const treeTrunk = new THREE.CylinderGeometry(0.18, 0.28, 2.6, 9);
 const forestTrunkMaterial = new THREE.MeshStandardMaterial({ color: '#594331', roughness: 1 });
-const forestCanopyMaterials = [
-  new THREE.MeshStandardMaterial({ color: '#355b3b', roughness: 1 }),
-  new THREE.MeshStandardMaterial({ color: '#426b43', roughness: 1 }),
-  new THREE.MeshStandardMaterial({ color: '#58784a', roughness: 1 }),
-];
-const forestCanopyGeometry = new THREE.IcosahedronGeometry(1, 1);
+const forestCanopyGeometries = TREE_CANOPY_SPECIES.map(species => createTreeCanopyGeometry(species));
+const forestCanopyMaterial = new THREE.MeshStandardMaterial({
+  color: '#ffffff',
+  vertexColors: true,
+  roughness: 0.98,
+});
+const treeLeafMaterial = forestCanopyMaterial;
+const forestCanopyGeometry = forestCanopyGeometries[0];
 
 function House({ position, scale = 1, yaw = 0, roof = '#77704d', warm = false, variant = 'farm', playerPosition }: { position: [number, number, number]; scale?: number; yaw?: number; roof?: string; warm?: boolean; variant?: 'farm' | 'artisan' | 'builder'; playerPosition: MutableRefObject<[number, number, number]> }) {
   return <HempHouse position={position} scale={scale} yaw={yaw} roofColor={roof} warm={warm} variant={variant} playerPosition={playerPosition} />;
@@ -335,65 +336,97 @@ function TreeCluster({ center, count = 12 }: { center: [number, number, number];
     x: center[0] + Math.sin(index * 2.14) * (5 + (index % 3) * 1.4),
     z: center[2] + Math.cos(index * 1.71) * (5 + (index % 4) * 1.1),
     scale: 0.78 + (index % 5) * 0.13,
+    yaw: index * 2.399963,
   })), [center[0], center[2], count]);
-  // Matrices are static: build once; repeated foliage costs only two instanced batches.
+  // One organic canopy instance per tree; no additional physics bodies or scene nodes.
   useEffect(() => {
     const object = new THREE.Object3D();
+    const tint = new THREE.Color();
     placements.forEach((tree, index) => {
       if (trunks.current) {
         object.position.set(tree.x, WORLD_SURFACE_Y + 1.3 * tree.scale, tree.z);
-        object.scale.set(tree.scale, tree.scale, tree.scale); object.updateMatrix();
+        object.scale.set(tree.scale, tree.scale, tree.scale);
+        object.updateMatrix();
         trunks.current.setMatrixAt(index, object.matrix);
       }
       if (crowns.current) {
-        object.position.set(tree.x, WORLD_SURFACE_Y + 3.05 * tree.scale, tree.z);
-        object.scale.set(1.65 * tree.scale, 1.9 * tree.scale, 1.55 * tree.scale); object.updateMatrix();
+        object.position.set(tree.x, WORLD_SURFACE_Y, tree.z);
+        object.rotation.set(0, tree.yaw, 0);
+        object.scale.setScalar(tree.scale);
+        object.updateMatrix();
         crowns.current.setMatrixAt(index, object.matrix);
+        tint.setHSL(0.27 + (index % 4) * 0.008, 0.24, 0.86 + (index % 5) * 0.018);
+        crowns.current.setColorAt(index, tint);
       }
     });
     if (trunks.current) { trunks.current.instanceMatrix.needsUpdate = true; trunks.current.computeBoundingSphere(); }
-    if (crowns.current) { crowns.current.instanceMatrix.needsUpdate = true; crowns.current.computeBoundingSphere(); }
+    if (crowns.current) {
+      crowns.current.instanceMatrix.needsUpdate = true;
+      if (crowns.current.instanceColor) crowns.current.instanceColor.needsUpdate = true;
+      crowns.current.computeBoundingSphere();
+    }
   }, [placements, count]);
   return <group>
     <instancedMesh ref={trunks} args={[treeTrunk, agedWoodMaterial, count]} castShadow receiveShadow />
-    <instancedMesh ref={crowns} args={[leafCanopy, treeLeafMaterial, count]} castShadow />
+    <instancedMesh ref={crowns} args={[forestCanopyGeometry, treeLeafMaterial, count]} castShadow />
   </group>;
 }
 
 
 
 
-/** Dense, species-varied forest edge. Instancing keeps the distant woodland to a few draw calls. */
+/** Species-specific organic canopies use three static instanced batches plus one trunk batch. */
 function WorldForestBelt() {
   const placements = useMemo(() => createWorldForestLayout(), []);
+  const bySpecies = useMemo(
+    () => TREE_CANOPY_SPECIES.map(species => placements.filter(tree => tree.species === species)),
+    [placements],
+  );
   const trunks = useRef<THREE.InstancedMesh>(null);
   const canopies = useRef<Array<THREE.InstancedMesh | null>>([]);
   useEffect(() => {
     const object = new THREE.Object3D();
-    placements.forEach((tree, index) => {
+    const tint = new THREE.Color();
+    placements.forEach(tree => {
       object.position.set(tree.x, WORLD_SURFACE_Y + 1.25 * tree.scale, tree.z);
       object.rotation.set(0, tree.yaw, 0);
-      object.scale.set(tree.scale, tree.scale, tree.scale);
+      object.scale.setScalar(tree.scale);
       object.updateMatrix();
-      trunks.current?.setMatrixAt(index, object.matrix);
-      for (let layer = 0; layer < 3; layer += 1) {
-        const crown = canopies.current[layer];
-        if (!crown) continue;
-        const height = [2.35, 3.15, 3.85][layer];
-        const width = [1.65, 1.38, 0.92][layer] * (tree.species === 1 ? 1.18 : 1);
-        object.position.set(tree.x, WORLD_SURFACE_Y + height * tree.scale, tree.z);
-        object.rotation.set(layer * 0.17, tree.yaw + layer * 1.9, layer * 0.09);
-        object.scale.set(width * tree.scale, (layer === 2 ? 1.42 : 1.28) * tree.scale, width * tree.scale);
-        object.updateMatrix();
-        crown.setMatrixAt(index, object.matrix);
-      }
+      trunks.current?.setMatrixAt(tree.id, object.matrix);
     });
-    if (trunks.current) { trunks.current.instanceMatrix.needsUpdate = true; trunks.current.computeBoundingSphere(); }
-    canopies.current.forEach(mesh => { if (mesh) { mesh.instanceMatrix.needsUpdate = true; mesh.computeBoundingSphere(); } });
-  }, [placements]);
-  return <group userData={{ worldBiome: 'temperate-woodland', forestTreeCount: placements.length }}>
+    bySpecies.forEach((speciesTrees, species) => {
+      const canopy = canopies.current[species];
+      if (!canopy) return;
+      speciesTrees.forEach((tree, index) => {
+        object.position.set(tree.x, WORLD_SURFACE_Y, tree.z);
+        object.rotation.set(0, tree.yaw, 0);
+        object.scale.setScalar(tree.scale);
+        object.updateMatrix();
+        canopy.setMatrixAt(index, object.matrix);
+        const hue = [0.285, 0.275, 0.31][species] + ((tree.id % 5) - 2) * 0.002;
+        tint.setHSL(hue, 0.22 + (tree.id % 3) * 0.025, 0.86 + (tree.id % 7) * 0.012);
+        canopy.setColorAt(index, tint);
+      });
+      canopy.count = speciesTrees.length;
+      canopy.instanceMatrix.needsUpdate = true;
+      if (canopy.instanceColor) canopy.instanceColor.needsUpdate = true;
+      canopy.computeBoundingSphere();
+    });
+    if (trunks.current) {
+      trunks.current.count = placements.length;
+      trunks.current.instanceMatrix.needsUpdate = true;
+      trunks.current.computeBoundingSphere();
+    }
+  }, [placements, bySpecies]);
+  return <group userData={{ worldBiome: 'temperate-woodland', forestTreeCount: placements.length, forestSpeciesBatches: 3 }}>
     <instancedMesh ref={trunks} args={[treeTrunk, forestTrunkMaterial, placements.length]} castShadow receiveShadow />
-    {forestCanopyMaterials.map((material, index) => <instancedMesh key={index} ref={node => { canopies.current[index] = node; }} args={[forestCanopyGeometry, material, placements.length]} castShadow />)}
+    {TREE_CANOPY_SPECIES.map(species => <instancedMesh
+      key={species}
+      ref={node => { canopies.current[species] = node; }}
+      args={[forestCanopyGeometries[species], forestCanopyMaterial, bySpecies[species].length]}
+      castShadow
+      frustumCulled
+    />)}
   </group>;
 }
 
