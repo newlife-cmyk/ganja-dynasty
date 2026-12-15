@@ -300,6 +300,21 @@ jobs:
               throw new Error(`PlayCanvas resident projections or visual-state telemetry are incomplete: ${JSON.stringify({ ...residentProjection, classifiedResidents })}`);
             }
 
+            await page.waitForFunction(() =>
+              Number(document.querySelector('canvas.pc-preview__canvas')?.dataset.playcanvasPhysicalCartCount ?? 0) > 0,
+              null,
+              { polling: 100, timeout: 30000 }
+            );
+            const physicalCartProjection = await page.locator('canvas.pc-preview__canvas').evaluate(canvas => ({
+              cartCount: Number(canvas.dataset.playcanvasPhysicalCartCount ?? 0),
+              cargoItemCount: Number(canvas.dataset.playcanvasPhysicalCartCargoItemCount ?? 0),
+              activeHaulCount: Number(canvas.dataset.playcanvasPhysicalCartActiveHaulCount ?? 0)
+            }));
+            evidence.stages.physicalCart = physicalCartProjection;
+            if (physicalCartProjection.cartCount < 1 || physicalCartProjection.cargoItemCount < 0) {
+              throw new Error(`PlayCanvas did not project the persisted Basse-Rive physical cart: ${JSON.stringify(physicalCartProjection)}`);
+            }
+
             // Exercise the real raycast-to-store pickup pipeline using the closest
             // world item that PlayCanvas projects inside the visible canvas.
             // Picking telemetry is updated by the camera itself; opening the optional
