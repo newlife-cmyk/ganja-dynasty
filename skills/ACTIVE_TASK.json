@@ -54,7 +54,7 @@
       "Dispatcher: préférer la charrette aux paniers/sacs possédés lorsqu'elle a une capacité libre; fallback déterministe si pleine",
       "Trajet: position de charrette en arrière du worker à partir du heading autoritaire, déplacement sur ticks logiques",
       "Snapshot: exposer ownerActorId, heading, ItemEntity exact (ID, definitionId, quantité, réservations) et phase du hauling job",
-      "PlayCanvas: rendre le GLB de charrette, collider cinématique et cargo depuis les ItemEntity du snapshot; interpolation visuelle; exclure cart du proxy générique"
+      "PlayCanvas: rendre le GLB de charrette et le cargo depuis les ItemEntity du snapshot; interpolation visuelle; exclure cart du proxy générique"
     ],
     "completionGates": [
       "Migration v14 additive, idempotente et validée pour ancienne sauvegarde avec panier et nouvelle sauvegarde avec cart",
