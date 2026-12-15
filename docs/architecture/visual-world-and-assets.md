@@ -1,6 +1,6 @@
 # Architecture — Monde visuel, bâtiments et pipeline d'assets
 
-**État observé au 15 décembre 2026 :** `main@5bea3835`, jeu `0.12.3-preview.49`, React 19, TypeScript/Zustand, PlayCanvas Engine 2.24.4 par défaut. Three.js/R3F/Rapier ne restent accessibles que par rollback explicite `?renderer=three-legacy`.
+**État observé au 15 décembre 2026 :** `main@bf810bee` (base de la tranche d'intégration Sculta), jeu `0.12.3-preview.49`, React 19, TypeScript/Zustand, PlayCanvas Engine 2.24.4 par défaut. Three.js/R3F/Rapier ne restent accessibles que par rollback explicite `?renderer=three-legacy`.
 
 Ce document décrit l'architecture et les ressources réellement présentes. Les intentions artistiques restent des objectifs, pas des preuves de qualité déjà atteinte.
 
