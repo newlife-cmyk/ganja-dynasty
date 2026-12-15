@@ -153,7 +153,7 @@ describe('PlayCanvas physical cart inventory', () => {
     useGameStore.setState({ physicalWorld: world, zone: 'zone_verte', activePhysicalCartId: null });
     expect(useGameStore.getState().openPhysicalCartInventory(BASSE_RIVE_COURIER_CART_ID)).toBe(true);
     const actor = world.actors[BUD_ACTOR_ID];
-    useGameStore.getState().setPlayerPosition([actor.position.x + 2, actor.position.y, actor.position.z]);
+    useGameStore.getState().setPlayerPosition([actor.position.x + 5, actor.position.y, actor.position.z]);
     expect(useGameStore.getState().activePhysicalCartId).toBeNull();
     const resetWorld = makeCartWorld();
     useGameStore.setState({ physicalWorld: resetWorld, zone: 'zone_verte', activePhysicalCartId: null });
