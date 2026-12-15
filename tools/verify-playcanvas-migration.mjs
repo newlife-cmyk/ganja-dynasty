@@ -65,7 +65,7 @@ ok('actual and target pixel ratios are both reported from the graphics back buff
 ok('warm-up gate counts completed frameend renders, not update callbacks', runtime.includes("app.on('frameend', onFrameEnd)") && /warmupFrames\s*>=\s*45/.test(runtime) && runtime.includes('images réellement terminées'));
 ok('PBR roughness maps are interpreted with glossInvert', runtime.includes('material.glossMap = roughnessMap') && runtime.includes('material.glossInvert = true'));
 ok('preview reports renderer capabilities and preloaded asset progress', preview.includes('DYNAMIC SKY / IBL / PBR / SHADOWS') && preview.includes('status.loadedAssets') && preview.includes('status.totalAssets'));
-ok('production Chromium smoke opens the real diagnostics panel before requiring 30/30 assets and warmup evidence', smokeSource.includes('getByRole(\'button\', { name: \'DIAGNOSTIC\' }).click()') && smokeSource.includes('expected 30/30 (27 PBR textures + 3 GLB)') && smokeSource.includes('evidence.totalAssets !== 30'));
+ok('production Chromium smoke opens the real diagnostics panel before requiring 31/31 assets and warmup evidence', smokeSource.includes('getByRole(\'button\', { name: \'DIAGNOSTIC\' }).click()') && smokeSource.includes('expected 31/31 (27 PBR textures + 4 GLB)') && smokeSource.includes('evidence.totalAssets !== 31') && smokeSource.includes('playcanvasScultaCartAssetStatus'));
 ok('save schema stays at v14', (await read('src/systems/save/saveGame.ts')).includes('export const SAVE_VERSION = 14'));
 ok('Netlify build uses the existing bootstrap', Boolean(pkgJson.scripts?.['build:netlify']));
 ok('Static environment uses separate spatial regional and greenhouse batch groups', runtime.includes("app.batcher.addGroup('Ganja Dynasty · static regional chunks', false, 128)") && runtime.includes("app.batcher.addGroup('Ganja Dynasty · Serre 7 static geometry', false, 64)") && runtime.includes('app.batcher.generate([staticBatchGroup.id, greenhouseBatchGroup.id])'));
@@ -86,12 +86,14 @@ const modelUrls = [
   '/models/engine-preview/oak-tree.glb',
   '/models/engine-preview/hemp-field.glb',
   '/models/engine-preview/medieval-cart.glb',
+  '/models/sculta/courier-handcart.glb',
 ];
 const modelResults = await Promise.all(modelUrls.map(async (url) => ({ url, exists: await exists(`public${url}`) })));
 const missingModels = modelResults.filter((item) => !item.exists).map((item) => item.url);
-ok('all four GLB containers exist', missingModels.length === 0, missingModels.length ? missingModels.join(', ') : '4/4');
+ok('all five PlayCanvas and preview GLB containers exist', missingModels.length === 0, missingModels.length ? missingModels.join(', ') : '5/5');
 ok('procedural preview GLB provenance and regeneration are documented', await exists('public/models/engine-preview/README.md') && (await read('public/models/engine-preview/README.md')).includes('tools/generate_playcanvas_preview_assets.py'));
-ok('preload budget is 30 standalone assets (27 used PBR textures + 3 GLB containers)', runtime.includes('const totalAssets = 30') && runtime.includes('27 used PBR texture maps') && runtime.includes('cottage, oak and medieval cart GLB containers'));
+ok('preload budget is 31 standalone assets (27 used PBR textures + 4 GLB containers)', runtime.includes('const totalAssets = 31') && runtime.includes('27 used PBR texture maps') && runtime.includes('cottage, oak, shipment cart and Sculta courier cart GLBs'));
+ok('physical courier cart uses the manifest-backed Sculta render model with a legacy fallback and separate gameplay root', runtime.includes('SCULTA_MODEL_ASSETS.courierHandcart.url') && runtime.includes('physicalCartModel = loadedScultaCartModel ?? loadedShipmentCartModel') && runtime.includes('cargoRoot') && runtime.includes("root.addComponent('collision'") && runtime.includes("root.addComponent('rigidbody'") && runtime.includes('worldEntityTargets.set(root, { kind: \'container\', id: cart.id })'));
 ok('unused glass, dark-wood and linen-clay maps are not preloaded', !/\['(?:darkWood|glass|linenClay)[A-Za-z]+',/.test(runtime));
 ok('migration ADR records PlayCanvas as production default and legacy as explicit rollback', adr.includes('renderer par défaut activée en preview.49') && adr.includes('`?renderer=three-legacy`'));
 
