@@ -1162,6 +1162,7 @@ export async function createPlayCanvasWorld(
       : [];
     const seen = new Set<string>();
     let cargoItemCount = 0;
+    let cargoQuantityTotal = 0;
 
     if (cartModel) {
       for (const cart of carts) {
@@ -1218,6 +1219,7 @@ export async function createPlayCanvasWorld(
         cart.items.forEach((item, index) => {
           cargoSeen.add(item.id);
           cargoItemCount += 1;
+          cargoQuantityTotal += item.quantity;
           let cargo = visual!.cargoNodes.get(item.id);
           const slot = index % 8;
           const layer = Math.floor(index / 8);
@@ -1244,7 +1246,7 @@ export async function createPlayCanvasWorld(
             visual!.cargoNodes.set(item.id, cargo);
           }
           cargo.enabled = true;
-          cargo.name = `entityId:cargo:${cart.id}:${item.id} · ${item.definitionId} × ${item.quantity}`;
+          cargo.name = `entityId:cargo:${cart.id}:${item.id} · ${item.definitionId} × ${item.quantity} · réservé ${item.reservedQuantity}`;
           cargo.setLocalPosition(localPosition[0], localPosition[1], localPosition[2]);
         });
 
@@ -1268,6 +1270,7 @@ export async function createPlayCanvasWorld(
     }
     canvas.dataset.playcanvasPhysicalCartCount = String(physicalCartNodes.size);
     canvas.dataset.playcanvasPhysicalCartCargoItemCount = String(cargoItemCount);
+    canvas.dataset.playcanvasPhysicalCartCargoQuantity = String(cargoQuantityTotal);
     canvas.dataset.playcanvasPhysicalCartActiveHaulCount = String(carts.filter(cart => !!cart.haulingJob).length);
   };
 
