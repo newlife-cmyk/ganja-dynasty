@@ -2148,6 +2148,14 @@ export async function createPlayCanvasWorld(
     };
 
     const pointerDown = (event: PointerEvent) => {
+      canvas.dataset.playcanvasLastPointerDown = JSON.stringify({
+        button: event.button,
+        pointerId: event.pointerId,
+        clientX: event.clientX,
+        clientY: event.clientY,
+        targetIsCanvas: event.target === canvas,
+        currentTargetIsCanvas: event.currentTarget === canvas,
+      });
       if (event.button !== 0) return;
       dragging = true;
       pointerMoved = false;
@@ -2167,7 +2175,19 @@ export async function createPlayCanvasWorld(
       updateCamera();
     };
     const pointerUp = (event: PointerEvent) => {
-      if (dragging && !pointerMoved && event.button === 0) {
+      const shouldPick = dragging && !pointerMoved && event.button === 0;
+      canvas.dataset.playcanvasLastPointerUp = JSON.stringify({
+        button: event.button,
+        pointerId: event.pointerId,
+        clientX: event.clientX,
+        clientY: event.clientY,
+        targetIsCanvas: event.target === canvas,
+        currentTargetIsWindow: event.currentTarget === window,
+        dragging,
+        pointerMoved,
+        shouldPick,
+      });
+      if (shouldPick) {
         const target = pickWorldTarget(event.clientX, event.clientY);
         canvas.dataset.playcanvasLastInteractTargetKind = target?.kind ?? 'none';
         canvas.dataset.playcanvasLastInteractTargetId = target?.id ?? '';
