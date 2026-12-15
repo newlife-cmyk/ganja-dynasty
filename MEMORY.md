@@ -89,3 +89,13 @@ La charrette de Mireille et sa projection cargo sont intégrées sur `main` via 
 
 - Chromium: root raycast -> inventaire réel -> transfert backpack/cart/backpack -> ledger v14 -> fermeture hors-portée; zéro erreur console, réseau ou HTTP.
 - Après fusion de la preuve E2E: second résident réellement recruté et seconde charrette persistante; dispatcher multi-worker avec réservation unique; ensuite shipments inter-villages physiques sans stocks fictifs.
+
+
+## Mise à jour tronc et Skills — 15 décembre 2026
+
+- `main` a intégré la PR #21 par squash au commit `963dae09dad69cbb00b505b8921996290dd276e5`. Les 16 Skills officiels PlayCanvas et leurs 18 références sont épinglés au dépôt upstream `252866cbe3b0ce5061e62f8292c84e73a17c2560`, version `@playcanvas/skills 0.7.1`, licence MIT. Ils restent sous `.agents/skills/` sans dépendance npm.
+- Les workflows PR #21 ont réussi sur son HEAD exact `181ca42189bcf0288b7d2d4769aa572c24920b0a`: stable `49476798707` (tests complets, audit, Netlify build/smoke, PlayCanvas par défaut et rollback explicite) et runtime `49476798693` (TypeScript, build et runtime Chromium PlayCanvas). Ces preuves ne remplacent pas une vérification post-merge sur le squash `963dae0`, qui reste à rejouer.
+- Le ZIP utilisateur GPT Skills 1.0.0 contient 31 compétences : 16 adaptations PlayCanvas + 15 compétences spécifiques GANJA DYNASTY. Son README mentionne « 10 » compétences spécifiques, mais le manifeste et les sections détaillées en listent 15. Les adaptations moteur ne remplacent pas les 16 sources officielles : les procédures métier sont fusionnées dans les Skills canoniques, avec un seul ajout dédié `playcanvas-shader-debugging`.
+- Les fichiers `docs/ai/GPT_SKILLS_PACK_INTEGRATION.md`, `GPT_SKILLS_KNOWLEDGE.md` et `GPT_PROJECT_INSTRUCTIONS.md` définissent la provenance, la carte de fusion et le mode de chargement explicite. Aucun package runtime ou service payant n'est ajouté.
+- PR #16 (inventaire de charrette), #17 (parcours E2E Chromium), #18 (diagnostic raycast) et #20 (cadrage caméra/pickup) sont fusionnées. Les vérifications de PR #20 stable `49476085608` et runtime `49476085548` sont PASS sur le head testé `ae25ed3c4d`. Les runs push de main `280f669` ont été annulés/supplantés ; ne pas les présenter comme un PASS post-merge.
+- Prochaine tranche gameplay après cette intégration : recruter un second résident transporteur, lui attribuer une seconde charrette persistante et prouver le dispatch concurrent sans double réservation ni duplication d'ItemEntity.

@@ -1,67 +1,51 @@
 {
   "schemaVersion": 1,
-  "taskId": "playcanvas-cart-interaction",
-  "goal": "Migration complète du renderer de production vers PlayCanvas 2.24.4. Porter le monde réel (terrain, routes, bâtiments, agriculture), Bud et caméra, PNJ/animations, physique/charrettes/colliders, items physiques/containers/workstations, interactions par entityId vers commandes autoritaires, UI/overlay, transitions et cycle save/load. WebGPU prioritaire avec fallback WebGL2. Three/R3F n'est qu'un renderer de comparaison/rollback temporaire; aucune suppression tant que la matrice de parité n'est pas verte. Ne jamais créer de stock, de job, de position résidente ou de résultat de simulation côté moteur.",
+  "taskId": "gpt-skills-pack-integration",
+  "goal": "Réconcilier le pack GPT Skills 1.0.0 avec le registre existant : préserver les sources PlayCanvas officielles, fusionner les 15 domaines métier sans doublons et rendre leur chargement explicite pour les prochains cycles GPT.",
   "selectedCanonicalSkills": [
     "project-onboarding",
+    "ai-tooling-and-plugin-integrations",
     "playcanvas-engine-migration",
-    "engine-runtime-device-and-renderer-parity",
-    "world-rendering-and-performance",
-    "authoritative-gameplay-backend",
-    "physical-world-items-and-interactions",
-    "world-item-automation-and-simulation",
-    "persistence-and-transactions",
-    "autonomous-physical-logistics",
+    "playcanvas-shader-debugging",
     "quality-engineering-and-release"
   ],
   "selectedSourceModules": [],
   "loadedCanonicalSkills": [
     "project-onboarding",
+    "ai-tooling-and-plugin-integrations",
     "playcanvas-engine-migration",
-    "engine-runtime-device-and-renderer-parity",
-    "world-rendering-and-performance",
-    "authoritative-gameplay-backend",
-    "physical-world-items-and-interactions",
-    "world-item-automation-and-simulation",
-    "persistence-and-transactions",
-    "autonomous-physical-logistics",
+    "playcanvas-shader-debugging",
     "quality-engineering-and-release"
   ],
   "loadedSourceModules": [],
   "selectionRationale": {
-    "route": "Profil playcanvas-cart-interaction appliqué exactement depuis TASK_ROUTING.json : interaction de conteneur, projection renderer, transaction et régression release.",
-    "ownership": "PhysicalWorld/ItemEntity/ContainerEntity/TransferItemCommand restent autoritaires; React lit le store et appelle transferPhysicalCartItem; le root PlayCanvas ne fait que remonter entityId.",
-    "git": "main@b29f6c454a3ce712b14945e651e58bfdca798807 comme base; une seule branche courte work/playcanvas-cart-interactions et PR #16 vers main."
+    "route": "Profil gpt-skills-pack-integration du routeur unique. Les compétences sélectionnées couvrent la reprise, l'intégration des outils et sources externes, le moteur PlayCanvas, le diagnostic shader et les gates qualité.",
+    "ownership": "skills/TASK_ROUTING.json reste l'unique routeur métier ; .agents/skills contient les 2 skills méta Ganja et les sources PlayCanvas amont ; docs/ai contient les consignes et la carte du pack GPT.",
+    "git": "Branche courte work/gpt-skills-pack-integration issue de main@963dae09dad69cbb00b505b8921996290dd276e5."
   },
-  "readReceipt": "Lecture vérifiée pour cette tranche : AGENTS.md, MEMORY.md, NEXT_TASK.md, package.json, skills/TASK_ROUTING.json, les 10 SKILL.md canoniques du profil playcanvas-cart-interaction, le contrat d'accès et de transfert dans physicalWorldCore.ts/physicalWorldCommands.ts, la migration cart dans physicalWorldFactory.ts, le store, le snapshot et le picking PlayCanvas, les tests cart/runtime directement reliés. Modules source fusionnés : aucun pour ce profil.",
+  "readReceipt": "Lecture effective : AGENTS.md, MEMORY.md, NEXT_TASK.md, package.json, skills/README.md, TASK_ROUTING.json, ACTIVE_TASK.json, docs/ai/AGENT_SKILLS_FORMAT.md, ai/production-control/README.md, SKILL_ROUTING.md, ENGINE_AND_EXTERNAL_SKILLS.md, skills project-onboarding, ai-tooling-and-plugin-integrations, playcanvas-engine-migration, world-rendering-and-performance, npc-ai-and-navigation, simulation-economy, rpg-combat-and-character-progression, asset-pipeline, quality-engineering-and-release, open-world-settlement-design ; GPT_SKILLS_KNOWLEDGE.md, GPT_PROJECT_INSTRUCTIONS.md, SOURCES_AND_SCOPE.md, AGENTS.md, README_FR.md et les 15 Skills projet du ZIP ; provenance, licence et guide PlayCanvas upstream.",
   "currentSlice": {
-    "task": "Rendre l'inventaire des charrettes physiques inspectable et transférable dans PlayCanvas",
+    "task": "Fusion du pack GPT Skills 1.0.0 avec le registre Agent Skills et les 16 sources PlayCanvas officielles.",
     "status": "in_progress",
-    "branch": "work/playcanvas-cart-interactions",
-    "baseHeads": {
-      "main": "b29f6c454a3ce712b14945e651e58bfdca798807"
-    },
+    "branch": "work/gpt-skills-pack-integration",
     "changesInProgress": [
-      "Interaction root cart explicite; ne plus envoyer un cart au handler de garde-manger",
-      "Action store openPhysicalCartInventory avec validation zone, portée, identité du conteneur et accès",
-      "Panneau React alimenté par snapshot read-only: ItemEntity exact, quantité libre/réservée, lots/provenance et capacité masse/volume/slots",
-      "Transferts cart ↔ sacoche via executeTransferItem, reçus idempotents, expectedWorldVersion, droits et capacité revalidés",
-      "Fermeture de l'inventaire en sortie de portée, transition de zone, disparition cart ou fermeture explicite; aucun état périmé"
+      "Conserver les 16 Skills PlayCanvas officiels et leurs références sans les écraser par les adaptations du ZIP.",
+      "Fusionner les 15 compétences métier du ZIP dans les Skills canoniques existants et ajouter le diagnostic shader manquant.",
+      "Publier la carte de fusion, la bibliothèque compacte Projet ChatGPT et les règles de chargement explicite.",
+      "Actualiser MEMORY, NEXT_TASK, routeur et reçu de lecture sans toucher au runtime."
     ],
     "completionGates": [
-      "Ouverture acceptée dans la portée et rejetée hors portée, zone inactive, mauvais type, cart absent ou accès invalide sans mutation",
-      "Transferts partiels/totaux dans les deux sens conservent ID, quantité, parent unique, qualité, provenance et reçu",
-      "Les quantités réservées par hauling et la capacité entrante promise sont indisponibles pour le joueur",
-      "Replay idempotent et expectedWorldVersion périmé refusé sans mutation supplémentaire",
-      "Save/load v14 conserve les items et ferme toute UI temporaire",
-      "Chromium confirme click cart root, inspecter inventory, transférer un item autorisé, close/hors portée, zéro console/network error",
-      "Vitest, scripts métier, TypeScript strict, npm audit, Netlify Drop, runtime PlayCanvas default et rollback Three passent"
+      "41 Skills canoniques indexés et tous les profils routés vers des noms existants.",
+      "Les 31 entrées du pack source sont traçables : 16 officielles upstream et 15 métiers fusionnées.",
+      "Aucun doublon de nom sous .agents/skills ni seconde table de routage.",
+      "npm run check:skills et npm run check:production-control réussissent sur le nouveau HEAD.",
+      "Workflows stable/Netlify et PlayCanvas Chromium réussissent sur le SHA exact de cette intégration."
     ]
   },
   "completionGates": [
-    "La migration PlayCanvas conserve l'état économique et physique autoritaire et le rollback Three explicite.",
-    "Les résidents sont projetés sur routes A* cachées et leurs phases visuelles sont certifiées.",
-    "La tranche charrette/cargo physique passe les tests backend, snapshot, PlayCanvas, save/load et Chromium.",
-    "Les autres transports, toutes zones, colliders détaillés, UI, device loss/restore et benchmarks GPU matériel restent à certifier avant retrait Three."
+    "Les Skills métiers, Skills méta et Skills PlayCanvas upstream ont des responsabilités explicites et non chevauchantes.",
+    "Le resolver choisit les Skills du nouveau profil et le reçu ACTIVE_TASK correspond.",
+    "Aucune dépendance runtime ou licence tierce n'est ajoutée sans justification.",
+    "La PR peut être fusionnée après CI verte sur le HEAD exact."
   ]
 }

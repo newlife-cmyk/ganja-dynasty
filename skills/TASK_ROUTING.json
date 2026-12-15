@@ -119,7 +119,8 @@
         "open-world-streaming-and-lod",
         "weather-biomes-and-ecosystems",
         "world-authoring-and-telemetry",
-        "bud-character-art"
+        "bud-character-art",
+        "playcanvas-shader-debugging"
       ],
       "sourceModules": [
         "architecture_jeu",
@@ -495,7 +496,8 @@
         "adaptive-world-simulation",
         "open-world-streaming-and-lod",
         "immersion-audio-and-game-feel",
-        "quality-engineering-and-release"
+        "quality-engineering-and-release",
+        "playcanvas-shader-debugging"
       ],
       "sourceModules": [
         "architecture_jeu",
@@ -678,6 +680,17 @@
         "world-item-automation-and-simulation",
         "persistence-and-transactions",
         "autonomous-physical-logistics",
+        "quality-engineering-and-release"
+      ],
+      "sourceModules": []
+    },
+    "gpt-skills-pack-integration": {
+      "description": "Intégrer et maintenir le pack GPT/PlayCanvas sans doublons : provenance, licences, fusion des compétences métier, routage explicite, instructions ChatGPT Project et validation.",
+      "canonicalSkills": [
+        "project-onboarding",
+        "ai-tooling-and-plugin-integrations",
+        "playcanvas-engine-migration",
+        "playcanvas-shader-debugging",
         "quality-engineering-and-release"
       ],
       "sourceModules": []
