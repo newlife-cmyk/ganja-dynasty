@@ -283,5 +283,69 @@ describe('PlayCanvas authoritative world snapshot', () => {
     expect(snapshot.containers.flatMap(container => container.items.map(item => item.id)).filter(id => id === cargoId)).toHaveLength(1);
     expect(useGameStore.getState()).toBe(state);
   });
+  it('keeps independently hired courier carts as distinct projection identities', () => {
+    const state = useGameStore.getState();
+    const world = state.physicalWorld;
+    const firstCart = Object.values(world.containers).find(container =>
+      container.kind === 'cart' && !!container.position,
+    );
+    expect(firstCart).toBeDefined();
+    if (!firstCart?.position || firstCart.access.policy !== 'owner') return;
+
+    const firstOwnerId = firstCart.access.ownerId;
+    const firstOwner = world.actors[firstOwnerId];
+    expect(firstOwner).toBeDefined();
+    if (!firstOwner) return;
+
+    const secondOwnerId = 'resident:playcanvas-second-courier-test';
+    const secondCartId = 'playcanvas-snapshot-test-physical-cart-second';
+    const secondPosition = {
+      x: firstCart.position.x + 2,
+      y: firstCart.position.y,
+      z: firstCart.position.z,
+    };
+    const secondOwner = {
+      ...firstOwner,
+      id: secondOwnerId,
+      position: secondPosition,
+      heading: Math.PI / 2,
+    };
+    const secondCart = {
+      ...firstCart,
+      id: secondCartId,
+      itemIds: [],
+      access: { policy: 'owner' as const, ownerId: secondOwnerId, actorIds: ['bud'] },
+      position: secondPosition,
+      interactionPosition: { ...secondPosition },
+      version: firstCart.version + 1,
+    };
+    const changedState = {
+      ...state,
+      physicalWorld: {
+        ...world,
+        actors: { ...world.actors, [secondOwnerId]: secondOwner },
+        containers: { ...world.containers, [secondCartId]: secondCart },
+      },
+    };
+
+    const snapshot = buildPlayCanvasWorldSnapshot(changedState);
+    const cartSnapshots = snapshot.containers.filter(container =>
+      container.id === firstCart.id || container.id === secondCartId,
+    );
+
+    expect(cartSnapshots).toHaveLength(2);
+    expect(cartSnapshots.map(cart => cart.id)).toEqual([firstCart.id, secondCartId].sort());
+    expect(new Set(cartSnapshots.map(cart => cart.id)).size).toBe(2);
+    expect(cartSnapshots.find(cart => cart.id === secondCartId)).toMatchObject({
+      id: secondCartId,
+      kind: 'cart',
+      ownerActorId: secondOwnerId,
+      position: secondPosition,
+      itemCount: 0,
+      items: [],
+    });
+    expect(useGameStore.getState()).toBe(state);
+  });
+
 
 });

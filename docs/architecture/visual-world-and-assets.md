@@ -1,6 +1,6 @@
 # Architecture — Monde visuel, bâtiments et pipeline d'assets
 
-**État observé au 15 décembre 2026 :** `main@5bea3835`, jeu `0.12.3-preview.49`, React 19, TypeScript/Zustand, PlayCanvas Engine 2.24.4 par défaut. Three.js/R3F/Rapier ne restent accessibles que par rollback explicite `?renderer=three-legacy`.
+**État observé au 15 décembre 2026 :** `main@bf810bee` (base de la tranche d'intégration Sculta), jeu `0.12.3-preview.49`, React 19, TypeScript/Zustand, PlayCanvas Engine 2.24.4 par défaut. Three.js/R3F/Rapier ne restent accessibles que par rollback explicite `?renderer=three-legacy`.
 
 Ce document décrit l'architecture et les ressources réellement présentes. Les intentions artistiques restent des objectifs, pas des preuves de qualité déjà atteinte.
 
@@ -16,7 +16,7 @@ Ce document décrit l'architecture et les ressources réellement présentes. Les
 Le catalogue complet, avec chemins, tailles, empreintes Git, générateurs, usages runtime et statut de licence, est dans [`docs/art/ASSET_CATALOG.md`](../art/ASSET_CATALOG.md) et [`docs/art/asset-catalog.json`](../art/asset-catalog.json).
 
 Inventaire vérifié du dépôt :
-- 4 GLB : cottage, arbre chêne, charrette procédurale et champ de chanvre prototype.
+- 9 GLB : cottage, chêne, charrette d'expédition, champ prototype et kit Sculta de cinq modèles ; quatre modèles du kit restent hors runtime.
 - 36 PNG : 8 familles de matériaux pour le cottage et 4 surfaces routières, chacune avec cartes appropriées.
 - 2 images WebP de référence Bud, non intégrées au runtime ; provenance/licence à confirmer avant redistribution.
 - aucun fichier source Blender `.blend` ni modèle GLB Bud hero n'a été trouvé dans les fichiers suivis.
@@ -24,7 +24,8 @@ Inventaire vérifié du dépôt :
 Le runtime PlayCanvas charge actuellement :
 - `/models/hemp-village-cottage.glb` pour les maisons ;
 - `/models/engine-preview/oak-tree.glb` pour les arbres instanciés ;
-- `/models/engine-preview/medieval-cart.glb` pour charrettes physiques et convois ;
+- `/models/engine-preview/medieval-cart.glb` pour les convois scénarisés ;
+- `/models/sculta/courier-handcart.glb` pour le visuel des `ContainerEntity(kind=cart)` physiques ; racine, collider cinématique et cargo `ItemEntity` restent des projections séparées ;
 - 27 textures PNG PBR pour routes, pierre, bois vieilli, chaume, enduit chanvre et fer.
 
 `hemp-field.glb` existe comme prototype 5 × 7, mais n'est pas chargé par le runtime PlayCanvas courant. Le répertoire `engine-preview/` est un nom historique : le chêne et la charrette y sont, eux, consommés par le runtime de production.
@@ -36,7 +37,7 @@ Basse-Rive est la première verticale régionale PlayCanvas réellement branché
 Limites constatées :
 - le terrain PlayCanvas est actuellement une surface plane couvrant les limites authorées, pas encore un heightfield réaliste ;
 - le cottage est le seul bâtiment GLB listé dans le catalogue ; d'autres volumes sont assemblés procéduralement ;
-- le modèle de chêne et la charrette restent des prototypes procéduraux ;
+- le modèle de chêne et la charrette d'expédition restent des prototypes procéduraux ; la charrette de coursier Sculta est intégrée comme visuel de runtime, sans certification artistique finale ;
 - aucun asset hero Bud GLB/rig complet n'est enregistré ;
 - le catalogue ne revendique pas une validation visuelle AAA. Une compilation, un GLB valide ou des tests Chromium SwiftShader ne prouvent pas une fidélité artistique ou un benchmark GPU matériel.
 

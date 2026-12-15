@@ -1,6 +1,6 @@
 # Intégration Sculta — GANJA DYNASTY
 
-**Statut :** pipeline source + génération CI + manifeste d'assets.  
+**Statut :** pipeline source + génération CI + manifeste d'assets ; le GLB de charrette Sculta est raccordé au visuel des charrettes physiques PlayCanvas sur la branche de travail, tandis que les quatre autres modèles restent hors runtime tant qu'ils ne sont pas reliés à de vrais postes métier.  
 **Version épinglée :** `sculta-3d@0.4.6`.  
 **Périmètre :** outil de conception hors runtime, export GLB pour PlayCanvas.
 
@@ -32,7 +32,7 @@ assets/sculta/models/*.sculta
 - Validation GLB et empreintes : `npm run check:sculta-assets`.
 - Workflow reproductible : `.github/workflows/sculta-model-assets.yml`.
 
-Aucune dépendance Sculta n'est ajoutée à `package.json` runtime ni au bundle navigateur. La CLI/MCP est récupérée à la demande par npm avec version stricte. Les fichiers GLB produits sont des assets de contenu.
+Aucune dépendance Sculta n'est ajoutée à `package.json` runtime ni au bundle navigateur. La CLI/MCP est récupérée à la demande par npm avec version stricte. Les fichiers GLB produits sont des assets de contenu. Dans le runtime, le GLB reste une projection visuelle : la charrette physique conserve sa racine d'entité, son collider cinématique et ses vrais ItemEntity cargo ; le modèle médiéval reste utilisé pour les convois scénarisés. Le chargement Sculta dispose d'un fallback vers ce modèle legacy.
 
 ## Premier kit
 

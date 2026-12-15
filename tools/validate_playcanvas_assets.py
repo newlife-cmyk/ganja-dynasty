@@ -20,6 +20,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = ROOT / "docs" / "art" / "asset-catalog.json"
 RUNTIME_SOURCE = ROOT / "src" / "engine" / "playcanvas" / "PlayCanvasWorldRuntime.ts"
+SCULTA_ASSET_MANIFEST = ROOT / "src" / "systems" / "assets" / "scultaModelManifest.ts"
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 GLB_MAGIC = 0x46546C67
 GLB_JSON = 0x4E4F534A
@@ -290,6 +291,28 @@ def git_blob_sha1(data: bytes) -> str:
     return hashlib.sha1(header + data).hexdigest()
 
 
+def collect_runtime_asset_urls(runtime_text: str, sculta_manifest_text: str | None = None) -> set[str]:
+    """Collect literal runtime URLs and explicitly referenced generated-model URLs."""
+    urls = set(re.findall(
+        r"""['"]((?:/models|/textures)/[^'"]+\.(?:glb|png))['"]""",
+        runtime_text,
+    ))
+    if "SCULTA_MODEL_ASSETS.courierHandcart.url" in runtime_text:
+        manifest_text = sculta_manifest_text
+        if manifest_text is None:
+            if not SCULTA_ASSET_MANIFEST.is_file():
+                _fail(f"Sculta model URL manifest not found: {SCULTA_ASSET_MANIFEST.relative_to(ROOT)}")
+            manifest_text = SCULTA_ASSET_MANIFEST.read_text(encoding="utf-8")
+        courier_entry = re.search(r"\bcourierHandcart\s*:\s*\{([^}]*)\}", manifest_text, re.DOTALL)
+        if not courier_entry:
+            _fail("PlayCanvas runtime references SCULTA_MODEL_ASSETS.courierHandcart.url but the manifest entry is missing")
+        url_match = re.search(r"""\burl\s*:\s*['"]([^'"]+)['"]""", courier_entry.group(1))
+        if not url_match:
+            _fail("Sculta courierHandcart manifest entry must declare a literal URL")
+        urls.add(url_match.group(1))
+    return urls
+
+
 def validate_catalog() -> dict[str, Any]:
     if not CATALOG.is_file():
         _fail(f"Asset catalogue not found: {CATALOG.relative_to(ROOT)}")
@@ -297,10 +320,7 @@ def validate_catalog() -> dict[str, Any]:
     if catalogue.get("schemaVersion") != 1 or not isinstance(catalogue.get("assets"), list):
         _fail("Asset catalogue must declare schemaVersion=1 and an assets array")
     runtime_text = RUNTIME_SOURCE.read_text(encoding="utf-8")
-    runtime_urls = set(re.findall(
-        r"""['"]((?:/models|/textures)/[^'"]+\.(?:glb|png))['"]""",
-        runtime_text,
-    ))
+    runtime_urls = collect_runtime_asset_urls(runtime_text)
     declared_runtime_urls: set[str] = set()
     seen_ids: set[str] = set()
     seen_paths: set[str] = set()

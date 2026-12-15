@@ -7,7 +7,7 @@ import struct
 import unittest
 import zlib
 
-from validate_playcanvas_assets import AssetValidationError, parse_glb, parse_png, parse_webp, _safe_repo_path
+from validate_playcanvas_assets import AssetValidationError, collect_runtime_asset_urls, parse_glb, parse_png, parse_webp, _safe_repo_path
 
 
 def png_chunk(kind: bytes, payload: bytes) -> bytes:
@@ -84,6 +84,24 @@ class AssetValidatorTests(unittest.TestCase):
         self.assertEqual(parse_webp(data)["riffBytes"], len(data))
         with self.assertRaises(AssetValidationError):
             parse_webp(data[:-1], "truncated.webp")
+
+
+    def test_sculta_manifest_url_is_counted_only_when_runtime_references_it(self) -> None:
+        runtime = "loadContainer(app, SCULTA_MODEL_ASSETS.courierHandcart.url, 'courier-cart.glb')"
+        manifest = """
+        export const SCULTA_MODEL_ASSETS = {
+          courierHandcart: { url: "/models/sculta/courier-handcart.glb" },
+          hempSeedOilPress: { url: "/models/sculta/hemp-seed-oil-press.glb" },
+        } as const;
+        """
+        urls = collect_runtime_asset_urls(runtime, manifest)
+        self.assertIn("/models/sculta/courier-handcart.glb", urls)
+        self.assertNotIn("/models/sculta/hemp-seed-oil-press.glb", urls)
+
+    def test_sculta_runtime_reference_requires_manifest_entry(self) -> None:
+        runtime = "loadContainer(app, SCULTA_MODEL_ASSETS.courierHandcart.url, 'courier-cart.glb')"
+        with self.assertRaises(AssetValidationError):
+            collect_runtime_asset_urls(runtime, "export const SCULTA_MODEL_ASSETS = {}")
 
     def test_repo_path_rejects_parent_traversal(self) -> None:
         with self.assertRaises(AssetValidationError):

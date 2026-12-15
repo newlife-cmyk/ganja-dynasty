@@ -12,7 +12,7 @@
     "glb": 9,
     "png": 36,
     "webp": 2,
-    "directPlayCanvasRuntime": 30
+    "directPlayCanvasRuntime": 31
   },
   "runtimeSource": "src/engine/playcanvas/PlayCanvasWorldRuntime.ts",
   "assets": [
@@ -144,7 +144,7 @@
       "id": "model-sculta-courier-handcart",
       "name": "Charrette de coursier paramétrique Sculta",
       "category": "vehicle",
-      "runtime": false,
+      "runtime": true,
       "generator": "sculta-3d@0.4.6",
       "expectedTriangles": 1368,
       "expectedDimensions": null,
@@ -153,7 +153,7 @@
         3.25,
         1.45
       ],
-      "quality": "Parametric Sculta hard-surface asset; generated and structurally validated, but not loaded or visually approved in the PlayCanvas game runtime.",
+      "quality": "Loaded by PlayCanvas as the render-only visual child of physical Basse-Rive courier-cart roots. Gameplay collider, cargo ItemEntity, owner and position remain separate; browser smoke still needs to confirm the rendered model on the exact candidate SHA.",
       "format": "glb",
       "source": {
         "kind": "repository-authored-parametric-source",
@@ -166,8 +166,9 @@
       },
       "validation": {
         "structural": "Sculta strict WT=ok NM=0; glTF 2.0 embedded-buffer, PBR-material, triangle and SHA-256 checks passed in CI.",
-        "visual": "Four-view Sculta preview generated; PlayCanvas browser visual approval not yet recorded."
-      }
+        "visual": "PlayCanvas Chromium runtime assertion added for successful asset load and semantic cart-root/collider projection; screenshot review and hardware-GPU calibration remain NOT RUN."
+      },
+      "runtimeUrl": "/models/sculta/courier-handcart.glb"
     },
     {
       "path": "public/models/sculta/hemp-drying-rack.glb",
