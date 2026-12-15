@@ -22,6 +22,14 @@ const launch = () => chromium.launch({
   ]
 });
 
+function withTimeout(promise, milliseconds, label) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${label} timed out after ${milliseconds}ms`)), milliseconds);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 async function captureRenderer(name, route, verify) {
   const browser = await launch();
   const context = await browser.newContext({
@@ -29,6 +37,8 @@ async function captureRenderer(name, route, verify) {
     deviceScaleFactor: 1
   });
   const page = await context.newPage();
+  page.setDefaultTimeout(15000);
+  page.setDefaultNavigationTimeout(30000);
   const evidence = {
     renderer: name,
     route,
@@ -58,7 +68,8 @@ async function captureRenderer(name, route, verify) {
       timeout: 45000
     });
     if (!response || response.status() !== 200) throw new Error(`${name} returned HTTP ${response?.status() ?? 'no response'}`);
-    await verify(page, evidence);
+    // A renderer that blocks the page must fail with evidence, not hold CI until the job-wide timeout.
+    await withTimeout(verify(page, evidence), 180000, `${name} browser verification`);
     await page.screenshot({ path: evidence.screenshot, fullPage: false });
     const reactDepthErrors = evidence.consoleErrors.filter(message =>
       /maximum update depth exceeded|react error #185|error #185/i.test(message));
@@ -74,7 +85,7 @@ async function captureRenderer(name, route, verify) {
     evidence.failure = error instanceof Error ? error.stack || error.message : String(error);
     evidence.finishedAt = new Date().toISOString();
     try {
-      evidence.runtimeDiagnostics = await page.evaluate(() => {
+      evidence.runtimeDiagnostics = await withTimeout(page.evaluate(() => {
         const canvas = document.querySelector('canvas');
         const status = document.querySelector('.pc-preview__state');
         return {
@@ -92,18 +103,18 @@ async function captureRenderer(name, route, verify) {
           } : null,
           gameZone: document.querySelector('.game-shell')?.getAttribute('data-world-zone') ?? null
         };
-      });
+      }), 2500, `${name} runtime diagnostics`);
     } catch (diagnosticError) {
       evidence.diagnosticsFailure = diagnosticError instanceof Error ? diagnosticError.message : String(diagnosticError);
     }
-    try { await page.screenshot({ path: evidence.screenshot, fullPage: false }); }
+    try { await withTimeout(page.screenshot({ path: evidence.screenshot, fullPage: false }), 4000, `${name} failure screenshot`); }
     catch (screenshotError) {
       evidence.screenshotFailure = screenshotError instanceof Error ? screenshotError.message : String(screenshotError);
     }
     throw Object.assign(new Error(evidence.failure), { evidence });
   } finally {
-    await context.close();
-    await browser.close();
+    try { await withTimeout(context.close(), 3000, `${name} browser context close`); } catch { /* browser.close below is the final release */ }
+    try { await withTimeout(browser.close(), 5000, `${name} browser process close`); } catch { /* Playwright reports the bounded timeout in the test evidence */ }
   }
 }
 

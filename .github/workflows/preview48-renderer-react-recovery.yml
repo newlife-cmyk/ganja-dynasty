@@ -32,7 +32,7 @@ concurrency:
 jobs:
   build-and-browser-verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 20
     env:
       NPM_CONFIG_INCLUDE: dev
       NODE_OPTIONS: --max-old-space-size=4096
