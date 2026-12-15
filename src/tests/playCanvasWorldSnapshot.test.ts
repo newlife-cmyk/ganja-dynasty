@@ -209,11 +209,24 @@ describe('PlayCanvas authoritative world snapshot', () => {
     const cargo = world.items[cargoId];
     expect(cargo).toBeDefined();
     if (!cargo) return;
-    const reservedQuantity = Object.values(world.reservations ?? {}).reduce(
+    const ownerActorId = 'resident:mireille-mendiante';
+    const cargoReservation = {
+      id: 'playcanvas-snapshot-cart-cargo-reservation',
+      itemId: cargoId,
+      quantity: 1,
+      actorId: ownerActorId,
+      purpose: 'playcanvas-snapshot-cart-cargo-test',
+      createdTick: state.physicalWorld.worldTick,
+      jobId: 'playcanvas-snapshot-cart-haul',
+    };
+    const reservedQuantity = Object.values({
+      ...(world.reservations ?? {}),
+      [cargoReservation.id]: cargoReservation,
+    }).reduce(
       (total, reservation) => total + (reservation.itemId === cargoId ? reservation.quantity : 0), 0,
     );
 
-    const ownerActorId = 'resident:mireille-mendiante';
+    const ownerActorIdDuplicate = 'resident:mireille-mendiante';
     const owner = world.actors[ownerActorId];
     expect(owner).toBeDefined();
     if (!owner) return;
@@ -242,6 +255,10 @@ describe('PlayCanvas authoritative world snapshot', () => {
           ...world.containers,
           [source.id]: { ...source, itemIds: source.itemIds.filter(id => id !== cargoId) },
           [cartId]: cart,
+        },
+        reservations: {
+          ...(world.reservations ?? {}),
+          [cargoReservation.id]: cargoReservation,
         },
       },
     };
