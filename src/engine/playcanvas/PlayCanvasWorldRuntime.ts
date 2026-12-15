@@ -1336,6 +1336,8 @@ export async function createPlayCanvasWorld(
       },
     );
 
+    canvas.dataset.playcanvasResidentCount = String(residentNodes.size);
+
     synchronizeProjection(
       cropNodes,
       snapshot.zone === 'zone_verte' ? snapshot.crops.filter(crop => crop.stage !== 'harvested') : [],
@@ -1785,6 +1787,11 @@ export async function createPlayCanvasWorld(
       if (!body) return;
       const residentDelta = Number.isFinite(deltaSeconds) ? Math.max(0, Math.min(0.1, deltaSeconds)) : 0;
       const animationTime = performance.now() / 1000;
+      let walkingResidents = 0;
+      let carryingResidents = 0;
+      let workingResidents = 0;
+      let blockedResidents = 0;
+      let restingResidents = 0;
       for (const [residentId, resident] of activeResidentsById) {
         const entity = residentNodes.get(residentId);
         const motion = residentMotionById.get(residentId);
@@ -1796,6 +1803,11 @@ export async function createPlayCanvasWorld(
         const moving = pose.visualState === 'walking';
         const working = pose.visualState === 'working';
         const carrying = pose.visualState === 'carrying';
+        if (moving) walkingResidents += 1;
+        else if (carrying) carryingResidents += 1;
+        else if (working) workingResidents += 1;
+        else if (pose.visualState === 'blocked') blockedResidents += 1;
+        else if (pose.visualState === 'resting') restingResidents += 1;
         const gaitRate = moving ? 9.2 : working ? 3.2 : carrying ? 2.4 : 1.7;
         const gaitAmplitude = moving ? 0.48 : working ? 0.18 : carrying ? 0.12 : 0.035;
         const gait = Math.sin(animationTime * gaitRate) * gaitAmplitude;
@@ -1816,6 +1828,11 @@ export async function createPlayCanvasWorld(
         visual.leftLeg.setLocalEulerAngles(-gait * 0.72 * 180 / Math.PI, 0, 0);
         visual.rightLeg.setLocalEulerAngles(gait * 0.72 * 180 / Math.PI, 0, 0);
       }
+      canvas.dataset.playcanvasResidentWalkingCount = String(walkingResidents);
+      canvas.dataset.playcanvasResidentCarryingCount = String(carryingResidents);
+      canvas.dataset.playcanvasResidentWorkingCount = String(workingResidents);
+      canvas.dataset.playcanvasResidentBlockedCount = String(blockedResidents);
+      canvas.dataset.playcanvasResidentRestingCount = String(restingResidents);
       const position = playerEntity.getPosition();
       const cameraPosition = camera.getPosition();
       const cameraForward = {
