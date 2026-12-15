@@ -26,6 +26,14 @@ Les compétences doivent être atomiques, orientées tâches, testables et assez
 4. Ne modifier une dépendance qu'après revue de licence, maintenance, compatibilité Vite/Netlify, empreinte et benchmark.
 5. Mettre à jour mémoire, tâche suivante, tests et rapport dans le même commit.
 
+## Packs Agent Skills upstream
+
+Les Skills métier et les profils résolus par `skills/TASK_ROUTING.json` restent canoniques sous `skills/<nom>/SKILL.md`. Les packs officiels/outils destinés à la découverte native par les agents peuvent être vendus séparément sous `.agents/skills/<nom>/SKILL.md`, à condition de conserver leur structure, leur provenance et leur licence.
+
+Le pack officiel PlayCanvas est conservé dans `.agents/skills/` et indexé par `docs/ai/PLAYCANVAS-SKILLS.md`. Il complète les compétences projet ; il n'est pas injecté automatiquement dans tous les profils de `skills/TASK_ROUTING.json` et ses sources ne sont pas dupliquées sous `skills/`. Pour une tâche moteur, l'agent charge explicitement les deux couches pertinentes : règles GANJA DYNASTY via le routeur, puis Skill PlayCanvas officielle correspondant à la surface et au changement.
+
+Toute intégration upstream doit être épinglée à un commit, faire apparaître la licence, et faire l'objet d'une vérification de compatibilité avec la version de moteur installée. Les compétences ne constituent pas une dépendance runtime.
+
 ## Références
 
 - [Agent Skills — specification](https://agentskills.io/specification)
