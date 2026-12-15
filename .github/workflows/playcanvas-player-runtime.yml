@@ -668,7 +668,7 @@ jobs:
             try {
               await page.waitForFunction(() => {
                 const root = document.querySelector('[data-testid="playcanvas-preview"]');
-                return Number(root?.getAttribute('data-player-x')) >= 1.9;
+                return Number(root?.getAttribute('data-player-x')) >= 2.1;
               }, null, { polling: 100, timeout: 120000 });
             } catch (error) {
               const canvas = await page.locator('canvas.pc-preview__canvas').evaluate(element => ({
