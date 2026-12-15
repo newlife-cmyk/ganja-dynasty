@@ -289,11 +289,15 @@ jobs:
               carrying: Number(canvas.dataset.playcanvasResidentCarryingCount ?? 0),
               working: Number(canvas.dataset.playcanvasResidentWorkingCount ?? 0),
               blocked: Number(canvas.dataset.playcanvasResidentBlockedCount ?? 0),
-              resting: Number(canvas.dataset.playcanvasResidentRestingCount ?? 0)
+              resting: Number(canvas.dataset.playcanvasResidentRestingCount ?? 0),
+              idle: Number(canvas.dataset.playcanvasResidentIdleCount ?? 0)
             }));
             evidence.stages.residents = residentProjection;
-            if (!Number.isSafeInteger(residentProjection.count) || residentProjection.count < 1) {
-              throw new Error(`PlayCanvas did not project any authoritative Basse-Rive residents: ${JSON.stringify(residentProjection)}`);
+            const classifiedResidents = residentProjection.walking + residentProjection.carrying
+              + residentProjection.working + residentProjection.blocked + residentProjection.resting + residentProjection.idle;
+            if (!Number.isSafeInteger(residentProjection.count) || residentProjection.count < 1
+                || classifiedResidents !== residentProjection.count) {
+              throw new Error(`PlayCanvas resident projections or visual-state telemetry are incomplete: ${JSON.stringify({ ...residentProjection, classifiedResidents })}`);
             }
 
             // Exercise the real raycast-to-store pickup pipeline using the closest
