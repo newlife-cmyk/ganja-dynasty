@@ -2126,18 +2126,40 @@ export async function createPlayCanvasWorld(
         rect.width,
         rect.height,
       );
-      const hits = physicsSystem.raycastAll(from, to, {
-        filterCallback: (entity: PlayCanvasEntity) => {
-          if (entity === playerEntity) return false;
-          const target = worldEntityTargets.get(entity);
-          // Cart roots are explicit container targets; cargo meshes have no target
-          // mapping and remain non-pickable as world loot.
-          return !!target;
-        },
-        sort: true,
+      const allHits = physicsSystem.raycastAll(from, to, { sort: true });
+      const hitDiagnostics = allHits.slice(0, 24).map(hit => {
+        const entity = hit.entity as PlayCanvasEntity;
+        const target = worldEntityTargets.get(entity);
+        return {
+          name: entity.name,
+          targetKind: target?.kind ?? null,
+          targetId: target?.id ?? null,
+          distance: hit.point.distance(from),
+          hasCollision: !!entity.collision,
+          rigidbodyType: entity.rigidbody?.type ?? null,
+          enabled: entity.enabled,
+        };
       });
-      const hit = hits[0];
-      return hit ? worldEntityTargets.get(hit.entity) ?? null : null;
+      canvas.dataset.playcanvasLastPickCoordinates = JSON.stringify({ clientX, clientY, screenX, screenY });
+      canvas.dataset.playcanvasLastPickRay = JSON.stringify({
+        from: { x: from.x, y: from.y, z: from.z },
+        to: { x: to.x, y: to.y, z: to.z },
+      });
+      canvas.dataset.playcanvasLastRaycastHits = JSON.stringify(hitDiagnostics);
+      const hit = allHits.find(result => {
+        if (result.entity === playerEntity) return false;
+        // Only mapped domain roots are interactive. Unmapped GLB child meshes,
+        // static scenery and decorative cargo remain non-pickable.
+        return worldEntityTargets.has(result.entity as PlayCanvasEntity);
+      });
+      const target = hit ? worldEntityTargets.get(hit.entity as PlayCanvasEntity) ?? null : null;
+      canvas.dataset.playcanvasLastPickResult = JSON.stringify({
+        targetKind: target?.kind ?? null,
+        targetId: target?.id ?? null,
+        hitName: hit?.entity.name ?? null,
+        hitPoint: hit ? { x: hit.point.x, y: hit.point.y, z: hit.point.z } : null,
+      });
+      return target;
     };
 
     interactAtCenter = () => {
