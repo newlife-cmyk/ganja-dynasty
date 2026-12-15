@@ -320,7 +320,13 @@ jobs:
               projectedCarts: JSON.parse(canvas.dataset.playcanvasProjectedPhysicalCarts ?? '[]'),
               industryVisualCount: Number(canvas.dataset.playcanvasScultaIndustryVisualCount ?? 0),
               industryFallbackCount: Number(canvas.dataset.playcanvasScultaIndustryFallbackCount ?? 0),
-              industryBindings: JSON.parse(canvas.dataset.playcanvasScultaIndustryBindings ?? '[]')
+              industryBindings: JSON.parse(canvas.dataset.playcanvasScultaIndustryBindings ?? '[]'),
+              industryAssetStates: [
+                canvas.dataset.playcanvasScultaOilPressAsset ?? null,
+                canvas.dataset.playcanvasScultaDecorticatorAsset ?? null,
+                canvas.dataset.playcanvasScultaDryingRackAsset ?? null,
+                canvas.dataset.playcanvasScultaStorageCrateAsset ?? null
+              ]
             }));
             evidence.stages.physicalCart = physicalCartProjection;
             try {
@@ -348,7 +354,9 @@ jobs:
                 || !Array.isArray(physicalCartProjection.projectedCarts)
                 || physicalCartProjection.industryVisualCount < 6
                 || physicalCartProjection.industryFallbackCount !== 0
-                || physicalCartProjection.industryBindings.length < 3) {
+                || physicalCartProjection.industryBindings.length < 3
+                || physicalCartProjection.industryAssetStates.length !== 4
+                || physicalCartProjection.industryAssetStates.some(state => state !== 'loaded')) {
               throw new Error(`PlayCanvas did not project the persisted Basse-Rive physical cart: ${JSON.stringify(physicalCartProjection)}`);
             }
 

@@ -1058,6 +1058,10 @@ export async function createPlayCanvasWorld(
   const worldEntityTargets = new WeakMap<PlayCanvasEntity, PlayCanvasInteractionTarget>();
   const containerNodes = new Map<string, PlayCanvasEntity>();
   const workstationNodes = new Map<string, PlayCanvasEntity>();
+  const containerScultaFallbackNodes = new WeakMap<PlayCanvasEntity, PlayCanvasEntity>();
+  const containerScultaVisualAttached = new WeakSet<PlayCanvasEntity>();
+  const workstationScultaFallbackNodes = new WeakMap<PlayCanvasEntity, PlayCanvasEntity>();
+  const workstationScultaVisualAttached = new WeakSet<PlayCanvasEntity>();
   const residentNodes = new Map<string, PlayCanvasEntity>();
   const residentMotionById = new Map<string, PlayCanvasResidentMotion>();
   const residentVisuals = new Map<string, { body: PlayCanvasEntity; leftArm: PlayCanvasEntity; rightArm: PlayCanvasEntity; leftLeg: PlayCanvasEntity; rightLeg: PlayCanvasEntity }>();
@@ -1448,18 +1452,38 @@ export async function createPlayCanvasWorld(
             undefined,
             root,
           );
+          containerScultaVisualAttached.add(root);
         } else {
-          addPrimitive(
+          const marker = addPrimitive(
             pc, app, `Physical container marker · ${container.id}`, 'box',
             [0, 0.34, 0],
             [0.72, 0.68, 0.58], containerMarkerMaterial,
             { cast: true, receive: true }, undefined, root,
           );
+          if (scultaOutputContainerIds.has(container.id)) containerScultaFallbackNodes.set(root, marker);
         }
         worldEntityTargets.set(root, { kind: 'container', id: container.id });
         return root;
       },
       (entity, container) => {
+        const crateModel = scultaOutputContainerIds.has(container.id)
+          ? scultaIndustrialModels.hempStorageCrate
+          : undefined;
+        if (crateModel && !containerScultaVisualAttached.has(entity)) {
+          containerScultaFallbackNodes.get(entity)?.destroy();
+          const crateProfile = SCULTA_INDUSTRIAL_VISUAL_PROFILES.hempStorageCrate;
+          instantiateContainer(
+            crateModel,
+            app,
+            `visual:sculta-storage-crate:${container.id}`,
+            [0, 0, 0],
+            crateProfile.scale,
+            crateProfile.yawOffsetRadians * 180 / Math.PI,
+            undefined,
+            entity,
+          );
+          containerScultaVisualAttached.add(entity);
+        }
         entity.name = `entityId:container:${container.id} · ${container.itemCount} stacks`;
         entity.setLocalPosition(container.position.x, container.position.y, container.position.z);
       },
@@ -1498,19 +1522,38 @@ export async function createPlayCanvasWorld(
             undefined,
             root,
           );
+          workstationScultaVisualAttached.add(root);
         } else {
-          addPrimitive(
+          const marker = addPrimitive(
             pc, app, `Physical workstation marker · ${station.id}`, 'cylinder',
             [0, 0.48, 0],
             [0.52, 0.96, 0.52],
             station.operationalStatus === 'failed' ? failedWorkstationMarkerMaterial : workstationMarkerMaterial,
             { cast: true, receive: true }, undefined, root,
           );
+          if (modelKey) workstationScultaFallbackNodes.set(root, marker);
         }
         worldEntityTargets.set(root, { kind: 'workstation', id: station.id });
         return root;
       },
       (entity, station) => {
+        const modelKey = resolveScultaWorkstationModelKey(station.tags);
+        const model = modelKey ? scultaIndustrialModels[modelKey] : undefined;
+        if (modelKey && model && !workstationScultaVisualAttached.has(entity)) {
+          workstationScultaFallbackNodes.get(entity)?.destroy();
+          const modelProfile = SCULTA_INDUSTRIAL_VISUAL_PROFILES[modelKey];
+          instantiateContainer(
+            model,
+            app,
+            `visual:sculta:${modelKey}:${station.id}`,
+            [0, 0, 0],
+            modelProfile.scale,
+            modelProfile.yawOffsetRadians * 180 / Math.PI,
+            undefined,
+            entity,
+          );
+          workstationScultaVisualAttached.add(entity);
+        }
         entity.name = `entityId:workstation:${station.id} · ${station.operationalStatus ?? 'legacy'} · ${Math.round(station.condition)}%`;
         entity.setLocalPosition(station.position.x, station.position.y, station.position.z);
       },
