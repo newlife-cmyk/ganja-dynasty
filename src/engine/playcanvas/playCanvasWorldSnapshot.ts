@@ -52,6 +52,7 @@ export interface PlayCanvasContainerItemSnapshot {
   id: string;
   definitionId: string;
   quantity: number;
+  reservedQuantity: number;
   condition: number;
   ownerId?: string;
   lotId?: string;
@@ -273,6 +274,9 @@ function positionedContainers(
           id: item.id,
           definitionId: item.definitionId,
           quantity: item.quantity,
+          reservedQuantity: Object.values(reservations ?? {})
+            .filter(reservation => reservation.itemId === item.id)
+            .reduce((total, reservation) => total + reservation.quantity, 0),
           condition: item.condition,
           ...(item.ownerId ? { ownerId: item.ownerId } : {}),
           ...(item.lotId ? { lotId: item.lotId } : {}),
