@@ -249,12 +249,25 @@ async function run() {
   assert(visibleSecondCandidate.includes(secondCandidate.name),
     'The caravan resident was not exposed in the real employment UI.',
     { visibleSecondCandidate, secondCandidate });
+  const liquidityTimeline = [];
+  for (let attempt = 0; attempt < 20 && snapshot.economy.treasury < 3; attempt += 1) {
+    snapshot = await advanceHours(page, 12);
+    liquidityTimeline.push({ day: snapshot.economy.day, hour: snapshot.economy.hour, ...snapshot.economy });
+  }
+  evidence.stages.secondHireLiquidity = {
+    candidate: secondCandidate,
+    timeline: liquidityTimeline,
+    finalEconomy: snapshot.economy,
+  };
   const secondHire = courierPost().getByRole('button', { name: /RECRUTER/ });
-  assert(await secondHire.isEnabled(), 'The real courier-post hire button is not enabled for the caravan candidate.', {
-    treasury: snapshot.economy.treasury,
-    population: snapshot.economy.population,
-    housing: snapshot.economy.housing,
-  });
+  assert(snapshot.economy.treasury >= 3 && await secondHire.isEnabled(),
+    'Basse-Rive did not recover the three-jeton signing bonus after the caravan arrived; the real hiring guard correctly stayed closed.',
+    {
+      economy: snapshot.economy,
+      timeline: liquidityTimeline,
+      population: snapshot.economy.population,
+      housing: snapshot.economy.housing,
+    });
   await secondHire.click();
   await page.waitForFunction(() =>
     window.__gdDualCourierSnapshot?.couriers?.length === 2
