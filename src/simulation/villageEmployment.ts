@@ -1,7 +1,9 @@
 import type { Material, Profession, Resident, VillageKey, VillageWorld } from './villages';
 import { buildResidentJourney, getResidentWorkPoint, RESIDENT_WORK_POINTS } from './residentTravel';
 
-export type WorkSkill = 'agriculture' | 'botanique' | 'transformation' | 'meunerie' | 'boulangerie' | 'textile' | 'construction' | 'artisanat' | 'commerce';
+export type WorkSkill = 'agriculture' | 'botanique' | 'transformation' | 'meunerie' | 'boulangerie' | 'textile' | 'construction' | 'artisanat' | 'commerce' | 'logistique';
+
+export const BASSE_RIVE_COURIER_POST_ID = 'br-coursier' as const;
 
 export interface RecruitmentPost {
   id: string;
@@ -29,6 +31,7 @@ export const RECRUITMENT_POSTS: readonly RecruitmentPost[] = [
   { id: 'br-tisserand', village: 'basse_rive', title: 'Tisserand·e', profession: 'tisserand', workplace: 'Métier à Tisser', skill: 'textile', capacity: 2, weeklyWage: 5, description: 'Tisse le fil en toile.', learning: 'Chaîne, trame, métrage et pertes de production.' },
   { id: 'br-cordier', village: 'basse_rive', title: 'Cordier·ère', profession: 'cordier', workplace: 'Corderie', skill: 'transformation', capacity: 2, weeklyWage: 4, description: 'Torsade les fibres en cordage.', learning: 'Résistance, torsion et usages des cordes.' },
   { id: 'br-tailleur', village: 'basse_rive', title: 'Tailleur·euse', profession: 'tailleur', workplace: 'Atelier des Habits', skill: 'textile', capacity: 2, weeklyWage: 5, description: 'Confectionne des vêtements à partir de toile et de fil.', learning: 'Patronage, chutes textiles et réparation.' },
+  { id: BASSE_RIVE_COURIER_POST_ID, village: 'basse_rive', title: 'Coursier·ère', profession: 'coursier', workplace: 'Marché du Chanvre', skill: 'logistique', capacity: 2, weeklyWage: 5, description: 'Achemine les marchandises entre les stocks et les lieux de travail.', learning: 'Organisation des tournées, réservations logistiques et livraison physique.' },
   { id: 'ht-macon', village: 'hautes_tiges', title: 'Maçon·ne chanvrelime', profession: 'macon', workplace: 'Chantier Chanvrelime', skill: 'construction', capacity: 2, weeklyWage: 5, description: 'Fabrique des blocs et isolants à partir des matières disponibles.', learning: 'Chaux, chènevotte, humidité et matériaux biosourcés.' },
   { id: 'ht-artisan', village: 'hautes_tiges', title: 'Artisan·e des panneaux', profession: 'artisan', workplace: 'Atelier des Panneaux', skill: 'artisanat', capacity: 2, weeklyWage: 5, description: 'Fabrique panneaux et éléments d’atelier.', learning: 'Conception, assemblage, qualité et réemploi.' },
   { id: 'ht-cultivateur', village: 'hautes_tiges', title: 'Cultivateur·rice des terrasses', profession: 'cultivateur', workplace: 'Terrasses de Chanvre', skill: 'agriculture', capacity: 2, weeklyWage: 4, description: 'Entretient les terrasses agricoles et leurs réserves.', learning: 'Agriculture en pente, eau et fertilité.' },
@@ -91,7 +94,8 @@ function candidateSkillFit(candidate: Resident, skill: WorkSkill): number {
         : skill === 'construction' ? traits.ambition * 0.65 + traits.patience * 0.35
           : skill === 'artisanat' ? traits.ambition * 0.6 + traits.honesty * 0.4
             : skill === 'boulangerie' ? traits.patience * 0.55 + traits.generosity * 0.45
-              : traits.patience * 0.55 + traits.ambition * 0.45;
+              : skill === 'logistique' ? traits.sociability * 0.45 + traits.honesty * 0.35 + traits.patience * 0.20
+                : traits.patience * 0.55 + traits.ambition * 0.45;
   return Math.max(0, Math.min(10, score));
 }
 
@@ -138,7 +142,7 @@ export function getRecruitmentRecommendation(world: VillageWorld, village: Villa
   return best ? { post: best.post, assigned: best.assigned, remaining: best.remaining, score: Math.round(best.score * 100) / 100, skillFit: Math.round(best.skillFit * 10) / 10, reason: best.reason } : null;
 }
 
-export function hireItinerantAutomatically(input: VillageWorld, village: VillageKey, day: number): { world: VillageWorld; success: boolean; message: string; post?: RecruitmentPost } {
+export function hireItinerantAutomatically(input: VillageWorld, village: VillageKey, day: number): { world: VillageWorld; success: boolean; message: string; post?: RecruitmentPost; residentId?: string } {
   const recommendation = getRecruitmentRecommendation(input, village);
   if (!recommendation) return { world: input, success: false, message: 'Aucun poste opérationnel et libre ne correspond aux besoins du village.' };
   const result = hireItinerantForPost(input, village, recommendation.post.id, day);
@@ -184,7 +188,7 @@ export function buildRecruitmentOffice(input: VillageWorld, village: VillageKey,
   return { world, success: true, message: text };
 }
 
-export function hireItinerantForPost(input: VillageWorld, village: VillageKey, postId: string, day: number): { world: VillageWorld; success: boolean; message: string } {
+export function hireItinerantForPost(input: VillageWorld, village: VillageKey, postId: string, day: number): { world: VillageWorld; success: boolean; message: string; residentId?: string } {
   const world = JSON.parse(JSON.stringify(input)) as VillageWorld;
   const settlement = world.settlements[village];
   const office = world.employmentOffices[village];
@@ -201,7 +205,7 @@ export function hireItinerantForPost(input: VillageWorld, village: VillageKey, p
 
   const talent = post.skill === 'agriculture' ? candidate.traits.patience
     : post.skill === 'botanique' ? candidate.traits.honesty
-      : post.skill === 'commerce' ? candidate.traits.sociability
+      : post.skill === 'commerce' || post.skill === 'logistique' ? candidate.traits.sociability
         : post.skill === 'construction' || post.skill === 'artisanat' ? candidate.traits.ambition
           : candidate.traits.patience + candidate.traits.ambition;
   const initialLevel = clamp(1 + Math.floor(talent / (post.skill === 'textile' || post.skill === 'transformation' ? 8 : 4)), 1, 4);
@@ -226,7 +230,7 @@ export function hireItinerantForPost(input: VillageWorld, village: VillageKey, p
   const message = `${originalName} rejoint ${settlement.name} comme ${post.title} (niveau ${initialLevel}). La population passe à ${settlement.population}.`;
   world.events.unshift({ id: world.nextEventId++, day, hour: 8, text: message, kind: 'social' });
   world.events = world.events.slice(0, 36);
-  return { world, success: true, message };
+  return { world, success: true, message, residentId: candidate.id };
 }
 
 export function setResidentWorkPriority(input: VillageWorld, residentId: string, priority: number): { world: VillageWorld; success: boolean; message: string } {
