@@ -232,13 +232,51 @@ export function PlayCanvasMigrationPreview() {
       state.setPlayerPosition(position);
     };
 
+    // Advance bounded simulation time through the same public hourly action as
+    // the live game clock. This exists only in the explicit browser-test build
+    // path so recruitment arrivals can be verified without waiting real days.
+    const advanceWorldHours = (event: Event) => {
+      const request = (event as CustomEvent<unknown>).detail;
+      if (!request || typeof request !== 'object') return;
+      const detail = request as Record<string, unknown>;
+      const hours = detail.hours;
+      const onComplete = typeof detail.onComplete === 'function'
+        ? detail.onComplete as () => void
+        : undefined;
+      const onError = typeof detail.onError === 'function'
+        ? detail.onError as (message: string) => void
+        : undefined;
+      if (!Number.isSafeInteger(hours) || (hours as number) < 1 || (hours as number) > 192) {
+        onError?.('Le nombre d’heures doit être un entier compris entre 1 et 192.');
+        return;
+      }
+
+      void (async () => {
+        try {
+          for (let index = 0; index < (hours as number); index += 1) {
+            useGameStore.getState().advanceWorldHour();
+            // Yield at short deterministic intervals so React and PlayCanvas
+            // can publish the updated resident/cart snapshots during long skips.
+            if ((index + 1) % 6 === 0 && index + 1 < (hours as number)) {
+              await new Promise<void>(resolve => window.setTimeout(resolve, 0));
+            }
+          }
+          onComplete?.();
+        } catch (error) {
+          onError?.(error instanceof Error ? error.message : String(error));
+        }
+      })();
+    };
+
     window.addEventListener('gd:replay-world-item-pickup', replayPickup);
     window.addEventListener('gd:prepare-cart-inventory', prepareCartInventory);
     window.addEventListener('gd:move-player-outside-cart-range', movePlayerOutsideCartRange);
+    window.addEventListener('gd:advance-world-hours', advanceWorldHours);
     return () => {
       window.removeEventListener('gd:replay-world-item-pickup', replayPickup);
       window.removeEventListener('gd:prepare-cart-inventory', prepareCartInventory);
       window.removeEventListener('gd:move-player-outside-cart-range', movePlayerOutsideCartRange);
+      window.removeEventListener('gd:advance-world-hours', advanceWorldHours);
     };
   }, []);
 
