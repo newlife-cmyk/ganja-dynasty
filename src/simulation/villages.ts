@@ -260,6 +260,21 @@ const MARKET_RESTOCK_LIMIT_PER_GOOD_PER_SHIFT=6;
  * demand from the village warehouse to the market shelf. The transfer is
  * inventory-neutral: no products or money are created by restocking.
  */
+/**
+ * Market stock is a scheduled settlement operation backed by an existing staff
+ * role, not a side effect of one employee being healthy enough to run a task.
+ * This keeps an established market supplied while its merchant recovers.
+ */
+function restockVillageMarkets(w:VillageWorld,day:number,hour:number):void{
+ if(hour!==9&&hour!==14)return;
+ for(const village of ['val_morne','basse_rive','hautes_tiges'] as VillageKey[]){
+  const staff=w.residents.find(resident=>resident.village===village
+   &&['marchand','tavernier','herboriste'].includes(resident.profession));
+  if(!staff)continue;
+  restockMarketDemand(w,w.settlements[village],day,hour,staff.name);
+ }
+}
+
 function restockMarketDemand(
  w:VillageWorld,
  settlement:Settlement,
@@ -335,17 +350,7 @@ function workResident(w:VillageWorld,r:Resident,day:number,hour:number,physicalB
  }
  const scheduled=startWorkshopTask(w,r,day,hour,physicalByVillage);
  if(scheduled)return;
- if(r.profession==='marchand'&&(hour===9||hour===14)){
-  const restocked=restockMarketDemand(w,settlement,day,hour,r.name);
-  if(restocked.length>0){
-   const summary=restocked.map(entry=>`${entry.amount} ${entry.good.replaceAll('_',' ')}`).join(', ');
-   r.activity=`réapprovisionne l’étal de ${settlement.name}`;
-   setWorkforce(r,'working',`Réserve vers étal : ${summary}.`);
-  }else{
-   r.activity=`inspecte les stocks et les commandes de ${settlement.name}`;
-   setWorkforce(r,'working','Inspection des stocks et de la demande du marché.');
-  }
- }
+ if(r.profession==='marchand'&&(hour===9||hour===14)){r.activity=`inspecte les stocks et les commandes de ${settlement.name}`;setWorkforce(r,'working','Inspection des stocks et de la demande du marché.');}
  else if(r.profession==='carrier'&&hour===8){r.activity='inspecte la carrière et prépare les outils';setWorkforce(r,'working','Préparation de la tournée logistique.');}
  else if(r.profession==='coursier'){r.activity='se tient prêt pour une tournée de transport physique';setWorkforce(r,'waiting_order','En attente d’une demande du répartiteur logistique physique.');}
  else {r.activity=`attend une tâche compatible à ${r.workplace}`;setWorkforce(r,'waiting_order','Aucune recette ou commande éligible à cet horaire.');}
@@ -1226,6 +1231,7 @@ export function advanceVillageWorld(input:VillageWorld,day:number,hour:number,ph
  circularCycle(w,day,hour);
  maintainRegionalRoads(w,day,hour);
  for(const {resident:r} of w.residents.map((resident,index)=>({resident,index})).sort((a,b)=>(a.resident.workPriority??2)-(b.resident.workPriority??2)||a.index-b.index))workResident(w,r,day,hour,availablePhysical,incidents);
+ restockVillageMarkets(w,day,hour);
  advanceRecruitmentArrivals(w,day,hour);
  for(const local of Object.values(w.settlements)){
   // Legacy/aggregate transformations share the same facility availability as named workers.
