@@ -1236,11 +1236,11 @@ jobs:
             await page.waitForFunction((cartId) => {
               const canvas = document.querySelector('canvas.pc-preview__canvas');
               const targets = JSON.parse(canvas?.dataset.playcanvasProjectedPhysicalCarts ?? '[]');
-              return targets.some(target => target.id === cartId);
+              return targets.some(target => target.id === cartId && target.usesSculta && target.inFront && target.inViewport);
             }, 'mireille-push-cart', { polling: 100, timeout: 10000 });
             const cartTarget = await cartCanvas.evaluate(canvas => {
               const targets = JSON.parse(canvas.dataset.playcanvasProjectedPhysicalCarts ?? '[]');
-              return targets.find(target => target.id === 'mireille-push-cart') ?? null;
+              return targets.find(target => target.id === 'mireille-push-cart' && target.usesSculta && target.inFront && target.inViewport) ?? null;
             });
             const cartCanvasBox = await cartCanvas.boundingBox();
             if (!cartTarget || !cartCanvasBox) throw new Error('The cart collider is not visible to the active PlayCanvas camera.');
@@ -1340,6 +1340,33 @@ jobs:
                 || loadedScrap.reservedQuantity !== 0) {
               throw new Error('Loading the cart duplicated or mutated the same ItemEntity: ' + JSON.stringify(loadedScrap));
             }
+            await page.waitForFunction(() => {
+              const canvas = document.querySelector('canvas.pc-preview__canvas');
+              const carts = JSON.parse(canvas?.dataset.playcanvasProjectedPhysicalCarts ?? '[]');
+              return Number(canvas?.dataset.playcanvasPhysicalCartCargoItemCount ?? 0) === 1
+                && Number(canvas?.dataset.playcanvasPhysicalCartCargoQuantity ?? 0) === loadedScrap.quantity
+                && carts.some(cart => cart.id === 'mireille-push-cart' && cart.usesSculta && cart.inFront && cart.inViewport);
+            }, null, { polling: 100, timeout: 8000 });
+            const loadedCartVisual = await cartCanvas.evaluate(canvas => ({
+              profile: canvas.dataset.playcanvasPhysicalCartVisualProfile ?? null,
+              itemCount: Number(canvas.dataset.playcanvasPhysicalCartCargoItemCount ?? 0),
+              quantity: Number(canvas.dataset.playcanvasPhysicalCartCargoQuantity ?? 0),
+              cargoOverflowCount: Number(canvas.dataset.playcanvasPhysicalCartCargoOverflowCount ?? 0),
+              carts: JSON.parse(canvas.dataset.playcanvasProjectedPhysicalCarts ?? '[]')
+            }));
+            evidence.stages.loadedCartVisual = loadedCartVisual;
+            if (loadedCartVisual.profile !== 'sculta-courier-handcart-v1'
+                || loadedCartVisual.itemCount !== 1
+                || loadedCartVisual.quantity !== loadedScrap.quantity
+                || loadedCartVisual.cargoOverflowCount !== 0
+                || !loadedCartVisual.carts.some(cart => cart.id === 'mireille-push-cart' && cart.inViewport && cart.usesSculta)) {
+              throw new Error('Loaded physical cargo was not visible on the Sculta cart visual: ' + JSON.stringify(loadedCartVisual));
+            }
+            await cartCanvas.screenshot({
+              path: 'reports/playcanvas-player-runtime/playcanvas-sculta-cart-loaded-cargo.png',
+              timeout: 6000,
+            });
+            evidence.screenshots.push('reports/playcanvas-player-runtime/playcanvas-sculta-cart-loaded-cargo.png');
             await cartCargo.getByRole('button', { name: /REPRENDRE/ }).click();
 
             const returnedScrapRow = playerBackpack.getByTestId('physical-cart-item-basse-rive-scrap-pile-01');
