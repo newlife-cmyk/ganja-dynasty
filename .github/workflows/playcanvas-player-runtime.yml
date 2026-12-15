@@ -1017,12 +1017,56 @@ jobs:
             const cartCanvasBox = await cartCanvas.boundingBox();
             if (!cartTarget || !cartCanvasBox) throw new Error('The cart collider is not visible to the active PlayCanvas camera.');
             evidence.stages.cartRootTarget = cartTarget;
-            await page.mouse.click(cartCanvasBox.x + cartTarget.x, cartCanvasBox.y + cartTarget.y);
-            await page.waitForFunction(() => {
+            const cartClickPoint = {
+              x: cartCanvasBox.x + cartTarget.x,
+              y: cartCanvasBox.y + cartTarget.y,
+            };
+            const cartClickSurface = await page.evaluate(({ x, y }) => {
+              const element = document.elementFromPoint(x, y);
               const canvas = document.querySelector('canvas.pc-preview__canvas');
-              return canvas?.dataset.playcanvasLastInteractTargetKind === 'container'
-                && canvas?.dataset.playcanvasLastInteractTargetId === 'mireille-push-cart';
-            }, null, { polling: 100, timeout: 10000 });
+              const style = element ? window.getComputedStyle(element) : null;
+              return {
+                x, y,
+                elementTag: element?.tagName ?? null,
+                elementClass: typeof element?.className === 'string' ? element.className : null,
+                elementTestId: element?.getAttribute('data-testid') ?? null,
+                pointerEvents: style?.pointerEvents ?? null,
+                isPlayCanvasCanvas: element === canvas,
+              };
+            }, cartClickPoint);
+            evidence.stages.cartClickSurface = cartClickSurface;
+            await page.mouse.click(cartClickPoint.x, cartClickPoint.y);
+            let pointerUpSeen = false;
+            try {
+              await page.waitForFunction(() => {
+                const canvas = document.querySelector('canvas.pc-preview__canvas');
+                return !!canvas?.dataset.playcanvasLastPointerUp;
+              }, null, { polling: 50, timeout: 5000 });
+              pointerUpSeen = true;
+            } catch {
+              pointerUpSeen = false;
+            }
+            const cartPointerDiagnostics = await cartCanvas.evaluate(canvas => ({
+              pointerDown: canvas.dataset.playcanvasLastPointerDown ?? null,
+              pointerUp: canvas.dataset.playcanvasLastPointerUp ?? null,
+              lastPickCoordinates: canvas.dataset.playcanvasLastPickCoordinates ?? null,
+              lastPickResult: canvas.dataset.playcanvasLastPickResult ?? null,
+              raycastHits: canvas.dataset.playcanvasLastRaycastHits ?? null,
+              lastTargetKind: canvas.dataset.playcanvasLastInteractTargetKind ?? null,
+              lastTargetId: canvas.dataset.playcanvasLastInteractTargetId ?? null,
+            }));
+            evidence.stages.cartPointerClick = {
+              pointerUpSeen,
+              cartClickSurface,
+              ...cartPointerDiagnostics,
+            };
+            await captureDiagnosticScreenshot(page, 'reports/playcanvas-player-runtime/playcanvas-cart-click-debug.png');
+            if (!pointerUpSeen
+                || cartPointerDiagnostics.lastTargetKind !== 'container'
+                || cartPointerDiagnostics.lastTargetId !== 'mireille-push-cart') {
+              throw new Error('The physical cart pointer raycast did not select the cart root: '
+                + JSON.stringify(evidence.stages.cartPointerClick));
+            }
 
             const cartPanel = page.getByTestId('physical-cart-inventory');
             await cartPanel.waitFor({ state: 'visible', timeout: 10000 });
