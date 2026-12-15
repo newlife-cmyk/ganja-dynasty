@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { getContainerLoad, getReservedHaulCapacity, getReservedItemQuantity } from '../simulation/physicalWorldCore';
 import { BUD_BACKPACK_ID } from '../simulation/physicalWorldFactory';
 import { useGameStore } from '../core/store';
@@ -54,8 +55,25 @@ export function PhysicalCartInventoryPanel() {
   const world = useGameStore(state => state.physicalWorld);
   const transferItem = useGameStore(state => state.transferPhysicalCartItem);
   const close = useGameStore(state => state.closePhysicalCartInventory);
+  const cart = cartId ? world.containers[cartId] : undefined;
+  const actor = world.actors.bud;
+  const approach = cart?.interactionPosition ?? cart?.position;
+
+  useEffect(() => {
+    if (!cartId) return;
+    if (zone !== 'zone_verte' || cart?.kind !== 'cart' || !actor || !approach
+        || Math.hypot(
+          actor.position.x - approach.x,
+          actor.position.y - approach.y,
+          actor.position.z - approach.z,
+        ) > actor.interactionRangeMetres + 0.12
+        || cart.access.policy !== 'owner'
+        || (cart.access.ownerId !== 'bud' && !cart.access.actorIds?.includes('bud'))) {
+      close();
+    }
+  }, [cartId, zone, cart, actor, approach, close]);
+
   if (!cartId || zone !== 'zone_verte') return null;
-  const cart = world.containers[cartId];
   const backpack = world.containers[BUD_BACKPACK_ID];
   if (!cart || cart.kind !== 'cart' || !backpack) return null;
   const load = getContainerLoad(world, cart.id);

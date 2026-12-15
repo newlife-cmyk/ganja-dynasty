@@ -7,15 +7,11 @@
     "playcanvas-engine-migration",
     "engine-runtime-device-and-renderer-parity",
     "world-rendering-and-performance",
-    "asset-pipeline",
     "authoritative-gameplay-backend",
     "physical-world-items-and-interactions",
     "world-item-automation-and-simulation",
     "persistence-and-transactions",
-    "npc-ai-and-navigation",
-    "recruitment-and-village-employment",
     "autonomous-physical-logistics",
-    "world-authoring-and-telemetry",
     "quality-engineering-and-release"
   ],
   "selectedSourceModules": [],
@@ -24,30 +20,26 @@
     "playcanvas-engine-migration",
     "engine-runtime-device-and-renderer-parity",
     "world-rendering-and-performance",
-    "asset-pipeline",
     "authoritative-gameplay-backend",
     "physical-world-items-and-interactions",
     "world-item-automation-and-simulation",
     "persistence-and-transactions",
-    "npc-ai-and-navigation",
-    "recruitment-and-village-employment",
     "autonomous-physical-logistics",
-    "world-authoring-and-telemetry",
     "quality-engineering-and-release"
   ],
   "loadedSourceModules": [],
   "selectionRationale": {
-    "route": "La tranche courte playcanvas-cart-interaction suit l'intégration et la certification PR15 cart/cargo.",
-    "ownership": "PhysicalWorld/ItemEntity/ContainerEntity/PhysicalHaulingJob et executeTransferItem possèdent l'identité, les quantités, les réservations, les transferts et les transforms. PlayCanvas ne projette que le snapshot.",
-    "git": "main reste le tronc stable. PR15 cart/cargo est squash-mergée; une seule branche courte work/playcanvas-cart-interactions est ouverte depuis main. Ne pas coder sur l'ancienne branche fusionnée."
+    "route": "Profil playcanvas-cart-interaction appliqué exactement depuis TASK_ROUTING.json : interaction de conteneur, projection renderer, transaction et régression release.",
+    "ownership": "PhysicalWorld/ItemEntity/ContainerEntity/TransferItemCommand restent autoritaires; React lit le store et appelle transferPhysicalCartItem; le root PlayCanvas ne fait que remonter entityId.",
+    "git": "main@b29f6c454a3ce712b14945e651e58bfdca798807 comme base; une seule branche courte work/playcanvas-cart-interactions et PR #16 vers main."
   },
-  "readReceipt": "Lecture courante: AGENTS.md, README, MEMORY.md, NEXT_TASK.md, CHECKS.md, GIT_HISTORY.md, ADR 0004, package.json et lockfile. Lecture des 21 Skills canoniques PlayCanvas, avec sélection ciblée de 14 skills pour cette tranche. Audit du ContainerEntity, ItemEntity, PhysicalHaulingJob, moveWorkerTowardNextPoint, dispatcher A*, executeTransferItem, factory de Basse-Rive, migrations de sauvegarde, tests courier/scheduler, snapshot PlayCanvas et runtime PlayCanvas. La tranche résidents PR #14 est squash-mergée et certifiée. La charrette suivante doit être un vrai ContainerEntity kind=cart, possédé par Mireille, avec transform et contenu ItemEntity exact; le mesh et les cargaisons ne sont que des projections. Le vieux panier reste une compatibilité/fallback, pas un deuxième stock. Revue de la validation de la tâche active et correction du reçu: le GLB de charrette est projeté et interpolé, mais aucun collider interactif/physique dédié n'a encore été certifié pour le chariot. Revue runtime mise à jour après le collider cinématique de charrette: le conteneur participe aux collisions monde, mais est filtré du picking jusqu'à une UI de chariot dédiée; les meshes cargo restent non ramassables séparément. PR15 cart/cargo squash-mergée sur main c68ed1d après PASS des workflows browser 49459028053 et stable 49459028073. La preuve browser confirme yaw 0→1,46, pickup ItemEntity ferraille delta -1, replay idempotent et save/load v14 exact; la preuve stable confirme Netlify build/zip, A*, workforce, audit 120 jours, PlayCanvas default et rollback Three. Nouvelle tranche: ouvrir et gérer l'inventaire d'un cart via commandes transactionnelles, pas depuis renderer.",
+  "readReceipt": "Lecture vérifiée pour cette tranche : AGENTS.md, MEMORY.md, NEXT_TASK.md, package.json, skills/TASK_ROUTING.json, les 10 SKILL.md canoniques du profil playcanvas-cart-interaction, le contrat d'accès et de transfert dans physicalWorldCore.ts/physicalWorldCommands.ts, la migration cart dans physicalWorldFactory.ts, le store, le snapshot et le picking PlayCanvas, les tests cart/runtime directement reliés. Modules source fusionnés : aucun pour ce profil.",
   "currentSlice": {
     "task": "Rendre l'inventaire des charrettes physiques inspectable et transférable dans PlayCanvas",
     "status": "in_progress",
     "branch": "work/playcanvas-cart-interactions",
     "baseHeads": {
-      "main": "c68ed1d739d74f679a8bade7e454c4ef7f8cfb27"
+      "main": "b29f6c454a3ce712b14945e651e58bfdca798807"
     },
     "changesInProgress": [
       "Interaction root cart explicite; ne plus envoyer un cart au handler de garde-manger",

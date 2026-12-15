@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { useGameStore } from '../core/store';
 import {
-  BUD_ACTOR_ID, BUD_BACKPACK_ID, BASSE_RIVE_COURIER_CART_ID, createBasseRivePhysicalWorld,
+  BUD_ACTOR_ID, BUD_BACKPACK_ID, BASSE_RIVE_COURIER_ACTOR_ID, BASSE_RIVE_COURIER_CART_ID,
+  createBasseRivePhysicalWorld, ensureBasseRiveCourierInfrastructure,
 } from '../simulation/physicalWorldFactory';
 import type { PhysicalWorldState } from '../simulation/physicalWorldCore';
 
@@ -43,6 +44,30 @@ afterEach(() => {
 });
 
 describe('PlayCanvas physical cart inventory', () => {
+  it('adds Bud access to an existing v14 cart through an additive idempotent migration', () => {
+    const world = createBasseRivePhysicalWorld().state;
+    const cart = world.containers[BASSE_RIVE_COURIER_CART_ID];
+    if (!cart) throw new Error('Authored physical cart fixture is missing.');
+    const legacy = {
+      ...world,
+      containers: {
+        ...world.containers,
+        [cart.id]: {
+          ...cart,
+          access: { policy: 'owner' as const, ownerId: BASSE_RIVE_COURIER_ACTOR_ID },
+        },
+      },
+    };
+    const migrated = ensureBasseRiveCourierInfrastructure(legacy);
+    expect(migrated.containers[cart.id]?.access).toEqual({
+      policy: 'owner',
+      ownerId: BASSE_RIVE_COURIER_ACTOR_ID,
+      actorIds: [BUD_ACTOR_ID],
+    });
+    expect(migrated.schemaVersion).toBe(world.schemaVersion);
+    expect(ensureBasseRiveCourierInfrastructure(migrated)).toBe(migrated);
+  });
+
   it('opens the actual cart as a read-only interaction for Bud in Basse-Rive', () => {
     const world = makeCartWorld();
     useGameStore.setState({ physicalWorld: world, zone: 'zone_verte', activePhysicalCartId: null });
