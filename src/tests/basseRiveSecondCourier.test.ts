@@ -122,6 +122,13 @@ describe('Basse-Rive second physical courier', () => {
     const [homeX, homeZ] = getResidentHomePoint(secondCourier);
     expect(actor?.position).toMatchObject({ x: homeX, y: -0.08, z: homeZ });
     expect(cart?.position?.z).not.toBeCloseTo(actor?.position.z ?? 0, 3);
+    const firstCart = hiredState.physicalWorld.containers[BASSE_RIVE_COURIER_CART_ID];
+    if (!firstCart?.position || !cart?.position) throw new Error('Both courier carts need authored parking positions.');
+    const parkingSeparation = Math.hypot(
+      cart.position.x - firstCart.position.x,
+      cart.position.z - firstCart.position.z,
+    );
+    expect(parkingSeparation).toBeGreaterThanOrEqual(1.1);
 
     const snapshot = buildPlayCanvasWorldSnapshot(hiredState);
     expect(snapshot.metrics.physicalCartCount).toBe(2);
