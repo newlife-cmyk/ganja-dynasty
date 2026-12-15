@@ -41,5 +41,6 @@ describe('PlayCanvas physical cart visual profiles', () => {
   it('rejects invalid cargo indices instead of projecting ambiguous item slots', () => {
     expect(() => getPlayCanvasCartCargoVisual(-1, PLAYCANVAS_CART_VISUAL_PROFILES.sculta)).toThrow(RangeError);
     expect(() => getPlayCanvasCartCargoVisual(1.5, PLAYCANVAS_CART_VISUAL_PROFILES.sculta)).toThrow(RangeError);
+    expect(() => getPlayCanvasCartCargoVisual(16, PLAYCANVAS_CART_VISUAL_PROFILES.sculta)).toThrow(RangeError);
   });
 });
