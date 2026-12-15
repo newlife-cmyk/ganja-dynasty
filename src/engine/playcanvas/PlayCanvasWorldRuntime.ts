@@ -1184,8 +1184,8 @@ export async function createPlayCanvasWorld(
           if (!root.collision) {
             root.addComponent('collision', {
               type: 'box',
-              halfExtents: new pc.Vec3(0.52, 0.38, 0.78),
-              linearOffset: new pc.Vec3(0, 0.38, 0),
+              halfExtents: new pc.Vec3(0.52, 0.38, 0.62),
+              linearOffset: new pc.Vec3(0, 0.28, 0),
             });
           }
           if (!root.rigidbody) {
@@ -1243,8 +1243,6 @@ export async function createPlayCanvasWorld(
               undefined,
               visual!.root,
             );
-            itemEntityIds.set(cargo, item.id);
-            worldEntityTargets.set(cargo, { kind: 'item', id: item.id });
             visual!.cargoNodes.set(item.id, cargo);
           }
           cargo.enabled = true;
@@ -2102,7 +2100,14 @@ export async function createPlayCanvasWorld(
         rect.height,
       );
       const hits = physicsSystem.raycastAll(from, to, {
-        filterCallback: (entity: PlayCanvasEntity) => entity !== playerEntity && worldEntityTargets.has(entity),
+        filterCallback: (entity: PlayCanvasEntity) => {
+          if (entity === playerEntity) return false;
+          const target = worldEntityTargets.get(entity);
+          // The cart collider blocks the world and camera, but its inventory
+          // has no dedicated UI yet. Do not send it to the household-pantry
+          // handler or let contained cargo masquerade as world loot.
+          return !!target && !(target.kind === 'container' && physicalCartNodes.has(target.id));
+        },
         sort: true,
       });
       const hit = hits[0];
