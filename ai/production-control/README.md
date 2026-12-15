@@ -26,6 +26,8 @@ Ne crée jamais un second `MEMORY.md`, `NEXT_TASK.md`, routeur ou reçu actif.
 
 ## Outils du dépôt
 
+- [Intégration Archify](../../docs/ai/ARCHIFY_INTEGRATION.md) — analyse locale, statique et déclenchée explicitement du dépôt.
+
 ```bash
 npm run doctor:agent          # inventaire local non destructif
 npm run audit:agent-skills    # audit statique des profils et index
@@ -34,7 +36,7 @@ npm run check:skills
 npm run check:docs
 ```
 
-Le resolver canonique reste `tools/resolve-agent-skills.mjs`. Les 41 Skills métier restent dans `skills/`; les Skills méta seulement résident dans `.agents/skills/`.
+Le resolver canonique reste `tools/resolve-agent-skills.mjs`. Les Skills métier restent dans `skills/`; les Skills méta et outils transverses à la demande résident dans `.agents/skills/`.
 
 ## Consignes et connaissance du Projet ChatGPT
 

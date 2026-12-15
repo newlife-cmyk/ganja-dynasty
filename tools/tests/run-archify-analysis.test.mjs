@@ -1,0 +1,94 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import {
+  ARCHIFY_PIN,
+  buildArchifyArgs,
+  parseLanguage,
+  resolveArchifyRoot,
+  runArchifyAnalysis,
+} from '../run-archify-analysis.mjs';
+
+test('TypeScript is the default adapter and JavaScript is included by ts adapter', () => {
+  assert.equal(parseLanguage([]), 'ts');
+});
+
+test('accepts supported explicit language adapters only', () => {
+  assert.equal(parseLanguage(['py']), 'py');
+  assert.throws(() => parseLanguage(['swift']), /Adaptateur Archify inconnu/);
+  assert.throws(() => parseLanguage(['ts', 'py']), /Usage/);
+});
+
+test('uses the pinned Windows D:\\archify checkout before the submodule', () => {
+  const repoRoot = 'C:\\work\\ganja-dynasty';
+  const localCli = path.join('D:\\archify', 'archify', 'bin', 'archify.mjs');
+  const submoduleCli = path.join(repoRoot, 'vendor', 'archify', 'archify', 'bin', 'archify.mjs');
+  const root = resolveArchifyRoot({
+    repoRoot,
+    platform: 'win32',
+    existsSync: (file) => file === localCli || file === submoduleCli,
+    readGitHead: (candidate) => candidate === 'D:\\archify' ? ARCHIFY_PIN : 'other-revision',
+  });
+  assert.equal(root, 'D:\\archify');
+});
+
+test('rejects a stale local checkout and falls back to the pinned submodule', () => {
+  const repoRoot = '/repo';
+  const localCli = path.join('D:\\archify', 'archify', 'bin', 'archify.mjs');
+  const submoduleRoot = path.join(repoRoot, 'vendor', 'archify');
+  const submoduleCli = path.join(submoduleRoot, 'archify', 'bin', 'archify.mjs');
+  const root = resolveArchifyRoot({
+    repoRoot,
+    platform: 'win32',
+    existsSync: (file) => file === localCli || file === submoduleCli,
+    readGitHead: (candidate) => candidate === 'D:\\archify' ? 'stale-revision' : ARCHIFY_PIN,
+  });
+  assert.equal(root, submoduleRoot);
+});
+
+test('an explicit ARCHIFY_ROOT must match the pinned commit', () => {
+  assert.throws(() => resolveArchifyRoot({
+    repoRoot: '/repo',
+    envRoot: '/custom/archify',
+    existsSync: () => true,
+    readGitHead: () => 'stale-revision',
+  }), /HEAD stale-revision/);
+});
+
+test('builds a repository-local, config-backed prepare command', () => {
+  const args = buildArchifyArgs({
+    cliPath: '/archify/archify/bin/archify.mjs',
+    repoRoot: '/repo',
+    outDir: '/repo/.archify/run-1',
+    configPath: '/repo/docs/ai/ARCHIFY_ANALYSIS_CONFIG.json',
+  });
+  assert.deepEqual(args, [
+    '/archify/archify/bin/archify.mjs',
+    'code-analysis',
+    'prepare',
+    '/repo',
+    '--out', '/repo/.archify/run-1',
+    '--config', '/repo/docs/ai/ARCHIFY_ANALYSIS_CONFIG.json',
+    '--language', 'ts',
+    '--locale', 'en',
+  ]);
+});
+
+test('returns the Archify CLI exit code and does not claim success on failure', () => {
+  const calls = [];
+  const status = runArchifyAnalysis({
+    repoRoot: '/repo',
+    args: [],
+    env: { ARCHIFY_ROOT: '/pinned/archify' },
+    existsSync: () => true,
+    readGitHead: () => ARCHIFY_PIN,
+    mkdirSync: () => {},
+    spawn: (...args) => { calls.push(args); return { status: 7 }; },
+    now: new Date('2026-12-15T10:00:00.000Z'),
+    log: () => {},
+    errorLog: () => {},
+  });
+  assert.equal(status, 7);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][1][1], 'code-analysis');
+});
