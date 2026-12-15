@@ -20,7 +20,7 @@
 - Artefact de preuve navigateur: `https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49448278662/artifacts/16837516210`.
 - PR #14 `work/playcanvas-resident-commute` porte les trajets résidents vers PlayCanvas à partir des routes piétonnes calculées hors frame et projette les phases persistées de tâches. Elle reste non fusionnée jusqu'à tests, TypeScript, build Netlify et navigateur verts.
 - Ne pas déclarer la parité complète ni supprimer le rollback Three.js tant que les scénarios habitants/charrettes, toutes les zones, les colliders, device loss/restore et les benchmarks GPU matériel ne sont pas validés.
-- Audit Git précédent: 27 branches avant ouverture de cette PR courte. Les branches divergentes contenant des commits uniques doivent être examinées avant nettoyage; pas de suppression aveugle.
+- Audit Git actuel: 28 branches au total (main + 27 temporaires). Huit branches n'ont aucun commit unique et sont derrière main: `docs/record-water-contention-and-compost-quarantine-next`, `feat/preview48-engine-audit-react-recovery`, `feature/playcanvas-engine-migration-preview47-netlify-build-repair`, `feature/playcanvas-production-migration`, `fix/preview47-full-project-audit`, `fix/preview47-playcanvas-bootstrap-recovery`, `integration/playcanvas-stable`, `ops/netlify-renderer-compare-preview47-once`. Dix-huit branches divergentes contiennent des commits uniques: conserver jusqu'à tri/revue. PR #14 est l'unique branche de travail active et est en avance de 18 commits (plusieurs commits de contenu via API); squash-merge puis supprimer la branche après CI. L'outil GitHub connecté ne fournit pas la suppression de refs distantes.
 
 ## PlayCanvas déjà présent
 
