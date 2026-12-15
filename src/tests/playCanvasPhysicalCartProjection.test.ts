@@ -75,6 +75,7 @@ describe('PlayCanvas physical cart snapshot', () => {
     });
     expect(snapshot.metrics.physicalCartCount).toBeGreaterThanOrEqual(1);
     expect(snapshot.metrics.physicalCartCargoItemCount).toBeGreaterThanOrEqual(1);
+    expect(snapshot.metrics.physicalCartCargoQuantity).toBe(scrap.quantity);
     expect(snapshot.items.some(item => item.id === scrap.id)).toBe(false);
     expect(useGameStore.getState()).toBe(state);
   });
