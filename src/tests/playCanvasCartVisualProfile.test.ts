@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { SCULTA_MODEL_ASSETS } from '../../systems/assets/scultaModelManifest';
+import { SCULTA_MODEL_ASSETS } from '../systems/assets/scultaModelManifest';
 import {
   getPlayCanvasCartCargoVisual,
   PLAYCANVAS_CART_VISUAL_PROFILES,
-} from '../playcanvas/playCanvasCartVisualProfile';
+} from '../engine/playcanvas/playCanvasCartVisualProfile';
 
 describe('PlayCanvas physical cart visual profiles', () => {
   it('uses the Sculta model profile without changing gameplay authority', () => {
