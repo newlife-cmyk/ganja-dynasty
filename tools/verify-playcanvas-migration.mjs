@@ -12,7 +12,7 @@ const exists = async (file) => {
   try { await access(resolve(root, file), constants.R_OK); return true; } catch { return false; }
 };
 
-const [pkg, app, main, runtime, preview, vite, adr] = await Promise.all([
+const [pkg, app, main, runtime, preview, vite, adr, smokeSource] = await Promise.all([
   read('package.json'),
   read('src/ui/App.tsx'),
   read('src/main.tsx'),
@@ -20,6 +20,7 @@ const [pkg, app, main, runtime, preview, vite, adr] = await Promise.all([
   read('src/engine/playcanvas/PlayCanvasMigrationPreview.tsx'),
   read('vite.config.ts'),
   read('docs/adr/0004-playcanvas-renderer-migration.md'),
+  read('tools/verify-renderer-react-recovery.mjs'),
 ]);
 
 const pkgJson = JSON.parse(pkg);
@@ -64,6 +65,7 @@ ok('actual and target pixel ratios are both reported from the graphics back buff
 ok('warm-up gate counts completed frameend renders, not update callbacks', runtime.includes("app.on('frameend', onFrameEnd)") && /warmupFrames\s*>=\s*45/.test(runtime) && runtime.includes('images réellement terminées'));
 ok('PBR roughness maps are interpreted with glossInvert', runtime.includes('material.glossMap = roughnessMap') && runtime.includes('material.glossInvert = true'));
 ok('preview reports renderer capabilities and preloaded asset progress', preview.includes('DYNAMIC SKY / IBL / PBR / SHADOWS') && preview.includes('status.loadedAssets') && preview.includes('status.totalAssets'));
+ok('production Chromium smoke verifies the production 30/30 asset budget', smokeSource.includes('expected 30/30 (27 PBR textures + 3 GLB)') && smokeSource.includes('evidence.totalAssets !== 30'));
 ok('save schema stays at v14', (await read('src/systems/save/saveGame.ts')).includes('export const SAVE_VERSION = 14'));
 ok('Netlify build uses the existing bootstrap', Boolean(pkgJson.scripts?.['build:netlify']));
 ok('Static environment uses separate spatial regional and greenhouse batch groups', runtime.includes("app.batcher.addGroup('Ganja Dynasty · static regional chunks', false, 128)") && runtime.includes("app.batcher.addGroup('Ganja Dynasty · Serre 7 static geometry', false, 64)") && runtime.includes('app.batcher.generate([staticBatchGroup.id, greenhouseBatchGroup.id])'));
