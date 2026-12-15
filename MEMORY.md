@@ -11,6 +11,15 @@
 - Autorité: TypeScript/Zustand dans `src/simulation` et `src/core/store.ts`; les commandes transactionnelles, stocks, ItemEntity, réservations, jobs, navigation A*, économie et sauvegardes restent indépendants du renderer.
 - CI et versions: package.json, package-lock.json, src/version.ts et index.html doivent rester alignés; installation reproductible avec `npm ci --include=dev`.
 
+## Dernier état vérifié — 15 décembre 2026
+
+- Tronc `main` avance jusqu'au commit de diagnostic `29bf00f8de0b932da0c7f1fb1bb5554b280651d9` (ajout d'état détaillé lors d'un échec du saut clavier PlayCanvas).
+- Le workflow `Stable gameplay, engine migration and Netlify release` a réussi sur `c929b02`; il a produit le Netlify Drop PlayCanvas et ses sommes SHA-256.
+- Le workflow navigateur `PlayCanvas Bud and physical-item browser runtime` a échoué sur `c929b02` au test de saut: Space n'a pas été consommé ou mis en buffer sur la frame observée. Le mouvement WASD et le pipeline de build n'ont pas échoué dans ce job avant cette assertion.
+- Le workflow navigateur a été instrumenté sur `main` pour inclure la cible clavier, le blocage d'input, les touches pressées, le buffer de saut, l'état grounded et la visibilité dans le prochain message d'erreur. Ce diagnostic n'est pas encore revalidé par une nouvelle exécution CI.
+- Ne pas déclarer la parité gameplay complète ni supprimer le rollback Three.js tant que le test navigateur de saut, le save/load et les scénarios habitants/charrettes ne sont pas verts.
+- Audit Git: 28 branches visibles dont `main`. Plusieurs branches sont strictement derrière `main` et candidates à suppression; plusieurs autres ont des commits uniques et divergents (notamment `work/playcanvas-save-camera-restoration`, `fix/playcanvas-zone-arrival-camera`, `fix/playcanvas-saved-camera-restoration`, `fix/playcanvas-pickup-command-replay`, `fix/shared-water-source-reserve`). Ne pas supprimer ces dernières avant revue/cherry-pick. L'intégration GitHub disponible ici ne fournit pas d'action de suppression de branche: effectuer ce nettoyage via GitHub UI ou Git local après sauvegarde des commits uniques.
+
 ## PlayCanvas déjà présent
 
 - WebGPU demandé en premier, WebGL2 fallback sur le même canvas; backend réellement créé reporté.
