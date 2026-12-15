@@ -55,15 +55,15 @@ const CANOPY_PROFILES: readonly CanopyProfile[] = [
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
 /**
- * Builds a small, irregular, multi-lobed canopy once per species. The resulting
- * geometry is shared by InstancedMesh batches; every tree remains a single
- * instance rather than a React subtree of dozens of sphere meshes.
+ * Builds a higher-resolution, wind-shaped canopy once per species. Low-frequency
+ * silhouette breaks and fine surface variation keep it from reading as a stack
+ * of smooth balls. Geometry is shared by InstancedMesh batches: one instance per tree.
  */
 export function createTreeCanopyGeometry(species: ForestTreeSpecies): THREE.BufferGeometry {
   const profile = CANOPY_PROFILES[species];
   if (!profile) throw new RangeError(`Unsupported forest tree species: ${species}`);
 
-  const source = new THREE.SphereGeometry(1, 12, 8);
+  const source = new THREE.SphereGeometry(1, 20, 14);
   const sourcePositions = source.getAttribute('position');
   const sourceNormals = source.getAttribute('normal');
   const sourceIndices = source.getIndex();
@@ -89,8 +89,13 @@ export function createTreeCanopyGeometry(species: ForestTreeSpecies): THREE.Buff
       const nx = sourceNormals.getX(vertex);
       const ny = sourceNormals.getY(vertex);
       const nz = sourceNormals.getZ(vertex);
-      const organic = 1
-        + Math.sin(nx * 6.1 + ny * 4.3 + lobeIndex) * Math.cos(nz * 5.2 - ny * 2.7) * 0.035;
+      const broadBreakup = Math.sin(nx * 3.1 + ny * 2.7 + lobeIndex * 0.7)
+        * Math.cos(nz * 3.6 - ny * 2.4);
+      const leafBreakup = Math.sin(nx * 11.7 + nz * 8.9 + lobeIndex * 1.7)
+        * Math.cos(ny * 10.4 - nz * 6.2);
+      const crownRaggedness = Math.max(0, ny)
+        * Math.sin(lobeIndex * 1.37 + nx * 4.8 + nz * 3.9);
+      const organic = 1 + broadBreakup * 0.055 + leafBreakup * 0.022 + crownRaggedness * 0.018;
       const localX = nx * rx * organic;
       const localZ = nz * rz * organic;
       const rotatedX = localX * cosYaw + localZ * sinYaw;
@@ -106,7 +111,7 @@ export function createTreeCanopyGeometry(species: ForestTreeSpecies): THREE.Buff
       const normalLength = Math.hypot(rotatedNormalX, normalY, rotatedNormalZ) || 1;
       normals.push(rotatedNormalX / normalLength, normalY / normalLength, rotatedNormalZ / normalLength);
 
-      const fleck = Math.sin(vertex * 0.73 + lobeIndex * 1.91) * 0.035;
+      const fleck = Math.sin(vertex * 0.73 + lobeIndex * 1.91) * 0.05;
       const light = clamp(0.82 + Math.max(0, ny) * 0.16 + fleck + (lobeIndex % 3) * 0.012, 0.68, 1.08);
       colors.push(baseColor.r * light, baseColor.g * light, baseColor.b * light);
     }
