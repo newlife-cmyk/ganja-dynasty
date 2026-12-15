@@ -79,3 +79,14 @@ La charrette de Mireille et sa projection cargo sont intégrées sur `main` via 
 
 - Vérifier en Chromium: ouverture du root cart, affichage de la cargaison réelle, transfert aller/retour, réservation bloquée, fermeture hors portée et transition zone.
 - Après CI verte: deuxième transporteur réellement recruté et deuxième charrette; ensuite shipments inter-villages physiques sans stocks fictifs.
+
+
+## PR #16 — inventaire de la charrette en cours (15 décembre 2026)
+
+- PR #16: https://github.com/newlife-cmyk/ganja-dynasty/pull/16, branche `work/playcanvas-cart-interactions`.
+- Head feature: `d48389d985ddfa1b5a0aed93c30b3ad87245a637`.
+- Reçu skills aligné au profil actif `playcanvas-cart-interaction` (10 skills canoniques) dans `e2968886bbd00408c8f076bf6615a80a4c9a6bab`; le contrôle `Validate skills and repository contracts` est devenu vert sur ce commit.
+- CI stable sur e296: 67 fichiers de test ont passé, mais les 4 tests cart échouaient tous lors de l'ouverture. Cause trouvée: la fixture utilisait le monde usine non migré; elle doit d'abord exécuter `ensureBasseRiveCourierInfrastructure`. Correctif poussé dans `0b6faa779924f22f23afcca3a299430df1815f26`.
+- Runtime sur e296: pickup replay, mouvement/persistance, TypeScript strict et build production ont passé; test Chromium annulé lors du changement de HEAD. Aucun verdict runtime complet sur le nouveau HEAD.
+- La documentation NEXT_TASK garde donc l'inventaire PR #16 comme tâche active jusqu'à validation des deux workflows. Ne pas commencer la tranche multi-chariots avant certification.
+- SAVE_VERSION 14 et physicalWorld.schemaVersion 1 inchangés. Aucun changement de données renderer-side; ItemEntity et transferts restent autoritaires dans PhysicalWorld.
