@@ -574,9 +574,10 @@ jobs:
             }
             const targetDeltaX = 5 - pickupApproach.x;
             const targetDeltaZ = 1 - pickupApproach.z;
-            // Put the orbit camera on the same side as the pickup target so
-            // the item is visible in front of Bud rather than hidden behind him.
-            const desiredScrapYaw = Math.atan2(targetDeltaX, targetDeltaZ);
+            // Keep the pickup target in front of the camera even when
+            // collision avoidance shortens the orbit radius below the target distance.
+            // The camera looks back toward Bud, so it must orbit on the opposite side.
+            const desiredScrapYaw = Math.atan2(-targetDeltaX, -targetDeltaZ);
             const yawDelta = Math.atan2(
               Math.sin(cameraYawBeforeScrapAim - desiredScrapYaw),
               Math.cos(cameraYawBeforeScrapAim - desiredScrapYaw),
