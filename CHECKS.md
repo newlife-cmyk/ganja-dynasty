@@ -112,3 +112,19 @@ Ils restent à observer; les PASS ci-dessus sont les vérifications PR sur l'arb
 - Vite avertit encore sur plusieurs chunks >500 kB (store, Three rollback, Ammo, physics et PlayCanvas); le build passe mais code-splitting différé reste un chantier.
 - Le browser PR vérifie une charrette vide et son collider, pas une tournée complète chargée affichée visuellement durant une course. Le contenu exact, le transport, le blocage/reprise, le split, la livraison et la capacité sont couverts par tests backend/snapshot; ne pas prétendre à un test navigateur de tournée cargo non effectué.
 
+
+
+## Certification du main après intégration des Skills PlayCanvas — 15 décembre 2026
+
+**Commit certifié :** `963dae09dad69cbb00b505b8921996290dd276e5` (fusion de la PR #21).
+
+| Workflow | Run | Job | Résultat |
+|---|---:|---|---|
+| Stable gameplay, migration moteur et release Netlify | [49477521005](https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49477521005) | `build-and-browser-verify` | PASS |
+| PlayCanvas Bud et runtime items physiques | [49477521240](https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49477521240) | `browser-runtime` | PASS |
+
+Le workflow stable a réussi l'installation Node/npm épinglée, l'audit npm, les contrats Skills/repository, les suites unitaires/régression, A* et jobs de production autonomes, l'audit économique/matières sur 120 jours, le build et smoke test Netlify, le packaging Netlify Drop, puis la vérification PlayCanvas par défaut et le rollback explicite. Les artefacts de livraison et d'évidence ont été téléversés.
+
+Le workflow runtime a réussi le rejeu de commande pickup, les tests mouvement/persistance joueur, le TypeScript strict, le build de production, l'installation Chromium/Playwright et le test navigateur PlayCanvas Ammo, déplacement, saut et atterrissage. L'artefact de runtime a été téléversé.
+
+Ces preuves certifient le SHA `963dae0`, pas les modifications de la PR #22. La PR #22 doit repasser ses deux workflows sur son HEAD final avant merge. Chromium/CI reste une preuve WebGL2/SwiftShader et ne remplace ni un benchmark GPU matériel, ni une validation visuelle sur la machine utilisateur.
