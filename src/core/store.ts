@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { Faction, QuestStatus, ZoneId, ConquestData } from './types';
 import { meetVillageResident, chooseVillageResponse, type VillageKey, type VillageChoice, type Material } from '../simulation/villages';
-import { buildRecruitmentOffice, hireItinerantForPost, hireItinerantAutomatically, setResidentWorkPriority } from '../simulation/villageEmployment';
+import { buildRecruitmentOffice, hireItinerantForPost, hireItinerantAutomatically, setResidentWorkPriority, BASSE_RIVE_COURIER_POST_ID } from '../simulation/villageEmployment';
 import { createWorkshopOrder as createWorkshopOrderCommand, changeWorkshopOrderState, type WorkshopOrderAction } from '../simulation/workshopOrders';
 import { initialEconomy, advanceEconomyHour, type EconomyState } from '../simulation/economy';
 import { defaultBonds, meetNpc, chooseNpcResponse, npcReaction, type NpcBond, type NpcId, type Mood } from '../simulation/social';
@@ -13,7 +13,7 @@ import { executeTransferItem, getReservedItemQuantity, matchesPhysicalRecipeInpu
 import { advancePhysicalWorldWithAutomation } from '../simulation/physicalWorldAutomation';
 import { assignBasseRiveScrapCourier } from '../simulation/physicalWorldHauling';
 import { executeConsumeItem, executePhysicalWorldDomainCommand, executePlaceConstructionBlock } from '../simulation/physicalWorldCommands';
-import { createBasseRivePhysicalWorld, ensureBasseRiveCourierInfrastructure, BUD_ACTOR_ID, BUD_BACKPACK_ID, GREENHOUSE_CAPSULE_WORLD_ITEM_ID, REPAIR_BENCH_ID, REPAIR_BENCH_INPUT_ID, REPAIR_BENCH_OUTPUT_ID, REPAIR_RECIPE_ID, REPAIR_RELAY_SOCKET_ID, REPAIR_WORK_ORDER_ID, SCRAP_WORLD_ITEM_ID } from '../simulation/physicalWorldFactory';
+import { createBasseRivePhysicalWorld, ensureBasseRiveCourierInfrastructure, provisionBasseRiveCourierCartForResident, BASSE_RIVE_COURIER_RESIDENT_ID, BUD_ACTOR_ID, BUD_BACKPACK_ID, GREENHOUSE_CAPSULE_WORLD_ITEM_ID, REPAIR_BENCH_ID, REPAIR_BENCH_INPUT_ID, REPAIR_BENCH_OUTPUT_ID, REPAIR_RECIPE_ID, REPAIR_RELAY_SOCKET_ID, REPAIR_WORK_ORDER_ID, SCRAP_WORLD_ITEM_ID } from '../simulation/physicalWorldFactory';
 import { applyPhysicalCompostToPlot, harvestPhysicalCrop, HEMP_CULTIVAR_ID, HEMP_FRESH_STALK_DEFINITION_ID, HEMP_PLOT_ID, HEMP_RAW_SEED_DEFINITION_ID, HEMP_CLEANED_SEED_DEFINITION_ID, HEMP_SEED_CHAFF_DEFINITION_ID, HEMP_SEED_DEFINITION_ID, HEMP_SEED_WORLD_ITEM_ID, plantPhysicalCrop } from '../simulation/physicalAgriculture';
 import { PHYSICAL_COMPOST_ITEM_ID } from '../simulation/physicalCompostTypes';
 import { PHYSICAL_COMPOST_EQUIPMENT_CONTAINER_ID, PHYSICAL_COMPOST_GARDEN_TOOL_ID, PHYSICAL_COMPOST_STATION_ID, PHYSICAL_COMPOST_WATER_DRAW_MILLILITRES, PHYSICAL_COMPOST_WATER_ITEM_ID, PHYSICAL_COMPOST_WATER_VESSEL_ID, drawPhysicalCompostWater, hydratePhysicalCompostBatch, turnPhysicalCompostBatch } from '../simulation/physicalOrganicCompost';
@@ -1073,9 +1073,21 @@ export const useGameStore = create<GameState>((set, get) => ({
     let success = false;
     set(state => {
       const result = hireItinerantForPost(state.economy.community, village, postId, state.economy.day);
-      if (!result.success) return { message: result.message };
+      if (!result.success || !result.residentId) return { message: result.message };
+      const hiredResident = result.world.residents.find(resident => resident.id === result.residentId);
+      if (!hiredResident) return { message: 'Contrat signé mais résident introuvable : transaction physique annulée.' };
+      const needsCourierCart = postId === BASSE_RIVE_COURIER_POST_ID
+        && hiredResident.id !== BASSE_RIVE_COURIER_RESIDENT_ID;
+      const physicalWorld = needsCourierCart
+        ? provisionBasseRiveCourierCartForResident(state.physicalWorld, hiredResident)
+        : state.physicalWorld;
+      if (!physicalWorld) return { message: 'Contrat refusé : impossible de provisionner une charrette cohérente pour ce coursier.' };
       success = true;
-      return { economy: { ...state.economy, community: result.world }, message: result.message };
+      return {
+        economy: { ...state.economy, community: result.world },
+        ...(physicalWorld !== state.physicalWorld ? { physicalWorld } : {}),
+        message: result.message,
+      };
     });
     return success;
   },
@@ -1083,9 +1095,21 @@ export const useGameStore = create<GameState>((set, get) => ({
     let success = false;
     set(state => {
       const result = hireItinerantAutomatically(state.economy.community, village, state.economy.day);
-      if (!result.success) return { message: result.message };
+      if (!result.success || !result.residentId) return { message: result.message };
+      const hiredResident = result.world.residents.find(resident => resident.id === result.residentId);
+      if (!hiredResident) return { message: 'Contrat signé mais résident introuvable : transaction physique annulée.' };
+      const needsCourierCart = result.post?.id === BASSE_RIVE_COURIER_POST_ID
+        && hiredResident.id !== BASSE_RIVE_COURIER_RESIDENT_ID;
+      const physicalWorld = needsCourierCart
+        ? provisionBasseRiveCourierCartForResident(state.physicalWorld, hiredResident)
+        : state.physicalWorld;
+      if (!physicalWorld) return { message: 'Contrat refusé : impossible de provisionner une charrette cohérente pour ce coursier.' };
       success = true;
-      return { economy: { ...state.economy, community: result.world }, message: result.message };
+      return {
+        economy: { ...state.economy, community: result.world },
+        ...(physicalWorld !== state.physicalWorld ? { physicalWorld } : {}),
+        message: result.message,
+      };
     });
     return success;
   },
