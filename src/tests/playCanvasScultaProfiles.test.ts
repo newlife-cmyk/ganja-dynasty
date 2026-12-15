@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CART_VISUAL } from '../simulation/cartVisual';
 import {
   getScultaCourierCartCargoLocalPosition,
+  getScultaCourierCartCargoMarkerLocalScale,
   resolveScultaCourierCartVisualPose,
 } from '../engine/playcanvas/playCanvasScultaProfiles';
 
@@ -49,6 +50,17 @@ describe('PlayCanvas Sculta courier cart visual profile', () => {
       expect(Math.abs(slot[0]) + 0.095).toBeLessThan(0.65);
       expect(Math.abs(slot[2]) + 0.10).toBeLessThan(0.86);
     }
+  });
+
+  it('keeps physical cargo marker dimensions in metres despite the inherited GLB scale', () => {
+    const modelScale = resolveScultaCourierCartVisualPose({ x: 0, y: 0, z: 0 }, 0).scale;
+    const [localX, localY, localZ] = getScultaCourierCartCargoMarkerLocalScale(modelScale);
+
+    expect(localX * modelScale).toBeCloseTo(0.19, 8);
+    expect(localY * modelScale).toBeCloseTo(0.18, 8);
+    expect(localZ * modelScale).toBeCloseTo(0.20, 8);
+    expect(() => getScultaCourierCartCargoMarkerLocalScale(0)).toThrow(RangeError);
+    expect(() => getScultaCourierCartCargoMarkerLocalScale(Number.NaN)).toThrow(RangeError);
   });
 
   it('rejects invalid world positions or headings rather than propagating NaN into the scene', () => {

@@ -3,6 +3,7 @@ import { CART_VISUAL } from '../../simulation/cartVisual';
 export const SCULTA_COURIER_CART_AUTHORED_WHEEL_RADIUS_METRES = 0.56;
 export const SCULTA_COURIER_CART_HANDLE_YAW_OFFSET_RADIANS = Math.PI;
 export const SCULTA_COURIER_CART_SLOT_CAPACITY = 16;
+export const SCULTA_COURIER_CART_CARGO_MARKER_SIZE_METRES = [0.19, 0.18, 0.20] as const;
 
 export interface PlayCanvasCartWorldPosition {
   x: number;
@@ -120,4 +121,22 @@ export function getScultaIndustryOutputContainerIds(
     }
   }
   return outputIds;
+}
+
+/**
+ * Cargo markers are children of the uniformly scaled Sculta GLB root.
+ * Compensate for that inherited scale so their effective dimensions remain
+ * 19 × 18 × 20 cm in world space, just like the legacy cart markers.
+ */
+export function getScultaCourierCartCargoMarkerLocalScale(
+  modelScale: number,
+): [number, number, number] {
+  if (!Number.isFinite(modelScale) || modelScale <= 0) {
+    throw new RangeError('Sculta cart model scale must be finite and greater than zero');
+  }
+  return [
+    SCULTA_COURIER_CART_CARGO_MARKER_SIZE_METRES[0] / modelScale,
+    SCULTA_COURIER_CART_CARGO_MARKER_SIZE_METRES[1] / modelScale,
+    SCULTA_COURIER_CART_CARGO_MARKER_SIZE_METRES[2] / modelScale,
+  ];
 }

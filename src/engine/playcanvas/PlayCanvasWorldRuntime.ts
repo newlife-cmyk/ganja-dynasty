@@ -2,6 +2,7 @@ import { getUnmaskedRenderer, isSoftwareRenderer, requiresLowTierProfile, resolv
 import type { PlayCanvasWorldSnapshot } from './playCanvasWorldSnapshot';
 import {
   getScultaCourierCartCargoLocalPosition,
+  getScultaCourierCartCargoMarkerLocalScale,
   getScultaIndustryOutputContainerIds,
   resolveScultaCourierCartVisualPose,
   resolveScultaWorkstationModelKey,
@@ -1128,6 +1129,7 @@ export async function createPlayCanvasWorld(
     root: PlayCanvasEntity;
     visualRoot: PlayCanvasEntity;
     usesSculta: boolean;
+    cargoMarkerLocalScale: [number, number, number];
     cargoNodes: Map<string, PlayCanvasEntity>;
     currentPosition: [number, number, number];
     targetPosition: [number, number, number];
@@ -1229,6 +1231,9 @@ export async function createPlayCanvasWorld(
             root,
             visualRoot,
             usesSculta,
+            cargoMarkerLocalScale: usesSculta
+              ? getScultaCourierCartCargoMarkerLocalScale(scultaPose!.scale)
+              : [0.19, 0.18, 0.20],
             cargoNodes: new Map(),
             currentPosition: [...targetPosition],
             targetPosition: [...targetPosition],
@@ -1280,7 +1285,7 @@ export async function createPlayCanvasWorld(
               `entityId:cargo:${cart.id}:${item.id}`,
               'box',
               localPosition,
-              [0.19, 0.18, 0.20],
+              visual!.cargoMarkerLocalScale,
               itemMarkerMaterial,
               { cast: true, receive: true },
               undefined,
