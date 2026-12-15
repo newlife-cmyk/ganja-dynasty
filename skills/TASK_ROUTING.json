@@ -705,6 +705,27 @@
         "quality-engineering-and-release"
       ],
       "sourceModules": []
+    },
+    "sculta-modeling": {
+      "description": "Création paramétrique d'assets hard-surface par Sculta, génération GLB stricte et préparation à l'intégration PlayCanvas sans mutation gameplay.",
+      "canonicalSkills": [
+        "project-onboarding",
+        "ai-tooling-and-plugin-integrations",
+        "asset-pipeline",
+        "world-rendering-and-performance",
+        "playcanvas-engine-migration",
+        "open-world-settlement-design",
+        "quality-engineering-and-release"
+      ],
+      "sourceModules": [
+        "pipeline_assets_3d",
+        "outils_editeur",
+        "performance_profiling",
+        "securite_privacy_et_supply_chain",
+        "git_et_versioning",
+        "documentation",
+        "release_qa_et_telemetrie"
+      ]
     }
   }
 }

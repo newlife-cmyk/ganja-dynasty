@@ -1,0 +1,77 @@
+name: Sculta model assets
+
+on:
+  pull_request:
+    paths:
+      - "assets/sculta/**"
+      - ".agents/skills/sculta/**"
+      - "tools/sculta/**"
+      - "src/systems/assets/scultaModelManifest.ts"
+      - "src/tests/scultaModelManifest.test.ts"
+      - "docs/ai/SCULTA_INTEGRATION.md"
+      - "docs/architecture/visual-world-and-assets.md"
+      - "skills/TASK_ROUTING.json"
+      - ".github/workflows/sculta-model-assets.yml"
+      - "package.json"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sculta-model-assets-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-validate:
+    name: Generate strict Sculta GLBs
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout PR source branch (or requested ref)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref }}
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Verify Sculta CLI version
+        run: npm exec --yes --package=sculta-3d@0.4.6 -- sculta --version
+
+      - name: Validate source catalogue
+        run: npm run check:sculta
+
+      - name: Build models with strict geometry checks
+        run: npm run assets:sculta
+
+      - name: Validate embedded GLB data and SHA-256 manifest
+        run: npm run check:sculta-assets
+
+      - name: Commit generated runtime GLBs to the same-repository PR branch
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/models/sculta/*.glb public/models/sculta/manifest.json
+          if git diff --cached --quiet; then
+            echo "Generated GLB assets are already committed."
+            exit 0
+          fi
+          git commit -m "chore(assets): add generated Sculta GLB models"
+          git push origin "HEAD:refs/heads/${PR_BRANCH}"
+
+      - name: Upload models, previews, blueprints and report
+        uses: actions/upload-artifact@v4
+        with:
+          name: ganja-dynasty-sculta-model-pack
+          if-no-files-found: error
+          retention-days: 30
+          path: |
+            public/models/sculta/
+            artifacts/sculta/

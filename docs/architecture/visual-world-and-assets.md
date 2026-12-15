@@ -83,3 +83,17 @@ Le catalogue est validé en CI par `npm run assets:validate` : tests du parseur,
 Un concept art, une géométrie détaillée ou un GLB valide ne prouvent pas une qualité AAA. Il faut inspection visuelle sur le runtime, captures comparatives reproductibles, cohérence des animations/collisions, tests d'échelle, mesures de performance et stabilité sur profils bas et élevés.
 
 Sources : [Bible de production visuelle](../art-direction/visual-production-bible.md), [Catalogue des assets](../art/ASSET_CATALOG.md), [ADR 0004](../adr/0004-playcanvas-renderer-migration.md), [références de recherche](../research/RESEARCH_REFERENCES.md).
+
+
+## 11. Sources paramétriques Sculta et modèles hard-surface
+
+Le dépôt utilise désormais Sculta `sculta-3d@0.4.6` comme outil de conception externe pour les assemblages mécaniques et paramétriques. Les sources sont conservées dans `assets/sculta/models/`; le catalogue définit unités, pivots, axes et limites; les exports GLB vont dans `public/models/sculta/`. Les previews PNG et plans SVG restent des artefacts de fabrication sous `artifacts/sculta/`.
+
+- Sculta travaille en Z-up et en mètres; son export glTF/GLB convertit le repère vertical en Y-up.
+- Le pipeline utilise `eval --strict --scene` et refuse une géométrie non watertight ou non-manifold. Les pièces nommées restent distinctes dans la scène.
+- La charrette, le pressoir, la décortiqueuse, la claie et la caisse forment un premier kit de contenu hard-surface; ils ne constituent pas encore l'intégralité des modèles du monde.
+- `src/systems/assets/scultaModelManifest.ts` expose des URLs stables pour le futur chargement PlayCanvas.
+- Aucun asset généré ne crée d'entité, inventaire, stock, recette, job, collider physique ou production. Une intégration dans le monde requiert le mapping visuel vers un vrai entityId, des colliders séparés, un contrôle d'accès/navigation et un playtest navigateur.
+- Sculta est déclaré GPL-3.0-or-later par son paquet upstream; le moteur reste un outil de développement hors du bundle runtime. Voir `docs/ai/SCULTA_INTEGRATION.md`.
+
+Ce pipeline ne remplace ni Meshy/Blender pour les formes organiques et les personnages riggés, ni PlayCanvas comme moteur d'exécution.

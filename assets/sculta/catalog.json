@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "generator": "sculta-3d",
+  "toolVersion": "0.4.6",
+  "units": "m",
+  "sourceCoordinates": "right-handed Z-up",
+  "glbCoordinates": "Y-up (Sculta export conversion)",
+  "gameplayAuthority": "visual-only",
+  "assets": [
+    {
+      "id": "courier-handcart",
+      "title": "Charrette de coursier",
+      "category": "logistics-equipment",
+      "source": "assets/sculta/models/courier-handcart.sculta",
+      "output": "public/models/sculta/courier-handcart.glb",
+      "preview": "artifacts/sculta/previews/courier-handcart.png",
+      "blueprint": "artifacts/sculta/blueprints/courier-handcart.svg",
+      "visualProfileId": "sculta-courier-handcart-v1",
+      "pivot": "ground-center between the two wheels",
+      "sourceFrontAxis": "+Y",
+      "gameFrontAxis": "-Z",
+      "suggestedBoundsMeters": [
+        2.05,
+        3.25,
+        1.45
+      ],
+      "suggestedCollider": "separate gameplay collider; validate from final mesh before enabling interactions",
+      "gameplayAuthority": "visual-only"
+    },
+    {
+      "id": "hemp-seed-oil-press",
+      "title": "Pressoir manuel à huile de graines",
+      "category": "hemp-processing-equipment",
+      "source": "assets/sculta/models/hemp-seed-oil-press.sculta",
+      "output": "public/models/sculta/hemp-seed-oil-press.glb",
+      "preview": "artifacts/sculta/previews/hemp-seed-oil-press.png",
+      "blueprint": "artifacts/sculta/blueprints/hemp-seed-oil-press.svg",
+      "visualProfileId": "sculta-hemp-seed-oil-press-v1",
+      "pivot": "ground-center",
+      "sourceFrontAxis": "+Y",
+      "gameFrontAxis": "-Z",
+      "suggestedBoundsMeters": [
+        1.75,
+        1.65,
+        2.75
+      ],
+      "suggestedCollider": "separate static collider; validate access and maintenance clearance",
+      "gameplayAuthority": "visual-only"
+    },
+    {
+      "id": "hemp-fiber-decorticator",
+      "title": "Décortiqueuse mécanique de chanvre",
+      "category": "hemp-processing-equipment",
+      "source": "assets/sculta/models/hemp-fiber-decorticator.sculta",
+      "output": "public/models/sculta/hemp-fiber-decorticator.glb",
+      "preview": "artifacts/sculta/previews/hemp-fiber-decorticator.png",
+      "blueprint": "artifacts/sculta/blueprints/hemp-fiber-decorticator.svg",
+      "visualProfileId": "sculta-hemp-fiber-decorticator-v1",
+      "pivot": "ground-center",
+      "sourceFrontAxis": "+Y",
+      "gameFrontAxis": "-Z",
+      "suggestedBoundsMeters": [
+        1.95,
+        1.65,
+        2.25
+      ],
+      "suggestedCollider": "separate static collider; rollers and gears are visual parts, not physics",
+      "gameplayAuthority": "visual-only"
+    },
+    {
+      "id": "hemp-drying-rack",
+      "title": "Claie de séchage modulaire",
+      "category": "agricultural-equipment",
+      "source": "assets/sculta/models/hemp-drying-rack.sculta",
+      "output": "public/models/sculta/hemp-drying-rack.glb",
+      "preview": "artifacts/sculta/previews/hemp-drying-rack.png",
+      "blueprint": "artifacts/sculta/blueprints/hemp-drying-rack.svg",
+      "visualProfileId": "sculta-hemp-drying-rack-v1",
+      "pivot": "ground-center",
+      "sourceFrontAxis": "+Y",
+      "gameFrontAxis": "-Z",
+      "suggestedBoundsMeters": [
+        2.55,
+        0.95,
+        2.25
+      ],
+      "suggestedCollider": "separate static collider; validate worker clearance and walk-through",
+      "gameplayAuthority": "visual-only"
+    },
+    {
+      "id": "hemp-storage-crate",
+      "title": "Caisse de stockage renforcée",
+      "category": "storage-equipment",
+      "source": "assets/sculta/models/hemp-storage-crate.sculta",
+      "output": "public/models/sculta/hemp-storage-crate.glb",
+      "preview": "artifacts/sculta/previews/hemp-storage-crate.png",
+      "blueprint": "artifacts/sculta/blueprints/hemp-storage-crate.svg",
+      "visualProfileId": "sculta-hemp-storage-crate-v1",
+      "pivot": "bottom-center",
+      "sourceFrontAxis": "+Y",
+      "gameFrontAxis": "-Z",
+      "suggestedBoundsMeters": [
+        0.92,
+        0.82,
+        0.88
+      ],
+      "suggestedCollider": "separate box collider; link to a real ContainerEntity before interaction",
+      "gameplayAuthority": "visual-only"
+    }
+  ]
+}

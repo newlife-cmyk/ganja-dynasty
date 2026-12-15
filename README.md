@@ -1,6 +1,6 @@
 # GANJA DYNASTY
 
-**Version applicative :** `0.12.3-preview.48`  
+**Version applicative :** `0.12.3-preview.49`  
 **Sauvegardes :** `SAVE_VERSION=14` · `physicalWorld.schemaVersion=1`  
 **Moteur cible :** PlayCanvas Engine 2.24.4  
 **Branche de migration :** `main`
@@ -9,7 +9,7 @@ Ganja Dynasty est un RPG/colony-sim médiéval 3D dans le navigateur : aventure 
 
 ## Architecture et autorité
 
-Le code TypeScript/Zustand et les commandes de simulation possèdent l'état métier. React possède l'interface. Three/R3F/Rapier restent le runtime de référence/rollback et le renderer par défaut. PlayCanvas 2.24.4 est la cible stratégique en cours de migration, mais ne devient pas le défaut avant que toutes les portes de parité de l'ADR 0004 soient PASS.
+Le code TypeScript/Zustand et les commandes de simulation possèdent l'état métier. React possède l'interface. PlayCanvas Engine 2.24.4 est le renderer par défaut sur la route normale. Three.js/R3F/Rapier restent accessibles par le rollback explicite `?renderer=three-legacy`; ils ne reçoivent plus de nouvelles fonctionnalités.
 
 Les sauvegardes restent en v14. Aucune mutation de stock, job, transaction, ItemEntity, production, récolte ou progression ne peut être effectuée par le renderer ou une animation.
 
@@ -18,8 +18,9 @@ Les sauvegardes restent en v14. Aucune mutation de stock, job, transaction, Item
 - **[Système de production IA intégré](ai/production-control/README.md)** — manuel opératoire, prompts Codex, découverte des outils, sécurité, orchestration, mémoire, modèles et scripts. Le ZIP utilisateur v3 a été intégré au dépôt ; il n'est pas requis.
 - **[Règles AGENTS](AGENTS.md)** — invariants et workflow obligatoires.
 - **[Mémoire courante](MEMORY.md)** et **[prochaine tranche](NEXT_TASK.md)** — état réel et unique prochaine tâche.
-- **[Index des 40 Skills métier](skills/README.md)** — routage par profils via `skills/TASK_ROUTING.json`.
+- **[Index des 41 Skills métier](skills/README.md)** — routage par profils via `skills/TASK_ROUTING.json`.
 - **[Documentation](docs/README.md)** — architecture, design, ADR, recherche et qualité.
+- **[Pipeline Sculta](docs/ai/SCULTA_INTEGRATION.md)** — création paramétrique d'assets hard-surface et génération GLB stricte pour PlayCanvas.
 
 ## Démarrage local
 
@@ -37,11 +38,15 @@ npm run context
 npm run doctor:agent
 npm run check:production-control
 npm run check:skills
+npm run check:sculta
+npm run check:sculta-assets
 npm run check:docs
 npm test -- --reporter=dot
 npx tsc -b --pretty false
 npm run build:netlify
 ```
+
+Le pipeline Sculta : `npm run assets:sculta` (sources et procédure : `assets/sculta/README.md`).
 
 Les workflows dédiés :
 - `.github/workflows/playcanvas-production-migration.yml`

@@ -114,3 +114,8 @@ Pour chaque Skill PlayCanvas officiel chargé, lire aussi la section projet homo
 - Ne pas supprimer les branches historiques automatiquement. Vérifier qu'elles sont déjà intégrées, qu'aucun commit unique ne subsiste et qu'aucune PR/worktree ne les utilise ; sans preuve, les conserver.
 - `NEXT_TASK.md` décrit la prochaine tranche non commencée. Les sous-étapes de la tranche active restent dans `skills/ACTIVE_TASK.json` et la PR ; ne pas réécrire NEXT_TASK avec une tâche déjà terminée ou une étape déjà en cours.
 - Si un travail est trop large, réduire le périmètre de la tranche ; ne pas créer une série de branches jetables pour le faire paraître plus petit.
+
+
+## Modélisation 3D paramétrique
+
+Pour créer ou modifier un modèle hard-surface, lire `.agents/skills/sculta/SKILL.md` et `docs/ai/SCULTA_INTEGRATION.md` en complément du Skill canonique `asset-pipeline`. Les sources vivent dans `assets/sculta/models/`; les exports GLB sont validés en mode strict et restent visuels. Ne pas modifier le MCP local de Proxima depuis le dépôt et ne pas ajouter Sculta au runtime du jeu.
