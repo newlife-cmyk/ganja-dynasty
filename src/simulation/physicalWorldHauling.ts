@@ -3,6 +3,7 @@ import { executeTransferItem, type TransferValidationContext } from './physicalW
 import type { PhysicalWorldDomainContext } from './physicalWorldCommands';
 import { dispatchPhysicalHaulingRequests } from './physicalHaulingScheduler';
 import {
+  BASSE_RIVE_COURIER_CART_TRAILING_METRES,
   BASSE_RIVE_LOGISTICS_DISPATCHER_ID,
   BASSE_RIVE_SCRAP_HAUL_JOB_ID,
   BASSE_RIVE_SCRAP_HAUL_RESERVATION_ID,
