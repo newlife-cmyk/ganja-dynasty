@@ -1,0 +1,66 @@
+name: Sculta model assets
+
+on:
+  pull_request:
+    paths:
+      - "assets/sculta/**"
+      - "public/models/sculta/**"
+      - ".agents/skills/sculta/**"
+      - "tools/sculta/**"
+      - "src/systems/assets/scultaModelManifest.ts"
+      - "src/tests/scultaModelManifest.test.ts"
+      - "docs/ai/SCULTA_INTEGRATION.md"
+      - "docs/architecture/visual-world-and-assets.md"
+      - "skills/TASK_ROUTING.json"
+      - ".github/workflows/sculta-model-assets.yml"
+      - "package.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sculta-model-assets-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-validate:
+    name: Generate strict Sculta GLBs
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout PR source branch (or requested ref)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref }}
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Verify Sculta CLI version
+        run: npm exec --yes --package=sculta-3d@0.4.6 -- sculta --version
+
+      - name: Validate source catalogue
+        run: npm run check:sculta
+
+      - name: Build models with strict geometry checks
+        run: npm run assets:sculta
+
+      - name: Validate embedded GLB data and SHA-256 manifest
+        run: npm run check:sculta-assets
+
+      - name: Ensure generated models match committed sources
+        run: git diff --exit-code -- public/models/sculta/*.glb public/models/sculta/manifest.json
+
+      - name: Upload models, previews, blueprints and report
+        uses: actions/upload-artifact@v4
+        with:
+          name: ganja-dynasty-sculta-model-pack
+          if-no-files-found: error
+          retention-days: 30
+          path: |
+            public/models/sculta/
+            artifacts/sculta/

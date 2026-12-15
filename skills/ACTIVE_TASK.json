@@ -1,59 +1,82 @@
 {
   "schemaVersion": 1,
-  "taskId": "playcanvas-asset-production-pipeline",
-  "goal": "Finaliser le premier contrôle de production visuelle : catalogue exact des GLB/PNG/références, validation automatique des fichiers et de leurs usages PlayCanvas, correction des instructions périmées et règle Git anti-dispersion.",
+  "taskId": "sculta-modeling",
+  "goal": "Intégrer Sculta comme outil de modélisation paramétrique du projet, créer un kit d'assets industriels/logistiques, automatiser leurs exports GLB stricts et préparer la connexion MCP Proxima sans dépendance runtime.",
   "selectedCanonicalSkills": [
     "project-onboarding",
-    "playcanvas-engine-migration",
+    "ai-tooling-and-plugin-integrations",
     "asset-pipeline",
     "world-rendering-and-performance",
+    "playcanvas-engine-migration",
+    "open-world-settlement-design",
     "quality-engineering-and-release"
   ],
-  "selectedSourceModules": [],
+  "selectedSourceModules": [
+    "pipeline_assets_3d",
+    "outils_editeur",
+    "performance_profiling",
+    "securite_privacy_et_supply_chain",
+    "git_et_versioning",
+    "documentation",
+    "release_qa_et_telemetrie"
+  ],
   "loadedCanonicalSkills": [
     "project-onboarding",
-    "playcanvas-engine-migration",
+    "ai-tooling-and-plugin-integrations",
     "asset-pipeline",
     "world-rendering-and-performance",
+    "playcanvas-engine-migration",
+    "open-world-settlement-design",
     "quality-engineering-and-release"
   ],
-  "loadedSourceModules": [],
+  "loadedSourceModules": [
+    "pipeline_assets_3d",
+    "outils_editeur",
+    "performance_profiling",
+    "securite_privacy_et_supply_chain",
+    "git_et_versioning",
+    "documentation",
+    "release_qa_et_telemetrie"
+  ],
   "selectionRationale": {
-    "route": "Profil playcanvas-asset-production-pipeline ajouté à TASK_ROUTING.json : reprise, API moteur, pipeline d'assets, runtime visuel et critères qualité.",
-    "ownership": "Les fichiers runtime restent inchangés ; le catalogue inventorie le contenu de public/ et references/, le validateur lit le code runtime sans en prendre la propriété.",
-    "git": "Une branche unique work/playcanvas-asset-pipeline, initialisée depuis main@5bea3835 puis réconciliée par merge commit avec main@758bb5cb (PR #24) ; aucun sous-chantier sur branche parallèle."
+    "route": "Profil exact sculta-modeling ajouté à TASK_ROUTING.json; taskId doit correspondre à cette clé.",
+    "ownership": "Sculta est un outil externe de conception hard-surface; PlayCanvas importe les GLB, TypeScript/Zustand et le Command Gateway restent autoritaires pour le gameplay.",
+    "git": "Tranche rebasée sur main@019dfcc005fe1d0ecc9cd39d68f534e507b8749f; branche dédiée feature/sculta-model-pipeline; CLI sculta-3d@0.4.6; aucun moteur ou paquet Sculta dans le runtime."
   },
-  "readReceipt": "Lecture effective : AGENTS.md, MEMORY.md, NEXT_TASK.md, package.json, TASK_ROUTING.json, ACTIVE_TASK.json, skills/README.md, les 5 Skills canoniques du profil, .agents/skills/inspect-glb/SKILL.md, load-assets/SKILL.md et verify-pixels/SKILL.md, PlayCanvasWorldRuntime.ts, PlayCanvasMigrationPreview.tsx, les 4 GLB et 36 PNG repérés dans le tree Git, cottage .meta.json, générateurs build_village_assets.py/generate_playcanvas_preview_assets.py/build_town_surface_textures.py, ancien validateur du cottage, README preview, workflow stable, bible art, architecture visual-world, master prompt et session protocol. Inventaire confirmé : 4 GLB, 36 PNG, 2 WebP reference-only ; 3 GLB et 27 textures chargés par PlayCanvas.; lecture du handoff #24 : CHECKS.md, MEMORY.md, NEXT_TASK.md et reçu ACTIVE_TASK main@758bb5cb ; workflows main post-merge #24 stable 49482163384 PASS, runtime 49482163696 PASS.",
+  "readReceipt": "Skills canoniques lus : project-onboarding, ai-tooling-and-plugin-integrations, asset-pipeline, world-rendering-and-performance, playcanvas-engine-migration, open-world-settlement-design, quality-engineering-and-release. Modules source lus : pipeline_assets_3d, outils_editeur, performance_profiling, securite_privacy_et_supply_chain, git_et_versioning, documentation, release_qa_et_telemetrie. Documents et code : AGENTS.md, MEMORY.md, NEXT_TASK.md, package.json, README.md, CHECKS.md, skills/TASK_ROUTING.json, docs/architecture/visual-world-and-assets.md, src/systems/assets/worldAssetManifest.ts, src/engine/playcanvas/PlayCanvasWorldRuntime.ts; sources upstream Sculta v0.4.6 SKILL.md, docs/agent-setup.md et docs/how-to/connect-ai-agents.md.",
   "currentSlice": {
-    "task": "Catalogue d'assets et validation structurelle complète du runtime PlayCanvas, avec correction des instructions et du processus Git.",
-    "status": "in_progress",
-    "branch": "work/playcanvas-asset-pipeline",
+    "task": "Intégration Sculta, génération stricte et intégration des cinq assets hard-surface dans PlayCanvas.",
+    "status": "completed",
+    "branch": "feature/sculta-model-pipeline",
     "baseHeads": {
-      "main": "758bb5cb31a6a276241d81fe2e04d5e572f42bd6",
-      "preMergeBase": "5bea3835efd6e9b4a85352c909630595639e771b"
+      "main": "019dfcc005fe1d0ecc9cd39d68f534e507b8749f"
     },
     "changesInProgress": [
-      "Créer docs/art/ASSET_CATALOG.md et docs/art/asset-catalog.json pour les 42 fichiers suivis.",
-      "Ajouter parseur GLB/PNG/WebP standard-library et tests unitaires dans tools/.",
-      "Faire correspondre tous les runtimeUrl catalogués aux chemins chargés par PlayCanvasWorldRuntime.ts.",
-      "Brancher assets:validate au workflow stable/Netlify.",
-      "Corriger les documents moteur/visuels et README qui décrivent encore Three par défaut ou la scène PlayCanvas comme un laboratoire.",
-      "Réparer les règles de branches et remplacer les anciennes NEXT_TASK/MEMORY/ACTIVE_TASK périmées."
+      "Sculta skill et routage AI",
+      "Sources paramétriques charrette, pressoir, décortiqueuse, claie, caisse",
+      "Générateur CLI strict, validateur GLB/SHA-256, previews PNG et blueprints SVG",
+      "Catalogue d'assets et manifeste TypeScript PlayCanvas",
+      "Workflow CI de production et de publication des assets"
     ],
     "completionGates": [
-      "42 fichiers listés, IDs uniques, fichiers présents, tailles et Git blob hashes exacts.",
-      "3 GLB et 27 PNG runtime déclarés et exactement concordants aux URL du loader PlayCanvas.",
-      "Structure GLB, accessors, buffers, materials/images, triangles, PNG CRC/décompression et WebP signature testés.",
-      "Python unit tests et assets:validate passent en CI sans nouvelle dépendance.",
-      "check:skills, check:production-control, check:docs, build/smoke Netlify et runtime PlayCanvas passent sur le SHA PR exact.",
-      "Les MD ne qualifient plus PlayCanvas de laboratoire/Three de renderer par défaut et ne prétendent pas que le catalogue vaut preuve visuelle."
-    ]
+      "Skill Sculta et route IA présents, modules sources chargés.",
+      "Cinq sources paramétriques et cinq GLB générés en Sculta strict WT=ok NM=0.",
+      "GLB v2, buffers PBR, triangles, tailles et SHA-256 validés.",
+      "Assets GLB commités et inventoriés dans le catalogue central.",
+      "Build Sculta dédié, stable/Netlify, A* et économie 120 jours PASS.",
+      "Runtime PlayCanvas Chromium/Ammo et TypeScript PASS.",
+      "Aucune dépendance Sculta runtime et aucune mutation de l'autorité gameplay."
+    ],
+    "completedAtCommit": "8a02fef018ac7ffaa280767b981a1d5112e73ff7",
+    "result": "Pipeline Sculta 0.4.6 installé dans le dépôt, cinq GLB stricts générés et commités, catalogue/manifest/CI intégrés, stable et runtime navigateur PASS. L'intégration visuelle PlayCanvas reste la prochaine tâche."
   },
   "completionGates": [
-    "Aucun fichier runtime gameplay ni save schema modifié.",
-    "Aucun package/npm/Python dependency ajouté.",
-    "Aucun asset externe téléchargé ou licence inventée.",
-    "Une seule branche/PR porte cette tranche cohérente.",
-    "La PR ne merge qu'après CI stable et runtime verts sur le dernier SHA."
+    "Skill Sculta et route IA présents, modules sources chargés.",
+    "Cinq sources paramétriques et cinq GLB générés en Sculta strict WT=ok NM=0.",
+    "GLB v2, buffers PBR, triangles, tailles et SHA-256 validés.",
+    "Assets GLB commités et inventoriés dans le catalogue central.",
+    "Build Sculta dédié, stable/Netlify, A* et économie 120 jours PASS.",
+    "Runtime PlayCanvas Chromium/Ammo et TypeScript PASS.",
+    "Aucune dépendance Sculta runtime et aucune mutation de l'autorité gameplay."
   ]
 }

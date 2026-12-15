@@ -102,3 +102,10 @@ Elles pilotent les Skills canoniques mais ne remplacent pas le routeur ni les pr
 - Manifeste avec IDs, provenance, licences/statuts, tailles, hashes et usage : [`docs/art/asset-catalog.json`](../docs/art/asset-catalog.json).
 - `npm run assets:validate` teste et valide les GLB, PNG, WebP et les URL effectivement chargées par PlayCanvas.
 - Les parseurs utilisent uniquement Python standard. La validation structurale ne vaut pas revue visuelle, GPU ou de licence.
+
+
+## Outil de modélisation externe
+
+- [Sculta](../.agents/skills/sculta/SKILL.md) — Skill hôte dédié aux modèles paramétriques hard-surface; il complète le Skill métier `asset-pipeline` sans créer de doublon canonique.
+- [Intégration Sculta](../docs/ai/SCULTA_INTEGRATION.md) — version, workflow de génération, catalogue, MCP Proxima, limites et licence.
+- Profil `sculta-modeling` ajouté à `TASK_ROUTING.json`.

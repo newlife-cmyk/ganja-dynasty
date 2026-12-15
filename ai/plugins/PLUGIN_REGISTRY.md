@@ -36,3 +36,19 @@ Ne pas installer un plugin parce qu'il est populaire. Évaluer maintenance, prov
 ## Frontière plugin / monde du jeu
 
 Les plugins décrits ici servent d'abord aux outils d'agent, de documentation, de CI ou d'import de données. Ils ne sont pas automatiquement des systèmes backend de Ganja Dynasty. Un connecteur Git, cloud, IA, commerce ou analytics ne peut pas écrire directement dans les stocks, inventaires, commandes, paiements, quêtes ou sauvegardes. Toute donnée externe est validée, versionnée, attribuée à sa source et intégrée par un adaptateur métier ; toute action de jeu reste un `CommandGateway` transactionnel. Aucun secret serveur ne doit être placé dans le bundle navigateur. Une fonctionnalité solo ne doit pas dépendre d'un plugin disponible seulement en ligne.
+
+
+## Sculta — outil de modélisation 3D hors runtime
+
+| Champ | Valeur |
+|---|---|
+| Nom / source | Sculta — https://github.com/wrong-nebula/sculta |
+| Version | `sculta-3d@0.4.6` épinglée |
+| Catégorie | outil d'agent / génération d'assets |
+| Usage | conception paramétrique hard-surface, exports GLB/PNG/SVG |
+| Hôte | MCP local via Proxima ou CLI npm exec |
+| Licence moteur | GPL-3.0-or-later déclarée upstream |
+| Dépendance runtime | Aucune; ne pas embarquer le moteur/WASM dans le jeu |
+| Fallback | Meshy/Blender pour l'organique, rigs et animation; sources GLB existantes en cas de panne |
+
+L'entrée MCP est documentée dans `docs/ai/SCULTA_INTEGRATION.md`. Aucune configuration Proxima locale n'est modifiée par les commits du dépôt.
