@@ -16,7 +16,7 @@ Ce fichier n'est plus une deuxième copie de l'architecture détaillée. Utilise
 ## Invariants actifs
 
 - React possède l'UI ; TypeScript/Zustand possède le gameplay et la persistance.
-- Three/R3F/Rapier restent le runtime par défaut/rollback ; PlayCanvas 2.24.4 est la cible en migration jusqu'à toutes les gates ADR 0004.
+- PlayCanvas 2.24.4 est le renderer par défaut. Three/R3F/Rapier n'est accessible que via `?renderer=three-legacy` comme rollback temporaire; aucune fonctionnalité nouvelle n'y est développée.
 - `SAVE_VERSION=14` et `physicalWorld.schemaVersion=1` restent inchangées hors migration de sauvegarde explicite.
 - Les IDs/quantités/parents des ItemEntity, les réservations, transferts et résultats de production restent autoritaires et transactionnels.
 - A* reste l'oracle de navigation tant qu'un remplacement n'a pas prouvé la parité.

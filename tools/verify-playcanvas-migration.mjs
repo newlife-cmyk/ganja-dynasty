@@ -25,8 +25,8 @@ const [pkg, app, main, runtime, preview, vite, adr, smokeSource] = await Promise
 
 const pkgJson = JSON.parse(pkg);
 ok('PlayCanvas exact dependency pin 2.24.4', pkgJson.dependencies?.playcanvas === '2.24.4', pkgJson.dependencies?.playcanvas ?? 'missing');
-ok('migration preview is opt-in at the HTML entry point', main.includes("get('renderer') === 'playcanvas-preview'"));
-ok('legacy runtime remains the default route', main.includes("import('./ui/App')") && app.includes('return <LegacyGameApp />;'));
+ok('PlayCanvas is the default production renderer', main.includes("requestedRenderer === 'three-legacy'") && main.includes('if (!useLegacyThreeRollback) {'));
+ok('Three/R3F runtime is an explicit rollback only', main.includes("requestedRenderer === 'three-legacy'") && main.includes("import('./ui/App')") && app.includes('return <LegacyGameApp />;'));
 ok('PlayCanvas preview is dynamically loaded from the entry point', main.includes("import('./engine/playcanvas/PlayCanvasMigrationPreview')"));
 ok('legacy component is rendered through a capitalized dynamic component binding', main.includes('const LegacyApp = appModule.default;') && main.includes('renderApplication(<LegacyApp />)'));
 ok('legacy diagnostics initialize before parallel imports can fail', main.indexOf("diagnostics = await import('./systems/diagnostics/gameDiagnostics')") < main.indexOf('const [three, startup, appModule] = await Promise.all(['));
@@ -35,7 +35,7 @@ ok('PlayCanvas-only entry does not statically import the legacy App', !/^import 
 ok('legacy Three diagnostics are loaded only in the legacy branch', main.includes("import('three')") && main.includes("import('./systems/assets/startupPreloader')"));
 ok('PlayCanvas runtime has no Three/R3F/Rapier imports', !/from\s+['"](?:three|@react-three\/[^'"]*|@dimforge\/[^'"]*)['"]/.test(runtime));
 ok('Vite splits PlayCanvas into its own vendor chunk', vite.includes("normalized.includes('/node_modules/playcanvas/')") && vite.includes("'vendor-playcanvas'"));
-ok('PlayCanvas lab is isolated from legacy renderer imports in the entry graph', !main.includes("import('./ui/App')") || main.indexOf("import('./ui/App')") > main.indexOf('if (playCanvasPreview)'));
+ok('PlayCanvas default is isolated from legacy renderer imports in the entry graph', main.indexOf("import('./engine/playcanvas/PlayCanvasMigrationPreview')") < main.indexOf("import('./ui/App')") && main.includes('if (!useLegacyThreeRollback) {'));
 ok('PlayCanvas manages WebGPU to WebGL2 fallback on the same canvas', /deviceTypes:\s*\[pc\.DEVICETYPE_WEBGPU\]/.test(runtime) && !/deviceTypes:\s*\[pc\.DEVICETYPE_WEBGL2\]/.test(runtime) && runtime.includes('making a manual WebGL retry unsafe'));
 ok('real backend is reported from GraphicsDevice.deviceType', runtime.includes("device.deviceType === pc.DEVICETYPE_WEBGPU ? 'WebGPU' : 'WebGL 2'"));
 ok('AGX tone mapping is applied through CameraFrame', runtime.includes('cameraFrame.rendering.toneMapping = pc.TONEMAP_AGX'));

@@ -4,9 +4,9 @@
 
 ## État stable cible
 
-- Version de travail: `0.12.3-preview.48`.
-- Branche longue durée: `main`. Intégration actuelle: `integration/playcanvas-stable` (PR vers main, à fermer après CI).
-- Renderer cible: PlayCanvas Engine 2.24.4 (ADR 0004). Three.js/R3F/Rapier reste le runtime de production par défaut et le rollback jusqu'à parité certifiée.
+- Version de travail: `0.12.3-preview.49` (PlayCanvas par défaut; Three.js uniquement rollback explicite `?renderer=three-legacy`).
+- Branche canonique unique: `main`; PR #13 PlayCanvas intégrée le 2026-12-15 au commit `3bb47e278da73c8c2f3c3b42c6d45fd092b322fb`. Les branches temporaires doivent être supprimées après intégration.
+- Renderer de production par défaut: PlayCanvas Engine 2.24.4. Three.js/R3F/Rapier est désactivé du parcours normal et conservé uniquement comme rollback explicite `?renderer=three-legacy` pendant la fermeture des écarts.
 - Sauvegarde: `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`; aucune migration de schéma n'est requise pour le changement de renderer.
 - Autorité: TypeScript/Zustand dans `src/simulation` et `src/core/store.ts`; les commandes transactionnelles, stocks, ItemEntity, réservations, jobs, navigation A*, économie et sauvegardes restent indépendants du renderer.
 - CI et versions: package.json, package-lock.json, src/version.ts et index.html doivent rester alignés; installation reproductible avec `npm ci --include=dev`.
@@ -32,7 +32,7 @@
 - PlayCanvas n'est pas encore en parité complète: rig/animations et états de travail résidents, charrettes/colliders détaillés, interactions de bâtiments, transitions de toutes les zones, streaming/LOD et validation GPU matériel restent à terminer.
 - Les captures CI historiques tournent sur SwiftShader; leurs FPS/DPR ne sont pas un benchmark GPU matériel.
 - Aucun benchmark Three vs PlayCanvas valable avant même scène, mêmes snapshots, population, tâches, transports, caméra, qualité, résolution et matériel.
-- Ne pas supprimer Three/R3F/Rapier ou basculer le renderer par défaut avant que la matrice ADR 0004 soit verte.
+- Ne pas développer de nouvelles fonctionnalités Three/R3F/Rapier. Supprimer le rollback et les dépendances uniquement après certification PlayCanvas complète et vérification de toutes les sauvegardes.
 
 ## Règles Git
 

@@ -54,9 +54,10 @@ function renderBootMessage(message: string) {
 }
 
 async function boot() {
-  const playCanvasPreview = new URLSearchParams(window.location.search).get('renderer') === 'playcanvas-preview';
+  const requestedRenderer = new URLSearchParams(window.location.search).get('renderer');
+  const useLegacyThreeRollback = requestedRenderer === 'three-legacy';
   try {
-    if (playCanvasPreview) {
+    if (!useLegacyThreeRollback) {
       // Keep the migration laboratory genuinely isolated: do not download the
       // legacy R3F/Three/Rapier scene graph for a PlayCanvas-only render test.
       renderBootMessage('Initialisation du laboratoire graphique…');

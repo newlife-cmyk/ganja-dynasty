@@ -2,9 +2,9 @@
 
 ## Base
 
-- Version: `0.12.3-preview.48`.
-- Tronc: `main`; branche intégration courante: `integration/playcanvas-stable`.
-- Moteur cible: PlayCanvas 2.24.4; Three/R3F/Rapier reste rollback jusqu'à la matrice complète.
+- Version: `0.12.3-preview.49`.
+- Tronc unique: `main`; aucune branche longue durée.
+- Moteur unique en développement: PlayCanvas 2.24.4. Three.js n'est accessible qu'en rollback explicite, sans nouveau développement.
 - Save v14, physicalWorld schema1, inchangés.
 
 ## Objectif de la prochaine tranche

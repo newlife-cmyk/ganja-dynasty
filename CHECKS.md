@@ -1,4 +1,4 @@
-# CHECKS — Ganja Dynasty 0.12.3-preview.48
+# CHECKS — Ganja Dynasty 0.12.3-preview.49
 
 ## État de migration
 
@@ -12,7 +12,7 @@
 | Audit économique autoritaire 120 jours | run preview48 `49434033657` | PASS historique |
 | Profil GPU logiciel / warm-up PlayCanvas | SwiftShader CI uniquement | démarrage vérifié, pas benchmark hardware |
 | Arbre commun PlayCanvas + preview48 | branche integration/playcanvas-stable | EN ATTENTE de CI |
-| Netlify packages v0.12.3-preview.48 après intégration | workflow stable-quality-and-netlify | EN ATTENTE de CI |
+| Netlify packages v0.12.3-preview.49 après intégration | workflow stable-quality-and-netlify | EN ATTENTE de CI |
 
 ## Critères de release
 
@@ -27,3 +27,10 @@
 ## Limites benchmark
 
 Aucun chiffre SwiftShader ne doit être présenté comme performance matérielle. Comparaison moteur seulement sur même scène/snapshot/caméra/résolution/DPR/qualité, 10s warmup, 60s mesure, cinq runs par renderer sur même GPU physique.
+
+
+## Cutover renderer preview.49
+
+- PlayCanvas est le renderer par défaut sur `/`; le runtime Three.js est uniquement disponible par `?renderer=three-legacy` pour rollback/diagnostic.
+- Le smoke Chromium vérifie d'abord PlayCanvas sur la route normale et conserve un test explicite du rollback legacy.
+- Le build livré reste à certifier par le workflow main sur le SHA de cutover.

@@ -125,7 +125,7 @@ async function captureRenderer(name, route, verify) {
 }
 
 const cases = [
-  ['playcanvas', '/?renderer=playcanvas-preview', async (page, evidence) => {
+  ['playcanvas-default', '/', async (page, evidence) => {
     await page.waitForSelector('canvas.pc-preview__canvas', { timeout: 30000 });
     // Asset and shader counters live in the player's diagnostic panel, which is
     // closed by default. Open it as a real user would before querying progress.
@@ -171,7 +171,7 @@ const cases = [
       throw new Error('PlayCanvas canvas backbuffer is unexpectedly small.');
     }
   }],
-  ['three-zone-transition', '/', async (page, evidence) => {
+  ['three-legacy-rollback', '/?renderer=three-legacy', async (page, evidence) => {
     await page.waitForFunction(() =>
       document.querySelector('.game-shell')?.getAttribute('data-world-zone') === 'serre7',
     undefined, { timeout: 45000 });
@@ -196,7 +196,7 @@ const cases = [
     }));
     evidence.reactDepthErrors = evidence.consoleErrors.filter(message =>
       /maximum update depth exceeded|react error #185|error #185/i.test(message));
-    if (evidence.zone !== 'zone_verte') throw new Error('Three.js did not complete the serre7 → zone_verte transition.');
+    if (evidence.zone !== 'zone_verte') throw new Error('Three.js rollback did not complete the serre7 → zone_verte transition.');
     if (evidence.reactDepthErrors.length) throw new Error('React update-depth regression remains after zone transition.');
   }]
 ];
