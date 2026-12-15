@@ -65,3 +65,17 @@
 ## PR #15 terminée et prochaine tranche
 
 La charrette de Mireille et sa projection cargo sont intégrées sur `main` via PR #15. La suite à traiter est l'interaction de conteneur cart dans PlayCanvas: inspecter puis transférer des Items physiques via commandes idempotentes, sans ouvrir la route de transfert générique à un conteneur non autorisé.
+
+
+## Tranche charrette — inventaire PlayCanvas en cours
+
+- Branche courte: `work/playcanvas-cart-interactions`, basée sur `main@b29f6c454a3ce712b14945e651e58bfdca798807`.
+- Bud dispose d'un droit d'accès explicite au chariot appartenant à Mireille; ce droit est délégué dans la politique owner sans changer le propriétaire du conteneur.
+- L'inventaire React est une projection read-only des ItemEntity réelles. Les transferts aller/retour appellent `executeTransferItem` et conservent reçus idempotents, provenance, réservations, capacités promises, portée et contrôle de version.
+- Le root collider cart est une cible PlayCanvas `container`; les meshes cargo restent non-pickables. SAVE_VERSION 14 / physicalWorld schema 1 ne changent pas.
+- La certification attend les workflows PR stable et runtime. L'accès GitHub seul ne permet pas de lancer de test local; ne pas annoncer un résultat avant CI.
+
+## Limites / suite après l'inventaire
+
+- Vérifier en Chromium: ouverture du root cart, affichage de la cargaison réelle, transfert aller/retour, réservation bloquée, fermeture hors portée et transition zone.
+- Après CI verte: deuxième transporteur réellement recruté et deuxième charrette; ensuite shipments inter-villages physiques sans stocks fictifs.

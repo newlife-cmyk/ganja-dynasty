@@ -651,7 +651,7 @@ export interface PhysicalHempCommerceState {
 
 export type ContainerAccess =
   | { policy: 'open' }
-  | { policy: 'owner'; ownerId: string }
+  | { policy: 'owner'; ownerId: string; actorIds?: readonly string[] }
   | { policy: 'allowlist'; actorIds: readonly string[] };
 
 export interface ContainerEntity {
@@ -1674,7 +1674,9 @@ function validId(value: string): boolean {
 
 function validAccess(access: ContainerAccess): boolean {
   if (!access || !['open', 'owner', 'allowlist'].includes(access.policy)) return false;
-  if (access.policy === 'owner') return validId(access.ownerId);
+  if (access.policy === 'owner') return validId(access.ownerId)
+    && (access.actorIds === undefined || (Array.isArray(access.actorIds)
+      && access.actorIds.every(actorId => validId(actorId))));
   if (access.policy === 'allowlist') return Array.isArray(access.actorIds) && access.actorIds.length > 0
     && access.actorIds.every(actorId => validId(actorId));
   return true;
@@ -1701,7 +1703,7 @@ function distance(a: WorldVector3, b: WorldVector3): number {
 function canAccess(actorId: string, access: ContainerAccess): boolean {
   switch (access.policy) {
     case 'open': return true;
-    case 'owner': return actorId === access.ownerId;
+    case 'owner': return actorId === access.ownerId || !!access.actorIds?.includes(actorId);
     case 'allowlist': return access.actorIds.includes(actorId);
     default: return false;
   }

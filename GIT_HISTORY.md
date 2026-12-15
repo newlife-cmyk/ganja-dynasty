@@ -2933,3 +2933,13 @@ e224f6c618fb39ec6ac471c70e2b3d8e37aa93b6 refs/heads/main
 - SHA-256 du ZIP payload Netlify: `93f48fdfc6e84b6139e8aea12bc7c2d966f06ab7b853a4bebeace312389c30de`.
 - Les workflows push post-merge sur `c68ed1d` (`49459494549` stable, `49459494521` browser) étaient queued lors du dernier contrôle; ils doivent être consultés séparément avant de traiter leur propre résultat comme certification du HEAD main.
 - Prochaine tranche: interaction/inventaire cart et transferts sacoche ↔ cart par commandes transactionnelles idempotentes, UI read-only, vérification capacité/réservations/save/load; branche créée depuis main: `work/playcanvas-cart-interactions`.
+
+
+## 2026-12-15 — PlayCanvas cart inventory interaction
+
+- Branche courte: `work/playcanvas-cart-interactions`.
+- Ajout du droit d'accès explicite Bud sur le chariot appartenant à Mireille; anciennes sauvegardes reçoivent ce droit via la migration additive existante.
+- Inventaire de charrette read-only basé sur ItemEntity réelles; commandes aller/retour via `executeTransferItem`, reçus idempotents, contrôle de portée, permissions, réservations et capacités de destination.
+- Le root du chariot devient une cible PlayCanvas `container`; les meshes cargo restent non-pickables.
+- Tests ajoutés pour ouverture, rejets sans mutation, aller-retour, identité/provenance, quantités réservées et fermeture portée/zone.
+- Résultats CI et statut de PR à compléter après exécution des workflows.

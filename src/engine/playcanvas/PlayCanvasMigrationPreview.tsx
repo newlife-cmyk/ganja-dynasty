@@ -15,6 +15,7 @@ import { getPlayCanvasCameraYawForLocation } from './playCanvasCameraOrientation
 import { isSafeSavedPosition } from '../../world/worldNavigation';
 import { PLAYER_ROOT_SPAWN_Y } from '../../systems/assets/worldScaleConstants';
 import { GREENHOUSE_CAPSULE_WORLD_ITEM_ID } from '../../simulation/physicalWorldFactory';
+import { PhysicalCartInventoryPanel } from '../../ui/PhysicalCartInventoryPanel';
 
 const INITIAL_STATUS: RendererStatus = {
   phase: 'starting',
@@ -233,9 +234,13 @@ export function PlayCanvasMigrationPreview() {
             changed = true;
             break;
           }
-          case 'container':
-            changed = state.openPhysicalHouseholdPantry(target.id, playerPosition.current);
+          case 'container': {
+            const container = state.physicalWorld.containers[target.id];
+            changed = container?.kind === 'cart'
+              ? state.openPhysicalCartInventory(target.id)
+              : state.openPhysicalHouseholdPantry(target.id, playerPosition.current);
             break;
+          }
           case 'workstation': {
             const station = state.physicalWorld.workstations?.[target.id];
             if (!station) {
@@ -414,6 +419,7 @@ export function PlayCanvasMigrationPreview() {
             playerPosition={playerPosition}
           />
           <Dialogue />
+          <PhysicalCartInventoryPanel />
           <div className="crosshair" aria-hidden="true">+</div>
           <div className="mobile-controls" aria-label="Commandes tactiles">
             <button aria-label="Avancer" onPointerDown={() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }))} onPointerUp={() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' }))} onPointerLeave={() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' }))} onPointerCancel={() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' }))}>↑</button>

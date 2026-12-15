@@ -109,6 +109,7 @@ export function ensureBasseRiveCourierInfrastructure(source: PhysicalWorldState,
   const hasCart = existingCart?.kind === 'cart'
     && existingCart.access.policy === 'owner'
     && existingCart.access.ownerId === BASSE_RIVE_COURIER_ACTOR_ID
+    && existingCart.access.actorIds?.includes(BUD_ACTOR_ID) === true
     && !!existingCart.position && !!existingCart.interactionPosition;
   const hasJobMap = !!source.haulingJobs;
   const repairWorkstation = source.workstations?.[REPAIR_BENCH_ID];
@@ -137,7 +138,7 @@ export function ensureBasseRiveCourierInfrastructure(source: PhysicalWorldState,
       capacityMassKg: existingCart?.capacityMassKg ?? 80,
       capacityVolumeLitres: existingCart?.capacityVolumeLitres ?? 160,
       maxSlots: existingCart?.maxSlots ?? 16,
-      access: { policy: 'owner', ownerId: BASSE_RIVE_COURIER_ACTOR_ID },
+      access: { policy: 'owner', ownerId: BASSE_RIVE_COURIER_ACTOR_ID, actorIds: [BUD_ACTOR_ID] },
       position: existingCart?.position ?? courierCartPosition(actorPosition, source.actors[BASSE_RIVE_COURIER_ACTOR_ID]?.heading ?? 0),
       interactionPosition: existingCart?.interactionPosition ?? { ...actorPosition },
       version: (existingCart?.version ?? 0) + (hasCart ? 0 : 1),
