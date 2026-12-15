@@ -2,9 +2,9 @@
 
 ## Base active
 
-- Version applicative encore étiquetée : 0.12.3-preview.47. Ne pas incrémenter preview.48 avant certification.
+- Version applicative : `0.12.3-preview.48`, code/constant runtime/titre HTML synchronisés au commit `4b07682`.
 - Branche de travail : feat/preview48-engine-audit-react-recovery.
-- HEAD initial de certification et de refonte : `9f8bba7282096bbf2d92513e881779cdf7bb60f8` (run 49433322583 à contrôler).
+- Build source vérifié : `9f8bba7282096bbf2d92513e881779cdf7bb60f8` (run 49433322583 SUCCESS) ; version preview.48 : `4b07682b7065d08591ed91dba6451c490d41debd`.
 - Renderer de production : Three.js / React Three Fiber / Rapier. PlayCanvas reste opt-in ; Babylon.js est un challenger de benchmark, pas encore intégré.
 - Sauvegarde : SAVE_VERSION=14 et physicalWorld.schemaVersion=1 inchangées.
 - Autorité : les systèmes métier TypeScript possèdent stocks/ItemEntitys, jobs, transactions, réservations, besoins, économie et sauvegardes. Aucun renderer, adaptateur physique ou navmesh ne crée ou détruit de stock.
@@ -70,7 +70,7 @@
 
 ## Livrables et certification finale — 15/12/2026
 
-- Run GitHub Actions `49433322583` : SUCCESS — [journal de CI](https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49433322583), commit du build `9f8bba7282096bbf2d92513e881779cdf7bb60f8`.
+- Run GitHub Actions `49433322583` : SUCCESS — [journal de CI](https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49433322583), build effectué juste avant l'incrément de version. Nouveau run sur le commit release preview.48 `4b07682` requis pour republier des artefacts versionnés `.48`.
 - Deux Netlify Drops présents dans l'artefact `ganja-dynasty-netlify-drops-9f8bba7282096bbf2d92513e881779cdf7bb60f8`, chacun 74 fichiers, intégrité ZIP testée, manifest et SHA-256 publiés. Le bundle reste partagé, seul le renderer par défaut est différent.
 - Checks CI verts : unit/regression, A*, workforce autonome, commandes/items physiques, hauling, alimentation, graines de chanvre, maintenance industrielle, audit autoritaire économie 120 jours, Netlify build, packager, Chromium smoke pour les deux renderers.
 - PlayCanvas : 31/31 assets, 55 rendered frames, WebGL2/SwiftShader, 12 FPS, 0.60 DPR, 35 draws, P95 100ms. Ne pas comparer cette valeur à Three sur matériel : c'est un GPU logiciel et la scène PlayCanvas n'est pas Basse-Rive.
