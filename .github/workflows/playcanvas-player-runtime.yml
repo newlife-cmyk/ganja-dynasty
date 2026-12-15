@@ -12,7 +12,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: playcanvas-player-runtime
+  # Keep browser evidence independent per PR while cancelling superseded runs of that PR.
+  group: playcanvas-player-runtime-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
