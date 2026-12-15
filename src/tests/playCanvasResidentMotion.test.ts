@@ -13,7 +13,7 @@ describe('PlayCanvas resident commute projection', () => {
     expect(resident).toBeDefined();
     if (!resident) return;
 
-    const resting = { ...resident, activity: 'dort chez lui' };
+    const resting = { ...resident, activity: 'dort chez lui', workforceState: 'off_shift' as const };
     const motion = createPlayCanvasResidentMotion(resting);
     const atHome = advancePlayCanvasResidentMotion(motion, resting, 0.1);
 
