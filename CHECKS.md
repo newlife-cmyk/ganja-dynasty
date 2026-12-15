@@ -34,3 +34,37 @@ Aucun chiffre SwiftShader ne doit être présenté comme performance matérielle
 - PlayCanvas est le renderer par défaut sur `/`; le runtime Three.js est uniquement disponible par `?renderer=three-legacy` pour rollback/diagnostic.
 - Le smoke Chromium vérifie d'abord PlayCanvas sur la route normale et conserve un test explicite du rollback legacy.
 - Le build livré reste à certifier par le workflow main sur le SHA de cutover.
+
+## Certification main — 15 décembre 2026 — commit `eae80835d54c4783234312ac790f6d6bf622f907`
+
+| Vérification | Dernière preuve | Statut |
+|---|---|---|
+| PR #14 résidents PlayCanvas, merge squash | `eae8083` | MERGED |
+| Suite Vitest complète | 66 fichiers, 405 passés, 4 ignorés | PASS |
+| Navigation piétonne A* | 29 assertions; détours autour des obstacles et accès tavernier | PASS |
+| Géométrie routière | 1 095 assertions; 40 nœuds, 49 segments connectés, 0 croisement non connecté | PASS |
+| Workforce autonome | 78 assertions; recrutement, routes domicile-travail, démarrage de tâche, hauling, attente, pauses et récupération | PASS |
+| Commandes Physical World | 143 assertions | PASS |
+| Maintenance industrielle | 76 assertions | PASS |
+| Audit économie/matières 120 jours | workflow stable `49451323447` | PASS |
+| Build Netlify + wrapper synthétique | workflow stable `49451323447`; TypeScript, Vite, `dist/index.html`, SPA root/nested | PASS |
+| Netlify Drop PlayCanvas | 78 fichiers; ZIP 16 835 776 octets; `unzip -t` sans erreur | PASS |
+| Runtime Chromium PlayCanvas par défaut | workflow stable `49451323447` | PASS |
+| Rollback explicite Three.js | workflow stable `49451323447`; route `?renderer=three-legacy` | PASS |
+| Résidents PlayCanvas | 40 projetés; 19 bloqués, 18 repos, 3 idle dans le snapshot de preuve | PASS |
+| Bud déplacement/saut/atterrissage | runtime `49451323445`; marche 0,263 m, saut +0,437 m, erreur d'atterrissage 0,109 m | PASS |
+| Ramassage ItemEntity et rejeu | ferraille `basse-rive-scrap-pile-01`; delta monde -1; replay sans transfert supplémentaire | PASS |
+| Erreurs navigateur/réseau | 0 console, 0 pageerror, 0 requête échouée, 0 réponse HTTP en erreur | PASS |
+
+### Artefacts et empreintes
+
+- Netlify Drop: [workflow artifact](https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49451323447/artifacts/16839600115)
+- Preuve runtime Bud/résidents: [workflow artifact](https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49451323445/artifacts/16838262023)
+- Preuve moteur PlayCanvas par défaut + rollback Three: [workflow artifact](https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49451323447/artifacts/16838003609)
+- SHA-256 du ZIP Netlify Drop: `5cf76d8ce52008e2dc5aa9c273d9770215d1ff727c13b9d685f793cf057d23e7`.
+
+### Réserves mesurées
+
+- Les runs Chromium utilisent WebGL2/SwiftShader; aucune mesure ne doit être présentée comme benchmark GPU matériel ou preuve de WebGPU.
+- Vite émet encore un avertissement de chunks >500 kB: vendor PlayCanvas ~2,87 MB, Ammo ~1,91 MB et vendor physics ~2,26 MB non gzippés. Le build fonctionne; le découpage différé reste un chantier d'optimisation.
+- La preuve résidents observe 40 acteurs projetés, mais l'échantillon instantané ne contient pas de résident en marche/travail/portage; les transitions visuelles sont couvertes par les tests unitaires. Les tâches réellement autonomes sont couvertes par les assertions workforce dédiées.
