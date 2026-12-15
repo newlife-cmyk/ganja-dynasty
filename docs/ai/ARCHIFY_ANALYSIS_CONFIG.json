@@ -5,7 +5,8 @@
       "authoritative-gameplay": [
         "src/core/**",
         "src/simulation/**",
-        "src/systems/**",
+        "src/systems/economy/**",
+        "src/systems/inventory/**",
         "src/data/**"
       ],
       "playcanvas-runtime": [
@@ -13,6 +14,9 @@
       ],
       "react-ui": [
         "src/ui/**"
+      ],
+      "persistence": [
+        "src/systems/save/**"
       ]
     },
     "rules": [
@@ -23,6 +27,14 @@
           "react-ui"
         ],
         "reason": "La simulation et les commandes métier doivent rester indépendantes du renderer et de la couche React."
+      },
+      {
+        "from": "persistence",
+        "disallow": [
+          "playcanvas-runtime",
+          "react-ui"
+        ],
+        "reason": "La persistance et les migrations de sauvegarde restent indépendantes du renderer et de la couche React."
       }
     ]
   }

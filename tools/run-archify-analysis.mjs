@@ -30,6 +30,13 @@ export function resolveArchifyRoot({
     });
     return !result.error && result.status === 0 ? result.stdout.trim() : null;
   },
+  isGitClean = (root) => {
+    const result = spawnSync('git', ['-C', root, 'status', '--porcelain', '--untracked-files=no'], {
+      encoding: 'utf8',
+      windowsHide: true,
+    });
+    return !result.error && result.status === 0 && result.stdout.trim().length === 0;
+  },
 } = {}) {
   const candidates = envRoot.trim()
     ? [{ root: envRoot.trim(), explicit: true }]
@@ -47,8 +54,12 @@ export function resolveArchifyRoot({
       continue;
     }
     const head = readGitHead(candidate.root);
-    if (head === ARCHIFY_PIN) return candidate.root;
-    rejected.push(`${candidate.root}: HEAD ${head ?? 'indisponible'} (attendu ${ARCHIFY_PIN})`);
+    const clean = isGitClean(candidate.root);
+    if (head === ARCHIFY_PIN && clean) return candidate.root;
+    const reason = head !== ARCHIFY_PIN
+      ? `HEAD ${head ?? 'indisponible'} (attendu ${ARCHIFY_PIN})`
+      : 'fichiers suivis modifiés ou état Git non vérifiable';
+    rejected.push(`${candidate.root}: ${reason}`);
     if (candidate.explicit) break;
   }
 
@@ -79,6 +90,7 @@ export function runArchifyAnalysis({
   platform = process.platform,
   existsSync = fs.existsSync,
   readGitHead,
+  isGitClean,
   mkdirSync = fs.mkdirSync,
   spawn = spawnSync,
   execPath = process.execPath,
@@ -102,6 +114,7 @@ export function runArchifyAnalysis({
       platform,
       existsSync,
       ...(readGitHead ? { readGitHead } : {}),
+      ...(isGitClean ? { isGitClean } : {}),
     });
   } catch (error) {
     errorLog(error.message);
@@ -114,6 +127,11 @@ export function runArchifyAnalysis({
   const stamp = now.toISOString().replace(/[:.]/g, '-');
   const outDir = path.join(outputParent, `analysis-${language}-${stamp}-${process.pid}`);
   const configPath = path.join(repoRoot, 'docs', 'ai', 'ARCHIFY_ANALYSIS_CONFIG.json');
+  const reportPath = path.join(outDir, 'analysis', 'repo.analysis.html');
+  if (!existsSync(configPath)) {
+    errorLog(`Configuration Archify introuvable: ${configPath}`);
+    return 2;
+  }
   const commandArgs = buildArchifyArgs({ cliPath, repoRoot, outDir, configPath, language });
 
   log(`Archify pin: ${ARCHIFY_PIN}`);
@@ -134,7 +152,11 @@ export function runArchifyAnalysis({
     errorLog(`Archify a échoué (code ${result.status ?? 'inconnu'}). Aucun résultat PASS n'est déclaré.`);
     return result.status ?? 1;
   }
-  log('Archify prepare terminé.');
+  if (!existsSync(reportPath)) {
+    errorLog(`Archify a quitté avec le code 0 mais le rapport attendu est absent: ${reportPath}`);
+    return 1;
+  }
+  log(`Rapport prêt: ${reportPath}`);
   return 0;
 }
 

@@ -14,7 +14,7 @@ Archify est intégré comme outil de développement transversal à la demande, p
 
 Le sous-module est épinglé sur un commit, pas sur la branche amont mobile. Ne pas le mettre à jour automatiquement. Le code amont reste intact ; les règles de projet sont dans le Skill interne et cette page. La racine Archify est sous Apache-2.0 ; le module Code Analysis déclare MIT. Conserver les licences et notices présentes dans le sous-module.
 
-Le dossier Windows déjà disponible chez l'utilisateur, `D:\archify`, peut servir à exécuter l'outil sans seconde copie. Le runner l'utilise seulement si son `HEAD` est identique à la révision épinglée. Sinon il retombe sur `vendor/archify`. Pour choisir un autre clone, définir `ARCHIFY_ROOT`, qui doit également être au commit épinglé.
+Le dossier Windows déjà disponible chez l'utilisateur, `D:\archify`, peut servir à exécuter l'outil sans seconde copie. Le runner l'utilise seulement si son `HEAD` est identique à la révision épinglée et si aucun fichier suivi n'est modifié. Sinon il retombe sur `vendor/archify`. Pour choisir un autre clone, définir `ARCHIFY_ROOT`, qui doit également être au commit épinglé.
 
 ## Pourquoi cette adaptation
 
@@ -35,7 +35,7 @@ npm run archify:analyze
 ```
 
 Le runner choisit :
-- sur Windows, `D:\archify` si la révision est exacte ;
+- sur Windows, `D:\archify` si la révision est exacte et si aucun fichier suivi n'est modifié ;
 - sinon, le sous-module Git `vendor/archify`.
 
 Il vérifie le commit avant d'exécuter l'outil. TypeScript/JavaScript est l'adaptateur par défaut. Pour le code d'outillage Python :
@@ -60,13 +60,14 @@ Le résultat est écrit sous `.archify/analysis-<langue>-<horodatage>/analysis/r
 
 La configuration `ARCHIFY_ANALYSIS_CONFIG.json` active une règle de frontière limitée et vérifiable :
 
-- `authoritative-gameplay` : `src/core`, `src/simulation`, `src/systems`, `src/data`.
+- `authoritative-gameplay` : `src/core`, `src/simulation`, `src/data`, `src/systems/economy`, `src/systems/inventory`.
+- `persistence` : `src/systems/save`.
 - `playcanvas-runtime` : `src/engine/playcanvas`.
 - `react-ui` : `src/ui`.
 
-La règle interdit aux modules de gameplay autoritaires d'importer directement le runtime PlayCanvas ou l'interface React. Cela reflète la séparation du projet : commandes et simulation possèdent l'état métier ; React présente l'interface ; PlayCanvas projette le monde et gère le runtime graphique.
+Les règles interdisent aux couches gameplay et persistance d'importer directement le runtime PlayCanvas ou l'interface React. Le périmètre évite volontairement `src/systems/**` en bloc : `assets`, `camera`, `diagnostics`, `input` et `rendering` contiennent aussi des adaptateurs et systèmes de présentation, pas uniquement de l'autorité métier. Les classer tous comme gameplay créerait des constats trompeurs.
 
-Cette règle ne prétend pas décrire tous les sous-systèmes. `src/world`, `src/entities`, les modules de tests et l'outillage ne sont pas inclus dans ces trois couches. Les imports en dehors des couches sont donc hors de ce contrôle. Archify ne vérifie une frontière que si elle est configurée et affiche les comptes de couverture par couche. Un résultat « non vérifié » n'est jamais un résultat PASS.
+Cette règle ne décrit pas tous les sous-systèmes. `src/world`, `src/entities`, les systèmes de présentation, les modules de tests et l'outillage restent hors de ces couches tant que leurs contrats précis ne sont pas cartographiés. Les imports en dehors des couches sont donc hors de ce contrôle. Archify affiche les comptes de couverture par couche ; un résultat « non vérifié » n'est jamais un résultat PASS.
 
 ## Procédure d'analyse
 

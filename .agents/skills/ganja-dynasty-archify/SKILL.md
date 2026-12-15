@@ -29,7 +29,7 @@ Depuis la racine du dépôt :
 
 1. Vérifier `git status --short --branch`, `git rev-parse HEAD`, la branche et `git remote get-url origin`. Retirer tout identifiant ou jeton d'une URL avant de le citer.
 2. Vérifier le pin : `git submodule status -- vendor/archify`. Le commit attendu est documenté dans `docs/ai/ARCHIFY_INTEGRATION.md`.
-3. Le runner préfère `D:\archify` sur Windows uniquement si son HEAD Git correspond au pin exact ; sinon il utilise `vendor/archify`. On peut définir `ARCHIFY_ROOT` explicitement pour un autre emplacement, mais ce clone doit aussi correspondre au pin.
+3. Le runner préfère `D:\archify` sur Windows uniquement si son HEAD Git correspond au pin exact et si aucun fichier suivi n'est modifié ; sinon il utilise `vendor/archify`. On peut définir `ARCHIFY_ROOT` explicitement pour un autre emplacement, mais ce clone doit aussi correspondre au pin.
 4. Si le sous-module n'est pas initialisé, exécuter `git submodule update --init --recursive vendor/archify`. Ne pas avancer son pointeur.
 5. Vérifier Node.js >= 18 et pnpm 12.21.0. Si les dépendances de l'outil sont absentes, installer uniquement celles d'Archify avec `corepack pnpm --dir vendor/archify install --frozen-lockfile` (ou le chemin local choisi). Ne pas modifier le package.json ni le lockfile du jeu pour cette installation.
 
