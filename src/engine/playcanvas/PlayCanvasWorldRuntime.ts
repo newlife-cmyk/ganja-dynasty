@@ -1847,11 +1847,26 @@ export async function createPlayCanvasWorld(
     const updatePickTargetTelemetry = () => {
       const cameraComponent = camera.camera;
       const rect = canvas.getBoundingClientRect();
+      const projectedPhysicalCarts: { id: string; x: number; y: number }[] = [];
+      if (cameraComponent && rect.width > 0 && rect.height > 0) {
+        for (const [id, visual] of physicalCartNodes) {
+          const rootPosition = visual.root.getPosition();
+          const worldPosition = new pc.Vec3(rootPosition.x, rootPosition.y + 0.28, rootPosition.z);
+          const screenPosition = cameraComponent.worldToScreen(worldPosition, undefined, rect.width, rect.height);
+          if (!Number.isFinite(screenPosition.x) || !Number.isFinite(screenPosition.y)
+              || screenPosition.x < 12 || screenPosition.x > rect.width - 12
+              || screenPosition.y < 12 || screenPosition.y > rect.height - 12) continue;
+          projectedPhysicalCarts.push({ id, x: screenPosition.x, y: screenPosition.y });
+        }
+      }
+      canvas.dataset.playcanvasProjectedPhysicalCarts = JSON.stringify(
+        projectedPhysicalCarts.sort((left, right) => left.id.localeCompare(right.id, 'en')),
+      );
       if (!cameraComponent || rect.width <= 0 || rect.height <= 0 || activeWorldItems.length === 0) {
         delete canvas.dataset.playcanvasPickTargetId;
         delete canvas.dataset.playcanvasPickTargetX;
         delete canvas.dataset.playcanvasPickTargetY;
-        delete canvas.dataset.playcanvasProjectedWorldItems;
+        canvas.dataset.playcanvasProjectedWorldItems = '[]';
         return;
       }
 
@@ -2127,6 +2142,8 @@ export async function createPlayCanvasWorld(
     interactAtCenter = () => {
       const rect = canvas.getBoundingClientRect();
       const target = pickWorldTarget(rect.left + rect.width * 0.5, rect.top + rect.height * 0.5);
+      canvas.dataset.playcanvasLastInteractTargetKind = target?.kind ?? 'none';
+      canvas.dataset.playcanvasLastInteractTargetId = target?.id ?? '';
       if (target) onInteractTarget(target);
     };
 
@@ -2152,6 +2169,8 @@ export async function createPlayCanvasWorld(
     const pointerUp = (event: PointerEvent) => {
       if (dragging && !pointerMoved && event.button === 0) {
         const target = pickWorldTarget(event.clientX, event.clientY);
+        canvas.dataset.playcanvasLastInteractTargetKind = target?.kind ?? 'none';
+        canvas.dataset.playcanvasLastInteractTargetId = target?.id ?? '';
         if (target) onInteractTarget(target);
       }
       dragging = false;

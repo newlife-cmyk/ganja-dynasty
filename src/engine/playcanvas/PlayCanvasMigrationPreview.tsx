@@ -14,7 +14,13 @@ import { getVillageArrival, type VillageDestination } from '../../world/travelRo
 import { getPlayCanvasCameraYawForLocation } from './playCanvasCameraOrientation';
 import { isSafeSavedPosition } from '../../world/worldNavigation';
 import { PLAYER_ROOT_SPAWN_Y } from '../../systems/assets/worldScaleConstants';
-import { GREENHOUSE_CAPSULE_WORLD_ITEM_ID } from '../../simulation/physicalWorldFactory';
+import {
+  BUD_ACTOR_ID,
+  BUD_BACKPACK_ID,
+  BASSE_RIVE_COURIER_CART_ID,
+  GREENHOUSE_CAPSULE_WORLD_ITEM_ID,
+  SCRAP_WORLD_ITEM_ID,
+} from '../../simulation/physicalWorldFactory';
 import { PhysicalCartInventoryPanel } from '../../ui/PhysicalCartInventoryPanel';
 
 const INITIAL_STATUS: RendererStatus = {
@@ -35,6 +41,8 @@ export function PlayCanvasMigrationPreview() {
   const [lastPickupCommandId, setLastPickupCommandId] = useState('');
   const [pickupReplayStatus, setPickupReplayStatus] = useState('idle');
   const [pickupReplayCommandId, setPickupReplayCommandId] = useState('');
+  const [cartE2eStatus, setCartE2eStatus] = useState('idle');
+  const [cartE2eItemId, setCartE2eItemId] = useState('');
   const [worldSnapshot, setWorldSnapshot] = useState(() => buildPlayCanvasWorldSnapshot(useGameStore.getState()));
   const snapshotRef = useRef(worldSnapshot);
   const initialPlayer = worldSnapshot.actors.find(actor => actor.kind === 'player');
@@ -163,8 +171,75 @@ export function PlayCanvasMigrationPreview() {
       setInteractionMessage(useGameStore.getState().message);
       setPickupReplayStatus(accepted ? 'accepted' : 'rejected');
     };
+
+    const prepareCartInventory = () => {
+      const current = useGameStore.getState();
+      if (current.zone !== 'zone_verte') current.setZone('zone_verte');
+      const state = useGameStore.getState();
+      const world = state.physicalWorld;
+      const cart = world.containers[BASSE_RIVE_COURIER_CART_ID];
+      const backpack = world.containers[BUD_BACKPACK_ID];
+      const item = world.items[SCRAP_WORLD_ITEM_ID];
+      const actor = world.actors[BUD_ACTOR_ID];
+      const approach = cart?.interactionPosition ?? cart?.position;
+      const hasAccess = cart?.access.policy === 'owner'
+        && (cart.access.ownerId === BUD_ACTOR_ID || cart.access.actorIds?.includes(BUD_ACTOR_ID) === true);
+      const itemInBackpack = !!item && item.location.kind === 'container'
+        && item.location.containerId === BUD_BACKPACK_ID && !!backpack?.itemIds.includes(item.id);
+      const reservedQuantity = item
+        ? Object.values(world.reservations ?? {})
+            .filter(reservation => reservation.itemId === item.id)
+            .reduce((total, reservation) => total + reservation.quantity, 0)
+        : 0;
+      if (!cart || cart.kind !== 'cart' || !cart.position || !approach || !actor || !hasAccess
+          || !itemInBackpack || reservedQuantity > 0
+          || (item.ownerId && item.ownerId !== BUD_ACTOR_ID)) {
+        setCartE2eStatus('rejected');
+        return;
+      }
+
+      // Reuse the physical ferraille stack already restored from the real v14 save.
+      // Container interaction points sit at ground height; preserve Bud's capsule-root Y
+      // so the test does not teleport the player camera below the terrain surface.
+      const position: [number, number, number] = [approach.x, actor.position.y, approach.z];
+      playerPosition.current = position;
+      state.setPlayerPosition(position);
+      runtimeRef.current?.setCameraYaw(Math.atan2(
+        cart.position.x - approach.x,
+        cart.position.z - approach.z,
+      ));
+      setCartE2eItemId(item.id);
+      setCartE2eStatus('ready');
+    };
+
+    const movePlayerOutsideCartRange = () => {
+      const state = useGameStore.getState();
+      const cart = state.activePhysicalCartId
+        ? state.physicalWorld.containers[state.activePhysicalCartId]
+        : state.physicalWorld.containers[BASSE_RIVE_COURIER_CART_ID];
+      const actor = state.physicalWorld.actors[BUD_ACTOR_ID];
+      const approach = cart?.interactionPosition ?? cart?.position;
+      if (!cart || cart.kind !== 'cart' || !actor || !approach) {
+        setCartE2eStatus('rejected');
+        return;
+      }
+      const position: [number, number, number] = [
+        approach.x + actor.interactionRangeMetres + 1,
+        actor.position.y,
+        approach.z,
+      ];
+      playerPosition.current = position;
+      state.setPlayerPosition(position);
+    };
+
     window.addEventListener('gd:replay-world-item-pickup', replayPickup);
-    return () => window.removeEventListener('gd:replay-world-item-pickup', replayPickup);
+    window.addEventListener('gd:prepare-cart-inventory', prepareCartInventory);
+    window.addEventListener('gd:move-player-outside-cart-range', movePlayerOutsideCartRange);
+    return () => {
+      window.removeEventListener('gd:replay-world-item-pickup', replayPickup);
+      window.removeEventListener('gd:prepare-cart-inventory', prepareCartInventory);
+      window.removeEventListener('gd:move-player-outside-cart-range', movePlayerOutsideCartRange);
+    };
   }, []);
 
   // Subscribe only to authoritative simulation inputs; HUD-only Zustand updates
@@ -333,6 +408,8 @@ export function PlayCanvasMigrationPreview() {
       data-last-pickup-command-id={lastPickupCommandId}
       data-pickup-replay-status={pickupReplayStatus}
       data-pickup-replay-command-id={pickupReplayCommandId}
+      data-cart-e2e-status={cartE2eStatus}
+      data-cart-e2e-item-id={cartE2eItemId}
       data-renderer-status={status.phase}
     >
       <canvas ref={canvasRef} className="pc-preview__canvas" aria-label={worldSnapshot.zone === 'serre7' ? 'Serre 7 · scène PlayCanvas' : 'Basse-Rive · scène PlayCanvas'} />
