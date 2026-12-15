@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "taskId": "playcanvas-cart-cargo-projection",
+  "taskId": "playcanvas-cart-interaction",
   "goal": "Migration complète du renderer de production vers PlayCanvas 2.24.4. Porter le monde réel (terrain, routes, bâtiments, agriculture), Bud et caméra, PNJ/animations, physique/charrettes/colliders, items physiques/containers/workstations, interactions par entityId vers commandes autoritaires, UI/overlay, transitions et cycle save/load. WebGPU prioritaire avec fallback WebGL2. Three/R3F n'est qu'un renderer de comparaison/rollback temporaire; aucune suppression tant que la matrice de parité n'est pas verte. Ne jamais créer de stock, de job, de position résidente ou de résultat de simulation côté moteur.",
   "selectedCanonicalSkills": [
     "project-onboarding",
@@ -37,33 +37,33 @@
   ],
   "loadedSourceModules": [],
   "selectionRationale": {
-    "route": "La tranche courte playcanvas-cart-cargo-projection s'inscrit dans le profil global playcanvas-production-migration.",
+    "route": "La tranche courte playcanvas-cart-interaction suit l'intégration et la certification PR15 cart/cargo.",
     "ownership": "PhysicalWorld/ItemEntity/ContainerEntity/PhysicalHaulingJob et executeTransferItem possèdent l'identité, les quantités, les réservations, les transferts et les transforms. PlayCanvas ne projette que le snapshot.",
-    "git": "main reste le tronc stable. Une seule branche courte work/* est ouverte pour la tranche charrette; squash-merge vers main après CI, puis suppression manuelle de la branche fusionnée."
+    "git": "main reste le tronc stable. PR15 cart/cargo est squash-mergée; une seule branche courte work/playcanvas-cart-interactions est ouverte depuis main. Ne pas coder sur l'ancienne branche fusionnée."
   },
-  "readReceipt": "Lecture courante: AGENTS.md, README, MEMORY.md, NEXT_TASK.md, CHECKS.md, GIT_HISTORY.md, ADR 0004, package.json et lockfile. Lecture des 21 Skills canoniques PlayCanvas, avec sélection ciblée de 14 skills pour cette tranche. Audit du ContainerEntity, ItemEntity, PhysicalHaulingJob, moveWorkerTowardNextPoint, dispatcher A*, executeTransferItem, factory de Basse-Rive, migrations de sauvegarde, tests courier/scheduler, snapshot PlayCanvas et runtime PlayCanvas. La tranche résidents PR #14 est squash-mergée et certifiée. La charrette suivante doit être un vrai ContainerEntity kind=cart, possédé par Mireille, avec transform et contenu ItemEntity exact; le mesh et les cargaisons ne sont que des projections. Le vieux panier reste une compatibilité/fallback, pas un deuxième stock. Revue de la validation de la tâche active et correction du reçu: le GLB de charrette est projeté et interpolé, mais aucun collider interactif/physique dédié n'a encore été certifié pour le chariot. Revue runtime mise à jour après le collider cinématique de charrette: le conteneur participe aux collisions monde, mais est filtré du picking jusqu'à une UI de chariot dédiée; les meshes cargo restent non ramassables séparément.",
+  "readReceipt": "Lecture courante: AGENTS.md, README, MEMORY.md, NEXT_TASK.md, CHECKS.md, GIT_HISTORY.md, ADR 0004, package.json et lockfile. Lecture des 21 Skills canoniques PlayCanvas, avec sélection ciblée de 14 skills pour cette tranche. Audit du ContainerEntity, ItemEntity, PhysicalHaulingJob, moveWorkerTowardNextPoint, dispatcher A*, executeTransferItem, factory de Basse-Rive, migrations de sauvegarde, tests courier/scheduler, snapshot PlayCanvas et runtime PlayCanvas. La tranche résidents PR #14 est squash-mergée et certifiée. La charrette suivante doit être un vrai ContainerEntity kind=cart, possédé par Mireille, avec transform et contenu ItemEntity exact; le mesh et les cargaisons ne sont que des projections. Le vieux panier reste une compatibilité/fallback, pas un deuxième stock. Revue de la validation de la tâche active et correction du reçu: le GLB de charrette est projeté et interpolé, mais aucun collider interactif/physique dédié n'a encore été certifié pour le chariot. Revue runtime mise à jour après le collider cinématique de charrette: le conteneur participe aux collisions monde, mais est filtré du picking jusqu'à une UI de chariot dédiée; les meshes cargo restent non ramassables séparément. PR15 cart/cargo squash-mergée sur main c68ed1d après PASS des workflows browser 49459028053 et stable 49459028073. La preuve browser confirme yaw 0→1,46, pickup ItemEntity ferraille delta -1, replay idempotent et save/load v14 exact; la preuve stable confirme Netlify build/zip, A*, workforce, audit 120 jours, PlayCanvas default et rollback Three. Nouvelle tranche: ouvrir et gérer l'inventaire d'un cart via commandes transactionnelles, pas depuis renderer.",
   "currentSlice": {
-    "task": "Ajouter la charrette physique de Mireille et projeter son cargo ItemEntity réel dans PlayCanvas",
+    "task": "Rendre l'inventaire des charrettes physiques inspectable et transférable dans PlayCanvas",
     "status": "in_progress",
-    "branch": "work/playcanvas-cart-cargo",
+    "branch": "work/playcanvas-cart-interactions",
     "baseHeads": {
-      "main": "4cd4eafbc48146180f5ad81ba621b633fb825660"
+      "main": "c68ed1d739d74f679a8bade7e454c4ef7f8cfb27"
     },
     "changesInProgress": [
-      "Migration additive idempotente: ContainerEntity kind=cart, propriétaire resident:mireille, capacité et transform persistés",
-      "Dispatcher: préférer la charrette aux paniers/sacs possédés lorsqu'elle a une capacité libre; fallback déterministe si pleine",
-      "Trajet: position de charrette en arrière du worker à partir du heading autoritaire, déplacement sur ticks logiques",
-      "Snapshot: exposer ownerActorId, heading, ItemEntity exact (ID, definitionId, quantité, réservations) et phase du hauling job",
-      "PlayCanvas: rendre le GLB de charrette avec collider cinématique monde, filtré du raycast caméra et du picking générique; cargo dérivé des ItemEntity et interpolation visuelle; exclure cart du proxy générique"
+      "Interaction root cart explicite; ne plus envoyer un cart au handler de garde-manger",
+      "Action store openPhysicalCartInventory avec validation zone, portée, identité du conteneur et accès",
+      "Panneau React alimenté par snapshot read-only: ItemEntity exact, quantité libre/réservée, lots/provenance et capacité masse/volume/slots",
+      "Transferts cart ↔ sacoche via executeTransferItem, reçus idempotents, expectedWorldVersion, droits et capacité revalidés",
+      "Fermeture de l'inventaire en sortie de portée, transition de zone, disparition cart ou fermeture explicite; aucun état périmé"
     ],
     "completionGates": [
-      "Migration v14 additive, idempotente et validée pour ancienne sauvegarde avec panier et nouvelle sauvegarde avec cart",
-      "Dispatcher sélectionne cart, réserve capacité et transporte le même ItemEntity; aucune duplication ni perte",
-      "Blocage, reprise, annulation, livraison et save/load préservent cargo, réservations, position et invariants",
-      "Snapshot stable et trié expose chaque item réel du cart et son propriétaire/orientation",
-      "PlayCanvas projette le GLB et le cargo à partir du snapshot; aucune quantité/ID inventé; pas de doublon avec containerNodes",
-      "Runtime Chromium confirme le chargement du GLB, un collider cinématique par cart, l'exclusion du picking générique et les compteurs cargo; les scénarios cargo plein/non vide et livraison sont couverts par les tests métier et snapshot",
-      "Vitest, contrôles métier, TypeScript strict, audit npm, build Netlify et workflow stable verts"
+      "Ouverture acceptée dans la portée et rejetée hors portée, zone inactive, mauvais type, cart absent ou accès invalide sans mutation",
+      "Transferts partiels/totaux dans les deux sens conservent ID, quantité, parent unique, qualité, provenance et reçu",
+      "Les quantités réservées par hauling et la capacité entrante promise sont indisponibles pour le joueur",
+      "Replay idempotent et expectedWorldVersion périmé refusé sans mutation supplémentaire",
+      "Save/load v14 conserve les items et ferme toute UI temporaire",
+      "Chromium confirme click cart root, inspecter inventory, transférer un item autorisé, close/hors portée, zéro console/network error",
+      "Vitest, scripts métier, TypeScript strict, npm audit, Netlify Drop, runtime PlayCanvas default et rollback Three passent"
     ]
   },
   "completionGates": [
