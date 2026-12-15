@@ -321,6 +321,24 @@ export function PlayCanvasMigrationPreview() {
           housing: state.economy.community.settlements.basse_rive.housing,
           officeLevel: state.economy.community.employmentOffices.basse_rive.level,
           nextCandidateDay: state.economy.community.employmentOffices.basse_rive.nextCandidateDay,
+          marketSales: state.economy.community.settlements.basse_rive.marketSales ?? 0,
+          marketRevenue: state.economy.community.settlements.basse_rive.marketRevenue ?? 0,
+          marketUnmetDemand: state.economy.community.settlements.basse_rive.marketUnmetDemand ?? 0,
+          totalExportRevenue: state.economy.community.totalExportRevenue,
+          totalWagesPaid: state.economy.community.totalWagesPaid,
+          totalInterVillageTradeValue: state.economy.community.totalInterVillageTradeValue,
+          outstandingTradeCredit: state.economy.community.tradeCredits
+            .filter(credit => credit.debtor === 'basse_rive')
+            .reduce((total, credit) => total + credit.amount, 0),
+          weeklyPayroll: state.economy.community.residents
+            .filter(resident => resident.village === 'basse_rive')
+            .reduce((total, resident) => total + (resident.lifeStage === 'apprenti' ? 1
+              : resident.lifeStage === 'actif' && resident.profession !== 'habitant'
+                ? ({ cultivateur: 4, teilleur: 5, papetier: 5, meunier: 4, boulanger: 4, fileuse: 4, tisserand: 5, cordier: 4, tailleur: 5, carrier: 5, macon: 5, tavernier: 4, marchand: 4, herboriste: 4, pressier: 4, artisan: 5, coursier: 5 } as Record<string, number>)[resident.profession] ?? 0
+                : 0), 0),
+          wageArrears: state.economy.community.residents
+            .filter(resident => resident.village === 'basse_rive')
+            .reduce((total, resident) => total + resident.unpaidWages, 0),
         },
         itinerants: state.economy.community.residents
           .filter(resident => resident.village === 'basse_rive' && resident.residentType === 'itinerant')
