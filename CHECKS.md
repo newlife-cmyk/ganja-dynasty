@@ -69,13 +69,46 @@ Aucun chiffre SwiftShader ne doit être présenté comme performance matérielle
 - Vite émet encore un avertissement de chunks >500 kB: vendor PlayCanvas ~2,87 MB, Ammo ~1,91 MB et vendor physics ~2,26 MB non gzippés. Le build fonctionne; le découpage différé reste un chantier d'optimisation.
 - La preuve résidents observe 40 acteurs projetés, mais l'échantillon instantané ne contient pas de résident en marche/travail/portage; les transitions visuelles sont couvertes par les tests unitaires. Les tâches réellement autonomes sont couvertes par les assertions workforce dédiées.
 
+
 ## PR #15 — charrette physique Mireille — 15 décembre 2026
 
-**Statut : EN ATTENTE — non certifiée, non fusionnée.** La dernière PR ouverte est https://github.com/newlife-cmyk/ganja-dynasty/pull/15 sur `work/playcanvas-cart-cargo`.
+**Statut: MERGED et PR CI PASS.** PR #15 squash-mergée sur `main` au commit `c68ed1d739d74f679a8bade7e454c4ef7f8cfb27`. Branche source `work/playcanvas-cart-cargo`, head testé `2f8b4146497c43360fd295fbe73cf71880364af8`.
 
-- Les workflows `Stable gameplay, engine migration and Netlify release` et `PlayCanvas Bud and physical-item browser runtime` ont été signalés `pending`; la récupération des jobs ne renvoyait pas encore de job exécuté au dernier contrôle.
-- Les scripts métier et Vitest ont été étendus pour cart-first/fallback, réservation de capacité, livraison, blocage/reprise, sauvegarde JSON, split d'ItemEntity, snapshot propriétaire/heading/provenance/réservations et absence de duplication.
-- Le runtime browser vérifie la présence de la charrette physique et la cohérence des compteurs cargo; le transport chargé et le blocage/reprise sont vérifiés dans les tests backend/snapshot.
-- Aucune ligne PASS, mesure de build, Netlify Drop ou preuve Chromium ne doit être ajoutée pour PR #15 avant réception d'un run terminé sur son HEAD.
-- La certification précédente de PR #14 ci-dessus demeure la dernière release verte.
+| Vérification PR #15 | Preuve | Statut |
+|---|---|---|
+| Installation Node/npm pinned + audit npm | workflow browser `49459028053`, stable `49459028073` | PASS |
+| Contrats dépôt / skills / docs / imports | workflow stable `49459028073` | PASS |
+| Vitest complet | workflow stable `49459028073` | PASS |
+| TypeScript strict | workflow browser `49459028053` | PASS |
+| Pickup / receipt / replay Physical World | browser `49459028053` | PASS |
+| Mouvement, saut et atterrissage Bud | browser: marche 0,322 m; saut +0,650 m; erreur atterrissage 0,012 m | PASS |
+| Navigation piétonne A* / workforce autonome | stable `49459028073` | PASS |
+| Audit économie/matières 120 jours | stable `49459028073` | PASS |
+| Build Netlify + wrapper + smoke SPA | stable `49459028073` | PASS |
+| Paquet Netlify Drop + ZIP integrity | stable `49459028073`; manifeste de build 78 fichiers | PASS |
+| PlayCanvas par défaut + rollback Three explicite | stable `49459028073` / Chromium | PASS |
+| Cargo réel: projection cart vide, collider cinématique | browser runtime: 1 cart, 1 collider, cargo 0 sans fabrication de stock | PASS |
+| Ramassage ferraille exact + idempotence | même ID `basse-rive-scrap-pile-01`; world item count delta -1; retry no-op; save v14 avec parent unique/reçu/événement | PASS |
+| Erreurs navigateur/réseau | 0 consoleErrors, 0 pageErrors, 0 failedRequests, 0 responseErrors | PASS |
+
+### Artefacts et empreintes PR
+
+- Netlify Drop package: [workflow artifact 16842108203](https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49459028073/artifacts/16842108203)
+- Preuve stable/runtime renderer: [workflow artifact 16842476745](https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49459028073/artifacts/16842476745)
+- Preuve navigateur Bud/item/cart: [workflow artifact 16840673714](https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49459028053/artifacts/16840673714)
+- SHA-256 payload `GANJA_DYNASTY_PLAYCANVAS_NETLIFY.zip`: `93f48fdfc6e84b6139e8aea12bc7c2d966f06ab7b853a4bebeace312389c30de`.
+
+### Post-merge main
+
+Les push workflows sur le squash main `c68ed1d` ont été créés:
+- Stable `49459494549`: queued au dernier contrôle.
+- Browser `49459494521`: queued au dernier contrôle.
+
+Ils restent à observer; les PASS ci-dessus sont les vérifications PR sur l'arbre de fusion équivalent, pas un statut supposé des jobs push main.
+
+### Réserves techniques
+
+- Chromium CI utilise WebGL2/SwiftShader; aucune mesure ne doit être présentée comme benchmark GPU matériel ni preuve de WebGPU.
+- Vite avertit encore sur plusieurs chunks >500 kB (store, Three rollback, Ammo, physics et PlayCanvas); le build passe mais code-splitting différé reste un chantier.
+- Le browser PR vérifie une charrette vide et son collider, pas une tournée complète chargée affichée visuellement durant une course. Le contenu exact, le transport, le blocage/reprise, le split, la livraison et la capacité sont couverts par tests backend/snapshot; ne pas prétendre à un test navigateur de tournée cargo non effectué.
 
