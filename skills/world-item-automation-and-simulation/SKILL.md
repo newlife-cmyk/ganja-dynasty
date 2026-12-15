@@ -94,7 +94,7 @@ Simulation LOD et rendu LOD sont séparés. Les stocks rangés sont ancrés à l
 
 ## Référence implémentée : transporteur physique
 
-Pour la première verticalité PNJ, charger [`physical-hauling-jobs.md`](../../docs/architecture/physical-hauling-jobs.md). La commande `assign-haul-job` réserve l'item/stack et sa quantité avant départ, le worker suit un corridor piéton A* validé, prélève dans son propre panier, puis dépose dans le conteneur cible. La progression est au tick logique ; la représentation 3D lit l'acteur et le contenu du panier. Les ordres bloqués gardent le cargo et exposent une raison ; la reprise passe par un tick ultérieur. Les objets traversent ensuite le même work order machine, sans nouvelle source de stock.
+Pour la première verticalité PNJ, charger [`physical-hauling-jobs.md`](../../docs/architecture/physical-hauling-jobs.md). La commande `assign-haul-job` réserve l'item/stack et sa quantité avant départ, le worker suit un corridor piéton A* validé, prélève dans son chariot possédé (panier en fallback), puis dépose dans le conteneur cible. La progression est au tick logique ; la représentation 3D lit l'acteur, le transform du chariot et les ItemEntity réellement contenus. Les ordres bloqués gardent le cargo et exposent une raison ; la reprise passe par un tick ultérieur. Les objets traversent ensuite le même work order machine, sans nouvelle source de stock.
 
 Le test `npm run check:physical-courier-store` traverse le vrai store : dispatcher → PNJ → item → buffer → capsule apportée par BUD → production → kit → socket relais. Cela couvre une verticalité seulement. Ne jamais généraliser les preuves d'une course à l'ensemble des métiers ou du monde.
 
