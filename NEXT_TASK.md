@@ -7,9 +7,13 @@
 - Moteur unique en développement: PlayCanvas 2.24.4. Three.js n'est accessible qu'en rollback explicite, sans nouveau développement.
 - Save v14, physicalWorld schema1, inchangés.
 
-## Blocage de validation prioritaire — 15 décembre 2026
+## Dernière validation — 15 décembre 2026
 
-Avant le portage des habitants/charrettes ci-dessous, corriger et certifier le test navigateur du saut PlayCanvas: le dernier run échoue sur l'assertion Space non consommé/non bufferisé. Le workflow a été instrumenté pour inclure les données clavier/input/grounded dans le message d'erreur; relancer le navigateur et corriger la cause réelle sans affaiblir l'assertion gameplay. Le build Netlify PlayCanvas du même commit a réussi et a produit son artefact, mais cela ne certifie pas le saut.
+Le runtime Chromium a passé WASD, saut/atterrissage, pickup physique, rejeu idempotent, sauvegarde/rechargement v14 et transition de zone sur le run `49448278662`. Le build Netlify a réussi sur le commit précédent `c929b02`; un build complet n'a pas encore été rejoué sur le HEAD courant. La validation GPU CI utilise WebGL2/SwiftShader, pas un GPU matériel.
+
+## Tranche en cours
+
+PR #14 `work/playcanvas-resident-commute`: portage des trajets résidentiels et poses visuelles basées sur les phases métier. Ne pas fusionner avant tests, typecheck, build Netlify et runtime navigateur verts.
 
 ## Objectif de la prochaine tranche
 
