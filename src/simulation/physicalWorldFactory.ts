@@ -36,6 +36,7 @@ export const BASSE_RIVE_COURIER_RESIDENT_ID = 'mireille-mendiante';
 export const BASSE_RIVE_COURIER_ACTOR_ID = `resident:${BASSE_RIVE_COURIER_RESIDENT_ID}`;
 export const BASSE_RIVE_COURIER_BASKET_ID = 'mireille-carry-basket';
 export const BASSE_RIVE_COURIER_CART_ID = 'mireille-push-cart';
+export const BASSE_RIVE_COURIER_CART_TRAILING_METRES = 0.85;
 export const BASSE_RIVE_LOGISTICS_DISPATCHER_ID = 'automation:basse-rive-logistics';
 export const BASSE_RIVE_SCRAP_HAUL_JOB_ID = 'basse-rive-scrap-courier-job';
 export const BASSE_RIVE_SCRAP_HAUL_RESERVATION_ID = 'basse-rive-scrap-courier-reservation';
@@ -91,7 +92,7 @@ function courierHomePosition(): WorldVector3 {
 }
 
 function courierCartPosition(workerPosition: WorldVector3, heading = 0): WorldVector3 {
-  const trailingDistance = 0.85;
+  const trailingDistance = BASSE_RIVE_COURIER_CART_TRAILING_METRES;
   return {
     x: workerPosition.x - Math.sin(heading) * trailingDistance,
     y: workerPosition.y,
