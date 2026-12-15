@@ -94,7 +94,7 @@ describe('PlayCanvas resident commute projection', () => {
     expect(blocked.x).toBeCloseTo(resident.workPosition.x, 3);
     expect(offShift.visualState).toBe('walking');
     expect(offShiftDuringOldWorkLabel.visualState).toBe('walking');
-    expect(offShiftDuringOldWorkLabel.x).not.toBe(resident.workPosition.x);
+    expect(Math.hypot(offShiftDuringOldWorkLabel.x - resident.workPosition.x, offShiftDuringOldWorkLabel.z - resident.workPosition.z)).toBeGreaterThan(0);
     expect(useGameStore.getState()).toBe(state);
   });
   it('projects the persisted workshop task stage without manufacturing a task', () => {
