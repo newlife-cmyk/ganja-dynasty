@@ -1168,7 +1168,7 @@ export async function createPlayCanvasWorld(
             cartModel,
             app,
             `entityId:container:${cart.id}`,
-            [cart.position.x, cart.position.y, cart.position.z],
+            [cart.position.x, cart.position.y + 0.10, cart.position.z],
             0.82,
             (cart.heading ?? 0) * 180 / Math.PI,
             undefined,
@@ -1181,7 +1181,7 @@ export async function createPlayCanvasWorld(
 
         visual.root.enabled = true;
         visual.root.name = `entityId:container:${cart.id} · cart · ${cart.haulingJob?.phase ?? 'idle'} · ${cart.items.length} stacks`;
-        visual.root.setLocalPosition(cart.position.x, cart.position.y, cart.position.z);
+        visual.root.setLocalPosition(cart.position.x, cart.position.y + 0.10, cart.position.z);
         visual.root.setLocalEulerAngles(0, (cart.heading ?? 0) * 180 / Math.PI, 0);
 
         const cargoSeen = new Set<string>();
