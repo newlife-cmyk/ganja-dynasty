@@ -1150,7 +1150,7 @@ export async function createPlayCanvasWorld(
 
   const updateWorld = (snapshot: PlayCanvasWorldSnapshot) => {
     activeZone = snapshot.zone;
-    activeResidentsById = new Map((snapshot.zone === 'zone_verte' ? snapshot.residents : []).map(resident => [resident.id, resident]));
+    activeResidentsById = new Map<string, PlayCanvasWorldSnapshot['residents'][number]>((snapshot.zone === 'zone_verte' ? snapshot.residents : []).map(resident => [resident.id, resident] as const));
     for (const id of residentMotionById.keys()) {
       if (!activeResidentsById.has(id)) {
         residentMotionById.delete(id);
