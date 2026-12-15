@@ -666,6 +666,5 @@
       ],
       "sourceModules": []
     }
-  },
-  "defaultRoute": "playcanvas-production-migration"
+  }
 }
