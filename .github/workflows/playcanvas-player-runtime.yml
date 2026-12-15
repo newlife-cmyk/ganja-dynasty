@@ -1520,16 +1520,20 @@ jobs:
                 + JSON.stringify({ recruitmentSchedule, hoursUntilSecondCandidate }));
             }
             evidence.stages.secondCourierSchedule = { ...recruitmentSchedule, hoursUntilSecondCandidate };
-            await page.evaluate(hours => new Promise((resolve, reject) => {
-              const timeout = window.setTimeout(() => reject(new Error('Bounded recruitment simulation exceeded 90 seconds.')), 90000);
+            const advanceWorldHours = async hours => page.evaluate(requestedHours => new Promise((resolve, reject) => {
+              const timeout = window.setTimeout(() => reject(new Error(
+                'Bounded recruitment simulation exceeded 90 seconds while advancing ' + requestedHours + ' hours.'
+              )), 90000);
               window.dispatchEvent(new CustomEvent('gd:advance-world-hours', {
                 detail: {
-                  hours,
+                  hours: requestedHours,
                   onComplete: () => { window.clearTimeout(timeout); resolve(true); },
                   onError: message => { window.clearTimeout(timeout); reject(new Error(String(message))); }
                 }
               }));
-            }), hoursUntilSecondCandidate);
+            }), hours);
+
+            await advanceWorldHours(hoursUntilSecondCandidate);
 
             await page.waitForFunction(() => {
               const board = [...document.querySelectorAll('.employment-village')]
@@ -1539,7 +1543,59 @@ jobs:
             }, null, { polling: 100, timeout: 15000 });
             const secondCourierCandidate = (await basseRiveBoard.locator('.employment-candidate b').innerText()).trim();
             const secondCourierPost = basseRiveBoard.locator('.employment-post').filter({ hasText: 'Coursier' });
-            await secondCourierPost.getByRole('button', { name: /RECRUTER/ }).click({ force: true });
+
+            // The caravan candidate stays available until hired. Basse-Rive may
+            // temporarily be unable to pay the 3 ƒ signing bonus after weekly
+            // payroll and wholesale imports; wait for actual trade receipts
+            // instead of force-clicking a disabled recruitment button.
+            const readBasseRiveRecruitmentFinance = async () => {
+              const boardText = await basseRiveBoard.innerText();
+              const cashMatch = boardText.match(/Caisse\s+([\d\s.,]+)\s+ƒ/i);
+              const treasury = cashMatch
+                ? Number(cashMatch[1].replace(/\s/g, '').replace(',', '.'))
+                : Number.NaN;
+              return { treasury, boardText };
+            };
+            const initialRecruitmentFinance = await readBasseRiveRecruitmentFinance();
+            if (Number.isNaN(initialRecruitmentFinance.treasury)) {
+              throw new Error('Could not read Basse-Rive treasury from the recruitment board: '
+                + initialRecruitmentFinance.boardText);
+            }
+
+            const maxFundingWaitHours = 168;
+            let fundingWaitHours = 0;
+            let finance = initialRecruitmentFinance;
+            while (finance.treasury < 3 && fundingWaitHours < maxFundingWaitHours) {
+              const stepHours = Math.min(12, maxFundingWaitHours - fundingWaitHours);
+              await advanceWorldHours(stepHours);
+              fundingWaitHours += stepHours;
+              const candidateAfterFundingTick = (await basseRiveBoard.locator('.employment-candidate b').innerText()).trim();
+              if (candidateAfterFundingTick !== secondCourierCandidate) {
+                throw new Error('Basse-Rive recruitment candidate changed while waiting for real treasury revenue: '
+                  + JSON.stringify({ secondCourierCandidate, candidateAfterFundingTick, fundingWaitHours }));
+              }
+              finance = await readBasseRiveRecruitmentFinance();
+              if (Number.isNaN(finance.treasury)) {
+                throw new Error('Could not read Basse-Rive treasury while waiting for recruitment funding: '
+                  + finance.boardText);
+              }
+            }
+            evidence.stages.secondCourierFunding = {
+              candidate: secondCourierCandidate,
+              initialTreasury: initialRecruitmentFinance.treasury,
+              finalTreasury: finance.treasury,
+              waitedHours: fundingWaitHours,
+            };
+            if (finance.treasury < 3) {
+              throw new Error('Basse-Rive did not recover the 3 ƒ courier signing bonus from simulated trade revenue '
+                + 'within ' + maxFundingWaitHours + ' hours. '
+                + JSON.stringify({ finance: finance.boardText, candidate: secondCourierCandidate, fundingWaitHours }));
+            }
+            if (!(await secondCourierPost.getByRole('button', { name: /RECRUTER/ }).isEnabled())) {
+              throw new Error('The second courier recruitment button remains disabled despite a funded village treasury: '
+                + JSON.stringify({ finance, candidate: secondCourierCandidate }));
+            }
+            await secondCourierPost.getByRole('button', { name: /RECRUTER/ }).click();
 
             const readCourierRuntime = () => page.evaluate(() => new Promise(resolve => {
               const timeout = window.setTimeout(() => resolve({ probeTimedOut: true }), 2000);
