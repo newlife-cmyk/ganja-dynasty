@@ -73,6 +73,33 @@ async function captureRenderer(name, route, verify) {
     evidence.result = 'FAIL';
     evidence.failure = error instanceof Error ? error.stack || error.message : String(error);
     evidence.finishedAt = new Date().toISOString();
+    try {
+      evidence.runtimeDiagnostics = await page.evaluate(() => {
+        const canvas = document.querySelector('canvas');
+        const status = document.querySelector('.pc-preview__state');
+        return {
+          status: status?.textContent?.trim() ?? null,
+          statusClass: status?.getAttribute('class') ?? null,
+          warmupFrames: document.querySelector('[data-warmup-frames]')?.getAttribute('data-warmup-frames') ?? null,
+          message: document.querySelector('.pc-preview__message')?.textContent?.trim() ?? null,
+          assetProgress: document.querySelector('.pc-preview__asset-progress')?.textContent?.trim() ?? null,
+          metrics: document.querySelector('.pc-preview__metrics')?.textContent?.trim() ?? null,
+          canvas: canvas ? {
+            width: canvas.width,
+            height: canvas.height,
+            clientWidth: canvas.clientWidth,
+            clientHeight: canvas.clientHeight
+          } : null,
+          gameZone: document.querySelector('.game-shell')?.getAttribute('data-world-zone') ?? null
+        };
+      });
+    } catch (diagnosticError) {
+      evidence.diagnosticsFailure = diagnosticError instanceof Error ? diagnosticError.message : String(diagnosticError);
+    }
+    try { await page.screenshot({ path: evidence.screenshot, fullPage: false }); }
+    catch (screenshotError) {
+      evidence.screenshotFailure = screenshotError instanceof Error ? screenshotError.message : String(screenshotError);
+    }
     throw Object.assign(new Error(evidence.failure), { evidence });
   } finally {
     await context.close();
@@ -80,15 +107,21 @@ async function captureRenderer(name, route, verify) {
   }
 }
 
-const results = [];
-try {
-  results.push(await captureRenderer('playcanvas', '/?renderer=playcanvas-preview', async (page, evidence) => {
+const cases = [
+  ['playcanvas', '/?renderer=playcanvas-preview', async (page, evidence) => {
     await page.waitForSelector('canvas.pc-preview__canvas', { timeout: 30000 });
+    // Asset decode/upload and rendered-frame warm-up are distinct gates.
     await page.waitForFunction(() => {
       const progress = document.querySelector('.pc-preview__asset-progress')?.innerText ?? '';
-      const status = document.querySelector('.pc-preview__state')?.textContent?.trim() ?? '';
-      return /31\s*\/\s*31/.test(progress) && status === 'ready';
+      return /31\s*\/\s*31/.test(progress);
     }, undefined, { timeout: 90000 });
+    evidence.assetsReadyAt = new Date().toISOString();
+    evidence.assetProgress = await page.locator('.pc-preview__asset-progress').innerText();
+    await page.waitForFunction(() => {
+      const status = document.querySelector('.pc-preview__state')?.textContent?.trim() ?? '';
+      const frames = Number(document.querySelector('[data-warmup-frames]')?.getAttribute('data-warmup-frames') ?? 0);
+      return status === 'ready' && frames >= 45;
+    }, undefined, { timeout: 45000 });
     evidence.canvas = await page.locator('canvas.pc-preview__canvas').evaluate(canvas => ({
       width: canvas.width,
       height: canvas.height,
@@ -96,21 +129,20 @@ try {
       clientHeight: canvas.clientHeight
     }));
     evidence.status = await page.locator('.pc-preview__state').innerText();
+    evidence.warmupFrames = Number(await page.locator('[data-warmup-frames]').getAttribute('data-warmup-frames'));
     evidence.metrics = await page.locator('.pc-preview__metrics').innerText();
-    evidence.assetProgress = await page.locator('.pc-preview__asset-progress').innerText();
+    evidence.message = await page.locator('.pc-preview__message').innerText();
     if (evidence.canvas.width < 640 || evidence.canvas.height < 360) {
       throw new Error('PlayCanvas canvas backbuffer is unexpectedly small.');
     }
-  }));
-
-  results.push(await captureRenderer('three-zone-transition', '/', async (page, evidence) => {
+  }],
+  ['three-zone-transition', '/', async (page, evidence) => {
     await page.waitForFunction(() =>
       document.querySelector('.game-shell')?.getAttribute('data-world-zone') === 'serre7',
     undefined, { timeout: 45000 });
     await page.waitForSelector('.game-shell canvas', { timeout: 30000 });
+    await page.waitForFunction(() => document.querySelector('.game-shell canvas')?.width >= 640, undefined, { timeout: 30000 });
     await page.waitForTimeout(3000);
-    // This is the actual player-facing exit action exposed by the game. Using
-    // it avoids keyboard-layout differences (AZERTY/Z vs QWERTY/W) in CI.
     await page.locator('.exit-greenhouse-button').click();
     await page.waitForFunction(() =>
       document.querySelector('.game-shell')?.getAttribute('data-world-zone') === 'zone_verte',
@@ -127,17 +159,26 @@ try {
       /maximum update depth exceeded|react error #185|error #185/i.test(message));
     if (evidence.zone !== 'zone_verte') throw new Error('Three.js did not complete the serre7 → zone_verte transition.');
     if (evidence.reactDepthErrors.length) throw new Error('React update-depth regression remains after zone transition.');
-  }));
-} catch (error) {
-  if (error?.evidence) results.push(error.evidence);
-  const payload = { generatedAt: new Date().toISOString(), baseUrl, results, failure: error instanceof Error ? error.message : String(error) };
-  fs.writeFileSync(path.join(outputDirectory, 'evidence.json'), JSON.stringify(payload, null, 2) + '\\n');
-  console.error(JSON.stringify(payload, null, 2));
-  process.exitCode = 1;
+  }]
+];
+
+const results = [];
+for (const [name, route, verify] of cases) {
+  try {
+    results.push(await captureRenderer(name, route, verify));
+  } catch (error) {
+    if (error?.evidence) results.push(error.evidence);
+    else results.push({
+      renderer: name,
+      route,
+      result: 'FAIL',
+      failure: error instanceof Error ? error.stack || error.message : String(error),
+      finishedAt: new Date().toISOString()
+    });
+  }
 }
 
-if (process.exitCode !== 1) {
-  const payload = { generatedAt: new Date().toISOString(), baseUrl, results };
-  fs.writeFileSync(path.join(outputDirectory, 'evidence.json'), JSON.stringify(payload, null, 2) + '\\n');
-  console.log(JSON.stringify(payload, null, 2));
-}
+const payload = { generatedAt: new Date().toISOString(), baseUrl, results };
+fs.writeFileSync(path.join(outputDirectory, 'evidence.json'), JSON.stringify(payload, null, 2) + '\n');
+console.log(JSON.stringify(payload, null, 2));
+if (results.some(result => result.result !== 'PASS')) process.exitCode = 1;

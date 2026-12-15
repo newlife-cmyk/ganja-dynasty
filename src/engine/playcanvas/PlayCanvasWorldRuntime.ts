@@ -4,6 +4,7 @@ import type {
   StandardMaterial as PcStandardMaterial,
   Texture as PcTexture,
 } from 'playcanvas';
+import { requiresLowTierProfile } from './deviceInfo';
 
 export type RenderQuality = 'low' | 'balanced' | 'high';
 export type RendererStatus = {
@@ -24,6 +25,7 @@ export type RendererStatus = {
   gpuTextureMemoryMb?: number;
   loadedAssets?: number;
   totalAssets?: number;
+  warmupFrames?: number;
 };
 
 export type PlayCanvasWorldHandle = {
@@ -450,8 +452,10 @@ export async function createPlayCanvasWorld(
   // profiler (WebGL timer-query / WebGPU timestamp-query). Unsupported devices
   // simply keep gpuFrameTime undefined; CPU and draw-call counters still work.
   if (device.gpuProfiler) device.gpuProfiler.enabled = true;
-  const lowTierGpu = /GTX\s*9\d\d|GTX\s*10\d\d|Intel\(R\).*HD|UHD Graphics/i.test(gpu);
-  let quality: RenderQuality = lowTierGpu ? 'low' : 'balanced';
+  // Software devices (SwiftShader/llvmpipe) must use the low-cost profile.
+  // They otherwise look like an unknown desktop GPU and receive Balanced's
+  // 2×2048 shadow cascades + SSAO, which can starve the browser render loop.
+  let quality: RenderQuality = requiresLowTierProfile(gpu) ? 'low' : 'balanced';
 
   const options = new pc.AppOptions();
   options.graphicsDevice = device;
@@ -624,9 +628,9 @@ export async function createPlayCanvasWorld(
     };
     applyQuality(quality);
 
-    // Compile/allocate the engine only once all map and model resources exist.
-    app.start();
-    app.resizeCanvas();
+    // Defer app.start() until all frame/device listeners and the initial camera
+    // pose are installed. This guarantees the first completed render is counted
+    // by the warm-up gate (and makes context-loss recovery observable).
     const resize = () => app.resizeCanvas();
     window.addEventListener('resize', resize);
     cleanupListeners.push(() => window.removeEventListener('resize', resize));
@@ -683,6 +687,7 @@ export async function createPlayCanvasWorld(
         gpuTextureMemoryMb: stats.vramTextureBytes / (1024 * 1024),
         loadedAssets,
         totalAssets,
+        warmupFrames,
       });
     };
     app.on('frameend', onFrameEnd);
@@ -691,7 +696,7 @@ export async function createPlayCanvasWorld(
     const onDeviceLost = () => {
       warmupFrames = 0;
       warmupComplete = false;
-      onStatus({ phase: 'error', message: 'Périphérique GPU perdu. Le moteur tente sa restauration ; ne ferme pas la session.', backend, gpu, quality, loadedAssets, totalAssets });
+      onStatus({ phase: 'error', message: 'Périphérique GPU perdu. Le moteur tente sa restauration ; ne ferme pas la session.', backend, gpu, quality, loadedAssets, totalAssets, warmupFrames });
     };
     const onDeviceRestored = () => {
       warmupFrames = 0;
@@ -700,10 +705,10 @@ export async function createPlayCanvasWorld(
       frameP95Ms = undefined;
       frameWindowStart = performance.now();
       renderedFramesInWindow = 0;
-      onStatus({ phase: 'warming-up', message: 'Périphérique GPU restauré. Recompilation des shaders et réchauffement du rendu…', backend, gpu, quality, loadedAssets, totalAssets });
+      onStatus({ phase: 'warming-up', message: 'Périphérique GPU restauré. Recompilation des shaders et réchauffement du rendu…', backend, gpu, quality, loadedAssets, totalAssets, warmupFrames });
     };
     const onDeviceRestoreFailed = (error: Error) => {
-      onStatus({ phase: 'error', message: `Le navigateur n’a pas pu restaurer le périphérique GPU : ${error.message}`, backend, gpu, quality, loadedAssets, totalAssets });
+      onStatus({ phase: 'error', message: `Le navigateur n’a pas pu restaurer le périphérique GPU : ${error.message}`, backend, gpu, quality, loadedAssets, totalAssets, warmupFrames });
     };
     device.on('devicelost', onDeviceLost);
     device.on('devicerestored', onDeviceRestored);
@@ -749,6 +754,9 @@ export async function createPlayCanvasWorld(
     cleanupListeners.push(() => canvas.removeEventListener('wheel', wheel));
 
     updateCamera();
+    // Start only after frameend + device lifecycle listeners are registered.
+    app.start();
+    app.resizeCanvas();
     onStatus({
       phase: 'warming-up',
       message: `Ressources prêtes (${loadedAssets}/${totalAssets}) · préchauffage des shaders et des passes GPU…`,
