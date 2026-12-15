@@ -226,7 +226,6 @@ describe('PlayCanvas authoritative world snapshot', () => {
       (total, reservation) => total + (reservation.itemId === cargoId ? reservation.quantity : 0), 0,
     );
 
-    const ownerActorIdDuplicate = 'resident:mireille-mendiante';
     const owner = world.actors[ownerActorId];
     expect(owner).toBeDefined();
     if (!owner) return;
