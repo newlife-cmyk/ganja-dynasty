@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import { Sky } from 'three/addons/objects/Sky.js';
 import { readBrowserGraphicsHints, selectGraphicsProfile } from '../systems/rendering/graphicsQuality';
 import { readAdaptiveGraphicsState, shouldEnableAdaptiveShadows } from '../systems/rendering/adaptiveGraphics';
 import { WORLD_SURFACE_Y } from '../systems/assets/scaleContract';
@@ -8,11 +9,13 @@ import { applyProceduralTextureCapabilities } from '../systems/assets/procedural
 
 const SUN_OFFSET = new THREE.Vector3(-42, 66, 34);
 const LIGHT_TARGET = new THREE.Vector3();
+const SUN_DIRECTION = SUN_OFFSET.clone().normalize();
 
 /** Shared art-directed daylight. The shadow frustum follows the camera so the
  * playable settlement stays crisp without allocating a giant low-resolution map. */
 export function WorldLightingRig() {
   const sunlight = useRef<THREE.DirectionalLight>(null);
+  const skyDome = useRef<Sky | null>(null);
   const { camera, gl, scene } = useThree();
   const profile = selectGraphicsProfile({
     ...readBrowserGraphicsHints(gl.getContext()),
@@ -27,9 +30,9 @@ export function WorldLightingRig() {
   useEffect(() => {
     applyProceduralTextureCapabilities(gl.capabilities.getMaxAnisotropy());
 
-    // Build one lightweight equirectangular atmosphere and use it as both the
-    // visible sky and the PBR environment. The old flat-color dome cost an
-    // extra draw and supplied no meaningful reflections to stone, wood or metal.
+    // Use Three.js' analytic atmospheric-scattering sky for the visible horizon.
+    // Cloud raymarching is disabled on low-tier devices and kept modest elsewhere;
+    // the separate equirectangular proxy remains the inexpensive PBR reflection source.
     const previousBackground = scene.background;
     const previousEnvironment = scene.environment;
     const previousEnvironmentIntensity = scene.environmentIntensity;
@@ -39,6 +42,28 @@ export function WorldLightingRig() {
     canvas.height = 512;
     const context = canvas.getContext('2d');
     let atmosphere: THREE.CanvasTexture | null = null;
+
+    const dome = new Sky();
+    dome.name = 'Ganja Dynasty · analytic atmospheric sky';
+    dome.scale.setScalar(8000);
+    dome.position.copy(camera.position);
+    dome.frustumCulled = false;
+    dome.renderOrder = -1000;
+    const uniforms = dome.material.uniforms;
+    uniforms.turbidity.value = 4.8;
+    uniforms.rayleigh.value = 2.2;
+    uniforms.mieCoefficient.value = 0.0042;
+    uniforms.mieDirectionalG.value = 0.78;
+    uniforms.sunPosition.value.copy(SUN_DIRECTION);
+    uniforms.cloudScale.value = 0.00022;
+    uniforms.cloudSpeed.value = 0.000018;
+    uniforms.cloudCoverage.value = profile.tier === 'high' ? 0.46 : profile.tier === 'balanced' ? 0.24 : 0;
+    uniforms.cloudDensity.value = profile.tier === 'high' ? 0.48 : profile.tier === 'balanced' ? 0.3 : 0;
+    uniforms.cloudElevation.value = 0.34;
+    uniforms.showSunDisc.value = 1;
+    uniforms.time.value = 0;
+    scene.add(dome);
+    skyDome.current = dome;
 
     if (context) {
       const sky = context.createLinearGradient(0, 0, 0, canvas.height);
@@ -83,12 +108,10 @@ export function WorldLightingRig() {
       atmosphere.anisotropy = 1;
       atmosphere.needsUpdate = true;
 
-      scene.background = atmosphere;
       scene.environment = atmosphere;
       scene.environmentIntensity = 0.48;
       scene.backgroundBlurriness = 0;
     } else {
-      scene.background = new THREE.Color('#829ba0');
       scene.environment = null;
     }
 
@@ -97,6 +120,10 @@ export function WorldLightingRig() {
       sunlight.current.shadow.needsUpdate = true;
     }
     return () => {
+      scene.remove(dome);
+      dome.geometry.dispose();
+      dome.material.dispose();
+      skyDome.current = null;
       scene.background = previousBackground;
       scene.environment = previousEnvironment;
       scene.environmentIntensity = previousEnvironmentIntensity;
@@ -107,6 +134,12 @@ export function WorldLightingRig() {
   }, [gl, scene]);
 
   useFrame((_, delta) => {
+    const safeDelta = Math.max(0, Math.min(delta, 0.1));
+    if (skyDome.current) {
+      // Re-center the analytic skydome on the active camera; no scene allocations.
+      skyDome.current.position.copy(camera.position);
+      skyDome.current.material.uniforms.time.value += safeDelta * 60;
+    }
     const light = sunlight.current;
     if (!light) return;
     shadowRefreshElapsed.current += Math.max(0, Math.min(delta, 0.1));
