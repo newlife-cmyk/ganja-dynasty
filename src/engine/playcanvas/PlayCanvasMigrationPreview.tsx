@@ -235,6 +235,52 @@ export function PlayCanvasMigrationPreview() {
     // Advance bounded simulation time through the same public hourly action as
     // the live game clock. This exists only in the explicit browser-test build
     // path so recruitment arrivals can be verified without waiting real days.
+    const inspectCourierRuntime = (event: Event) => {
+      const request = (event as CustomEvent<unknown>).detail;
+      if (!request || typeof request !== 'object') return;
+      const onResult = (request as Record<string, unknown>).onResult;
+      if (typeof onResult !== 'function') return;
+
+      const state = useGameStore.getState();
+      const community = state.economy.community;
+      const couriers = community.residents.filter(resident =>
+        resident.village === 'basse_rive' && resident.employmentPostId === 'br-coursier',
+      );
+      const candidates = community.residents.filter(resident =>
+        resident.village === 'basse_rive' && resident.residentType === 'itinerant',
+      );
+      const carts = Object.values(state.physicalWorld.containers)
+        .filter(container => container.kind === 'cart');
+      const snapshot = {
+        day: state.economy.day,
+        hour: state.economy.hour,
+        treasury: community.settlements.basse_rive?.treasury ?? null,
+        population: community.settlements.basse_rive?.population ?? null,
+        housing: community.settlements.basse_rive?.housing ?? null,
+        office: community.employmentOffices.basse_rive ?? null,
+        courierResidents: couriers.map(resident => ({
+          id: resident.id,
+          name: resident.name,
+          profession: resident.profession,
+          residentType: resident.residentType,
+          employmentPostId: resident.employmentPostId ?? null,
+        })),
+        itinerantCandidates: candidates.map(resident => ({
+          id: resident.id,
+          name: resident.name,
+          residentType: resident.residentType,
+        })),
+        carts: carts.map(cart => ({
+          id: cart.id,
+          ownerId: cart.access.policy === 'owner' ? cart.access.ownerId : null,
+          position: cart.position ?? null,
+        })),
+        actors: Object.keys(state.physicalWorld.actors).filter(id => id.startsWith('resident:')),
+        message: state.message,
+      };
+      (onResult as (value: typeof snapshot) => void)(snapshot);
+    };
+
     const advanceWorldHours = (event: Event) => {
       const request = (event as CustomEvent<unknown>).detail;
       if (!request || typeof request !== 'object') return;
@@ -272,11 +318,13 @@ export function PlayCanvasMigrationPreview() {
     window.addEventListener('gd:prepare-cart-inventory', prepareCartInventory);
     window.addEventListener('gd:move-player-outside-cart-range', movePlayerOutsideCartRange);
     window.addEventListener('gd:advance-world-hours', advanceWorldHours);
+    window.addEventListener('gd:inspect-courier-runtime', inspectCourierRuntime);
     return () => {
       window.removeEventListener('gd:replay-world-item-pickup', replayPickup);
       window.removeEventListener('gd:prepare-cart-inventory', prepareCartInventory);
       window.removeEventListener('gd:move-player-outside-cart-range', movePlayerOutsideCartRange);
       window.removeEventListener('gd:advance-world-hours', advanceWorldHours);
+      window.removeEventListener('gd:inspect-courier-runtime', inspectCourierRuntime);
     };
   }, []);
 
