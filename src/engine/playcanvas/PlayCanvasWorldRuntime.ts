@@ -1162,6 +1162,7 @@ export async function createPlayCanvasWorld(
       : [];
     const seen = new Set<string>();
     let cargoItemCount = 0;
+    let cargoQuantity = 0;
     let cargoQuantityTotal = 0;
 
     if (cartModel) {
@@ -1270,6 +1271,7 @@ export async function createPlayCanvasWorld(
     }
     canvas.dataset.playcanvasPhysicalCartCount = String(physicalCartNodes.size);
     canvas.dataset.playcanvasPhysicalCartCargoItemCount = String(cargoItemCount);
+    canvas.dataset.playcanvasPhysicalCartCargoQuantity = String(cargoQuantity);
     canvas.dataset.playcanvasPhysicalCartCargoQuantity = String(cargoQuantityTotal);
     canvas.dataset.playcanvasPhysicalCartActiveHaulCount = String(carts.filter(cart => !!cart.haulingJob).length);
   };
