@@ -129,17 +129,27 @@ export function dispatchPhysicalHaulingRequests(
       // Player backpacks satisfy the generic capacity contract but are not workforce units.
       .filter(actor => actor.id.startsWith('resident:') && actor.id !== dispatcherActorId && !busy.has(actor.id))
       .map(actor => {
-        const container = Object.values(state.containers).find(candidate =>
-          WORKER_CONTAINER_KINDS.has(candidate.kind) && candidate.access.policy === 'owner' && candidate.access.ownerId === actor.id);
-        if (!container) return null;
-        const load = getContainerLoad(state, container.id);
+        const ownedContainers = Object.values(state.containers)
+          .filter(candidate => WORKER_CONTAINER_KINDS.has(candidate.kind)
+            && candidate.access.policy === 'owner' && candidate.access.ownerId === actor.id)
+          .sort((a, b) => {
+            const priority = (kind: string) => kind === 'cart' ? 0 : kind === 'basket' ? 1 : 2;
+            return priority(a.kind) - priority(b.kind) || a.id.localeCompare(b.id);
+          });
         const definition = state.definitions[item.definitionId];
-        if (!load || !definition || load.slots >= container.maxSlots) return null;
-        const unitMassKg = item.massKgPerUnit ?? definition.unitMassKg;
-        const massUnits = unitMassKg > 0 ? Math.floor((container.capacityMassKg - load.massKg) / unitMassKg) : request.quantity;
-        const volumeUnits = definition.unitVolumeLitres > 0 ? Math.floor((container.capacityVolumeLitres - load.volumeLitres) / definition.unitVolumeLitres) : request.quantity;
-        const carryQuantity = Math.min(request.quantity, availableQuantity, definition.maxStack, massUnits, volumeUnits);
-        return carryQuantity > 0 ? { actor, container, carryQuantity, distance: Math.hypot(actor.position.x - sourcePosition.x, actor.position.z - sourcePosition.z) } : null;
+        if (!definition) return null;
+        for (const container of ownedContainers) {
+          const load = getContainerLoad(state, container.id);
+          if (!load || load.slots >= container.maxSlots) continue;
+          const unitMassKg = item.massKgPerUnit ?? definition.unitMassKg;
+          const massUnits = unitMassKg > 0 ? Math.floor((container.capacityMassKg - load.massKg) / unitMassKg) : request.quantity;
+          const volumeUnits = definition.unitVolumeLitres > 0 ? Math.floor((container.capacityVolumeLitres - load.volumeLitres) / definition.unitVolumeLitres) : request.quantity;
+          const carryQuantity = Math.min(request.quantity, availableQuantity, definition.maxStack, massUnits, volumeUnits);
+          if (carryQuantity > 0) {
+            return { actor, container, carryQuantity, distance: Math.hypot(actor.position.x - sourcePosition.x, actor.position.z - sourcePosition.z) };
+          }
+        }
+        return null;
       })
       .filter((candidate): candidate is NonNullable<typeof candidate> => !!candidate)
       .sort((a, b) => a.distance - b.distance || a.actor.id.localeCompare(b.actor.id));
