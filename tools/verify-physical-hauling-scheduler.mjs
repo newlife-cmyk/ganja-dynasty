@@ -24,13 +24,27 @@ let world = factory.createBasseRivePhysicalWorld().state;
 const workerId = 'resident:scheduler-worker-02';
 const basketId = 'scheduler-worker-02-basket';
 const cartId = 'scheduler-worker-02-cart';
+const workerPosition = {
+  x: world.actors[factory.BASSE_RIVE_COURIER_ACTOR_ID].position.x + 0.15,
+  y: 0,
+  z: world.actors[factory.BASSE_RIVE_COURIER_ACTOR_ID].position.z + 0.15,
+};
 const capsule = world.items[factory.GREENHOUSE_CAPSULE_WORLD_ITEM_ID];
 const capsulePosition = capsule.location.position;
 world = {
   ...world,
   worldVersion: world.worldVersion + 1,
-  actors: { ...world.actors, [workerId]: { id: workerId, position: { x: world.actors[factory.BASSE_RIVE_COURIER_ACTOR_ID].position.x + 0.15, y: 0, z: world.actors[factory.BASSE_RIVE_COURIER_ACTOR_ID].position.z + 0.15 }, interactionRangeMetres: 1.8 } },
-  containers: { ...world.containers, [basketId]: { id: basketId, kind: 'basket', itemIds: [], capacityMassKg: 12, capacityVolumeLitres: 16, maxSlots: 8, access: { policy: 'owner', ownerId: workerId }, version: 0 }, [cartId]: { id: cartId, kind: 'cart', itemIds: [], capacityMassKg: 48, capacityVolumeLitres: 64, maxSlots: 16, access: { policy: 'owner', ownerId: workerId }, position: { ...world.actors[workerId].position }, interactionPosition: { ...world.actors[workerId].position }, version: 0 } },
+  actors: { ...world.actors, [workerId]: { id: workerId, position: workerPosition, interactionRangeMetres: 1.8 } },
+  containers: {
+    ...world.containers,
+    [basketId]: { id: basketId, kind: 'basket', itemIds: [], capacityMassKg: 12, capacityVolumeLitres: 16, maxSlots: 8, access: { policy: 'owner', ownerId: workerId }, version: 0 },
+    [cartId]: {
+      id: cartId, kind: 'cart', itemIds: [], capacityMassKg: 48, capacityVolumeLitres: 64, maxSlots: 16,
+      access: { policy: 'owner', ownerId: workerId },
+      position: { x: workerPosition.x, y: workerPosition.y, z: workerPosition.z - factory.BASSE_RIVE_COURIER_CART_TRAILING_METRES },
+      interactionPosition: { ...workerPosition }, version: 0,
+    },
+  },
 };
 const scrap = world.items[factory.SCRAP_WORLD_ITEM_ID];
 const secondScrapId = 'scheduler-second-scrap-stack';
@@ -82,5 +96,5 @@ const fallback = scheduler.dispatchPhysicalHaulingRequests(fallbackWorld, factor
 ], context);
 assert.equal(fallback.assigned.length, 1, 'a full cart does not make its worker unavailable');
 assert.equal(fallback.state.haulingJobs['haul:cart-full-fallback'].workerContainerId, factory.BASSE_RIVE_COURIER_BASKET_ID, 'the dispatcher falls back to the legacy basket when cart capacity is exhausted');
-console.log(JSON.stringify({ assertions: 16, assigned: result.assigned, reservedDestinationCapacity: reserved, capacityRace: { assigned: oneSlot.assigned.length, rejected: oneSlot.failures.length }, failures: result.failures }, null, 2));
+console.log(JSON.stringify({ assertions: 17, assigned: result.assigned, reservedDestinationCapacity: reserved, capacityRace: { assigned: oneSlot.assigned.length, rejected: oneSlot.failures.length }, failures: result.failures }, null, 2));
 await rm(buildDir, { recursive: true, force: true });
