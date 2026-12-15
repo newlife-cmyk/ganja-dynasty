@@ -1872,6 +1872,7 @@ export async function createPlayCanvasWorld(
       canvas.dataset.playcanvasLastKeyTarget = (event.target as HTMLElement | null)?.tagName ?? 'unknown';
       const editableTarget = isEditableTarget(event.target);
       canvas.dataset.playcanvasLastKeyBlocked = String(editableTarget);
+      canvas.dataset.playcanvasLastKeyDownAt = performance.now().toFixed(1);
       if (editableTarget) return;
       if (event.code === 'KeyE') {
         event.preventDefault();
