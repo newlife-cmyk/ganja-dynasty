@@ -7,6 +7,7 @@ import {
   buildRecruitmentOffice,
   getRecruitmentPosts,
   hireItinerantForPost,
+  HIRING_SIGNING_BONUS,
 } from '../simulation/villageEmployment';
 import { initialVillageWorld } from '../simulation/villages';
 import {
@@ -152,6 +153,48 @@ describe('Basse-Rive second physical courier', () => {
     expect(restored.containers[cartId]).toEqual(cart);
     expect(restored.containers[BASSE_RIVE_COURIER_CART_ID]).toBeDefined();
   });
+
+  it('keeps the second Basse-Rive courier signing bonus affordable through the first real caravan week', () => {
+    const base = useGameStore.getState();
+    const office = buildRecruitmentOffice(initialVillageWorld(), 'basse_rive', 1);
+    expect(office.success).toBe(true);
+    if (!office.success) throw new Error('Basse-Rive recruitment office setup failed.');
+
+    useGameStore.setState({
+      economy: { ...base.economy, day: 1, hour: 6, community: office.world },
+      physicalWorld: createBasseRivePhysicalWorld().state,
+      zone: 'zone_verte',
+      activePhysicalCartId: null,
+    });
+
+    // The first resident is hired by the same public action used by EmploymentBoard.
+    expect(useGameStore.getState().hireResidentForPost('basse_rive', COURIER_POST_ID)).toBe(true);
+
+    let candidate = useGameStore.getState().economy.community.residents
+      .find(resident => resident.id === 'voyageur-basse_rive-8');
+    let advancedHours = 0;
+    while (!candidate && advancedHours < 180) {
+      useGameStore.getState().advanceWorldHour();
+      advancedHours += 1;
+      candidate = useGameStore.getState().economy.community.residents
+        .find(resident => resident.id === 'voyageur-basse_rive-8');
+    }
+
+    expect(candidate).toBeDefined();
+    expect(advancedHours).toBeLessThanOrEqual(180);
+    const beforeSecondHire = useGameStore.getState();
+    const settlement = beforeSecondHire.economy.community.settlements.basse_rive;
+    expect(settlement.housing).toBeGreaterThan(settlement.population);
+    expect(settlement.treasury).toBeGreaterThanOrEqual(HIRING_SIGNING_BONUS);
+    expect(beforeSecondHire.hireResidentForPost('basse_rive', COURIER_POST_ID)).toBe(true);
+
+    const afterSecondHire = useGameStore.getState();
+    expect(afterSecondHire.economy.community.residents
+      .find(resident => resident.id === 'voyageur-basse_rive-8')?.profession).toBe('coursier');
+    expect(Object.values(afterSecondHire.physicalWorld.containers)
+      .filter(container => container.kind === 'cart')).toHaveLength(2);
+  });
+
   it('dispatches two reserved portions to two hired couriers and resumes both carts after a v14 save/load', () => {
     const base = useGameStore.getState();
     const office = buildRecruitmentOffice(initialVillageWorld(), 'basse_rive', 1);
