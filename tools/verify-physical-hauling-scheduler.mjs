@@ -41,6 +41,8 @@ const requests = [
 const result = scheduler.dispatchPhysicalHaulingRequests(world, factory.BASSE_RIVE_LOGISTICS_DISPATCHER_ID, requests, context);
 assert.equal(result.assigned.length, 2, `expected two dispatches; failures: ${JSON.stringify(result.failures)}`);
 assert.equal(result.assigned[0].requestId, 'deliver-scrap-priority', 'highest priority request dispatches first');
+assert.equal(result.assigned[0].workerActorId, factory.BASSE_RIVE_COURIER_ACTOR_ID, 'the closest authored courier receives the priority scrap job');
+assert.equal(result.state.haulingJobs['haul:deliver-scrap-priority'].workerContainerId, factory.BASSE_RIVE_COURIER_CART_ID, 'the scheduler prefers Mireille’s cart over her fallback basket');
 assert.notEqual(result.assigned[0].workerActorId, result.assigned[1].workerActorId, 'one worker cannot receive concurrent active jobs');
 assert.equal(result.state.haulingJobs['haul:deliver-scrap-priority'].reservedDestinationSlots, 1, 'first job reserves one destination slot');
 assert.equal(result.state.haulingJobs['haul:deliver-second-scrap'].reservedDestinationSlots, 1, 'second job reserves one destination slot');
@@ -57,5 +59,5 @@ const oneSlot = scheduler.dispatchPhysicalHaulingRequests(oneSlotWorld, factory.
 assert.equal(oneSlot.assigned.length, 1, 'only one incoming load can reserve a one-slot destination');
 assert.equal(oneSlot.failures.length, 1, 'second incoming load is rejected instead of overbooking');
 assert.equal(core.getReservedHaulCapacity(oneSlot.state, factory.REPAIR_BENCH_INPUT_ID).slots, 1, 'reserved destination capacity never exceeds one slot');
-console.log(JSON.stringify({ assertions: 11, assigned: result.assigned, reservedDestinationCapacity: reserved, capacityRace: { assigned: oneSlot.assigned.length, rejected: oneSlot.failures.length }, failures: result.failures }, null, 2));
+console.log(JSON.stringify({ assertions: 13, assigned: result.assigned, reservedDestinationCapacity: reserved, capacityRace: { assigned: oneSlot.assigned.length, rejected: oneSlot.failures.length }, failures: result.failures }, null, 2));
 await rm(buildDir, { recursive: true, force: true });
