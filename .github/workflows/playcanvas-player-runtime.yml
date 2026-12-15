@@ -613,16 +613,16 @@ jobs:
               const candidates = JSON.parse(canvas.dataset.playcanvasProjectedWorldItems ?? '[]');
               return candidates.find(candidate => candidate.id === expectedId) ?? null;
             }, scrapItemId, { polling: 100, timeout: 30000 }).catch(async error => {
-              const diagnostics = await scrapCanvas.evaluate((canvas, expectedYaw) => ({
+              const diagnostics = await scrapCanvas.evaluate((canvas, expectedAim) => ({
                 cameraYaw: Number(canvas.dataset.playcanvasCameraYaw ?? Number.NaN),
                 cameraPitch: Number(canvas.dataset.playcanvasCameraPitch ?? Number.NaN),
                 cameraDistance: Number(canvas.dataset.playcanvasCameraDistance ?? Number.NaN),
-                desiredYaw: expectedYaw,
-                desiredPitch: desiredScrapPitch,
+                desiredYaw: expectedAim.yaw,
+                desiredPitch: expectedAim.pitch,
                 projectedTargets: JSON.parse(canvas.dataset.playcanvasProjectedWorldItems ?? '[]'),
                 selectedTargetId: canvas.dataset.playcanvasPickTargetId ?? '',
                 worldItemCount: Number(document.querySelector('[data-testid="playcanvas-preview"]')?.getAttribute('data-world-item-count') ?? 0)
-              }), desiredScrapYaw);
+              }), { yaw: desiredScrapYaw, pitch: desiredScrapPitch });
               evidence.stages.scrapProjectionFailure = diagnostics;
               await page.screenshot({ path: 'reports/playcanvas-player-runtime/scrap-pick-projection-failure.png', fullPage: false });
               throw new Error(`The authored scrap ItemEntity was not projected inside the active PlayCanvas camera: ${JSON.stringify({ diagnostics, error: error instanceof Error ? error.message : String(error) })}`);
