@@ -96,6 +96,7 @@ export interface PlayCanvasResidentSnapshot {
   mood: Resident['mood'];
   workforceState?: ResidentWorkforceState;
   workforceReason?: string;
+  workTaskStage?: NonNullable<Resident['workTask']>['stage'];
   needs: Readonly<Resident['needs']>;
   professionLevel?: number;
   destination: 'home' | 'work';
@@ -303,6 +304,7 @@ function residents(source: readonly Resident[]): PlayCanvasResidentSnapshot[] {
         mood: resident.mood,
         ...(resident.workforceState ? { workforceState: resident.workforceState } : {}),
         ...(resident.workforceReason ? { workforceReason: resident.workforceReason } : {}),
+        ...(resident.workTask?.stage ? { workTaskStage: resident.workTask.stage } : {}),
         needs: { ...resident.needs },
         ...(resident.professionLevel !== undefined ? { professionLevel: resident.professionLevel } : {}),
         destination,

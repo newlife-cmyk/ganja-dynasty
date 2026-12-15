@@ -3,6 +3,7 @@ import type { PlayCanvasWorldSnapshot } from './playCanvasWorldSnapshot';
 import { buildPlayCanvasRegionalWorldLayout } from './playCanvasWorldLayout';
 import { PLAYCANVAS_GREENHOUSE_LAYOUT } from './playCanvasGreenhouseLayout';
 import { getPlayCanvasShipmentPose } from './playCanvasShipmentPath';
+import { advancePlayCanvasResidentMotion, createPlayCanvasResidentMotion, type PlayCanvasResidentMotion } from './playCanvasResidentMotion';
 import { createWorldForestLayout } from '../../world/forestLayout';
 import { getVillageArrival } from '../../world/travelRoutes';
 import { getPlayCanvasCameraYawForLocation } from './playCanvasCameraOrientation';
@@ -1049,6 +1050,9 @@ export async function createPlayCanvasWorld(
   const containerNodes = new Map<string, PlayCanvasEntity>();
   const workstationNodes = new Map<string, PlayCanvasEntity>();
   const residentNodes = new Map<string, PlayCanvasEntity>();
+  const residentMotionById = new Map<string, PlayCanvasResidentMotion>();
+  const residentVisuals = new Map<string, { body: PlayCanvasEntity; leftArm: PlayCanvasEntity; rightArm: PlayCanvasEntity; leftLeg: PlayCanvasEntity; rightLeg: PlayCanvasEntity }>();
+  let activeResidentsById = new Map<string, PlayCanvasWorldSnapshot['residents'][number]>();
   const cropNodes = new Map<string, PlayCanvasEntity>();
   const residentSkinMaterial = makeMaterial(pc, '#bd8b69', 0.06);
   const residentProfessionMaterials = new Map<string, PcStandardMaterial>();
@@ -1146,6 +1150,13 @@ export async function createPlayCanvasWorld(
 
   const updateWorld = (snapshot: PlayCanvasWorldSnapshot) => {
     activeZone = snapshot.zone;
+    activeResidentsById = new Map<string, PlayCanvasWorldSnapshot['residents'][number]>((snapshot.zone === 'zone_verte' ? snapshot.residents : []).map(resident => [resident.id, resident] as const));
+    for (const id of residentMotionById.keys()) {
+      if (!activeResidentsById.has(id)) {
+        residentMotionById.delete(id);
+        residentVisuals.delete(id);
+      }
+    }
     synchronizeShipmentCarts(snapshot);
     regionalSceneRoot.enabled = snapshot.zone === 'zone_verte';
     greenhouseSceneRoot.enabled = snapshot.zone === 'serre7';
@@ -1281,7 +1292,7 @@ export async function createPlayCanvasWorld(
         root.addComponent('collision', { type: 'box', halfExtents: new pc.Vec3(0.18, 0.68, 0.18) });
         root.addComponent('rigidbody', { type: 'kinematic' });
         worldEntityTargets.set(root, { kind: 'resident', id: resident.id });
-        addPrimitive(pc, app, `Resident body · ${resident.profession}`, 'cylinder',
+        const body = addPrimitive(pc, app, `Resident body · ${resident.profession}`, 'cylinder',
           [0, 0.72, 0], [0.30, 0.72, 0.27], getResidentMaterial(resident.profession),
           { cast: true, receive: true }, undefined, root);
         addPrimitive(pc, app, 'Resident head', 'sphere',
@@ -1290,14 +1301,42 @@ export async function createPlayCanvasWorld(
         addPrimitive(pc, app, 'Resident belt', 'box',
           [0, 0.47, 0], [0.34, 0.075, 0.29], actorMarkerMaterial,
           { cast: false }, undefined, root);
+        const leftArm = addPrimitive(pc, app, 'Resident left arm', 'cylinder',
+          [-0.22, 0.76, 0], [0.12, 0.54, 0.12], residentSkinMaterial,
+          { cast: true, receive: true }, undefined, root);
+        const rightArm = addPrimitive(pc, app, 'Resident right arm', 'cylinder',
+          [0.22, 0.76, 0], [0.12, 0.54, 0.12], residentSkinMaterial,
+          { cast: true, receive: true }, undefined, root);
+        const leftLeg = addPrimitive(pc, app, 'Resident left leg', 'cylinder',
+          [-0.10, 0.25, 0], [0.14, 0.50, 0.14], getResidentMaterial('artisan'),
+          { cast: true, receive: true }, undefined, root);
+        const rightLeg = addPrimitive(pc, app, 'Resident right leg', 'cylinder',
+          [0.10, 0.25, 0], [0.14, 0.50, 0.14], getResidentMaterial('artisan'),
+          { cast: true, receive: true }, undefined, root);
+        residentVisuals.set(resident.id, { body, leftArm, rightArm, leftLeg, rightLeg });
+        const motion = createPlayCanvasResidentMotion(resident);
+        residentMotionById.set(resident.id, motion);
+        const initialPose = advancePlayCanvasResidentMotion(motion, resident, 0);
+        root.setLocalPosition(initialPose.x, WORLD_SURFACE_Y, initialPose.z);
+        root.setLocalEulerAngles(0, initialPose.yaw * 180 / Math.PI, 0);
         return root;
       },
       (entity, resident) => {
-        entity.name = `entityId:resident:${resident.id} · ${resident.profession} · ${resident.activity}`;
-        entity.setLocalPosition(resident.position.x, resident.position.y, resident.position.z);
-        entity.setLocalEulerAngles(0, resident.heading * 180 / Math.PI, 0);
+        entity.name = `entityId:resident:${resident.id} · ${resident.profession} · ${resident.workforceState ?? resident.activity}`;
+        const motion = residentMotionById.get(resident.id);
+        if (!motion) {
+          const created = createPlayCanvasResidentMotion(resident);
+          residentMotionById.set(resident.id, created);
+        }
+        // Updating the snapshot may change the destination, job phase or
+        // assigned workplace. A zero-delta step synchronizes route identity
+        // without advancing time or mutating the authoritative resident.
+        const currentMotion = residentMotionById.get(resident.id);
+        if (currentMotion) advancePlayCanvasResidentMotion(currentMotion, resident, 0);
       },
     );
+
+    canvas.dataset.playcanvasResidentCount = String(residentNodes.size);
 
     synchronizeProjection(
       cropNodes,
@@ -1723,7 +1762,7 @@ export async function createPlayCanvasWorld(
       const cameraHit = physicsSystem.raycastFirst(
         new pc.Vec3(position.x, targetY, position.z),
         new pc.Vec3(desiredX, desiredY, desiredZ),
-        { filterCallback: (entity: PlayCanvasEntity) => entity !== playerEntity },
+        { filterCallback: (entity: PlayCanvasEntity) => entity !== playerEntity && worldEntityTargets.get(entity)?.kind !== 'resident' },
       );
       const actualDistance = cameraHit
         ? Math.max(0.85, distance * cameraHit.hitFraction - 0.18)
@@ -1746,6 +1785,57 @@ export async function createPlayCanvasWorld(
       canvas.dataset.playcanvasLastPlayerUpdateAt = performance.now().toFixed(1);
       const body = playerEntity.rigidbody;
       if (!body) return;
+      const residentDelta = Number.isFinite(deltaSeconds) ? Math.max(0, Math.min(0.1, deltaSeconds)) : 0;
+      const residentAnimationTime = performance.now() / 1000;
+      let walkingResidents = 0;
+      let carryingResidents = 0;
+      let workingResidents = 0;
+      let blockedResidents = 0;
+      let restingResidents = 0;
+      let idleResidents = 0;
+      for (const [residentId, resident] of activeResidentsById) {
+        const entity = residentNodes.get(residentId);
+        const motion = residentMotionById.get(residentId);
+        const visual = residentVisuals.get(residentId);
+        if (!entity || !motion || !visual) continue;
+        const pose = advancePlayCanvasResidentMotion(motion, resident, residentDelta);
+        const current = entity.getLocalPosition();
+        const smoothing = 1 - Math.exp(-residentDelta * 6.5);
+        const moving = pose.visualState === 'walking';
+        const working = pose.visualState === 'working';
+        const carrying = pose.visualState === 'carrying';
+        if (moving) walkingResidents += 1;
+        else if (carrying) carryingResidents += 1;
+        else if (working) workingResidents += 1;
+        else if (pose.visualState === 'blocked') blockedResidents += 1;
+        else if (pose.visualState === 'resting') restingResidents += 1;
+        else idleResidents += 1;
+        const gaitRate = moving ? 9.2 : working ? 3.2 : carrying ? 2.4 : 1.7;
+        const gaitAmplitude = moving ? 0.48 : working ? 0.18 : carrying ? 0.12 : 0.035;
+        const gait = Math.sin(residentAnimationTime * gaitRate) * gaitAmplitude;
+        const bob = moving ? Math.abs(Math.sin(residentAnimationTime * gaitRate * 2)) * 0.018 : working ? Math.sin(residentAnimationTime * 2.2) * 0.008 : 0;
+        entity.setLocalPosition(
+          current.x + (pose.x - current.x) * smoothing,
+          WORLD_SURFACE_Y,
+          current.z + (pose.z - current.z) * smoothing,
+        );
+        const yawDelta = shortestAngleDelta(
+          entity.getLocalEulerAngles().y * Math.PI / 180,
+          pose.yaw,
+        );
+        entity.setLocalEulerAngles(0, (entity.getLocalEulerAngles().y * Math.PI / 180 + yawDelta * smoothing) * 180 / Math.PI, 0);
+        visual.body.setLocalPosition(0, 0.72 + bob, 0);
+        visual.leftArm.setLocalEulerAngles((carrying ? -0.62 : gait) * 180 / Math.PI, 0, carrying ? -12 : 0);
+        visual.rightArm.setLocalEulerAngles((carrying ? -0.62 : -gait) * 180 / Math.PI, 0, carrying ? 12 : 0);
+        visual.leftLeg.setLocalEulerAngles(-gait * 0.72 * 180 / Math.PI, 0, 0);
+        visual.rightLeg.setLocalEulerAngles(gait * 0.72 * 180 / Math.PI, 0, 0);
+      }
+      canvas.dataset.playcanvasResidentWalkingCount = String(walkingResidents);
+      canvas.dataset.playcanvasResidentCarryingCount = String(carryingResidents);
+      canvas.dataset.playcanvasResidentWorkingCount = String(workingResidents);
+      canvas.dataset.playcanvasResidentBlockedCount = String(blockedResidents);
+      canvas.dataset.playcanvasResidentRestingCount = String(restingResidents);
+      canvas.dataset.playcanvasResidentIdleCount = String(idleResidents);
       const position = playerEntity.getPosition();
       const cameraPosition = camera.getPosition();
       const cameraForward = {

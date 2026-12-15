@@ -13,12 +13,14 @@
 
 ## Dernier état vérifié — 15 décembre 2026
 
-- Tronc `main` avance jusqu'au commit de diagnostic `29bf00f8de0b932da0c7f1fb1bb5554b280651d9` (ajout d'état détaillé lors d'un échec du saut clavier PlayCanvas).
-- Le workflow `Stable gameplay, engine migration and Netlify release` a réussi sur `c929b02`; il a produit le Netlify Drop PlayCanvas et ses sommes SHA-256.
-- Le workflow navigateur `PlayCanvas Bud and physical-item browser runtime` a échoué sur `c929b02` au test de saut: Space n'a pas été consommé ou mis en buffer sur la frame observée. Le mouvement WASD et le pipeline de build n'ont pas échoué dans ce job avant cette assertion.
-- Le workflow navigateur a été instrumenté sur `main` pour inclure la cible clavier, le blocage d'input, les touches pressées, le buffer de saut, l'état grounded et la visibilité dans le prochain message d'erreur. Ce diagnostic n'est pas encore revalidé par une nouvelle exécution CI.
-- Ne pas déclarer la parité gameplay complète ni supprimer le rollback Three.js tant que le test navigateur de saut, le save/load et les scénarios habitants/charrettes ne sont pas verts.
-- Audit Git: 28 branches visibles dont `main`. Plusieurs branches sont strictement derrière `main` et candidates à suppression; plusieurs autres ont des commits uniques et divergents (notamment `work/playcanvas-save-camera-restoration`, `fix/playcanvas-zone-arrival-camera`, `fix/playcanvas-saved-camera-restoration`, `fix/playcanvas-pickup-command-replay`, `fix/shared-water-source-reserve`). Ne pas supprimer ces dernières avant revue/cherry-pick. L'intégration GitHub disponible ici ne fournit pas d'action de suppression de branche: effectuer ce nettoyage via GitHub UI ou Git local après sauvegarde des commits uniques.
+- Tronc `main`: `61f0a42a5ff0223759ef19254a4067a842d878d3` au début de la tranche résidents.
+- Le workflow `Stable gameplay, engine migration and Netlify release` a réussi sur `c929b02` et a produit un Netlify Drop PlayCanvas. Ce build est antérieur aux derniers commits de diagnostic/documentation.
+- Le workflow `PlayCanvas Bud and physical-item browser runtime` a réussi sur `61f0a42a5ff0223759ef19254a4067a842d878d3` (run `49448278662`): WASD, saut Space, atterrissage, pickup physique, rejeu idempotent, sauvegarde v14, rechargement dans un nouveau document et transition Serre 7/Basse-Rive. Zéro erreur console/JS/réseau/HTTP.
+- Backend CI réellement créé: WebGL2 Chromium/SwiftShader. Cela certifie le chemin WebGL2 logiciel, pas les performances sur GPU matériel ni WebGPU.
+- Artefact de preuve navigateur: `https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49448278662/artifacts/16837516210`.
+- PR #14 `work/playcanvas-resident-commute` porte les trajets résidents vers PlayCanvas à partir des routes piétonnes calculées hors frame et projette les phases persistées de tâches. Elle reste non fusionnée jusqu'à tests, TypeScript, build Netlify et navigateur verts.
+- Ne pas déclarer la parité complète ni supprimer le rollback Three.js tant que les scénarios habitants/charrettes, toutes les zones, les colliders, device loss/restore et les benchmarks GPU matériel ne sont pas validés.
+- Audit Git actuel: 28 branches au total (main + 27 temporaires). Huit branches n'ont aucun commit unique et sont derrière main: `docs/record-water-contention-and-compost-quarantine-next`, `feat/preview48-engine-audit-react-recovery`, `feature/playcanvas-engine-migration-preview47-netlify-build-repair`, `feature/playcanvas-production-migration`, `fix/preview47-full-project-audit`, `fix/preview47-playcanvas-bootstrap-recovery`, `integration/playcanvas-stable`, `ops/netlify-renderer-compare-preview47-once`. Dix-huit branches divergentes contiennent des commits uniques: conserver jusqu'à tri/revue. PR #14 est l'unique branche de travail active et est en avance de 18 commits (plusieurs commits de contenu via API); squash-merge puis supprimer la branche après CI. L'outil GitHub connecté ne fournit pas la suppression de refs distantes.
 
 ## PlayCanvas déjà présent
 

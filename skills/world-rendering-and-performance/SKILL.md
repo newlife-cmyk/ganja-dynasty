@@ -12,12 +12,13 @@ metadata:
 
 Active-le pour une scène, un composant R3F, une géométrie 3D, un matériau, une caméra, des collisions, le streaming de zones, le LOD, l'éclairage ou une optimisation CPU/GPU.
 
-## Stack et double runtime à vérifier
+## Stack et runtime de production
 
-- Runtime de jeu par défaut : React 19, React Three Fiber 9, Three.js 0.186, Rapier 2.2, Drei 10 et Vite 7.
-- Moteur cible en laboratoire : PlayCanvas Engine 2.24.4 sous `?renderer=playcanvas-preview`.
-- La migration est progressive : ne jamais supposer que le renderer PlayCanvas possède déjà les systèmes de monde, physique, navigation, animation ou UI du runtime historique.
-- Pour toute modification du runtime cible, lire `../playcanvas-engine-migration/SKILL.md`, `../engine-runtime-device-and-renderer-parity/SKILL.md` et l'ADR 0004.
+- Renderer de production par défaut : PlayCanvas Engine 2.24.4, WebGPU tenté en premier puis WebGL2 fallback. Vérifier le backend réellement créé dans les diagnostics.
+- Three.js 0.186 / React Three Fiber 9 / Rapier 2.2 / Drei 10 restent uniquement accessibles via le rollback explicite `?renderer=three-legacy`; aucune nouvelle fonctionnalité ne doit être développée sur cette voie.
+- React 19 conserve l'UI; TypeScript/Zustand conserve l'autorité sur économie, emplois, navigation, stocks, ItemEntity, commandes et sauvegardes.
+- PlayCanvas projette les snapshots et les transforms; ne jamais supposer une parité complète des animations, charrettes, collisions, zones ou restauration device sans preuve de test.
+- Pour toute modification du runtime, lire `../playcanvas-engine-migration/SKILL.md`, `../engine-runtime-device-and-renderer-parity/SKILL.md` et l'ADR 0004.
 - Vérifier les versions installées et les signatures de l'API du pin exact avant toute modification.
 
 ## Frontière simulation / rendu
@@ -61,7 +62,7 @@ Ne pas déclarer une optimisation gagnante avec une simple inspection du code. C
 - Runtime PlayCanvas de migration : le DPR est plafonné au démarrage puis réconcilié; le statut doit publier DPR cible et DPR réellement appliqué.
 - PlayCanvas conserve l'ombre solaire dans les trois profils compatibles : Low 1 cascade/1024, Balanced 2/2048, High 4/2048. Adapter le profil après benchmark réel, pas en supprimant simplement la lumière.
 - Les paliers automatiques ne changent jamais simulation ni collisions. Toute règle de culling reste visuelle et restaure les détails quand le budget le permet.
-- Les poses cosmétiques des villageois passent par `NpcAnimationSystem` / `npcAnimationRegistry`; ne pas réintroduire un `useFrame` par avatar. Le rate limiter 30/36/45 Hz est réservé aux poses; pas aux déplacements, routines, économies ou physique.
+- Dans PlayCanvas, les trajets résidentiels sont calculés/cachés hors de la boucle frame et la boucle centrale ne fait qu'interpoler les poses visuelles. Ne pas ajouter un callback moteur par avatar. Les états de portage/travail/repos viennent des snapshots persistés et n'exécutent aucune recette. Le rollback Three conserve son implémentation historique par avatar; ne pas la recopier.
 - Le ciel PlayCanvas est assuré par `DynamicSkyEffect` et son IBL; il ne doit pas être combiné avec le volumetricFog CameraFrame sans décision/validation dédiée.
 - Lire `docs/research/aholo-viewer-performance-review.md` avant toute dépendance `@manycore/aholo-viewer`. Aholo est un renderer 3DGS/mesh distinct; ne pas l’imbriquer comme s’il partageait automatiquement le renderer, la scène ou les ressources.
 
