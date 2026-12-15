@@ -42,7 +42,13 @@ export function EmploymentBoard({ community }: { community: VillageWorld }) {
         const nextCost = office.level >= 3 ? 0 : OFFICE_BUILD_COSTS[nextLevel];
         const beds = Math.max(0, settlement.housing - settlement.population);
         const availablePosts = posts.filter(entry => entry.remaining > 0).length;
-        return <article className="employment-village" key={id} data-level={office.level}>
+        return <article
+          className="employment-village"
+          key={id}
+          data-level={office.level}
+          data-treasury={settlement.treasury}
+          data-free-beds={beds}
+        >
           <header>
             <div><b>{settlement.name}</b><small>{tagline}</small></div>
             <strong>{office.level === 0 ? 'NON CONSTRUITE' : `NIVEAU ${office.level}/3`}</strong>
@@ -70,12 +76,25 @@ export function EmploymentBoard({ community }: { community: VillageWorld }) {
                 </button>
               </div>}
               <div className="employment-posts">
-                {posts.map(({ post, assigned, remaining }) => <div className="employment-post" key={post.id}>
+                {posts.map(({ post, assigned, remaining }) => <div
+                  className="employment-post"
+                  key={post.id}
+                  data-post-remaining={remaining}
+                >
                   <div className="employment-post-title"><b>{post.title}</b><small>{assigned}/{post.capacity + Math.max(0, office.level - 1)} affecté(s) · {post.weeklyWage} ƒ/sem.</small></div>
                   <span>{post.description}</span>
                   <small className="employment-learning">À découvrir : {post.learning}</small>
-                  <button disabled={!candidate || remaining <= 0 || beds <= 0 || settlement.treasury < HIRING_SIGNING_BONUS}
-                    onClick={() => hireResident(id, post.id)}>
+                  <button
+                    data-recruitment-disabled-reason={
+                      !candidate ? 'no-candidate'
+                        : remaining <= 0 ? 'post-full'
+                          : beds <= 0 ? 'no-housing'
+                            : settlement.treasury < HIRING_SIGNING_BONUS ? 'insufficient-funds'
+                              : 'ready'
+                    }
+                    disabled={!candidate || remaining <= 0 || beds <= 0 || settlement.treasury < HIRING_SIGNING_BONUS}
+                    onClick={() => hireResident(id, post.id)}
+                  >
                     {!candidate ? 'ATTENDRE UN CANDIDAT' : remaining <= 0 ? 'POSTE POURVU' : beds <= 0 ? 'AUCUN LOGEMENT LIBRE' : `RECRUTER · PRIME ${HIRING_SIGNING_BONUS} ƒ`}
                   </button>
                 </div>)}

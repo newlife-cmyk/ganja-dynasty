@@ -1550,11 +1550,9 @@ jobs:
             // instead of force-clicking a disabled recruitment button.
             const readBasseRiveRecruitmentFinance = async () => {
               const boardText = await basseRiveBoard.innerText();
-              const cashMatch = boardText.match(/Caisse\s+([\d\s.,]+)\s+ƒ/i);
-              const treasury = cashMatch
-                ? Number(cashMatch[1].replace(/\s/g, '').replace(',', '.'))
-                : Number.NaN;
-              return { treasury, boardText };
+              const rawTreasury = await basseRiveBoard.getAttribute('data-treasury');
+              const treasury = rawTreasury === null ? Number.NaN : Number(rawTreasury);
+              return { treasury, rawTreasury, boardText };
             };
             const initialRecruitmentFinance = await readBasseRiveRecruitmentFinance();
             if (Number.isNaN(initialRecruitmentFinance.treasury)) {
@@ -1603,12 +1601,17 @@ jobs:
                 const cashText = [...(village?.querySelectorAll('.employment-kpis span') ?? [])]
                   .find(element => element.textContent?.includes('Caisse'))
                   ?.textContent?.trim() ?? null;
+                const rawTreasury = village?.getAttribute('data-treasury');
                 const state = {
                   clicked: false,
                   disabled: !(button instanceof HTMLButtonElement) || button.disabled,
                   label: button.textContent?.trim() ?? '',
+                  disabledReason: button.getAttribute('data-recruitment-disabled-reason'),
                   candidate: village?.querySelector('.employment-candidate b')?.textContent?.trim() ?? null,
+                  treasury: rawTreasury === null ? null : Number(rawTreasury),
                   treasuryText: cashText,
+                  freeBeds: Number(village?.getAttribute('data-free-beds') ?? Number.NaN),
+                  postRemaining: Number(post?.getAttribute('data-post-remaining') ?? Number.NaN),
                   postText: post?.innerText ?? null,
                   villageText: village?.innerText ?? null,
                 };
