@@ -268,10 +268,10 @@ const MARKET_RESTOCK_LIMIT_PER_GOOD_PER_SHIFT=6;
 function restockVillageMarkets(w:VillageWorld,day:number,hour:number):void{
  if(hour!==9&&hour!==14)return;
  for(const village of ['val_morne','basse_rive','hautes_tiges'] as VillageKey[]){
-  const staff=w.residents.find(resident=>resident.village===village
+  const hasMarketStaff=w.residents.some(resident=>resident.village===village
    &&['marchand','tavernier','herboriste'].includes(resident.profession));
-  if(!staff)continue;
-  restockMarketDemand(w,w.settlements[village],day,hour,staff.name);
+  if(!hasMarketStaff)continue;
+  restockMarketDemand(w,w.settlements[village],day,hour);
  }
 }
 
@@ -280,7 +280,6 @@ function restockMarketDemand(
  settlement:Settlement,
  day:number,
  hour:number,
- merchantName:string,
 ):{good:Material;amount:number}[]{
  if(hour!==9&&hour!==14)return [];
  const demand=settlement.marketDemand??{};
@@ -301,7 +300,7 @@ function restockMarketDemand(
   movedGoods.push({good,amount});
  }
  for(const entry of movedGoods){
-  log(w,day,hour,`${merchantName} réapprovisionne l’étal de ${settlement.name} : ${entry.amount} ${entry.good.replaceAll('_',' ')} prélevé(s) sur la réserve.`,'trade');
+  log(w,day,hour,`Le marché de ${settlement.name} réapprovisionne l’étal : ${entry.amount} ${entry.good.replaceAll('_',' ')} unité(s) prélevée(s) sur la réserve.`,'trade');
  }
  return movedGoods;
 }

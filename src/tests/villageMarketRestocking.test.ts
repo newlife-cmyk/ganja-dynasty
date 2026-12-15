@@ -57,7 +57,7 @@ describe('réapprovisionnement des étals villageois', () => {
     const updatedCustomer = traded.residents.find(resident => resident.id === 'abel')!;
 
     expect(market.marketSales).toBe(1);
-    expect(market.marketRevenue - initialMarketRevenue).toBe(4);
+    expect((market.marketRevenue ?? 0) - initialMarketRevenue).toBe(4);
     expect(market.treasury).toBeGreaterThanOrEqual(treasuryBeforePurchaseTick + 4);
     expect(market.treasury).toBeGreaterThanOrEqual(initialTreasury + 4);
     expect(market.marketStock?.pain).toBe(1);
