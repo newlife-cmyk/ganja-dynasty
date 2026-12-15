@@ -2963,3 +2963,12 @@ e224f6c618fb39ec6ac471c70e2b3d8e37aa93b6 refs/heads/main
 - PR CI on `ab4b021`: stable `49463192614` PASS; runtime `49463192624` PASS. Post-merge runs on `5ee60b0`: stable `49463931714` and runtime `49463931706` must be checked independently.
 - Follow-up branch created from main: `work/playcanvas-cart-browser-e2e`. It adds a browser test for real cart-root raycast, same saved scrap ItemEntity backpack/cart/backpack transfer, v14 ledger and out-of-range close. This is intentionally separate from the already merged feature slice.
 - SAVE_VERSION 14 and physicalWorld.schemaVersion 1 remain unchanged.
+
+
+## 2026-12-15 — PR #17/#18 merged; start Preview.50 multi-courier
+
+- PR #17 test/playcanvas cart inventory Chromium merged to main as d7865d5bd30617357c0684f2c148c6d6f0bde7cb; browser evidence validated click on Mireille cart root, same v14 ferraille ItemEntity backpack→cart→backpack, two ledger events and close-out-of-range.
+- PR #18 fix/playcanvas post-merge pointer/raycast diagnostics merged to main as fa416576572ad26501163a1bea7ed381c47464cc; records pointerdown/up, click surface and selected target while preserving the real raycast path. PR18 runtime 49466719211 PASS; stable 49466719185 PASS after rerun.
+- Branch work/playcanvas-multi-cart-logistics was originally based on 5ee60b0. It is being re-based logically by a new commit on top of current main, retaining the dedicated skill profile and next-task route.
+- Preview.50 goal: genuine second courier via caravan recruitment and public permanent hiring; provision its dedicated PhysicalActor/cart only after actual hire; two concurrent courier jobs use distinct workers, carts, items and reservations.
+- SAVE_VERSION 14 / physicalWorld.schemaVersion 1 unchanged. Never add synthetic residents, items or fake Shipment cargo.

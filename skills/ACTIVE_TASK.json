@@ -1,17 +1,24 @@
 {
   "schemaVersion": 1,
-  "taskId": "playcanvas-cart-interaction",
-  "goal": "Migration complète du renderer de production vers PlayCanvas 2.24.4. Porter le monde réel (terrain, routes, bâtiments, agriculture), Bud et caméra, PNJ/animations, physique/charrettes/colliders, items physiques/containers/workstations, interactions par entityId vers commandes autoritaires, UI/overlay, transitions et cycle save/load. WebGPU prioritaire avec fallback WebGL2. Three/R3F n'est qu'un renderer de comparaison/rollback temporaire; aucune suppression tant que la matrice de parité n'est pas verte. Ne jamais créer de stock, de job, de position résidente ou de résultat de simulation côté moteur.",
+  "taskId": "playcanvas-multi-cart-logistics",
+  "goal": "Preview.50 — recrutement réel d’un second coursier permanent à Basse-Rive, arrivée caravanière et provisioning idempotent de son propre actor/cart PhysicalWorld. Deux travailleurs distincts doivent transporter deux ItemEntity concurrentes sans collision de réservation, de capacité ni d’identité. PlayCanvas ne projette que les acteurs, les chariots et leur cargo réel.",
   "selectedCanonicalSkills": [
     "project-onboarding",
     "playcanvas-engine-migration",
     "engine-runtime-device-and-renderer-parity",
     "world-rendering-and-performance",
+    "asset-pipeline",
     "authoritative-gameplay-backend",
     "physical-world-items-and-interactions",
     "world-item-automation-and-simulation",
     "persistence-and-transactions",
+    "npc-ai-and-navigation",
+    "recruitment-and-village-employment",
     "autonomous-physical-logistics",
+    "world-authoring-and-telemetry",
+    "gameplay-ui-and-progression",
+    "simulation-economy",
+    "open-world-settlement-design",
     "quality-engineering-and-release"
   ],
   "selectedSourceModules": [],
@@ -20,42 +27,48 @@
     "playcanvas-engine-migration",
     "engine-runtime-device-and-renderer-parity",
     "world-rendering-and-performance",
+    "asset-pipeline",
     "authoritative-gameplay-backend",
     "physical-world-items-and-interactions",
     "world-item-automation-and-simulation",
     "persistence-and-transactions",
+    "npc-ai-and-navigation",
+    "recruitment-and-village-employment",
     "autonomous-physical-logistics",
+    "world-authoring-and-telemetry",
+    "gameplay-ui-and-progression",
+    "simulation-economy",
+    "open-world-settlement-design",
     "quality-engineering-and-release"
   ],
   "loadedSourceModules": [],
   "selectionRationale": {
-    "route": "Profil playcanvas-cart-interaction appliqué exactement depuis TASK_ROUTING.json : interaction de conteneur, projection renderer, transaction et régression release.",
-    "ownership": "PhysicalWorld/ItemEntity/ContainerEntity/TransferItemCommand restent autoritaires; React lit le store et appelle transferPhysicalCartItem; le root PlayCanvas ne fait que remonter entityId.",
-    "git": "main@b29f6c454a3ce712b14945e651e58bfdca798807 comme base; une seule branche courte work/playcanvas-cart-interactions et PR #16 vers main."
+    "route": "Profil playcanvas-multi-cart-logistics ajouté pour la chaîne d'embauche réelle, provision des deux chariots PhysicalWorld, affectation A* simultanée et parité PlayCanvas.",
+    "ownership": "VillageEmployment et caravan arrival créent les employés réels; PhysicalWorld reste l'autorité des acteurs, ContainerEntity, ItemEntity, jobs et reservations. Le renderer ne crée aucun worker ni stock.",
+    "git": "main@fa416576572ad26501163a1bea7ed381c47464cc after PR #17 and PR #18; short branch work/playcanvas-multi-cart-logistics."
   },
-  "readReceipt": "Lecture vérifiée pour cette tranche : AGENTS.md, MEMORY.md, NEXT_TASK.md, package.json, skills/TASK_ROUTING.json, les 10 SKILL.md canoniques du profil playcanvas-cart-interaction, le contrat d'accès et de transfert dans physicalWorldCore.ts/physicalWorldCommands.ts, la migration cart dans physicalWorldFactory.ts, le store, le snapshot et le picking PlayCanvas, les tests cart/runtime directement reliés. Modules source fusionnés : aucun pour ce profil.",
+  "readReceipt": "Read current AGENTS.md, MEMORY.md, NEXT_TASK.md, package.json, TASK_ROUTING.json and the 17 canonical SKILL.md files for playcanvas-multi-cart-logistics. Reviewed actual caravan arrivals/hiring, recruitment post capacity, resident work slots, A* multi-worker dispatcher, PhysicalWorld actor/container/item/reservation contracts, v14 migration/hydration, cart snapshot/runtime and PR16-18 implementation. No synthetic residents, stock or items.",
   "currentSlice": {
-    "task": "Rendre l'inventaire des charrettes physiques inspectable et transférable dans PlayCanvas",
+    "task": "Recruter et faire travailler deux coursiers physiques simultanément à Basse-Rive",
     "status": "in_progress",
-    "branch": "work/playcanvas-cart-interactions",
+    "branch": "work/playcanvas-multi-cart-logistics",
     "baseHeads": {
-      "main": "b29f6c454a3ce712b14945e651e58bfdca798807"
+      "main": "fa416576572ad26501163a1bea7ed381c47464cc"
     },
     "changesInProgress": [
-      "Interaction root cart explicite; ne plus envoyer un cart au handler de garde-manger",
-      "Action store openPhysicalCartInventory avec validation zone, portée, identité du conteneur et accès",
-      "Panneau React alimenté par snapshot read-only: ItemEntity exact, quantité libre/réservée, lots/provenance et capacité masse/volume/slots",
-      "Transferts cart ↔ sacoche via executeTransferItem, reçus idempotents, expectedWorldVersion, droits et capacité revalidés",
-      "Fermeture de l'inventaire en sortie de portée, transition de zone, disparition cart ou fermeture explicite; aucun état périmé"
+      "Allow two permanent Basse-Rive courier posts while preserving Mireille as the first worker and using the existing caravan arrival and public hiring commands.",
+      "Provision a second PhysicalActor and an owner-controlled cart only after a genuine second resident has arrived and been hired.",
+      "Keep each worker, cart, item, hauling job, reservation and destination capacity independent; no duplicate item/job assignments.",
+      "Generalize the PlayCanvas cart inventory panel owner label and validate two simultaneous carts through the existing snapshot/runtime projections.",
+      "Preserve v14 save and schema1 with additive, idempotent provisioning and no synthetic resident or fake physical stock."
     ],
     "completionGates": [
-      "Ouverture acceptée dans la portée et rejetée hors portée, zone inactive, mauvais type, cart absent ou accès invalide sans mutation",
-      "Transferts partiels/totaux dans les deux sens conservent ID, quantité, parent unique, qualité, provenance et reçu",
-      "Les quantités réservées par hauling et la capacité entrante promise sont indisponibles pour le joueur",
-      "Replay idempotent et expectedWorldVersion périmé refusé sans mutation supplémentaire",
-      "Save/load v14 conserve les items et ferme toute UI temporaire",
-      "Chromium confirme click cart root, inspecter inventory, transférer un item autorisé, close/hors portée, zéro console/network error",
-      "Vitest, scripts métier, TypeScript strict, npm audit, Netlify Drop, runtime PlayCanvas default et rollback Three passent"
+      "A genuine second candidate arrives through the Basse-Rive caravan recruitment flow and is hired through the public post command.",
+      "Second worker receives a stable PhysicalActor and distinct owner ContainerEntity cart only after hire; repeated ensure/hydrate is idempotent.",
+      "Two concurrent hauling jobs use distinct workers, carts, items, reservations, job IDs and destination capacity reservations.",
+      "Save/load v14 preserves genuine residents, actors, carts, paths, items, reservations, receipts and unique parentage.",
+      "PlayCanvas Chromium shows and tracks two carts, each root collider opens its own inventory, and cargo remains non-pickable.",
+      "Vitest, strict TypeScript, A*, workforce, 120-day economy/material audit, npm audit, Netlify build/smoke/Drop, PlayCanvas/Ammo Chromium and Three rollback pass on the same HEAD."
     ]
   },
   "completionGates": [

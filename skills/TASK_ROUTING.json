@@ -681,6 +681,29 @@
         "quality-engineering-and-release"
       ],
       "sourceModules": []
+    },
+    "playcanvas-multi-cart-logistics": {
+      "description": "Preview.50 — second genuine Basse-Rive courier via caravan hiring; idempotent dedicated actor/cart provisioning; two independent physical-hauling jobs and PlayCanvas cart projections.",
+      "canonicalSkills": [
+        "project-onboarding",
+        "playcanvas-engine-migration",
+        "engine-runtime-device-and-renderer-parity",
+        "world-rendering-and-performance",
+        "asset-pipeline",
+        "authoritative-gameplay-backend",
+        "physical-world-items-and-interactions",
+        "world-item-automation-and-simulation",
+        "persistence-and-transactions",
+        "npc-ai-and-navigation",
+        "recruitment-and-village-employment",
+        "autonomous-physical-logistics",
+        "world-authoring-and-telemetry",
+        "gameplay-ui-and-progression",
+        "simulation-economy",
+        "open-world-settlement-design",
+        "quality-engineering-and-release"
+      ],
+      "sourceModules": []
     }
   }
 }
