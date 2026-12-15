@@ -209,7 +209,7 @@ const route = routeTemplate.state.haulingJobs[jobId];
 const partialJobId = 'basse-rive-partial-stack-courier-test';
 const partialAssignment = commands.executePhysicalWorldDomainCommand(partialWorld, {
   type: 'assign-haul-job', commandId: 'courier-test:assign-partial-stack', actorId: factory.BASSE_RIVE_LOGISTICS_DISPATCHER_ID,
-  jobId: partialJobId, workerActorId: workerId, workerContainerId: workerBasketId,
+  jobId: partialJobId, workerActorId: workerId, workerContainerId: workerCartId,
   itemId: scrapId, quantity: 2, reservationId: 'basse-rive-partial-stack-reservation',
   destinationContainerId: inputId, sourcePath: route.sourcePath, destinationPath: route.destinationPath,
   speedMetresPerTick: 4.2, expectedWorldVersion: partialWorld.worldVersion,
@@ -227,7 +227,7 @@ const childItemId = partialWorld.haulingJobs[partialJobId].itemId;
 check(childItemId !== scrapId, 'partial pickup assigns a distinct child item identity to the job');
 equal(partialWorld.items[scrapId].quantity, 2, 'unreserved remainder stays at the source pallet');
 equal(partialWorld.items[childItemId].quantity, 2, 'child stack contains only the reserved shipment quantity');
-equal(partialWorld.items[childItemId].location.containerId, workerBasketId, 'child stack physically occupies the worker basket');
+equal(partialWorld.items[childItemId].location.containerId, workerCartId, 'child stack physically occupies the worker cart');
 let partialDelivered = false;
 for (let tick = 0; tick < 4 && !partialDelivered; tick += 1) {
   partialWorld = advance(partialWorld).state;
@@ -240,10 +240,10 @@ valid(core.validatePhysicalWorldInvariants(partialWorld), 'partial delivery keep
 // An old preview.15 save receives courier actors/container/job map additively without changing SAVE_VERSION.
 const oldPreview = { ...factory.createBasseRivePhysicalWorld().state };
 const oldActors = { ...oldPreview.actors }; delete oldActors[workerId]; delete oldActors[factory.BASSE_RIVE_LOGISTICS_DISPATCHER_ID];
-const oldContainers = { ...oldPreview.containers }; delete oldContainers[workerBasketId];
+const oldContainers = { ...oldPreview.containers }; delete oldContainers[workerBasketId]; delete oldContainers[workerCartId];
 const { haulingJobs: _haulingJobs, ...legacyWorld } = oldPreview;
 const migrated = factory.ensureBasseRiveCourierInfrastructure({ ...legacyWorld, actors: oldActors, containers: oldContainers });
-check(!!migrated.actors[workerId] && !!migrated.containers[workerBasketId] && !!migrated.haulingJobs, 'old physical-world save receives courier infrastructure additively');
+check(!!migrated.actors[workerId] && !!migrated.containers[workerBasketId] && migrated.containers[workerCartId]?.kind === 'cart' && !!migrated.haulingJobs, 'old physical-world save receives courier basket and cart infrastructure additively');
 equal(factory.ensureBasseRiveCourierInfrastructure(migrated), migrated, 'courier save migration is idempotent');
 valid(core.validatePhysicalWorldInvariants(migrated), 'migrated old save preserves physical invariants');
 
