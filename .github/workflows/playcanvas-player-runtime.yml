@@ -403,7 +403,13 @@ jobs:
             }, playerUpdateCountBeforeJump, { polling: 100, timeout: 60000 });
             const jumpInputState = await page.locator('canvas.pc-preview__canvas').evaluate(canvas => ({
               lastKeyDown: canvas.dataset.playcanvasLastKeyDown ?? '',
+              lastKeyTarget: canvas.dataset.playcanvasLastKeyTarget ?? '',
+              lastKeyBlocked: canvas.dataset.playcanvasLastKeyBlocked ?? '',
               pressedKeys: canvas.dataset.playcanvasPressedKeys ?? '',
+              updatePressedKeys: canvas.dataset.playcanvasPlayerUpdatePressedKeys ?? '',
+              updateCount: Number(canvas.dataset.playcanvasPlayerUpdateCount ?? 0),
+              documentVisibility: canvas.dataset.playcanvasDocumentVisibility ?? document.visibilityState,
+              windowFocused: canvas.dataset.playcanvasWindowFocused ?? '',
               grounded: canvas.dataset.playcanvasGrounded ?? '',
               jumpBufferSeconds: Number(canvas.dataset.playcanvasJumpBufferSeconds ?? 0),
               jumpTriggered: canvas.dataset.playcanvasJumpTriggered === 'true',
@@ -412,7 +418,7 @@ jobs:
             evidence.stages.jumpInput = jumpInputState;
             await page.keyboard.up('Space');
             if (jumpInputState.lastKeyDown !== 'Space' || (!jumpInputState.jumpTriggered && jumpInputState.jumpBufferSeconds <= 0)) {
-              throw new Error('PlayCanvas did not consume or buffer the Space jump input on its update frame.');
+              throw new Error(`PlayCanvas did not consume or buffer Space on its update frame: ${JSON.stringify(jumpInputState)}`);
             }
             await page.waitForFunction((baselineY) => {
               const root = document.querySelector('[data-testid="playcanvas-preview"]');
