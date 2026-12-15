@@ -24,11 +24,20 @@ let world = factory.createBasseRivePhysicalWorld().state;
 const workerId = 'resident:scheduler-worker-02';
 const basketId = 'scheduler-worker-02-basket';
 const cartId = 'scheduler-worker-02-cart';
+const courierPosition = world.actors[factory.BASSE_RIVE_COURIER_ACTOR_ID].position;
+const prioritySource = world.items[factory.SCRAP_WORLD_ITEM_ID];
+const prioritySourcePosition = prioritySource.interactionPosition ?? prioritySource.location.position;
 const workerPosition = {
-  x: world.actors[factory.BASSE_RIVE_COURIER_ACTOR_ID].position.x + 0.15,
-  y: 0,
-  z: world.actors[factory.BASSE_RIVE_COURIER_ACTOR_ID].position.z + 0.15,
+  // Put the second worker slightly farther from the priority pickup point.
+  x: courierPosition.x - 0.15,
+  y: courierPosition.y,
+  z: courierPosition.z + 0.15,
 };
+assert.ok(
+  Math.hypot(courierPosition.x - prioritySourcePosition.x, courierPosition.z - prioritySourcePosition.z)
+    < Math.hypot(workerPosition.x - prioritySourcePosition.x, workerPosition.z - prioritySourcePosition.z),
+  'the authored courier is actually the nearest candidate for the priority source',
+);
 const capsule = world.items[factory.GREENHOUSE_CAPSULE_WORLD_ITEM_ID];
 const capsulePosition = capsule.location.position;
 world = {
