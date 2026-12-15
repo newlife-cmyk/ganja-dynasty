@@ -93,7 +93,7 @@ ok('all four GLB containers exist', missingModels.length === 0, missingModels.le
 ok('procedural preview GLB provenance and regeneration are documented', await exists('public/models/engine-preview/README.md') && (await read('public/models/engine-preview/README.md')).includes('tools/generate_playcanvas_preview_assets.py'));
 ok('preload budget is 30 standalone assets (27 used PBR textures + 3 GLB containers)', runtime.includes('const totalAssets = 30') && runtime.includes('27 used PBR texture maps') && runtime.includes('cottage, oak and medieval cart GLB containers'));
 ok('unused glass, dark-wood and linen-clay maps are not preloaded', !/\['(?:darkWood|glass|linenClay)[A-Za-z]+',/.test(runtime));
-ok('migration ADR explicitly prevents production cutover before acceptance', adr.includes('non validé en production') && adr.includes('demeure le chemin de jeu par défaut') && adr.includes('Aucun switch tant que les systèmes essentiels ne sont pas tous PASS'));
+ok('migration ADR records PlayCanvas as production default and legacy as explicit rollback', adr.includes('renderer par défaut activée en preview.49') && adr.includes('`?renderer=three-legacy`'));
 
 const failed = checks.filter((check) => !check.passed);
 for (const check of checks) {

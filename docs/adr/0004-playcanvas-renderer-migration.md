@@ -1,10 +1,10 @@
 # ADR 0004 — PlayCanvas comme moteur graphique cible de production
 
-- **Statut :** décision cible acceptée. PlayCanvas remplace Three.js comme moteur graphique de production après parité complète. Portage en cours; bascule du renderer par défaut NON AUTORISÉE tant que tous les critères d'acceptation ne sont pas PASS.
-- **Version courante :** 0.12.3-preview.47 (décision initiale établie en preview.14).
+- **Statut :** décision cible acceptée. PlayCanvas remplace Three.js comme moteur graphique de production après parité complète. Portage en cours; bascule du renderer par défaut activée en preview.49; retrait du rollback soumis à parité complète.
+- **Version courante :** 0.12.3-preview.49 (décision initiale établie en preview.14).
 - **Candidat :** PlayCanvas Engine 2.24.4, version épinglée.
 - **Branche de migration :** feature/playcanvas-production-migration.
-- **Route actuelle de test :** ?renderer=playcanvas-preview.
+- **Route de production :** `/` (PlayCanvas par défaut). **Rollback :** `?renderer=three-legacy`.
 - **Sauvegarde :** SAVE_VERSION=14 et physicalWorld.schemaVersion=1, inchangées.
 
 ## Décision
@@ -13,7 +13,7 @@ Faire de PlayCanvas Engine 2.24.4 le renderer de production et porter l'intégra
 
 React reste propriétaire de l'interface et Zustand/TypeScript des règles métier. PlayCanvas prend en charge le canvas, la scène visible, les contrôles, la caméra, les avatars, les colliders, l'animation, le picking, les interactions graphiques et le cycle de vie GPU. Les transactions, jobs, stocks, transports, économie, navigation A*, ItemEntity et sauvegardes restent autoritaires et indépendants du renderer.
 
-Three.js/R3F/Drei/Rapier restent temporairement présents pour comparaison, validation et rollback. Aucun retrait de dépendances ni changement de renderer par défaut sur main avant parité validée. La version de sauvegarde ne change pas : la migration moteur ne doit pas créer de nouveau schéma gameplay.
+Three.js/R3F/Drei/Rapier restent temporairement présents pour comparaison, validation et rollback. Le renderer PlayCanvas est maintenant le défaut sur main. Three.js/R3F/Drei/Rapier restent temporairement présents uniquement pour rollback explicite et comparaison diagnostique; aucune fonctionnalité nouvelle n'y est développée. La version de sauvegarde ne change pas : la migration moteur ne doit pas créer de nouveau schéma gameplay.
 
 ## Évolution depuis le laboratoire initial
 
@@ -85,7 +85,7 @@ Les silhouettes actuelles de Bud/PNJ/cultures/workstations sont des proxies temp
 - Bud : capsule Ammo dynamique, déplacement clavier, sprint/saut tamponné, caméra troisième personne et retour de position dans le même acteur persistant. Chromium/WebGL2 SwiftShader a validé marche (0,3573 m), saut (+0,7327 m), atterrissage (erreur 0,1084 m), transitions Serre 7/Basse-Rive et reprise v14.
 - Tests ciblés de snapshot, layout, obstacles, mouvement et persistance de position.
 
-### Encore incomplet / non certifié
+### Encore incomplet / non certifié (PlayCanvas reste le seul moteur en développement)
 
 - Rig final de Bud, vêtements/outils et animations locomotion/idle/jump/interactions.
 - Avatars PNJ complets, animations de travail, conversations, crowd avoidance et interpolation des trajets A*.

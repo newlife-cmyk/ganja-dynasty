@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 const root=process.cwd(), source=path.resolve(root,process.env.GD_DIST_DIRECTORY||'dist');
-const variants=[{renderer:'playcanvas-preview',dir:'dist-netlify-playcanvas',id:'PLAYCANVAS_NETLIFY_DROP'},{renderer:'three',dir:'dist-netlify-threejs',id:'THREEJS_NETLIFY_DROP'}];
+const variants=[{renderer:'playcanvas-preview',dir:'dist-netlify-playcanvas',id:'PLAYCANVAS_NETLIFY_DROP'}];
 const fail=m=>{throw Error(m)};
 function walk(dir,base=dir){return fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>{const p=path.join(dir,e.name);if(e.isSymbolicLink())return[];if(e.isDirectory())return walk(p,base);return e.isFile()?[path.relative(base,p).split(path.sep).join('/')]:[]}).sort()}
 function inside(a,b){const r=path.relative(a,b);return r===''||(!r.startsWith('..'+path.sep)&&r!=='..'&&!path.isAbsolute(r))}

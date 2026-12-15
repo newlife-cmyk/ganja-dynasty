@@ -58,7 +58,7 @@ check(harness.includes('npm install bootstrap') && harness.includes('npm ci repr
 check(pkg.devDependencies?.vite === '7.3.8' && pkg.devDependencies?.vitest === '5.1.2' && pkg.devDependencies?.['@vitejs/plugin-react'] === '5.2.0', 'Vite, patched Vitest 5 and the React plugin are exact compatible build versions');
 check(Object.values(pkg.dependencies ?? {}).every((version) => !String(version).startsWith('^') && !String(version).startsWith('~')) && Object.values(pkg.devDependencies ?? {}).every((version) => !String(version).startsWith('^') && !String(version).startsWith('~')), 'all direct dependencies are pinned to exact versions');
 check(vite.includes("normalized.includes('/node_modules/playcanvas/')") && vite.includes("return 'vendor-playcanvas'"), 'PlayCanvas remains in its own opt-in vendor chunk');
-check(vite.includes("normalized.includes('/node_modules/three/')") && vite.includes("return 'vendor-three'"), 'the production Three renderer remains in its own vendor chunk');
+check(vite.includes("normalized.includes('/node_modules/three/')") && vite.includes("return 'vendor-three'"), 'legacy Three rollback remains isolated in its own lazy vendor chunk');
 check(vite.includes('sourcemap: command === \'serve\' || mode !== \'production\''), 'production builds do not publish source maps');
 check(ignore.split(/\r?\n/).includes('reports/'), 'generated Netlify and audit reports are ignored as a directory');
 
