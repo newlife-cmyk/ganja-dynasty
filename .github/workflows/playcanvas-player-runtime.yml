@@ -1312,11 +1312,17 @@ jobs:
           }
           NODE
 
+      - name: Verify two-courier dispatch, Sculta carts and v14 fresh-page recovery
+        timeout-minutes: 15
+        run: node tools/verify-playcanvas-dual-courier-e2e.mjs
+
       - name: Upload PlayCanvas player runtime evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ganja-dynasty-playcanvas-bud-runtime
-          path: reports/playcanvas-player-runtime/
+          path: |
+            reports/playcanvas-player-runtime/
+            reports/playcanvas-dual-courier-e2e/
           if-no-files-found: warn
           retention-days: 30
