@@ -7,6 +7,9 @@ on:
     paths:
       - .github/workflows/preview48-renderer-react-recovery.yml
       - src/world/GreenDistrict.tsx
+      - src/world/RegionalVillages.tsx
+      - src/world/terrainSurface.ts
+      - src/tests/terrainSurface.test.ts
       - src/world/residentVisualSelectors.ts
       - src/tests/residentVisualSelectors.test.ts
       - src/engine/playcanvas/**
