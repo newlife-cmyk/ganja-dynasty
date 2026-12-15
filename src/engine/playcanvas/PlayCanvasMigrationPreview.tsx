@@ -474,20 +474,24 @@ export function PlayCanvasMigrationPreview() {
           && new Set(result.assigned.map(assignment => assignment.requestId)).size === 2
           && result.failures.some(failure => failure.requestId === 'basse-rive-playwright-dual-courier-overbook'
             && failure.code === 'ITEM_UNAVAILABLE');
-        // Commit only the immutable state returned by the real domain dispatcher.
-        // No resident, ItemEntity, stock, owner, reservation or route is fabricated here.
-        useGameStore.setState({
-          physicalWorld: result.state,
-          message: assignmentsValid
-            ? 'Deux transports physiques réservés pour les coursiers de Basse-Rive.'
-            : 'Échec du dispatch E2E à deux coursiers.',
-        });
+        // A failed/partial plan must never mutate the world: retries would otherwise
+        // inherit an unpaired reservation or leave one courier moving alone.
+        // Commit the immutable domain result only after all dual-courier assertions hold.
+        if (assignmentsValid) {
+          useGameStore.setState({
+            physicalWorld: result.state,
+            message: 'Deux transports physiques réservés pour les coursiers de Basse-Rive.',
+          });
+        } else {
+          useGameStore.getState().setMessage('Échec du dispatch E2E à deux coursiers : aucune mutation appliquée.');
+        }
         e2eWindow.__gdDualCourierLastDispatch = {
           success: assignmentsValid,
           assigned: result.assigned,
           failures: result.failures,
           sourceItemId: source.id,
           sourceQuantityBefore: source.quantity,
+          committed: assignmentsValid,
         };
         publishSnapshot();
       } catch (error) {
