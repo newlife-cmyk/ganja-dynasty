@@ -2936,3 +2936,9 @@ Current limits: PlayCanvas renders a demo settlement, not full Basse-Rive simula
 - PlayCanvas Chromium evidence: WebGL2/SwiftShader, 31/31 assets, 55 warm-up frames, READY, no console/page/request/HTTP errors, 12 FPS, DPR 0.60, 35 draw calls, GPU frame 66.6 ms, P95 100 ms. Software GPU only; no hardware comparison.
 - Three Chromium evidence: actual production Vite app, Serre 7 → zone verte transition and warm state PASS, no React #185, console/page/network errors. Screenshot attempt timed out after 8 s, so visual art-direction remains unconfirmed via CI screenshot.
 - The Netlify packages share the same 74-file JS/CSS bundle and vary the renderer query default. This is packaging success, not full engine parity. Three remains real gameplay production renderer with Rapier. PlayCanvas remains a visual proof scene, not yet integrated with the complete real village physics, NPC/job AI, A*, ItemEntity and authoritative economy. Hardware benchmark must await same-scene parity.
+
+
+## Incrément de version après certification — 2026-12-15
+
+- `4b07682b7065d08591ed91dba6451c490d41debd` — `chore(release): mark certified renderer recovery as preview.48`. Mise en concordance de `package.json`, `src/version.ts` et du titre `index.html` ; aucune modification SAVE_VERSION ni schéma de monde.
+- Parent : `d2d0e686cb2389d00f9474fd423df1e2e836d28d`, qui contient la certification et les artefacts preview48 initialement produits sous l'étiquette preview47. Ce commit de version déclenche une nouvelle CI afin de reconstruire les deux drops avec les métadonnées preview.48.
