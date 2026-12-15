@@ -67,3 +67,12 @@
 6. Porter A* / pedestrian path / crowd avoidance comme projections de la navigation autoritaire ; le navmesh ne doit pas décider des métiers ou quantités.
 7. Continuer la reconstruction graphique : heightfield/terrain, transitions de textures, cottage/grange/atelier/serre en GLB réels, arbres/haies/fields par stade, rig et animations de travail, LOD/HLOD. Une passe de ciel et de forêt n'est pas une refonte achevée.
 8. Quand la scène et la charge sont strictement identiques, utiliser 10 s warmup, 60 s de mesure et cinq répétitions avec la même machine/GPU, navigateur, résolution 1440×900, DPR 1 et profil. Publier raw metrics : FPS médian/1% low, P50/P95/P99, CPU/GPU, draw calls, triangles, VRAM, startup, ticks simulation, jobs, A*, et steps physique.
+
+## Livrables et certification finale — 15/12/2026
+
+- Run GitHub Actions `49433322583` : SUCCESS — [journal de CI](https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49433322583), commit du build `9f8bba7282096bbf2d92513e881779cdf7bb60f8`.
+- Deux Netlify Drops présents dans l'artefact `ganja-dynasty-netlify-drops-9f8bba7282096bbf2d92513e881779cdf7bb60f8`, chacun 74 fichiers, intégrité ZIP testée, manifest et SHA-256 publiés. Le bundle reste partagé, seul le renderer par défaut est différent.
+- Checks CI verts : unit/regression, A*, workforce autonome, commandes/items physiques, hauling, alimentation, graines de chanvre, maintenance industrielle, audit autoritaire économie 120 jours, Netlify build, packager, Chromium smoke pour les deux renderers.
+- PlayCanvas : 31/31 assets, 55 rendered frames, WebGL2/SwiftShader, 12 FPS, 0.60 DPR, 35 draws, P95 100ms. Ne pas comparer cette valeur à Three sur matériel : c'est un GPU logiciel et la scène PlayCanvas n'est pas Basse-Rive.
+- Three : serre7 → zone_verte PASS, zéro React #185/page/network errors. Screenshot timed out à 8s ; obtenir une capture GPU matériel avant de juger la refonte esthétique.
+- Architecture à conserver : Three est le runtime de production (Rapier + monde/économie/IA physiques réels). PlayCanvas reste un laboratoire visuel et son jeu complet ne peut être considéré comme fini. Pas de bascule moteur avant même scène/charge et parité métier.
