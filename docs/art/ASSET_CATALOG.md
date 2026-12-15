@@ -8,7 +8,7 @@ Ce catalogue décrit les fichiers réellement suivis par Git. Il sépare leur in
 
 | Catégorie | Fichiers | Intégration |
 |---|---:|---|
-| Modèles GLB | 9 | 3 chargés directement par PlayCanvas ; 6 prototypes/outils non chargés |
+| Modèles GLB | 9 | 4 chargés directement par PlayCanvas ; 5 prototypes/outils non chargés |
 | Textures PNG | 36 | 27 chargées par URL par PlayCanvas ; 9 non chargées directement par ce runtime |
 | Références personnage WebP | 2 | références seulement, pas d'assets runtime |
 | **Total** | **47** | empreintes Git blob conservées dans le manifeste JSON |
@@ -23,14 +23,14 @@ Le manifeste exhaustif avec chemins, tailles, SHA Git blob, générateur, usage,
 | `public/models/engine-preview/medieval-cart.glb` | 46.4 KiB | 2 388 | chargé par PlayCanvas de production |
 | `public/models/engine-preview/oak-tree.glb` | 119.1 KiB | 6 452 | chargé par PlayCanvas de production |
 | `public/models/hemp-village-cottage.glb` | 3.53 MiB | 2 418 | chargé par PlayCanvas de production |
-| `public/models/sculta/courier-handcart.glb` | 42.2 KiB | 1 368 | charrette Sculta, non chargée |
+| `public/models/sculta/courier-handcart.glb` | 42.2 KiB | 1 368 | visuel des charrettes physiques de coursiers PlayCanvas ; collision et cargo restent sur les racines métier |
 | `public/models/sculta/hemp-seed-oil-press.glb` | 169.7 KiB | 6 620 | pressoir Sculta, non chargé |
 | `public/models/sculta/hemp-fiber-decorticator.glb` | 65.8 KiB | 2 200 | décortiqueuse Sculta, non chargée |
 | `public/models/sculta/hemp-drying-rack.glb` | 19.4 KiB | 408 | claie de séchage Sculta, non chargée |
 | `public/models/sculta/hemp-storage-crate.glb` | 12.8 KiB | 96 | caisse Sculta, non chargée |
 
 - Le cottage a des métadonnées dédiées : [5.7778,4.19,5.925] m, 8 groupes de matériaux et 24 PNG embarqués. La fiche indique une validation structurelle historique ; la validation courante passe désormais par le nouveau script CI.
-- Le chêne et la charrette sont chargés par `PlayCanvasWorldRuntime.ts`, malgré le répertoire historique `engine-preview/`. Ils restent des prototypes procéduraux visuellement non certifiés.
+- Le chêne et la charrette d'expédition sont chargés par `PlayCanvasWorldRuntime.ts`, malgré le répertoire historique `engine-preview/`. Le GLB Sculta est désormais chargé séparément pour les charrettes physiques de coursiers ; il reste en attente de revue visuelle navigateur et de calibration matérielle.
 - `hemp-field.glb` est un modèle de test 5 × 7 ; il n'est pas chargé par le runtime PlayCanvas courant.
 - Le dépôt ne contient pas de fichier source Blender `.blend` ni de modèle GLB dédié à Bud. Les deux WebP listés plus bas sont des références uniquement.
 
