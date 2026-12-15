@@ -15,16 +15,24 @@ Le runtime Chromium a passé WASD, saut/atterrissage, pickup physique, rejeu ide
 
 PR #14 `work/playcanvas-resident-commute`: portage des trajets résidentiels et poses visuelles basées sur les phases métier. Ne pas fusionner avant tests, typecheck, build Netlify et runtime navigateur verts.
 
-## Objectif de la prochaine tranche
+## Objectif de la prochaine tranche après PR #14 — charrettes et cargo physique
 
-Porter le cycle visuel/interactif des habitants et transports de Basse-Rive sur les snapshots métier existants, sans créer une deuxième simulation côté PlayCanvas.
+Porter le chargement visuel des charrettes PlayCanvas à partir des allocations et ItemEntity réels, sans créer de marchandises décoratives qui seraient confondues avec du stock.
 
-1. Projeter les habitants/résidents avec position, orientation et rôle depuis les snapshots autoritaires; garder leur identité lors de LOD et transitions.
-2. Relier locomotion/animations aux phases persistées `commuting`, `collecting`, `hauling_in`, `operating`, `hauling_out`, `blocked`, `off_shift`; une animation ne doit jamais déclencher une recette.
-3. Projeter les ItemEntity et cargo réels dans les chariots, avec quantités/IDs identiques aux containers source et destination.
-4. Mettre les colliders de bâtiments, portes, points d'accès, zones de chargement et charrettes dans un registre spatial explicite aligné sur le graphe et A*.
-5. Relier picking/interactions aux entityIds et au Command Gateway; pas de téléportation ou mutation directe dans les composants PlayCanvas.
-6. Garantir save/load v14, sortie/entrée de zone, device loss/restore et annulation de chargement sans perte de réservations ou d'items.
+1. Auditer les `Shipment.physicalAllocations`, les emplacements `transit`, containers et ItemEntity concernés; identifier les IDs exacts et leurs propriétaires avant de toucher au rendu.
+2. Étendre le snapshot renderer-neutral pour exposer les lots réellement en transit (ID item, quantité, définition, provenance, source/destination) sans inventer d'ID ni dupliquer le stock.
+3. Projeter le cargo sur le modèle de charrette GLB avec des sockets/instances partagées; garder les quantités et identités visibles dans les diagnostics.
+4. Mettre à jour la pose de la charrette depuis le progrès de Shipment et le graphe routier, sans pathfinding ni allocation par frame.
+5. Conserver le transfert transactionnel au backend; un échec de route, de capacité, de chargement ou de livraison ne déplace ni ne détruit d'ItemEntity.
+6. Ajouter tests positifs/négatifs pour réservation, cargo, retour de charrette, livraison, annulation et save/load; ajouter un scénario navigateur avec deux transports simultanés.
+
+## Critères de sortie de cette tranche
+
+- Les résidents gardent leur identité et leurs routes lors des mises à jour de snapshot et des transitions.
+- Les charrettes affichent exactement les lots en transit; aucun cargo visuel ne constitue une source de stock.
+- Les jobs restent autoritaires dans TypeScript/Zustand; PlayCanvas ne déclenche aucune recette ou commande de transfert.
+- Les tests logistiques, les tests snapshot, Vitest complet, TypeScript strict, audit npm et build Netlify passent.
+- Chromium valide deux charrettes, le chargement/déchargement, la sauvegarde/reprise et les erreurs réseau/device sans duplication ni perte.
 
 ## Contrats non négociables
 
