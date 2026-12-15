@@ -352,8 +352,8 @@ function GameRuntime() {
       {/* An object enables shadows while explicitly keeping the supported
           PCFShadowMap; the boolean shorthand selects deprecated PCFSoft mode. */}
       <Canvas fallback={<div className="renderer-fallback"><strong>Ganja Dynasty · rendu 3D indisponible</strong><span>Ce navigateur ou ce pilote graphique ne fournit pas WebGL. Essaie Firefox ou active l’accélération matérielle.</span></div>} shadows={{ type: THREE.PCFShadowMap }} camera={{ position: [0, 3.4, -4.8], fov: 48, near: 0.1, far: 180 }} dpr={adaptiveDpr} gl={createRenderer}>
-        <color attach="background" args={['#a8b99c']} />
-        <fog attach="fog" args={['#a8b99c', 48, 142]} />
+        <color attach="background" args={['#9fb4b2']} />
+        <fog attach="fog" args={['#9fb4b2', 52, 154]} />
         <WorldLightingRig />
         <WebGLContextMonitor onStatusChange={handleWebGLContextStatus} />
         <RenderIntegrityMonitor zone={zone} />
@@ -362,7 +362,7 @@ function GameRuntime() {
         <PerformanceProbe />
         <WorldSceneBoundary key={zone} zone={zone} onRecover={zone === 'serre7' ? () => window.location.reload() : returnToGreenhouse}>
           <Suspense fallback={<>
-            <color attach="background" args={['#a8b99c']} />
+            <color attach="background" args={['#9fb4b2']} />
             <ambientLight intensity={0.75} />
             <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.08, 0]}>
               <planeGeometry args={[80, 80]} />
