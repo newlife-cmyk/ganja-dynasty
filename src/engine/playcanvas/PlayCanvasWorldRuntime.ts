@@ -2135,6 +2135,13 @@ export async function createPlayCanvasWorld(
         },
         sort: true,
       });
+      if (new URLSearchParams(window.location.search).get('gd-e2e') === 'playcanvas') {
+        canvas.dataset.playcanvasLastPickHitCount = String(hits.length);
+        canvas.dataset.playcanvasLastPickHits = JSON.stringify(hits.slice(0, 8).map(hit => ({
+          name: hit.entity.name,
+          target: worldEntityTargets.get(hit.entity) ?? null,
+        })));
+      }
       const hit = hits[0];
       return hit ? worldEntityTargets.get(hit.entity) ?? null : null;
     };
@@ -2149,6 +2156,10 @@ export async function createPlayCanvasWorld(
 
     const pointerDown = (event: PointerEvent) => {
       if (event.button !== 0) return;
+      if (new URLSearchParams(window.location.search).get('gd-e2e') === 'playcanvas') {
+        canvas.dataset.playcanvasPointerDownCount = String(Number(canvas.dataset.playcanvasPointerDownCount ?? 0) + 1);
+        canvas.dataset.playcanvasLastPointerDown = JSON.stringify({ x: event.clientX, y: event.clientY });
+      }
       dragging = true;
       pointerMoved = false;
       pointerStartX = event.clientX;
@@ -2167,6 +2178,10 @@ export async function createPlayCanvasWorld(
       updateCamera();
     };
     const pointerUp = (event: PointerEvent) => {
+      if (new URLSearchParams(window.location.search).get('gd-e2e') === 'playcanvas') {
+        canvas.dataset.playcanvasPointerUpCount = String(Number(canvas.dataset.playcanvasPointerUpCount ?? 0) + 1);
+        canvas.dataset.playcanvasLastPointerUp = JSON.stringify({ x: event.clientX, y: event.clientY, button: event.button, dragging, pointerMoved });
+      }
       if (dragging && !pointerMoved && event.button === 0) {
         const target = pickWorldTarget(event.clientX, event.clientY);
         canvas.dataset.playcanvasLastInteractTargetKind = target?.kind ?? 'none';
