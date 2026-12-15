@@ -13,7 +13,7 @@ import { executeTransferItem, getReservedItemQuantity, matchesPhysicalRecipeInpu
 import { advancePhysicalWorldWithAutomation } from '../simulation/physicalWorldAutomation';
 import { assignBasseRiveScrapCourier } from '../simulation/physicalWorldHauling';
 import { executeConsumeItem, executePhysicalWorldDomainCommand, executePlaceConstructionBlock } from '../simulation/physicalWorldCommands';
-import { createBasseRivePhysicalWorld, BUD_ACTOR_ID, BUD_BACKPACK_ID, GREENHOUSE_CAPSULE_WORLD_ITEM_ID, REPAIR_BENCH_ID, REPAIR_BENCH_INPUT_ID, REPAIR_BENCH_OUTPUT_ID, REPAIR_RECIPE_ID, REPAIR_RELAY_SOCKET_ID, REPAIR_WORK_ORDER_ID, SCRAP_WORLD_ITEM_ID } from '../simulation/physicalWorldFactory';
+import { createBasseRivePhysicalWorld, ensureBasseRiveCourierInfrastructure, BUD_ACTOR_ID, BUD_BACKPACK_ID, GREENHOUSE_CAPSULE_WORLD_ITEM_ID, REPAIR_BENCH_ID, REPAIR_BENCH_INPUT_ID, REPAIR_BENCH_OUTPUT_ID, REPAIR_RECIPE_ID, REPAIR_RELAY_SOCKET_ID, REPAIR_WORK_ORDER_ID, SCRAP_WORLD_ITEM_ID } from '../simulation/physicalWorldFactory';
 import { applyPhysicalCompostToPlot, harvestPhysicalCrop, HEMP_CULTIVAR_ID, HEMP_FRESH_STALK_DEFINITION_ID, HEMP_PLOT_ID, HEMP_RAW_SEED_DEFINITION_ID, HEMP_CLEANED_SEED_DEFINITION_ID, HEMP_SEED_CHAFF_DEFINITION_ID, HEMP_SEED_DEFINITION_ID, HEMP_SEED_WORLD_ITEM_ID, plantPhysicalCrop } from '../simulation/physicalAgriculture';
 import { PHYSICAL_COMPOST_ITEM_ID } from '../simulation/physicalCompostTypes';
 import { PHYSICAL_COMPOST_EQUIPMENT_CONTAINER_ID, PHYSICAL_COMPOST_GARDEN_TOOL_ID, PHYSICAL_COMPOST_STATION_ID, PHYSICAL_COMPOST_WATER_DRAW_MILLILITRES, PHYSICAL_COMPOST_WATER_ITEM_ID, PHYSICAL_COMPOST_WATER_VESSEL_ID, drawPhysicalCompostWater, hydratePhysicalCompostBatch, turnPhysicalCompostBatch } from '../simulation/physicalOrganicCompost';
@@ -109,7 +109,7 @@ export interface GameState {
   stress: number; satiety: number; currency: number; zone: ZoneId; economy: EconomyState; conquest: ConquestData; npcBonds: Record<NpcId, NpcBond>; activeNpc: NpcId | null; activeNpcMood: Mood | null; activeNpcLine: string; attributes: { densite: number; aura: number; vivacite: number; empathie: number; debrouillardise: number };
   inventory: { id: string; count: number }[]; physicalWorld: PhysicalWorldState; transactionReceipts: string[];
   quests: Record<string, QuestStatus>; reputation: Record<Faction, number>;
-  activeResident: string | null; activePhysicalPantryId: string | null; flags: Record<string, boolean>; dialogue: string | null; message: string;
+  activeResident: string | null; activePhysicalPantryId: string | null; activePhysicalCartId: string | null; flags: Record<string, boolean>; dialogue: string | null; message: string;
   addItem: (id: string, count?: number) => void; removeItem: (id: string, count?: number) => void;
   collectWorldItem: (itemId: string, position?: PlayerPosition, commandId?: string) => boolean;
   collectGreenhouseCapsule: (position?: PlayerPosition) => boolean; activateGreenhouseValve: () => boolean;
@@ -128,7 +128,10 @@ export interface GameState {
   depositHempIndustryInput: (workstationId: string, position?: PlayerPosition) => boolean;
   plantHempSeed: (position?: PlayerPosition) => boolean; harvestHempCrop: (position?: PlayerPosition) => boolean; harvestHempCropAtPlot: (plotId: string, position?: PlayerPosition) => boolean; applyCompostToHempPlot: (position?: PlayerPosition) => boolean; collectHempStalks: (position?: PlayerPosition) => boolean;
   collectDistrictScrap: (position?: PlayerPosition) => boolean; craftRepairKit: (position?: PlayerPosition) => boolean; craftAtWorkshop: (workshop: WorkshopId, transactionId: string) => boolean;
-  openPhysicalHouseholdPantry: (containerId: string, position?: PlayerPosition) => boolean; closePhysicalHouseholdPantry: () => void; setHouseholdShoppingMode: (containerId: string, mode: 'paid-market' | 'cooperative-ration') => boolean; setFlag: (id: string, value: boolean) => void; signVillagePact: (id: VillageKey) => boolean; constructEmploymentOffice: (village: VillageKey) => boolean; hireResidentForPost: (village: VillageKey, postId: string) => boolean; hireResidentAutomatically: (village: VillageKey) => boolean; setWorkPriority: (residentId: string, priority: number) => boolean; createWorkshopOrder: (residentId: string, recipeId: string, targetBatches: number, priority: number) => boolean; setWorkshopOrderAction: (orderId: string, action: WorkshopOrderAction) => boolean; meetResident:(id:string)=>void; chooseResident:(choice:VillageChoice)=>void; tradeVillage:(transactionId:string,village:VillageKey,good:Material,side:'buy'|'sell')=>boolean;
+  openPhysicalHouseholdPantry: (containerId: string, position?: PlayerPosition) => boolean; closePhysicalHouseholdPantry: () => void;
+  openPhysicalCartInventory: (containerId: string) => boolean; closePhysicalCartInventory: () => void;
+  transferPhysicalCartItem: (itemId: string, quantity: number, direction: 'to-cart' | 'to-backpack') => boolean;
+  setHouseholdShoppingMode: (containerId: string, mode: 'paid-market' | 'cooperative-ration') => boolean; setFlag: (id: string, value: boolean) => void; signVillagePact: (id: VillageKey) => boolean; constructEmploymentOffice: (village: VillageKey) => boolean; hireResidentForPost: (village: VillageKey, postId: string) => boolean; hireResidentAutomatically: (village: VillageKey) => boolean; setWorkPriority: (residentId: string, priority: number) => boolean; createWorkshopOrder: (residentId: string, recipeId: string, targetBatches: number, priority: number) => boolean; setWorkshopOrderAction: (orderId: string, action: WorkshopOrderAction) => boolean; meetResident:(id:string)=>void; chooseResident:(choice:VillageChoice)=>void; tradeVillage:(transactionId:string,village:VillageKey,good:Material,side:'buy'|'sell')=>boolean;
   depositVillageStock:(transactionId:string,village:VillageKey,locationId:string,material:Material,amount:number)=>boolean;
   withdrawVillageStock:(transactionId:string,village:VillageKey,locationId:string,material:Material,amount:number)=>boolean;
   reservePhysicalMaterial:(reservationId:string,locationId:string,material:Material,amount:number,purpose:string)=>boolean;
@@ -148,7 +151,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   stress: 12, satiety: 70, currency: 8, zone: 'serre7', economy: initialEconomyState, conquest:{influence:0,allied:{val_morne:false,basse_rive:false,hautes_tiges:false}}, npcBonds: defaultBonds(), activeNpc: null, activeNpcMood: null, activeNpcLine: '', attributes: { densite: 1, aura: 1, vivacite: 1, empathie: 1, debrouillardise: 1 }, inventory: [], physicalWorld: initialPhysicalWorld, transactionReceipts: [],
   quests: { serre7_pompe: 'not_started', premiers_reperes: 'active', district_relay: 'not_started', conquete_chanvriere:'active' },
   reputation: { botanistes: 0, reseau: 0, collectif: 0, sanitaire: 0 },
-  activeResident:null, activePhysicalPantryId: null, flags: {}, dialogue: null, message: 'Serre 7 · Quelque chose remue dans les feuilles…',
+  activeResident:null, activePhysicalPantryId: null, activePhysicalCartId: null, flags: {}, dialogue: null, message: 'Serre 7 · Quelque chose remue dans les feuilles…',
   addItem: (id, count = 1) => {
     if (PHYSICAL_WORLD_ITEM_DEFINITIONS.has(id)) {
       set({ message: `« ${id} » est un objet physique : utilise une interaction du monde, pas un compteur d'inventaire.` });
@@ -494,6 +497,92 @@ export const useGameStore = create<GameState>((set, get) => ({
     return opened;
   },
   closePhysicalHouseholdPantry: () => set({ activePhysicalPantryId: null }),
+  openPhysicalCartInventory: containerId => {
+    let opened = false;
+    set(state => {
+      const world = state.physicalWorld;
+      const cart = world.containers[containerId];
+      const actor = world.actors[BUD_ACTOR_ID];
+      const hasAccess = cart?.access.policy === 'owner'
+        && (cart.access.ownerId === BUD_ACTOR_ID || cart.access.actorIds?.includes(BUD_ACTOR_ID) === true);
+      const approach = cart?.interactionPosition ?? cart?.position;
+      if (state.zone !== 'zone_verte' || !cart || cart.kind !== 'cart' || !actor || !hasAccess) {
+        return { activePhysicalCartId: null, message: 'Cette charrette est absente, hors zone ou ne t’est pas accessible.' };
+      }
+      if (!approach || Math.hypot(actor.position.x - approach.x, actor.position.y - approach.y, actor.position.z - approach.z)
+          > actor.interactionRangeMetres + 0.08) {
+        return { activePhysicalCartId: null, message: 'Approche-toi de la charrette pour inspecter sa cargaison.' };
+      }
+      opened = true;
+      return {
+        activePhysicalCartId: containerId,
+        message: 'Charrette de Mireille · inventaire physique ouvert. Les quantités et réservations reflètent les mêmes ItemEntity que les transports.',
+      };
+    });
+    return opened;
+  },
+  closePhysicalCartInventory: () => set({ activePhysicalCartId: null }),
+  transferPhysicalCartItem: (itemId, quantity, direction) => {
+    let transferred = false;
+    set(state => {
+      const world = state.physicalWorld;
+      const cartId = state.activePhysicalCartId;
+      const cart = cartId ? world.containers[cartId] : undefined;
+      const backpack = world.containers[BUD_BACKPACK_ID];
+      const actor = world.actors[BUD_ACTOR_ID];
+      const approach = cart?.interactionPosition ?? cart?.position;
+      const hasAccess = cart?.access.policy === 'owner'
+        && (cart.access.ownerId === BUD_ACTOR_ID || cart.access.actorIds?.includes(BUD_ACTOR_ID) === true);
+      if (state.zone !== 'zone_verte' || !cart || cart.kind !== 'cart' || !backpack
+          || backpack.kind !== 'backpack' || !actor || !approach || !hasAccess) {
+        return { activePhysicalCartId: null, message: 'La charrette ou la sacoche n’est plus disponible.' };
+      }
+      if (Math.hypot(actor.position.x - approach.x, actor.position.y - approach.y, actor.position.z - approach.z)
+          > actor.interactionRangeMetres + 0.08) {
+        return { activePhysicalCartId: null, message: 'Tu es trop loin de la charrette : inventaire fermé.' };
+      }
+      if (!Number.isSafeInteger(quantity) || quantity < 1 || typeof itemId !== 'string' || itemId.length === 0
+          || !['to-cart', 'to-backpack'].includes(direction)) {
+        return { message: 'Quantité, direction ou identifiant d’objet invalide.' };
+      }
+      const sourceContainerId = direction === 'to-cart' ? backpack.id : cart.id;
+      const destinationContainerId = direction === 'to-cart' ? cart.id : backpack.id;
+      const source = world.containers[sourceContainerId];
+      const item = world.items[itemId];
+      if (!source || !item || item.location.kind !== 'container'
+          || item.location.containerId !== sourceContainerId || !source.itemIds.includes(itemId)) {
+        return { message: 'Cet objet ne se trouve plus dans le conteneur attendu.' };
+      }
+      if (item.ownerId && item.ownerId !== BUD_ACTOR_ID) return { message: 'Cet objet appartient à un autre résident ou collectif.' };
+      const reservedQuantity = getReservedItemQuantity(world, itemId);
+      const activeHaul = Object.values(world.haulingJobs ?? {}).some(job =>
+        job.workerContainerId === cart.id && job.itemId === itemId
+        && ['to-source', 'to-destination', 'blocked'].includes(job.phase));
+      if (activeHaul || quantity > item.quantity - reservedQuantity) {
+        return { message: activeHaul
+          ? 'Cet objet est verrouillé par un transport autonome.'
+          : `Quantité disponible insuffisante : ${Math.max(0, item.quantity - reservedQuantity)} libre(s), ${reservedQuantity} réservée(s).` };
+      }
+      const result = executeTransferItem(world, {
+        type: 'transfer-item',
+        commandId: nextPhysicalCommandId(world, `cart-transfer:${direction}:${itemId}`),
+        actorId: BUD_ACTOR_ID,
+        itemId,
+        quantity,
+        destinationContainerId,
+        expectedWorldVersion: world.worldVersion,
+      }, physicalContext);
+      if (!result.ok) return { message: `Transfert refusé · ${result.error.message}` };
+      transferred = true;
+      return {
+        physicalWorld: result.state,
+        message: direction === 'to-cart'
+          ? `${quantity} unité(s) transférée(s) dans la charrette.`
+          : `${quantity} unité(s) reprise(s) dans ta sacoche.`,
+      };
+    });
+    return transferred;
+  },
   setHouseholdShoppingMode: (containerId, mode) => {
     let updated = false;
     set(s => {
@@ -1217,11 +1306,24 @@ export const useGameStore = create<GameState>((set, get) => ({
     return signed;
   },
   setPlayerPosition: position => {
-    const currentWorld = get().physicalWorld;
+    const current = get();
+    const currentWorld = current.physicalWorld;
     const nextWorld = movePhysicalActor(currentWorld, position, 0.06);
+    if (current.activePhysicalCartId) {
+      const cart = nextWorld.containers[current.activePhysicalCartId];
+      const actor = nextWorld.actors[BUD_ACTOR_ID];
+      const approach = cart?.interactionPosition ?? cart?.position;
+      const outOfRange = !actor || !approach || Math.hypot(actor.position.x - approach.x, actor.position.y - approach.y, actor.position.z - approach.z)
+        > actor.interactionRangeMetres + 0.12;
+      if (current.zone !== 'zone_verte' || cart?.kind !== 'cart' || outOfRange) {
+        set({ physicalWorld: nextWorld, activePhysicalCartId: null,
+          message: 'Inventaire de la charrette fermé : tu as quitté sa portée ou la zone active.' });
+        return;
+      }
+    }
     if (nextWorld !== currentWorld) set({ physicalWorld: nextWorld });
   },
-  setZone: zone => set({ zone }),
+  setZone: zone => set({ zone, ...(zone === 'zone_verte' ? {} : { activePhysicalCartId: null }) }),
   useItem: (id, position) => {
     const state = get();
     if (id === 'capsule_graines') {
@@ -1394,5 +1496,18 @@ export const useGameStore = create<GameState>((set, get) => ({
     }
     else set({ dialogue: null });
   },
-  hydrate: data => set(s => { const economy = data.economy ?? s.economy; const foodReadyWorld = ensurePhysicalHouseholdFoodInfrastructure(data.physicalWorld ?? s.physicalWorld, economy.community.residents); const physicalWorld = ensurePhysicalHouseholdGoodsInfrastructure(foodReadyWorld); return { ...s, ...data, dialogue: null, activeResident:null, activePhysicalPantryId: null, economy, npcBonds: data.npcBonds ?? s.npcBonds, conquest:data.conquest ?? s.conquest, transactionReceipts:data.transactionReceipts ?? s.transactionReceipts, physicalWorld }; }),
+  hydrate: data => set(s => {
+    const economy = data.economy ?? s.economy;
+    const courierReadyWorld = ensureBasseRiveCourierInfrastructure(data.physicalWorld ?? s.physicalWorld);
+    const foodReadyWorld = ensurePhysicalHouseholdFoodInfrastructure(courierReadyWorld, economy.community.residents);
+    const physicalWorld = ensurePhysicalHouseholdGoodsInfrastructure(foodReadyWorld);
+    return {
+      ...s, ...data, dialogue: null, activeResident: null, activePhysicalPantryId: null,
+      activePhysicalCartId: null, economy,
+      npcBonds: data.npcBonds ?? s.npcBonds,
+      conquest: data.conquest ?? s.conquest,
+      transactionReceipts: data.transactionReceipts ?? s.transactionReceipts,
+      physicalWorld,
+    };
+  }),
 }));

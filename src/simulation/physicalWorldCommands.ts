@@ -194,7 +194,7 @@ function distance(a: WorldVector3, b: WorldVector3): number {
 function canAccess(actorId: string, container: ContainerEntity): boolean {
   switch (container.access.policy) {
     case 'open': return true;
-    case 'owner': return actorId === container.access.ownerId;
+    case 'owner': return actorId === container.access.ownerId || !!container.access.actorIds?.includes(actorId);
     case 'allowlist': return container.access.actorIds.includes(actorId);
   }
 }

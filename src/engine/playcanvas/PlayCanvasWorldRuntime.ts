@@ -2114,10 +2114,9 @@ export async function createPlayCanvasWorld(
         filterCallback: (entity: PlayCanvasEntity) => {
           if (entity === playerEntity) return false;
           const target = worldEntityTargets.get(entity);
-          // The cart collider blocks the world and camera, but its inventory
-          // has no dedicated UI yet. Do not send it to the household-pantry
-          // handler or let contained cargo masquerade as world loot.
-          return !!target && !(target.kind === 'container' && physicalCartNodes.has(target.id));
+          // Cart roots are explicit container targets; cargo meshes have no target
+          // mapping and remain non-pickable as world loot.
+          return !!target;
         },
         sort: true,
       });
