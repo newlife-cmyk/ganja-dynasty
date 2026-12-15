@@ -1254,6 +1254,8 @@ export async function createPlayCanvasWorld(
 
         for (const [itemId, cargo] of visual.cargoNodes) {
           if (cargoSeen.has(itemId)) continue;
+          itemEntityIds.delete(cargo);
+          worldEntityTargets.delete(cargo);
           cargo.destroy();
           visual.cargoNodes.delete(itemId);
         }
