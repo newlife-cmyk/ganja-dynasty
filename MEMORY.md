@@ -26,23 +26,23 @@
 - PR : https://github.com/newlife-cmyk/ganja-dynasty/pull/31
 - Branche courte : `work/playcanvas-two-courier-save-reload`.
 - Base : `main@49320044394b8d96ed9b5b8053d109ec4eac0f93`.
-- Dernier commit de code au moment de ce tampon : `3a416d21bbfb231ff0cf0d15b1c1562ee78c6349`.
+- Dernier commit de logique au moment de ce tampon : `3a416d21bbfb231ff0cf0d15b1c1562ee78c6349` ; dernier renforcement de test : `4466700cba7df6e08de83b8d6939f015c54335c7`.
 - Ajoute une intégration qui recrute deux coursiers avec l'action publique `hireResidentForPost`, leur attribue deux charrettes possédées et envoie deux portions réservées d'une même pile physique vers le même buffer.
 - Corrige l'affectation de haul : réservations multiples autorisées sur une pile fractionnable uniquement lorsque la somme réservée reste inférieure ou égale à la quantité réelle ; le verrou exclusif est conservé par worker.
 - Au pickup, `executeTransferItem` garde le reliquat sur l'ItemEntity parent et donne un ID enfant déterministe à la portion transportée ; le job suit le nouvel ID. La deuxième réservation continue de viser le parent et son reliquat réel.
 - Le store projette l'état de travail `hauling/blocked/off_shift` par `workerActorId` vers chaque résident coursier, et non plus seulement Mireille.
-- Le test rejette une troisième demande qui dépasserait les deux unités disponibles, vérifie le transport des deux portions, les deux charrettes vides après dépôt, la conservation de masse/quantité et deux cycles save/load v14 (en route puis après livraison).
+- Le test rejette une troisième demande qui dépasserait les deux unités disponibles, vérifie le transport des deux portions, les deux charrettes vides après dépôt, la conservation de masse/quantité, la transition workforce hauling → off_shift pour les deux résidents et deux cycles save/load v14 (en route puis après livraison).
 - Aucune migration de sauvegarde : `SAVE_VERSION=14` inchangé.
 
 ## Validation observée sur la tranche #31
 
-Sur le commit code `3a416d21bbfb231ff0cf0d15b1c1562ee78c6349` :
+Sur le commit de logique `3a416d21bbfb231ff0cf0d15b1c1562ee78c6349` avant le dernier renforcement du test :
 - Suite Vitest complète : PASS, 426 tests passés, 4 ignorés.
 - TypeScript strict : PASS.
 - Build production PlayCanvas : PASS.
 - Run stable `49616912834` : suite complète passée ; A* / jobs autonomes encore en cours lors du dernier relevé.
 - Run browser `49616912626` : installation Chromium/Playwright en cours lors du dernier relevé.
-- Les workflows doivent être relus sur le HEAD final de PR #31 après les modifications documentaires ; aucun PASS de la totalité Netlify/Chromium ne doit être inféré avant leur fin.
+- Le renforcement `4466700cba7df6e08de83b8d6939f015c54335c7` ajoute la vérification off_shift après livraison et après hydrate ; cette assertion et les workflows doivent être relus sur le HEAD final de PR #31. Aucun PASS de la totalité Netlify/Chromium ne doit être inféré avant leur fin.
 
 ## Skills et continuité
 
