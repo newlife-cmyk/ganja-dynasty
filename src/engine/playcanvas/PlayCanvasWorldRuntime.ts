@@ -1,5 +1,7 @@
 import { getUnmaskedRenderer, isSoftwareRenderer, requiresLowTierProfile, resolvePlayCanvasPixelRatio } from './deviceInfo';
 import type { PlayCanvasWorldSnapshot } from './playCanvasWorldSnapshot';
+import { getScultaCourierCartCargoLocalPosition, resolveScultaCourierCartVisualPose } from './playCanvasScultaProfiles';
+import { SCULTA_MODEL_ASSETS } from '../../systems/assets/scultaModelManifest';
 import { buildPlayCanvasRegionalWorldLayout } from './playCanvasWorldLayout';
 import { PLAYCANVAS_GREENHOUSE_LAYOUT } from './playCanvasGreenhouseLayout';
 import { getPlayCanvasShipmentPose } from './playCanvasShipmentPath';
@@ -1108,9 +1110,12 @@ export async function createPlayCanvasWorld(
   let activeWorldItems: PlayCanvasWorldSnapshot['items'] = initialSnapshot.items
     .filter(item => item.zoneId === initialSnapshot.zone);
   let cartModel: RenderContainer | null = null;
+  let scultaCourierCartModel: RenderContainer | null = null;
   const shipmentNodes = new Map<string, PlayCanvasEntity>();
   const physicalCartNodes = new Map<string, {
     root: PlayCanvasEntity;
+    visualRoot: PlayCanvasEntity;
+    usesSculta: boolean;
     cargoNodes: Map<string, PlayCanvasEntity>;
     currentPosition: [number, number, number];
     targetPosition: [number, number, number];
@@ -1163,37 +1168,55 @@ export async function createPlayCanvasWorld(
     const seen = new Set<string>();
     let cargoItemCount = 0;
     let cargoQuantityTotal = 0;
+    let cargoOverflowCount = 0;
+    const activeScultaModel = scultaCourierCartModel;
+    const fallbackCartModel = cartModel;
 
-    if (cartModel) {
+    if (activeScultaModel || fallbackCartModel) {
       for (const cart of carts) {
         seen.add(cart.id);
         let visual = physicalCartNodes.get(cart.id);
         if (!visual) {
-          const targetPosition: [number, number, number] = [cart.position.x, cart.position.y + 0.10, cart.position.z];
-          const targetHeading = cart.heading ?? 0;
-          const root = instantiateContainer(
-            cartModel,
+          const targetHeading = Number.isFinite(cart.heading) ? (cart.heading ?? 0) : 0;
+          const targetPosition: [number, number, number] = [cart.position.x, cart.position.y, cart.position.z];
+          const root = new pc.Entity(`entityId:container:${cart.id}`);
+          root.setLocalPosition(...targetPosition);
+          root.setLocalEulerAngles(0, targetHeading * 180 / Math.PI, 0);
+          projectionRoot.addChild(root);
+
+          // Gameplay collision remains a stable independent proxy. The old
+          // visual root sat 0.10 m above the ContainerEntity with a 0.28 m
+          // collider offset; this moves the root to the true ground pivot and
+          // preserves the same world-space collider centre (0.38 m).
+          root.addComponent('collision', {
+            type: 'box',
+            halfExtents: new pc.Vec3(0.52, 0.38, 0.62),
+            linearOffset: new pc.Vec3(0, 0.38, 0),
+          });
+          root.addComponent('rigidbody', { type: 'kinematic', mass: 80, friction: 0.85, restitution: 0 });
+
+          const usesSculta = activeScultaModel !== null;
+          const model = activeScultaModel ?? fallbackCartModel!;
+          const scultaPose = usesSculta
+            ? resolveScultaCourierCartVisualPose(cart.position, targetHeading)
+            : null;
+          const visualRoot = instantiateContainer(
+            model,
             app,
-            `entityId:container:${cart.id}`,
-            targetPosition,
-            0.82,
-            targetHeading * 180 / Math.PI,
+            usesSculta ? `visual:sculta-handcart:${cart.id}` : `visual:legacy-cart:${cart.id}`,
+            usesSculta
+              ? [0, scultaPose!.localGroundOffsetY, 0]
+              : [0, 0.10, 0],
+            usesSculta ? scultaPose!.scale : 0.82,
+            usesSculta ? (scultaPose!.yawRadians - targetHeading) * 180 / Math.PI : 0,
             undefined,
-            projectionRoot,
+            root,
           );
-          if (!root.collision) {
-            root.addComponent('collision', {
-              type: 'box',
-              halfExtents: new pc.Vec3(0.52, 0.38, 0.62),
-              linearOffset: new pc.Vec3(0, 0.28, 0),
-            });
-          }
-          if (!root.rigidbody) {
-            root.addComponent('rigidbody', { type: 'kinematic', mass: 80, friction: 0.85, restitution: 0 });
-          }
           worldEntityTargets.set(root, { kind: 'container', id: cart.id });
           visual = {
             root,
+            visualRoot,
+            usesSculta,
             cargoNodes: new Map(),
             currentPosition: [...targetPosition],
             targetPosition: [...targetPosition],
@@ -1204,8 +1227,9 @@ export async function createPlayCanvasWorld(
         }
 
         visual.root.enabled = true;
+        visual.visualRoot.enabled = true;
         visual.root.name = `entityId:container:${cart.id} · cart · ${cart.haulingJob?.phase ?? 'idle'} · ${cart.items.length} stacks`;
-        const nextPosition: [number, number, number] = [cart.position.x, cart.position.y + 0.10, cart.position.z];
+        const nextPosition: [number, number, number] = [cart.position.x, cart.position.y, cart.position.z];
         if (Math.hypot(
           nextPosition[0] - visual.currentPosition[0],
           nextPosition[2] - visual.currentPosition[2],
@@ -1213,7 +1237,7 @@ export async function createPlayCanvasWorld(
           visual.currentPosition = [...nextPosition];
         }
         visual.targetPosition = nextPosition;
-        visual.targetHeading = cart.heading ?? 0;
+        visual.targetHeading = Number.isFinite(cart.heading) ? (cart.heading ?? 0) : 0;
 
         const cargoSeen = new Set<string>();
         cart.items.forEach((item, index) => {
@@ -1221,15 +1245,22 @@ export async function createPlayCanvasWorld(
           cargoItemCount += 1;
           cargoQuantityTotal += item.quantity;
           let cargo = visual!.cargoNodes.get(item.id);
-          const slot = index % 8;
-          const layer = Math.floor(index / 8);
-          const column = slot % 4;
-          const row = Math.floor(slot / 4);
-          const localPosition: [number, number, number] = [
-            (column - 1.5) * 0.19,
-            0.58 + layer * 0.16,
-            (row - 0.5) * 0.22,
-          ];
+          const legacySlot = index % 8;
+          const legacyLayer = Math.floor(index / 8);
+          const legacyColumn = legacySlot % 4;
+          const legacyRow = Math.floor(legacySlot / 4);
+          const localPosition = visual!.usesSculta
+            ? getScultaCourierCartCargoLocalPosition(index)
+            : [
+              (legacyColumn - 1.5) * 0.19,
+              0.58 + legacyLayer * 0.16,
+              (legacyRow - 0.5) * 0.22,
+            ] as [number, number, number];
+          if (!localPosition) {
+            cargoOverflowCount += 1;
+            if (cargo) cargo.enabled = false;
+            return;
+          }
           if (!cargo) {
             cargo = addPrimitive(
               pc,
@@ -1241,7 +1272,7 @@ export async function createPlayCanvasWorld(
               itemMarkerMaterial,
               { cast: true, receive: true },
               undefined,
-              visual!.root,
+              visual!.visualRoot,
             );
             visual!.cargoNodes.set(item.id, cargo);
           }
@@ -1273,9 +1304,11 @@ export async function createPlayCanvasWorld(
     canvas.dataset.playcanvasPhysicalCartCount = String(physicalCartNodes.size);
     canvas.dataset.playcanvasPhysicalCartCargoItemCount = String(cargoItemCount);
     canvas.dataset.playcanvasPhysicalCartCargoQuantity = String(cargoQuantityTotal);
+    canvas.dataset.playcanvasPhysicalCartCargoOverflowCount = String(cargoOverflowCount);
     canvas.dataset.playcanvasPhysicalCartActiveHaulCount = String(carts.filter(cart => !!cart.haulingJob).length);
     canvas.dataset.playcanvasPhysicalCartCollisionCount = String([...physicalCartNodes.values()]
       .filter(visual => !!visual.root.collision && visual.root.rigidbody?.type === 'kinematic').length);
+    canvas.dataset.playcanvasPhysicalCartVisualProfile = activeScultaModel ? 'sculta-courier-handcart-v1' : 'legacy-cart-fallback';
   };
 
   const updateWorld = (snapshot: PlayCanvasWorldSnapshot) => {
@@ -1518,9 +1551,10 @@ export async function createPlayCanvasWorld(
   app.scene.exposure = 1.0;
   app.scene.fog.type = pc.FOG_NONE; // DynamicSkyEffect provides height-aware aerial haze.
 
-  const totalAssets = 30; // 27 used PBR texture maps + cottage, oak and medieval cart GLB containers.
+  const totalAssets = 31; // 27 used PBR texture maps + 3 legacy GLBs + the Sculta physical handcart.
   onStatus({ phase: 'device-ready', message: 'Périphérique prêt. Préchargement du quartier, des transports et des matériaux PBR…', backend, gpu, quality, pixelRatio: device.maxPixelRatio, loadedAssets: 0, totalAssets });
-  onStatus({ phase: 'loading-world', message: 'Préchargement des 27 cartes PBR utilisées et des 3 modèles GLB…', backend, gpu, quality, pixelRatio: device.maxPixelRatio, loadedAssets: 0, totalAssets });
+  onStatus({ phase: 'loading-world', message: 'Préchargement des 27 cartes PBR, des modèles du village et de la charrette physique Sculta…', backend, gpu, quality, pixelRatio: device.maxPixelRatio, loadedAssets: 0, totalAssets });
+  canvas.dataset.playcanvasScultaCartAsset = 'loading';
 
   let loadedAssets = 0;
   const reportAsset = () => {
@@ -1559,11 +1593,29 @@ export async function createPlayCanvasWorld(
       reportAsset();
       return model;
     });
-    const [maps, [cottageModel, treeModel, loadedCartModel]] = await Promise.all([
+    const scultaCartPromise = loadContainer(
+      app,
+      SCULTA_MODEL_ASSETS.courierHandcart.url,
+      'sculta-courier-handcart.glb',
+    ).then(model => {
+      canvas.dataset.playcanvasScultaCartAsset = 'loaded';
+      reportAsset();
+      return model;
+    }).catch(error => {
+      // This is a visual enhancement only. A failed Sculta request must not
+      // prevent the village or its authoritative physical cart from loading.
+      canvas.dataset.playcanvasScultaCartAsset = 'fallback';
+      canvas.dataset.playcanvasScultaCartAssetError = error instanceof Error ? error.message.slice(0, 240) : 'GLB unavailable';
+      reportAsset();
+      return null;
+    });
+    const [maps, [cottageModel, treeModel, loadedCartModel], loadedScultaCartModel] = await Promise.all([
       texturePromise,
       Promise.all(modelPromises),
+      scultaCartPromise,
     ]);
     cartModel = loadedCartModel;
+    scultaCourierCartModel = loadedScultaCartModel;
 
     const camera = createCamera(pc, app);
     const sun = createSun(pc, app);
@@ -1855,7 +1907,7 @@ export async function createPlayCanvasWorld(
       if (cameraComponent && rect.width > 0 && rect.height > 0) {
         for (const [id, visual] of physicalCartNodes) {
           const rootPosition = visual.root.getPosition();
-          const worldPosition = new pc.Vec3(rootPosition.x, rootPosition.y + 0.28, rootPosition.z);
+          const worldPosition = new pc.Vec3(rootPosition.x, rootPosition.y + 0.38, rootPosition.z);
           const screenPosition = cameraComponent.worldToScreen(worldPosition, undefined, rect.width, rect.height);
           if (!Number.isFinite(screenPosition.x) || !Number.isFinite(screenPosition.y)
               || screenPosition.x < 12 || screenPosition.x > rect.width - 12

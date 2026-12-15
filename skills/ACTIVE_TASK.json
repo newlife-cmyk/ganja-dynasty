@@ -51,11 +51,11 @@
       "main": "d6a6b91a65c5c4f105a090990827a520952c5cd6"
     },
     "changesInProgress": [
-      "Tests purs du profil charrette Sculta et des emplacements de cargo avant intégration runtime.",
-      "Chargement PlayCanvas du GLB charrette avec fallback vers la charrette existante.",
-      "Séparation racine gameplay/collider et sous-arbre visuel Sculta; IDs cargo conservés.",
-      "Projections des quatre accessoires sur vrais postes/conteneurs existants.",
-      "Playtest Chromium des deux coursiers, transports et sauvegarde v14."
+      "Profil pur ajouté et testé pour l'échelle, le yaw, le pivot sol et 16 slots de cargo.",
+      "GLB charrette Sculta préchargé avec fallback déterministe sur la charrette de compatibilité.",
+      "Racine ContainerEntity/collider séparée du sous-arbre visuel Sculta; cargo projeté par ID exact.",
+      "Prochain: projeter pressoir, décortiqueuse, claie et caisse sur les vrais postes/conteneurs.",
+      "Prouver les deux coursiers, transports et sauvegarde v14 dans Chromium."
     ],
     "completionGates": [
       "Profil pur testé: rayon de roue, échelle, yaw, pivot au sol et slots de cargo limités au plateau.",
