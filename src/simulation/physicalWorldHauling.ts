@@ -107,9 +107,9 @@ function moveWorkerTowardNextPoint(
   const workerContainer = state.containers[job.workerContainerId];
   const containerPosition = workerContainer?.kind === 'cart'
     ? {
-      x: nextPosition.x - Math.sin(heading) * 0.85,
+      x: nextPosition.x - Math.sin(heading) * BASSE_RIVE_COURIER_CART_TRAILING_METRES,
       y: nextPosition.y,
-      z: nextPosition.z - Math.cos(heading) * 0.85,
+      z: nextPosition.z - Math.cos(heading) * BASSE_RIVE_COURIER_CART_TRAILING_METRES,
     }
     : nextPosition;
   const nextJob: PhysicalHaulingJob = {
