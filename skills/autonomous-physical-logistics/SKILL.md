@@ -44,7 +44,7 @@ Un ordre logistique ne déplace jamais une quantité abstraite. Il référence u
 - La progression se fait sur tick logique, jamais dans `useFrame`.
 - Les jobs, chemins, index de chemin, worker, item, quantité et réservations sont persistés.
 - Les obstacles dynamiques exigent replanification A* depuis la position réelle ; ne jamais téléporter le worker ou sa charge.
-- Les chariots sont des `ContainerEntity(kind=cart)` physiques avec capacité, propriétaire, transform persisté et acteur de traction existant. Le transform suit le worker avec 0,85 m de trail; `interactionPosition` reste le point de chargement du worker. Les IDs, quantités et lots du cargo viennent exclusivement des `ItemEntity` contenus, jamais d'une liste parallèle.
+- Les chariots sont des `ContainerEntity(kind=cart)` physiques avec capacité, propriétaire, transform persisté et acteur de traction existant. Le transform suit le worker avec 0,85 m de trail; `interactionPosition` reste le point de chargement du worker. Les IDs, quantités, réservations, provenance et lots du cargo viennent exclusivement des `ItemEntity` contenus, jamais d'une liste parallèle. PlayCanvas projette le GLB, un collider kinematic et des meshes de cargaison interpolés depuis le snapshot; il ne possède ni stock ni commande.
 - Le niveau de simulation lointain peut réduire les ticks de déplacement, pas changer les résultats économiques ou l'identité des items.
 
 ## Tests bloquants
