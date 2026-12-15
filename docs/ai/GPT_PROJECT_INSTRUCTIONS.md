@@ -11,13 +11,14 @@ Le dépôt GitHub est la source de vérité. PlayCanvas Engine 2.24.4 est le mot
 5. Choisir un identifiant de profil exact et charger tous les Skills canoniques et modules source retournés ; ne marquer comme lus que les fichiers réellement consultés.
 6. Lire le code, les types, les tests et les contrats de données appelés par la tâche avant toute édition.
 
-## Trois couches de compétences
+## Compétences et outils transverses
 
 - `skills/<nom>/SKILL.md` : compétences canoniques GANJA DYNASTY sélectionnées par `skills/TASK_ROUTING.json`.
 - `.agents/skills/ganja-dynasty-*/SKILL.md` : orchestrateur et playtest navigateur propres au projet.
 - `.agents/skills/<skill-playcanvas>/SKILL.md` : sources PlayCanvas amont officielles ; charger uniquement les compétences pertinentes pour la tâche et vérifier leur compatibilité avec `playcanvas@2.24.4`.
+- `.agents/skills/ganja-dynasty-archify/SKILL.md` : outil transversal déclenché uniquement par la demande explicite « utilise Archify » ; ne pas exécuter son analyse automatiquement.
 
-Le pack GPT Skills 1.0.0 est réconcilié dans [GPT_SKILLS_PACK_INTEGRATION.md](./GPT_SKILLS_PACK_INTEGRATION.md) et [GPT_SKILLS_KNOWLEDGE.md](./GPT_SKILLS_KNOWLEDGE.md). La version d'instructions opérationnelles reste [AGENTS.md](../../AGENTS.md) et [ai/production-control/README.md](../../ai/production-control/README.md).
+L'intégration Archify est documentée dans [ARCHIFY_INTEGRATION.md](./ARCHIFY_INTEGRATION.md) et épinglée à une révision Git sous `vendor/archify`. Le pack GPT Skills 1.0.0 est réconcilié dans [GPT_SKILLS_PACK_INTEGRATION.md](./GPT_SKILLS_PACK_INTEGRATION.md) et [GPT_SKILLS_KNOWLEDGE.md](./GPT_SKILLS_KNOWLEDGE.md). La version d'instructions opérationnelles reste [AGENTS.md](../../AGENTS.md) et [ai/production-control/README.md](../../ai/production-control/README.md).
 
 ## Limite de chargement
 

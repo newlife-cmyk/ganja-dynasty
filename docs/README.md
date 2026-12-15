@@ -8,6 +8,7 @@
 
 ## Système de production IA
 - [Manuel opératoire intégré](../ai/production-control/README.md) — prompts, capacités, session, sécurité, orchestration, memory/next task et scripts.
+- [Intégration Archify](ai/ARCHIFY_INTEGRATION.md) — analyse statique locale déclenchée par « utilise Archify ».
 - [ADR moteur PlayCanvas](adr/0004-playcanvas-renderer-migration.md) — cible et parité avant bascule.
 - [Skill cycle de vie moteur](../skills/engine-runtime-device-and-renderer-parity/SKILL.md) — device, fallback, lifecycle, recovery, bench et matrice de parité.
 

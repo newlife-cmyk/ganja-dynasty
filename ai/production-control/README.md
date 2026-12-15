@@ -7,7 +7,7 @@ Ce dossier est le manuel opératoire du dépôt. Il remplace le ZIP de pilotage 
 1. Racine : `AGENTS.md`, `MEMORY.md`, `NEXT_TASK.md`.
 2. Projet : `docs/README.md`, `ARCHITECTURE.md`, `docs/adr/`, `docs/architecture/`.
 3. Skills métier : `skills/README.md`, `skills/TASK_ROUTING.json`, `skills/ACTIVE_TASK.json`.
-4. Contrôle IA : ce dossier et les deux Skills méta sous `.agents/skills/`.
+4. Contrôle IA : ce dossier et les Skills méta sous `.agents/skills/`.
 5. État prouvé : `CHECKS.md`, `PROJECT_AUDIT.md`, `TECHNICAL_RISKS.md`, Git et CI.
 
 Ne crée jamais un second `MEMORY.md`, `NEXT_TASK.md`, routeur ou reçu actif.
