@@ -1851,12 +1851,14 @@ export async function createPlayCanvasWorld(
         delete canvas.dataset.playcanvasPickTargetId;
         delete canvas.dataset.playcanvasPickTargetX;
         delete canvas.dataset.playcanvasPickTargetY;
+        delete canvas.dataset.playcanvasProjectedWorldItems;
         return;
       }
 
       const centerX = rect.width * 0.5;
       const centerY = rect.height * 0.5;
       let target: { id: string; x: number; y: number; score: number } | null = null;
+      const projectedWorldItems: { id: string; x: number; y: number }[] = [];
       const viewPosition = new pc.Vec3();
       for (const item of activeWorldItems) {
         const worldPosition = new pc.Vec3(item.position.x, item.position.y + 0.16, item.position.z);
@@ -1866,11 +1868,19 @@ export async function createPlayCanvasWorld(
         if (!Number.isFinite(screenPosition.x) || !Number.isFinite(screenPosition.y)
             || screenPosition.x < 12 || screenPosition.x > rect.width - 12
             || screenPosition.y < 12 || screenPosition.y > rect.height - 12) continue;
+        projectedWorldItems.push({ id: item.id, x: screenPosition.x, y: screenPosition.y });
         const score = Math.hypot(screenPosition.x - centerX, screenPosition.y - centerY);
         if (!target || score < target.score) {
           target = { id: item.id, x: screenPosition.x, y: screenPosition.y, score };
         }
       }
+
+      // Screen-space projections are diagnostic only. They let browser QA
+      // click an exact authoritative ItemEntity without steering the camera
+      // until it happens to be the single closest item to the crosshair.
+      canvas.dataset.playcanvasProjectedWorldItems = JSON.stringify(
+        projectedWorldItems.sort((left, right) => left.id.localeCompare(right.id, 'en')),
+      );
 
       if (target) {
         canvas.dataset.playcanvasPickTargetId = target.id;
