@@ -114,6 +114,11 @@ export function runArchifyAnalysis({
   const stamp = now.toISOString().replace(/[:.]/g, '-');
   const outDir = path.join(outputParent, `analysis-${language}-${stamp}-${process.pid}`);
   const configPath = path.join(repoRoot, 'docs', 'ai', 'ARCHIFY_ANALYSIS_CONFIG.json');
+  const reportPath = path.join(outDir, 'analysis', 'repo.analysis.html');
+  if (!existsSync(configPath)) {
+    errorLog(`Configuration Archify introuvable: ${configPath}`);
+    return 2;
+  }
   const commandArgs = buildArchifyArgs({ cliPath, repoRoot, outDir, configPath, language });
 
   log(`Archify pin: ${ARCHIFY_PIN}`);
@@ -134,7 +139,11 @@ export function runArchifyAnalysis({
     errorLog(`Archify a échoué (code ${result.status ?? 'inconnu'}). Aucun résultat PASS n'est déclaré.`);
     return result.status ?? 1;
   }
-  log('Archify prepare terminé.');
+  if (!existsSync(reportPath)) {
+    errorLog(`Archify a quitté avec le code 0 mais le rapport attendu est absent: ${reportPath}`);
+    return 1;
+  }
+  log(`Rapport prêt: ${reportPath}`);
   return 0;
 }
 
