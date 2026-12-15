@@ -987,6 +987,157 @@ jobs:
             }
 
             fs.writeFileSync('reports/playcanvas-player-runtime/browser-evidence.json', JSON.stringify(evidence, null, 2));
+            // Exercise the real PlayCanvas cart root raycast and both directions of
+            // inventory transfer with the same ItemEntity restored from the v14 save.
+            await page.evaluate(() => window.dispatchEvent(new CustomEvent('gd:prepare-cart-inventory')));
+            await page.waitForFunction(() => {
+              const root = document.querySelector('[data-testid="playcanvas-preview"]');
+              return root?.getAttribute('data-cart-e2e-status') === 'ready'
+                || root?.getAttribute('data-cart-e2e-status') === 'rejected';
+            }, null, { polling: 100, timeout: 10000 });
+            const cartPreparation = await root.evaluate(element => ({
+              status: element.getAttribute('data-cart-e2e-status'),
+              itemId: element.getAttribute('data-cart-e2e-item-id')
+            }));
+            evidence.stages.cartPreparation = cartPreparation;
+            if (cartPreparation.status !== 'ready' || cartPreparation.itemId !== 'basse-rive-scrap-pile-01') {
+              throw new Error('The restored scrap stack or authorized physical cart is not ready: ' + JSON.stringify(cartPreparation));
+            }
+
+            const cartCanvas = page.locator('canvas.pc-preview__canvas');
+            await page.waitForFunction((cartId) => {
+              const canvas = document.querySelector('canvas.pc-preview__canvas');
+              const targets = JSON.parse(canvas?.dataset.playcanvasProjectedPhysicalCarts ?? '[]');
+              return targets.some(target => target.id === cartId);
+            }, 'mireille-push-cart', { polling: 100, timeout: 10000 });
+            const cartTarget = await cartCanvas.evaluate(canvas => {
+              const targets = JSON.parse(canvas.dataset.playcanvasProjectedPhysicalCarts ?? '[]');
+              return targets.find(target => target.id === 'mireille-push-cart') ?? null;
+            });
+            const cartCanvasBox = await cartCanvas.boundingBox();
+            if (!cartTarget || !cartCanvasBox) throw new Error('The cart collider is not visible to the active PlayCanvas camera.');
+            evidence.stages.cartRootTarget = cartTarget;
+            await page.mouse.click(cartCanvasBox.x + cartTarget.x, cartCanvasBox.y + cartTarget.y);
+            await page.waitForFunction(() => {
+              const canvas = document.querySelector('canvas.pc-preview__canvas');
+              return canvas?.dataset.playcanvasLastInteractTargetKind === 'container'
+                && canvas?.dataset.playcanvasLastInteractTargetId === 'mireille-push-cart';
+            }, null, { polling: 100, timeout: 10000 });
+
+            const cartPanel = page.getByTestId('physical-cart-inventory');
+            await cartPanel.waitFor({ state: 'visible', timeout: 10000 });
+            if (await cartPanel.getAttribute('data-cart-id') !== 'mireille-push-cart') {
+              throw new Error('Clicking the cart root opened a different container panel.');
+            }
+            const cartSections = cartPanel.locator('.pc-cart-panel__columns > section');
+            const cartCargo = cartSections.nth(0);
+            const playerBackpack = cartSections.nth(1);
+            const backpackScrapRow = playerBackpack.getByTestId('physical-cart-item-basse-rive-scrap-pile-01');
+            await backpackScrapRow.waitFor({ state: 'visible', timeout: 8000 });
+            const beforeCartTransfer = await backpackScrapRow.evaluate(element => ({
+              itemId: element.getAttribute('data-item-id'),
+              containerId: element.getAttribute('data-container-id'),
+              quantity: Number(element.getAttribute('data-quantity')),
+              availableQuantity: Number(element.getAttribute('data-available-quantity')),
+              reservedQuantity: Number(element.getAttribute('data-reserved-quantity'))
+            }));
+            evidence.stages.cartBackpackBeforeTransfer = beforeCartTransfer;
+            if (beforeCartTransfer.itemId !== 'basse-rive-scrap-pile-01'
+                || beforeCartTransfer.containerId !== 'bud-backpack'
+                || !Number.isSafeInteger(beforeCartTransfer.quantity) || beforeCartTransfer.quantity < 1
+                || beforeCartTransfer.availableQuantity !== beforeCartTransfer.quantity
+                || beforeCartTransfer.reservedQuantity !== 0) {
+              throw new Error('The panel did not show the actual free backpack scrap stack: ' + JSON.stringify(beforeCartTransfer));
+            }
+            await playerBackpack.getByRole('button', { name: /CHARGER/ }).click();
+
+            const loadedScrapRow = cartCargo.getByTestId('physical-cart-item-basse-rive-scrap-pile-01');
+            await loadedScrapRow.waitFor({ state: 'visible', timeout: 8000 });
+            const loadedScrap = await loadedScrapRow.evaluate(element => ({
+              itemId: element.getAttribute('data-item-id'),
+              containerId: element.getAttribute('data-container-id'),
+              quantity: Number(element.getAttribute('data-quantity')),
+              availableQuantity: Number(element.getAttribute('data-available-quantity')),
+              reservedQuantity: Number(element.getAttribute('data-reserved-quantity'))
+            }));
+            evidence.stages.cartLoadedScrap = loadedScrap;
+            if (loadedScrap.itemId !== beforeCartTransfer.itemId
+                || loadedScrap.containerId !== 'mireille-push-cart'
+                || loadedScrap.quantity !== beforeCartTransfer.quantity
+                || loadedScrap.availableQuantity !== beforeCartTransfer.quantity
+                || loadedScrap.reservedQuantity !== 0) {
+              throw new Error('Loading the cart duplicated or mutated the same ItemEntity: ' + JSON.stringify(loadedScrap));
+            }
+            await cartCargo.getByRole('button', { name: /REPRENDRE/ }).click();
+
+            const returnedScrapRow = playerBackpack.getByTestId('physical-cart-item-basse-rive-scrap-pile-01');
+            await returnedScrapRow.waitFor({ state: 'visible', timeout: 8000 });
+            const returnedScrap = await returnedScrapRow.evaluate(element => ({
+              itemId: element.getAttribute('data-item-id'),
+              containerId: element.getAttribute('data-container-id'),
+              quantity: Number(element.getAttribute('data-quantity'))
+            }));
+            evidence.stages.cartReturnedScrap = returnedScrap;
+            if (returnedScrap.itemId !== beforeCartTransfer.itemId
+                || returnedScrap.containerId !== 'bud-backpack'
+                || returnedScrap.quantity !== beforeCartTransfer.quantity) {
+              throw new Error('Unloading the cart did not return the same ItemEntity to Bud backpack: ' + JSON.stringify(returnedScrap));
+            }
+
+            await clickHudButton('SAUVER');
+            await page.waitForFunction((expectedQuantity) => {
+              const raw = localStorage.getItem('tdbo-save-v14');
+              if (!raw) return false;
+              try {
+                const save = JSON.parse(raw);
+                const world = save.physicalWorld;
+                const item = world?.items?.['basse-rive-scrap-pile-01'];
+                const backpack = world?.containers?.['bud-backpack'];
+                const cart = world?.containers?.['mireille-push-cart'];
+                const transfers = (world?.events ?? []).filter(event =>
+                  event.type === 'ItemTransferred' && event.itemId === 'basse-rive-scrap-pile-01');
+                return save.version === 14 && item?.quantity === expectedQuantity
+                  && item?.location?.kind === 'container' && item.location.containerId === 'bud-backpack'
+                  && backpack?.itemIds?.filter(id => id === item.id).length === 1
+                  && !cart?.itemIds?.includes(item.id) && transfers.length === 2;
+              } catch { return false; }
+            }, beforeCartTransfer.quantity, { polling: 100, timeout: 15000 });
+            const cartTransferLedger = await page.evaluate(() => {
+              const raw = localStorage.getItem('tdbo-save-v14');
+              const save = raw ? JSON.parse(raw) : null;
+              const world = save?.physicalWorld;
+              const item = world?.items?.['basse-rive-scrap-pile-01'];
+              const backpack = world?.containers?.['bud-backpack'];
+              const cart = world?.containers?.['mireille-push-cart'];
+              const transfers = (world?.events ?? []).filter(event =>
+                event.type === 'ItemTransferred' && event.itemId === 'basse-rive-scrap-pile-01');
+              return {
+                saveVersion: save?.version ?? null,
+                itemId: item?.id ?? null,
+                quantity: item?.quantity ?? null,
+                location: item?.location ?? null,
+                backpackCopies: backpack?.itemIds?.filter(id => id === item?.id).length ?? 0,
+                cartCopies: cart?.itemIds?.filter(id => id === item?.id).length ?? 0,
+                transferCount: transfers.length,
+                transferDirections: transfers.map(event => ({ from: event.from, to: event.to }))
+              };
+            });
+            evidence.stages.cartTransferLedger = cartTransferLedger;
+            if (cartTransferLedger.saveVersion !== 14
+                || cartTransferLedger.itemId !== beforeCartTransfer.itemId
+                || cartTransferLedger.quantity !== beforeCartTransfer.quantity
+                || cartTransferLedger.location?.containerId !== 'bud-backpack'
+                || cartTransferLedger.backpackCopies !== 1 || cartTransferLedger.cartCopies !== 0
+                || cartTransferLedger.transferCount !== 2
+                || !cartTransferLedger.transferDirections.some(event => event.from?.containerId === 'bud-backpack' && event.to?.containerId === 'mireille-push-cart')
+                || !cartTransferLedger.transferDirections.some(event => event.from?.containerId === 'mireille-push-cart' && event.to?.containerId === 'bud-backpack')) {
+              throw new Error('The cart transfer ledger did not conserve the real item and its single parent: ' + JSON.stringify(cartTransferLedger));
+            }
+            await captureDiagnosticScreenshot(page, 'reports/playcanvas-player-runtime/playcanvas-cart-inventory.png');
+            await page.evaluate(() => window.dispatchEvent(new CustomEvent('gd:move-player-outside-cart-range')));
+            await cartPanel.waitFor({ state: 'hidden', timeout: 8000 });
+            evidence.stages.cartInventoryClosedOutOfRange = true;
+
             if (evidence.pageErrors.length) throw new Error(`Uncaught JavaScript errors: ${evidence.pageErrors.join('\n')}`);
             if (evidence.failedRequests.length) throw new Error(`Failed requests: ${JSON.stringify(evidence.failedRequests)}`);
             if (evidence.responseErrors.length) throw new Error(`HTTP responses >=400: ${JSON.stringify(evidence.responseErrors)}`);

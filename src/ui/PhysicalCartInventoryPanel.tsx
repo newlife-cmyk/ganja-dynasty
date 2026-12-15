@@ -33,7 +33,16 @@ function ItemRows({
   return (
     <div className="pc-cart-panel__items">
       {rows.map(({ item, reservedQuantity, availableQuantity, reservedByHaul }) => (
-        <article className="pc-cart-panel__item" key={item.id}>
+        <article
+          className="pc-cart-panel__item"
+          key={item.id}
+          data-testid={`physical-cart-item-${item.id}`}
+          data-item-id={item.id}
+          data-container-id={container.id}
+          data-quantity={item.quantity}
+          data-available-quantity={availableQuantity}
+          data-reserved-quantity={reservedQuantity}
+        >
           <div className="pc-cart-panel__item-copy">
             <b>{item.definitionId.replaceAll('_', ' ')}</b><small>{item.id}</small>
             <small>{item.quantity} total · {availableQuantity} libre · {reservedQuantity} réservé{reservedByHaul ? ' · transport verrouillé' : ''}</small>
@@ -80,7 +89,13 @@ export function PhysicalCartInventoryPanel() {
   const reservedIncoming = getReservedHaulCapacity(world, cart.id);
 
   return (
-    <section className="pc-cart-panel" role="dialog" aria-label="Inventaire de la charrette">
+    <section
+      className="pc-cart-panel"
+      role="dialog"
+      aria-label="Inventaire de la charrette"
+      data-testid="physical-cart-inventory"
+      data-cart-id={cart.id}
+    >
       <header className="pc-cart-panel__header">
         <div><small>TRANSPORT PHYSIQUE · MIREILLE</small><h2>Inventaire de la charrette</h2>
           <p>Les objets affichés sont les ItemEntity persistantes du monde.</p></div>
@@ -91,6 +106,11 @@ export function PhysicalCartInventoryPanel() {
         <div><span>VOLUME</span><b>{(load?.volumeLitres ?? 0).toFixed(1)} / {cart.capacityVolumeLitres.toFixed(1)} L</b></div>
         <div><span>EMPLACEMENTS</span><b>{load?.slots ?? 0} / {cart.maxSlots}</b></div>
         <small>Capacité réservée aux transports entrants : {reservedIncoming.massKg.toFixed(1)} kg · {reservedIncoming.volumeLitres.toFixed(1)} L · {reservedIncoming.slots} emplacement(s).</small>
+        <small>
+          Disponible après stock et réservations : {Math.max(0, cart.capacityMassKg - (load?.massKg ?? 0) - reservedIncoming.massKg).toFixed(1)} kg ·
+          {Math.max(0, cart.capacityVolumeLitres - (load?.volumeLitres ?? 0) - reservedIncoming.volumeLitres).toFixed(1)} L ·
+          {Math.max(0, cart.maxSlots - (load?.slots ?? 0) - reservedIncoming.slots)} emplacement(s).
+        </small>
       </div>
       <div className="pc-cart-panel__columns">
         <section><h3>CHARRETTE · {cart.itemIds.length} pile(s)</h3><ItemRows containerId={cart.id} direction="to-backpack" onTransfer={transferItem} /></section>
