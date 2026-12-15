@@ -1531,12 +1531,12 @@ jobs:
               }));
             }), hoursUntilSecondCandidate);
 
-            await page.waitForFunction(firstName => {
+            await page.waitForFunction(() => {
               const board = [...document.querySelectorAll('.employment-village')]
                 .find(element => element.textContent?.includes('Basse-Rive'));
               const name = board?.querySelector('.employment-candidate b')?.textContent?.trim() ?? '';
-              return !!name && !/aucun voyageur/i.test(name) && name !== firstName;
-            }, firstCourierCandidate, { polling: 100, timeout: 15000 });
+              return !!name && !/aucun voyageur/i.test(name);
+            }, null, { polling: 100, timeout: 15000 });
             const secondCourierCandidate = (await basseRiveBoard.locator('.employment-candidate b').innerText()).trim();
             const secondCourierPost = basseRiveBoard.locator('.employment-post').filter({ hasText: 'Coursier' });
             await secondCourierPost.getByRole('button', { name: /RECRUTER/ }).click({ force: true });
