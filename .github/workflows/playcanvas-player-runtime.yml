@@ -1472,6 +1472,211 @@ jobs:
             await cartPanel.waitFor({ state: 'hidden', timeout: 8000 });
             evidence.stages.cartInventoryClosedOutOfRange = true;
 
+            // Exercise the actual recruitment UI and real hourly simulation to
+            // provision the second courier. No game state is injected by the test:
+            // construction, contract, candidate arrival, and hiring use player actions.
+            await clickHudButton('Ouvrir les villages');
+            const economyPanel = page.locator('.economy-panel');
+            await economyPanel.waitFor({ state: 'visible', timeout: 10000 });
+            const basseRiveBoard = economyPanel.locator('.employment-village').filter({ hasText: 'Basse-Rive' });
+            await basseRiveBoard.waitFor({ state: 'visible', timeout: 10000 });
+            const initialOfficeLevel = await basseRiveBoard.getAttribute('data-level');
+            if (initialOfficeLevel !== '0') {
+              throw new Error('Fresh PlayCanvas save unexpectedly has a Basse-Rive employment office at level ' + initialOfficeLevel + '.');
+            }
+            await basseRiveBoard.getByRole('button', { name: /BÂTIR LA MAISON/ }).click({ force: true });
+            await page.waitForFunction(() => {
+              const board = [...document.querySelectorAll('.employment-village')]
+                .find(element => element.textContent?.includes('Basse-Rive'));
+              return board?.getAttribute('data-level') === '1';
+            }, null, { polling: 100, timeout: 10000 });
+
+            const courierPost = basseRiveBoard.locator('.employment-post').filter({ hasText: 'Coursier' });
+            const firstCourierCandidate = (await basseRiveBoard.locator('.employment-candidate b').innerText()).trim();
+            if (!firstCourierCandidate || /aucun voyageur/i.test(firstCourierCandidate)) {
+              throw new Error('The initial Basse-Rive itinerant candidate is missing from the recruitment board.');
+            }
+            await courierPost.getByRole('button', { name: /RECRUTER/ }).click({ force: true });
+            await page.waitForFunction(() => {
+              const board = [...document.querySelectorAll('.employment-village')]
+                .find(element => element.textContent?.includes('Basse-Rive'));
+              return !!board && /Prochaine arrivée\s*:\s*jour\s+\d+/i.test(board.textContent ?? '');
+            }, null, { polling: 100, timeout: 10000 });
+
+            const recruitmentSchedule = await basseRiveBoard.evaluate(element => {
+              const text = element.querySelector('.employment-candidate')?.textContent ?? '';
+              const arrivalDay = Number(text.match(/Prochaine arrivée\s*:\s*jour\s+(\d+)/i)?.[1]);
+              const clockText = document.querySelector('.economy-panel .economy-head .eyebrow')?.textContent ?? '';
+              const day = Number(clockText.match(/JOUR\s+(\d+)/i)?.[1]);
+              const hour = Number(clockText.match(/(\d{1,2})H/i)?.[1]);
+              return { arrivalDay, day, hour, clockText, candidateText: text };
+            });
+            let hoursUntilSecondCandidate = (recruitmentSchedule.arrivalDay - recruitmentSchedule.day) * 24
+              + (7 - recruitmentSchedule.hour);
+            if (hoursUntilSecondCandidate <= 0) hoursUntilSecondCandidate += 24;
+            if (!Number.isSafeInteger(hoursUntilSecondCandidate)
+                || hoursUntilSecondCandidate < 1 || hoursUntilSecondCandidate > 192) {
+              throw new Error('Second courier arrival is outside the bounded E2E simulation window: '
+                + JSON.stringify({ recruitmentSchedule, hoursUntilSecondCandidate }));
+            }
+            evidence.stages.secondCourierSchedule = { ...recruitmentSchedule, hoursUntilSecondCandidate };
+            await page.evaluate(hours => new Promise((resolve, reject) => {
+              const timeout = window.setTimeout(() => reject(new Error('Bounded recruitment simulation exceeded 90 seconds.')), 90000);
+              window.dispatchEvent(new CustomEvent('gd:advance-world-hours', {
+                detail: {
+                  hours,
+                  onComplete: () => { window.clearTimeout(timeout); resolve(true); },
+                  onError: message => { window.clearTimeout(timeout); reject(new Error(String(message))); }
+                }
+              }));
+            }), hoursUntilSecondCandidate);
+
+            await page.waitForFunction(firstName => {
+              const board = [...document.querySelectorAll('.employment-village')]
+                .find(element => element.textContent?.includes('Basse-Rive'));
+              const name = board?.querySelector('.employment-candidate b')?.textContent?.trim() ?? '';
+              return !!name && !/aucun voyageur/i.test(name) && name !== firstName;
+            }, firstCourierCandidate, { polling: 100, timeout: 15000 });
+            const secondCourierCandidate = (await basseRiveBoard.locator('.employment-candidate b').innerText()).trim();
+            const secondCourierPost = basseRiveBoard.locator('.employment-post').filter({ hasText: 'Coursier' });
+            await secondCourierPost.getByRole('button', { name: /RECRUTER/ }).click({ force: true });
+
+            await page.waitForFunction(() => {
+              const canvas = document.querySelector('canvas.pc-preview__canvas');
+              const carts = JSON.parse(canvas?.dataset.playcanvasProjectedPhysicalCarts ?? '[]');
+              return Number(canvas?.dataset.playcanvasPhysicalCartCount ?? 0) === 2
+                && Number(canvas?.dataset.playcanvasPhysicalCartCollisionCount ?? 0) === 2
+                && Number(canvas?.dataset.playcanvasPhysicalCartScultaVisualCount ?? 0) === 2
+                && Number(canvas?.dataset.playcanvasPhysicalCartFallbackVisualCount ?? 0) === 0
+                && carts.length === 2
+                && carts.every(cart => cart.usesSculta);
+            }, null, { polling: 100, timeout: 20000 });
+            const dualCartProjection = await page.locator('canvas.pc-preview__canvas').evaluate(canvas => ({
+              cartCount: Number(canvas.dataset.playcanvasPhysicalCartCount ?? 0),
+              collisionCount: Number(canvas.dataset.playcanvasPhysicalCartCollisionCount ?? 0),
+              scultaCount: Number(canvas.dataset.playcanvasPhysicalCartScultaVisualCount ?? 0),
+              fallbackCount: Number(canvas.dataset.playcanvasPhysicalCartFallbackVisualCount ?? 0),
+              carts: JSON.parse(canvas.dataset.playcanvasProjectedPhysicalCarts ?? '[]')
+            }));
+            evidence.stages.twoCourierCartProjection = {
+              firstCourierCandidate,
+              secondCourierCandidate,
+              ...dualCartProjection
+            };
+            if (dualCartProjection.cartCount !== 2 || dualCartProjection.collisionCount !== 2
+                || dualCartProjection.scultaCount !== 2 || dualCartProjection.fallbackCount !== 0
+                || dualCartProjection.carts.length !== 2
+                || !dualCartProjection.carts.every(cart => cart.usesSculta)) {
+              throw new Error('The two hired couriers were not projected as two physical Sculta carts: '
+                + JSON.stringify(evidence.stages.twoCourierCartProjection));
+            }
+
+            await clickHudButton('SAUVER');
+            await page.waitForFunction(() => {
+              const raw = localStorage.getItem('tdbo-save-v14');
+              if (!raw) return false;
+              try {
+                const save = JSON.parse(raw);
+                const couriers = (save.economy?.community?.residents ?? [])
+                  .filter(resident => resident.profession === 'coursier'
+                    && resident.employmentPostId === 'br-coursier');
+                const carts = Object.values(save.physicalWorld?.containers ?? {})
+                  .filter(container => container.kind === 'cart');
+                return save.version === 14 && couriers.length === 2 && carts.length === 2;
+              } catch { return false; }
+            }, null, { polling: 100, timeout: 15000 });
+            const savedDualCourierLedger = await page.evaluate(() => {
+              const raw = localStorage.getItem('tdbo-save-v14');
+              const save = raw ? JSON.parse(raw) : null;
+              const couriers = (save?.economy?.community?.residents ?? [])
+                .filter(resident => resident.profession === 'coursier'
+                  && resident.employmentPostId === 'br-coursier');
+              const carts = Object.values(save?.physicalWorld?.containers ?? {})
+                .filter(container => container.kind === 'cart');
+              const cartById = Object.fromEntries(carts.map(cart => [cart.id, cart]));
+              const ownerPairs = couriers.map(resident => {
+                const actorId = 'resident:' + resident.id;
+                const cartId = resident.id === 'mireille-mendiante'
+                  ? 'mireille-push-cart'
+                  : 'basse-rive-courier-cart:' + resident.id;
+                const cart = cartById[cartId];
+                return {
+                  residentId: resident.id,
+                  actorId,
+                  cartId,
+                  cartOwnerId: cart?.access?.ownerId ?? null,
+                  budCanAccess: cart?.access?.actorIds?.includes('bud') === true,
+                  hasActor: !!save?.physicalWorld?.actors?.[actorId],
+                  position: cart?.position ?? null
+                };
+              });
+              const positions = ownerPairs.map(pair => pair.position).filter(Boolean);
+              const separation = positions.length === 2
+                ? Math.hypot(positions[0].x - positions[1].x, positions[0].z - positions[1].z)
+                : 0;
+              return {
+                saveVersion: save?.version ?? null,
+                courierCount: couriers.length,
+                cartCount: carts.length,
+                ownerPairs,
+                separation
+              };
+            });
+            evidence.stages.savedDualCourierLedger = savedDualCourierLedger;
+            if (savedDualCourierLedger.saveVersion !== 14
+                || savedDualCourierLedger.courierCount !== 2 || savedDualCourierLedger.cartCount !== 2
+                || savedDualCourierLedger.separation < 1.7
+                || savedDualCourierLedger.ownerPairs.length !== 2
+                || savedDualCourierLedger.ownerPairs.some(pair =>
+                  pair.cartOwnerId !== pair.actorId || !pair.budCanAccess || !pair.hasActor || !pair.position)) {
+              throw new Error('The v14 save did not preserve two independent courier actors and owned carts: '
+                + JSON.stringify(savedDualCourierLedger));
+            }
+
+            await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+            await page.getByTestId('playcanvas-preview').waitFor({ state: 'visible', timeout: 30000 });
+            await page.waitForFunction(() =>
+              document.querySelector('[data-testid="playcanvas-preview"]')?.getAttribute('data-renderer-status') === 'ready',
+              null,
+              { polling: 100, timeout: 240000 }
+            );
+            await page.waitForFunction(() => {
+              const canvas = document.querySelector('canvas.pc-preview__canvas');
+              const carts = JSON.parse(canvas?.dataset.playcanvasProjectedPhysicalCarts ?? '[]');
+              return Number(canvas?.dataset.playcanvasPhysicalCartCount ?? 0) === 2
+                && Number(canvas?.dataset.playcanvasPhysicalCartCollisionCount ?? 0) === 2
+                && Number(canvas?.dataset.playcanvasPhysicalCartScultaVisualCount ?? 0) === 2
+                && carts.length === 2 && carts.every(cart => cart.usesSculta);
+            }, null, { polling: 100, timeout: 30000 });
+            const reloadedDualCourierLedger = await page.evaluate(() => {
+              const raw = localStorage.getItem('tdbo-save-v14');
+              const save = raw ? JSON.parse(raw) : null;
+              const couriers = (save?.economy?.community?.residents ?? [])
+                .filter(resident => resident.profession === 'coursier'
+                  && resident.employmentPostId === 'br-coursier');
+              const carts = Object.values(save?.physicalWorld?.containers ?? {})
+                .filter(container => container.kind === 'cart');
+              const canvas = document.querySelector('canvas.pc-preview__canvas');
+              return {
+                saveVersion: save?.version ?? null,
+                courierCount: couriers.length,
+                savedCartCount: carts.length,
+                projectedCartCount: Number(canvas?.dataset.playcanvasPhysicalCartCount ?? 0),
+                scultaVisualCount: Number(canvas?.dataset.playcanvasPhysicalCartScultaVisualCount ?? 0),
+                projectedIds: JSON.parse(canvas?.dataset.playcanvasProjectedPhysicalCarts ?? '[]')
+                  .map(cart => cart.id).sort()
+              };
+            });
+            evidence.stages.reloadedDualCourierLedger = reloadedDualCourierLedger;
+            if (reloadedDualCourierLedger.saveVersion !== 14
+                || reloadedDualCourierLedger.courierCount !== 2 || reloadedDualCourierLedger.savedCartCount !== 2
+                || reloadedDualCourierLedger.projectedCartCount !== 2
+                || reloadedDualCourierLedger.scultaVisualCount !== 2) {
+              throw new Error('Reload did not restore both persistent courier carts in PlayCanvas: '
+                + JSON.stringify(reloadedDualCourierLedger));
+            }
+
+
             if (evidence.pageErrors.length) throw new Error(`Uncaught JavaScript errors: ${evidence.pageErrors.join('\n')}`);
             if (evidence.failedRequests.length) throw new Error(`Failed requests: ${JSON.stringify(evidence.failedRequests)}`);
             if (evidence.responseErrors.length) throw new Error(`HTTP responses >=400: ${JSON.stringify(evidence.responseErrors)}`);
