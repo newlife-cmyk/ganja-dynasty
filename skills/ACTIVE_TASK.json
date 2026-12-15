@@ -56,7 +56,8 @@
       "Pressoir, décortiqueuse et claie chargés avant démarrage puis liés par tags aux WorkstationSnapshot réels.",
       "Caisses Sculta attachées uniquement aux ContainerEntity de sortie correspondants.",
       "Le preload et le smoke PlayCanvas attendent 35 ressources; Chromium vérifie les profils, les bindings et l'absence de fallback.",
-      "Prochain: étendre le playtest à deux coursiers actifs et certifier leurs deux conteneurs distincts, trajets et persistance v14."
+      "Prochain: étendre le playtest à deux coursiers actifs et certifier leurs deux conteneurs distincts, trajets et persistance v14.",
+      "Télémétrie écran des charrettes corrigée : chaque ContainerEntity apparaît même hors viewport, avec position monde, profondeur caméra et état Sculta; smoke Chromium vérifie la correspondance exacte des IDs."
     ],
     "completionGates": [
       "Profil pur testé: rayon de roue, échelle, yaw, pivot au sol et slots de cargo limités au plateau.",

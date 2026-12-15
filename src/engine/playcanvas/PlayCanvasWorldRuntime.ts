@@ -2051,16 +2051,37 @@ export async function createPlayCanvasWorld(
     const updatePickTargetTelemetry = () => {
       const cameraComponent = camera.camera;
       const rect = canvas.getBoundingClientRect();
-      const projectedPhysicalCarts: { id: string; x: number; y: number }[] = [];
+      const projectedPhysicalCarts: {
+        id: string; x: number; y: number; worldX: number; worldY: number; worldZ: number;
+        viewZ: number; inFront: boolean; inViewport: boolean; usesSculta: boolean;
+      }[] = [];
       if (cameraComponent && rect.width > 0 && rect.height > 0) {
+        const cartViewPosition = new pc.Vec3();
         for (const [id, visual] of physicalCartNodes) {
           const rootPosition = visual.root.getPosition();
           const worldPosition = new pc.Vec3(rootPosition.x, rootPosition.y + 0.38, rootPosition.z);
+          cameraComponent.viewMatrix.transformPoint(worldPosition, cartViewPosition);
           const screenPosition = cameraComponent.worldToScreen(worldPosition, undefined, rect.width, rect.height);
-          if (!Number.isFinite(screenPosition.x) || !Number.isFinite(screenPosition.y)
-              || screenPosition.x < 12 || screenPosition.x > rect.width - 12
-              || screenPosition.y < 12 || screenPosition.y > rect.height - 12) continue;
-          projectedPhysicalCarts.push({ id, x: screenPosition.x, y: screenPosition.y });
+          const inFront = cartViewPosition.z < -cameraComponent.nearClip;
+          const inViewport = inFront && Number.isFinite(screenPosition.x) && Number.isFinite(screenPosition.y)
+            && screenPosition.x >= 12 && screenPosition.x <= rect.width - 12
+            && screenPosition.y >= 12 && screenPosition.y <= rect.height - 12;
+          // Keep off-screen carts in the diagnostic list too. Omitting them
+          // made an empty array look like a missing entity rather than a camera
+          // framing issue, and prevented the browser evidence from aiming a
+          // clean screenshot at the actual visual projection.
+          projectedPhysicalCarts.push({
+            id,
+            x: Number.isFinite(screenPosition.x) ? Number(screenPosition.x.toFixed(2)) : 0,
+            y: Number.isFinite(screenPosition.y) ? Number(screenPosition.y.toFixed(2)) : 0,
+            worldX: Number(rootPosition.x.toFixed(3)),
+            worldY: Number(rootPosition.y.toFixed(3)),
+            worldZ: Number(rootPosition.z.toFixed(3)),
+            viewZ: Number(cartViewPosition.z.toFixed(3)),
+            inFront,
+            inViewport,
+            usesSculta: visual.usesSculta,
+          });
         }
       }
       canvas.dataset.playcanvasProjectedPhysicalCarts = JSON.stringify(

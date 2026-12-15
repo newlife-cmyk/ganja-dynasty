@@ -318,6 +318,8 @@ jobs:
               fallbackVisualCount: Number(canvas.dataset.playcanvasPhysicalCartFallbackVisualCount ?? 0),
               cargoOverflowCount: Number(canvas.dataset.playcanvasPhysicalCartCargoOverflowCount ?? 0),
               projectedCarts: JSON.parse(canvas.dataset.playcanvasProjectedPhysicalCarts ?? '[]'),
+              cameraYaw: Number(canvas.dataset.playcanvasCameraYaw ?? Number.NaN),
+              cameraDistance: Number(canvas.dataset.playcanvasCameraDistance ?? Number.NaN),
               industryVisualCount: Number(canvas.dataset.playcanvasScultaIndustryVisualCount ?? 0),
               industryFallbackCount: Number(canvas.dataset.playcanvasScultaIndustryFallbackCount ?? 0),
               industryBindings: JSON.parse(canvas.dataset.playcanvasScultaIndustryBindings ?? '[]'),
@@ -352,6 +354,10 @@ jobs:
                 || physicalCartProjection.fallbackVisualCount !== 0
                 || physicalCartProjection.cargoOverflowCount !== 0
                 || !Array.isArray(physicalCartProjection.projectedCarts)
+                || physicalCartProjection.projectedCarts.length !== physicalCartProjection.cartCount
+                || physicalCartProjection.projectedCarts.some(cart => !cart.id || !Number.isFinite(cart.worldX) || !Number.isFinite(cart.worldZ) || !cart.usesSculta)
+                || !Number.isFinite(physicalCartProjection.cameraYaw)
+                || !Number.isFinite(physicalCartProjection.cameraDistance)
                 || physicalCartProjection.industryVisualCount < 6
                 || physicalCartProjection.industryFallbackCount !== 0
                 || physicalCartProjection.industryBindings.length < 3
