@@ -1455,14 +1455,40 @@ export const useGameStore = create<GameState>((set, get) => ({
     const automation = advancePhysicalWorldWithAutomation(s.physicalWorld, physicalContext, { activeQuestIds, worldHourOfDay: nextHour, unavailableResidentIds });
     const economyAdvanced = advanceEconomyHour(s.economy, undefined, { physicalFoodVillages: ['basse_rive'] });
     const newDay = economyAdvanced.day > s.economy.day;
-    const courierJob = Object.values(automation.state.haulingJobs ?? {}).find(job => job.id === 'basse-rive-scrap-courier-job');
-    const courierResidentState = courierJob?.phase === 'to-source' || courierJob?.phase === 'to-destination'
-      ? { workforceState: 'hauling' as const, activity: courierJob.phase === 'to-source' ? 'marche vers la palette de ferraille' : 'transporte la ferraille vers l’établi', workforceReason: 'Course physique suivie par la simulation et les itinéraires piétons.' }
-      : courierJob?.phase === 'blocked'
-        ? { workforceState: 'blocked' as const, activity: 'cherche à dégager le transport', workforceReason: courierJob.blockedReason ?? 'Trajet bloqué.' }
-        : courierJob?.phase === 'completed'
-          ? { workforceState: 'off_shift' as const, activity: 'a livré la ferraille à l’établi', workforceReason: 'Course terminée ; les objets sont déposés dans le buffer réel de l’atelier.' }
-          : null;
+    const courierStateByActorId = new Map<string, {
+      workforceState: 'hauling' | 'blocked' | 'off_shift';
+      activity: string;
+      workforceReason: string;
+    }>();
+    const latestCourierJobs = Object.values(automation.state.haulingJobs ?? {})
+      .filter(job => job.workerActorId.startsWith('resident:'))
+      .sort((a, b) => a.updatedTick - b.updatedTick || a.version - b.version || a.id.localeCompare(b.id));
+    for (const job of latestCourierJobs) {
+      const isLegacyQuestDelivery = job.id === 'basse-rive-scrap-courier-job';
+      if (job.phase === 'to-source' || job.phase === 'to-destination') {
+        courierStateByActorId.set(job.workerActorId, {
+          workforceState: 'hauling',
+          activity: job.phase === 'to-source'
+            ? (isLegacyQuestDelivery ? 'marche vers la palette de ferraille' : 'rejoint le point de collecte')
+            : (isLegacyQuestDelivery ? 'transporte la ferraille vers l’établi' : 'transporte une marchandise vers sa destination'),
+          workforceReason: 'Course physique suivie par la simulation et les itinéraires piétons.',
+        });
+      } else if (job.phase === 'blocked') {
+        courierStateByActorId.set(job.workerActorId, {
+          workforceState: 'blocked',
+          activity: 'cherche à dégager le transport',
+          workforceReason: job.blockedReason ?? 'Trajet bloqué.',
+        });
+      } else if (job.phase === 'completed' || job.phase === 'cancelled') {
+        courierStateByActorId.set(job.workerActorId, {
+          workforceState: 'off_shift',
+          activity: isLegacyQuestDelivery ? 'a livré la ferraille à l’établi' : 'a terminé sa livraison physique',
+          workforceReason: job.phase === 'completed'
+            ? 'Course terminée ; les objets sont déposés dans le conteneur physique de destination.'
+            : 'Course annulée ; aucune marchandise ne reste en transit pour ce travail.',
+        });
+      }
+    }
     const foodNeeds = automation.state.householdFood?.residents ?? {};
     const economyWithPhysicalFood = automation.state.householdFood ? {
       ...economyAdvanced,
@@ -1477,10 +1503,16 @@ export const useGameStore = create<GameState>((set, get) => ({
         };
       }) },
     } : economyAdvanced;
-    const economy = courierResidentState ? {
+    const economy = courierStateByActorId.size > 0 ? {
       ...economyWithPhysicalFood,
-      community: { ...economyWithPhysicalFood.community, residents: economyWithPhysicalFood.community.residents.map(resident =>
-        resident.id === 'mireille-mendiante' ? { ...resident, ...courierResidentState } : resident) },
+      community: {
+        ...economyWithPhysicalFood.community,
+        residents: economyWithPhysicalFood.community.residents.map(resident => {
+          if (resident.profession !== 'coursier') return resident;
+          const courierState = courierStateByActorId.get(`resident:${resident.id}`);
+          return courierState ? { ...resident, ...courierState } : resident;
+        }),
+      },
     } : economyWithPhysicalFood;
     const satiety = Math.max(0, s.satiety - 1.25);
     const currency = newDay ? Math.min(MAX_CURRENCY, s.currency + 1) : s.currency;

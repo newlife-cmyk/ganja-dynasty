@@ -663,14 +663,17 @@ export function executeAssignHaulJob(
     : item.location.kind === 'container' && !!sourceContainer && item.location.containerId === sourceContainer.id
       && sourceContainer.itemIds.includes(item.id);
   if (!sourceMatches || command.quantity > item.quantity) return fail(state, command.commandId, 'ITEM_NOT_TRANSFERABLE', 'L’objet ne se trouve pas dans la source physique déclarée.');
-  if (getReservedItemQuantity(state, item.id) > 0) return fail(state, command.commandId, 'ITEM_RESERVED', 'Cet objet est déjà réservé à une autre tâche.');
+  const alreadyReservedQuantity = getReservedItemQuantity(state, item.id);
+  if (command.quantity > item.quantity - alreadyReservedQuantity) {
+    return fail(state, command.commandId, 'ITEM_RESERVED', 'La quantité demandée est déjà réservée ou dépasse le stock disponible.');
+  }
   if (sourceContainer && (!sourceContainer.position || !canAccess(worker.id, sourceContainer))) return fail(state, command.commandId, 'NO_ACCESS', 'Le travailleur ne peut pas accéder au stock de départ ou celui-ci ne possède pas de position physique.');
   if (sourceContainer && item.ownerId && item.ownerId !== worker.id && !context.canTransferOwnedItem?.(worker, item, sourceContainer)) return fail(state, command.commandId, 'NO_ACCESS', 'Le transfert du stock exige une délégation au travailleur.');
   if (workerContainer.access.policy !== 'owner' || workerContainer.access.ownerId !== worker.id) return fail(state, command.commandId, 'NO_ACCESS', 'Le sac de transport doit appartenir au travailleur affecté.');
   if (Object.values(state.haulingJobs ?? {}).some(job =>
     (job.phase === 'to-source' || job.phase === 'to-destination' || job.phase === 'blocked')
-      && (job.workerActorId === worker.id || job.itemId === item.id))) {
-    return fail(state, command.commandId, 'ITEM_RESERVED', 'Ce travailleur ou cet objet possède déjà un transport actif.');
+      && job.workerActorId === worker.id)) {
+    return fail(state, command.commandId, 'ITEM_RESERVED', 'Ce travailleur possède déjà un transport actif.');
   }
   const validPath = (path: readonly WorldVector3[]): boolean => Array.isArray(path) && path.length >= 2 && path.length <= 256
     && path.every(validPosition);

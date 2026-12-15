@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "taskId": "playcanvas-cart-cargo-projection",
-  "goal": "Intégrer les modèles Sculta dans le runtime PlayCanvas en conservant les ContainerEntity et ItemEntity autoritaires, leurs identifiants, propriétaires, cargaisons, colliders et sauvegardes.",
+  "goal": "Prouver et corriger le transport physique parallèle de deux coursiers recrutés normalement, avec réservations partielles de stack, deux charrettes possédées, et save/load v14.",
   "selectedCanonicalSkills": [
     "project-onboarding",
     "playcanvas-engine-migration",
@@ -37,44 +37,45 @@
   ],
   "loadedSourceModules": [],
   "selectionRationale": {
-    "route": "Profil exact playcanvas-cart-cargo-projection lu dans skills/TASK_ROUTING.json.",
-    "ownership": "Le GLB Sculta est un enfant visuel; l'entité conteneur, le collider, l'interaction, les IDs, propriétaires et ItemEntity restent autoritaires dans PhysicalWorld.",
-    "git": "Branche courte work/playcanvas-sculta-cart-visual créée depuis main@bf810bee70c2bf7cfd77fbddbd1521ed1016e403; aucun changement direct sur main."
+    "route": "Profil exact playcanvas-cart-cargo-projection, profil canonique existant dans skills/TASK_ROUTING.json ; le slice étend son conteneur physique à l'orchestration multi-coursiers.",
+    "ownership": "Le dispatcher et le Command Gateway réservent les quantités et contrôlent les transferts. Les IDs de worker/cart/item, owners, réservations et save v14 restent autoritaires dans PhysicalWorld.",
+    "git": "Branche courte work/playcanvas-two-courier-save-reload créée depuis main@49320044394b8d96ed9b5b8053d109ec4eac0f93 ; PR #31. Aucune écriture directe sur main."
   },
-  "readReceipt": "Skills canoniques lus: project-onboarding, playcanvas-engine-migration, engine-runtime-device-and-renderer-parity, world-rendering-and-performance, asset-pipeline, authoritative-gameplay-backend, physical-world-items-and-interactions, world-item-automation-and-simulation, persistence-and-transactions, npc-ai-and-navigation, recruitment-and-village-employment, autonomous-physical-logistics, world-authoring-and-telemetry, quality-engineering-and-release. Skills PlayCanvas amont lus: load-assets, inspect-glb, inspect-runtime, calibrate-model, assemble-scene, reduce-draw-calls, verify-pixels, apply-conventions. Adaptations et documents consultés: AGENTS.md, MEMORY.md, NEXT_TASK.md, CHECKS.md, skills/README.md, skills/TASK_ROUTING.json, docs/ai/SCULTA_INTEGRATION.md, docs/ai/PLAYCANVAS_PROJECT_ADAPTATIONS.md, docs/architecture/visual-world-and-assets.md, docs/art/ASSET_CATALOG.md, docs/art/asset-catalog.json. Code et tests consultés: PlayCanvasWorldRuntime.ts, playCanvasWorldSnapshot.ts, playCanvasWorldSnapshot.test.ts, physicalWorldFactory.ts, scultaModelManifest.ts, PlayCanvas browser workflow, GLB Sculta v2 et validateur d'assets.",
+  "readReceipt": "Skills canoniques relus: project-onboarding, authoritative-gameplay-backend, physical-world-items-and-interactions, world-item-automation-and-simulation, persistence-and-transactions, npc-ai-and-navigation, recruitment-and-village-employment, autonomous-physical-logistics, quality-engineering-and-release. Skills transverses: git-workflow-and-versioning, test-driven-development, incremental-implementation, browser-testing-with-devtools, code-review-and-quality, doubt-driven-development. Sources lues: NEXT_TASK.md, MEMORY.md, CHECKS.md, TASK_ROUTING.json, physicalWorldCommands.ts, physicalWorldCore.ts, physicalWorldHauling.ts, physicalHaulingScheduler.ts, physicalWorldAutomation.ts, physicalWorldFactory.ts, physicalWorldSpatial.ts, store.ts, villageEmployment.ts, saveGame.ts, EmploymentBoard.tsx, PlayCanvasMigrationPreview.tsx, playcanvas-player-runtime.yml, tests/basseRiveSecondCourier.test.ts. Profil actif résolu par playcanvas-cart-cargo-projection ; les neuf compétences canoniques du profil sont chargées, aucun module source historique supplémentaire n'est requis pour ce slice.",
   "currentSlice": {
-    "task": "Chargement du GLB Sculta dans la projection des charrettes physiques PlayCanvas, profils cargo bornés, fallback legacy, smoke Chromium et documentation.",
+    "task": "Permettre deux jobs de hauling indépendants sur des quantités distinctes d'une même pile, synchroniser chaque état de coursier et prouver le dispatch/livraison/save-load v14.",
     "status": "in_progress",
-    "branch": "work/playcanvas-sculta-cart-visual",
+    "branch": "work/playcanvas-two-courier-save-reload",
     "baseHeads": {
-      "main": "bf810bee70c2bf7cfd77fbddbd1521ed1016e403"
+      "main": "49320044394b8d96ed9b5b8053d109ec4eac0f93"
     },
     "changesInProgress": [
-      "Séparer modèle visuel des charrettes physiques du modèle des convois scénarisés.",
-      "Attacher chaque GLB à une racine sémantique stable avec collider et rigidbody existants.",
-      "Projeter les ItemEntity du snapshot dans les 16 slots visuels sans création de stock.",
-      "Tester les profils Sculta/fallback et l'identité de plusieurs ContainerEntity cart.",
-      "Faire affirmer le chargement GLB, IDs uniques et colliders séparés par Chromium CI.",
-      "Mettre à jour catalogue, architecture et validateur des URLs manifestées."
+      "Autoriser les réservations partielles concurrentes d'une même ItemEntity si le total reste inférieur ou égal au stock réel.",
+      "Verrouiller toujours un worker contre deux jobs physiques actifs.",
+      "Conserver le parent stack et créer un child ItemEntity déterministe au pickup partiel ; faire suivre le child par le job correspondant.",
+      "Synchroniser hauling/blocked/off_shift par workerActorId pour tous les résidents coursiers.",
+      "Tester recrutement public des deux coursiers, two-cart ownership, dispatch, rejet d'overbooking, trajet, deux sauvegardes v14 et livraison.",
+      "Valider les workflows stable/Netlify et PlayCanvas Chromium sur le HEAD final.",
+      "Vérifier que les deux coursiers quittent l'état hauling après livraison et que off_shift survit au second save/load v14."
     ],
     "completionGates": [
-      "TypeScript strict, Vitest ciblé et suite complète PASS sur le head PR.",
-      "GLB Sculta chargé depuis le chemin du catalogue sans 404/gltf error.",
-      "Chaque cart conserve une racine distincte, son entityId, son owner, son collider et les mêmes cargo ItemEntity.",
-      "Le profil legacy conserve les coordonnées cargo précédentes si le GLB Sculta échoue.",
-      "Stable/Netlify et PlayCanvas Chromium workflows PASS sur le même SHA.",
-      "Captures browser inspectées et calibration sur GPU matériel encore à réaliser; aucune certification visuelle AAA revendiquée."
+      "Le second job peut réserver le reliquat d'une pile après un premier job ; somme réservée + nouvelle quantité n'excède jamais la quantité réelle.",
+      "Un troisième ordre excédentaire est refusé avec un état stable.",
+      "Deux workerActorId et deux ContainerEntity de type cart restent distincts et propriétaires.",
+      "Les deux ItemEntity portions suivent des IDs déterministes et arrivent une seule fois à destination.",
+      "Deux coursiers reçoivent l'état workforce approprié à leurs jobs actifs.",
+      "Sauvegarde/reprise v14 en cours de trajet puis après livraison conserve jobs, owners, réservations, cargo et quantité.",
+      "Suite complète, TypeScript, A*, audit 120 jours, build Netlify et runtime PlayCanvas/Ammo PASS sur le même SHA.",
+      "Après la fin des deux jobs, le store place les deux coursiers en off_shift et la sauvegarde restaurée conserve cet état."
     ],
     "completedAtCommit": null,
-    "result": "Implémentation en cours sur branche dédiée; validations automatisées à venir."
+    "result": "Code et test d'intégration ajoutés ; Vitest complet, TS strict et build production PASS sur le HEAD code. Workflows A*/économie/Netlify et Chromium en cours lors du dernier relevé."
   },
   "completionGates": [
-    "Skill Sculta et route IA présents, modules sources chargés.",
-    "Cinq sources paramétriques et cinq GLB générés en Sculta strict WT=ok NM=0.",
-    "GLB v2, buffers PBR, triangles, tailles et SHA-256 validés.",
-    "Assets GLB commités et inventoriés dans le catalogue central.",
-    "Build Sculta dédié, stable/Netlify, A* et économie 120 jours PASS.",
-    "Runtime PlayCanvas Chromium/Ammo et TypeScript PASS.",
-    "Aucune dépendance Sculta runtime et aucune mutation de l'autorité gameplay."
+    "Recruter les deux coursiers par l'action publique du village.",
+    "Réservations de quantités disjointes sur une pile réelle et refus d'overbooking.",
+    "Aucun duplicata/perte d'ItemEntity à travers split, pickup, delivery et save/load.",
+    "Deux workflows stable et PlayCanvas Chromium verts sur le SHA final de PR #31.",
+    "Aucune évolution de SAVE_VERSION sans nécessité démontrée."
   ]
 }

@@ -1,77 +1,62 @@
 # Mémoire technique courante — GANJA DYNASTY
 
-> Tampon opérationnel. Le graphe Git et `GIT_HISTORY.md` conservent l'historique ; cette fiche contient uniquement l'état courant, les preuves pertinentes, les limites et la tranche active.
+> Tampon opérationnel du dépôt au 15 décembre 2026. Le journal complet reste dans `GIT_HISTORY.md`. Cette fiche indique le vrai tronc, les preuves récentes, les limites et la tranche active.
 
 ## Tronc et architecture
 
-- Dépôt : `newlife-cmyk/ganja-dynasty`.
-- Version déclarée : `0.12.3-preview.49` ; ne pas déduire une version du nom de branche.
-- `main` observé : `758bb5cb31a6a276241d81fe2e04d5e572f42bd6` (PR #24, handoff après les fusions #22/#23).
-- Renderer par défaut : PlayCanvas Engine 2.24.4 ; WebGPU demandé en premier, WebGL2 fallback ; toujours rapporter le backend réellement créé.
-- Three.js/R3F/Rapier : rollback explicite `?renderer=three-legacy` seulement. Aucune nouvelle feature sur cette voie ; ne pas retirer le rollback avant la parité ADR 0004.
-- UI : React 19. Autorité métier : TypeScript/Zustand dans `src/simulation` et `src/core/store.ts`. Renderer = projection seule.
-- Persistance : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`. Ne pas changer sans migration additive et tests.
+- Dépôt canonique : `newlife-cmyk/ganja-dynasty`.
+- Version du projet observée : `0.12.3-preview.49`.
+- Dernier commit de `main` avant la tranche active : `49320044394b8d96ed9b5b8053d109ec4eac0f93` (PR #30, charrette Sculta).
+- Renderer de production : PlayCanvas Engine 2.24.4 ; WebGPU tenté en premier, WebGL2 fallback. Rapporter le backend réellement créé.
+- Three.js/R3F/Rapier : rollback explicite `?renderer=three-legacy` uniquement. Aucune nouvelle feature sur cette voie.
+- UI : React 19. Autorité métier : TypeScript/Zustand dans `src/simulation` et `src/core/store.ts`. Le renderer reste une projection.
+- Persistance : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`. Aucun changement de schéma dans les PR #30 et #31.
+- Ne pas confondre test Chromium/SwiftShader avec benchmark matériel, WebGPU physique ou revue artistique sur la machine utilisateur.
 
-## Jalons intégrés
+## Jalons fusionnés
 
-- PR #14–#20 : projection des résidents, charrette Mireille, inventaire et transferts, E2E cart, diagnostics raycast, cadrage caméra/pickup.
-- PR #21 : 16 Skills PlayCanvas officiels, 18 références, commit amont épinglé `252866cbe3b0ce5061e62f8292c84e73a17c2560`, MIT.
-- PR #22 : pack GPT Skills 1.0 réconcilié ; 15 compétences métier fusionnées, adaptations projet des Skills PlayCanvas, skill shader et instructions Projet ChatGPT.
-- PR #23 : deuxième résident coursier recruté via le flux normal et deuxième charrette possédée ; dispatch simultané à deux travailleurs.
-- PR #24 : handoff/mémoire rafraîchis après les fusions.
+- PR #22 : pack GPT Skills 1.0 réconcilié ; 15 compétences métier fusionnées, adaptations PlayCanvas consolidées.
+- PR #23 : deuxième résident coursier et deuxième charrette possédée par son résident, recrutement par la caravane.
+- PR #26 : pipeline de modélisation Sculta `sculta-3d@0.4.6`, cinq sources paramétriques et cinq GLB versionnés.
+- PR #30 : projection du GLB Sculta sur les charrettes physiques. La racine `ContainerEntity`, son collider/rigidbody, ses interactions et ses `ItemEntity` restent séparés du maillage visuel. Le modèle legacy reste pour les convois et le fallback. Merge squash `49320044394b8d96ed9b5b8053d109ec4eac0f93`.
+- Sculta : seule la charrette de coursier est reliée au runtime. Pressoir, décortiqueuse, claie et caisse restent hors runtime tant qu'ils ne sont pas raccordés à de vrais postes/conteneurs métier.
 
-## Preuves CI récentes
+## Tranche active — PR #31
 
-- PR #22, HEAD `286c96eb86a8b0822acce160d0ee5f70819d9f45` : stable `49480298670` PASS, runtime `49480298676` PASS.
-- PR #23, HEAD `624975209a014813bea75b4c54fe52f70b68fdf5` : stable `49480020899` PASS, runtime `49480020903` PASS.
-- Main `5bea3835` : stable `49480968404` PASS, runtime `49480968306` PASS.
-- Main `758bb5cb` : stable `49482163384` PASS et runtime `49482163696` PASS.
-- Ces runs prouvent uniquement les étapes exécutées sur leur SHA. Chromium CI utilise WebGL2/SwiftShader : ni preuve WebGPU matériel, ni benchmark GPU matériel, ni inspection visuelle sur la machine utilisateur.
+- PR : https://github.com/newlife-cmyk/ganja-dynasty/pull/31
+- Branche courte : `work/playcanvas-two-courier-save-reload`.
+- Base : `main@49320044394b8d96ed9b5b8053d109ec4eac0f93`.
+- Dernier commit de logique au moment de ce tampon : `3a416d21bbfb231ff0cf0d15b1c1562ee78c6349` ; dernier renforcement de test : `4466700cba7df6e08de83b8d6939f015c54335c7`.
+- Ajoute une intégration qui recrute deux coursiers avec l'action publique `hireResidentForPost`, leur attribue deux charrettes possédées et envoie deux portions réservées d'une même pile physique vers le même buffer.
+- Corrige l'affectation de haul : réservations multiples autorisées sur une pile fractionnable uniquement lorsque la somme réservée reste inférieure ou égale à la quantité réelle ; le verrou exclusif est conservé par worker.
+- Au pickup, `executeTransferItem` garde le reliquat sur l'ItemEntity parent et donne un ID enfant déterministe à la portion transportée ; le job suit le nouvel ID. La deuxième réservation continue de viser le parent et son reliquat réel.
+- Le store projette l'état de travail `hauling/blocked/off_shift` par `workerActorId` vers chaque résident coursier, et non plus seulement Mireille.
+- Le test rejette une troisième demande qui dépasserait les deux unités disponibles, vérifie le transport des deux portions, les deux charrettes vides après dépôt, la conservation de masse/quantité, la transition workforce hauling → off_shift pour les deux résidents et deux cycles save/load v14 (en route puis après livraison).
+- Aucune migration de sauvegarde : `SAVE_VERSION=14` inchangé.
 
-## Skills et orchestration
+## Validation observée sur la tranche #31
 
-- 41 Skills projet canoniques sous `skills/<nom>/SKILL.md`, sélectionnés par l'unique routeur `skills/TASK_ROUTING.json`.
-- Deux Skills méta Ganja sous `.agents/skills/ganja-dynasty-*/`.
-- 16 Skills PlayCanvas officiels conservés dans `.agents/skills/` avec sources, refs, commit et licence.
-- Pack GPT source : 15 compétences spécifiques + 16 adaptations PlayCanvas ; les 15 compétences projet sont fusionnées, pas dupliquées. Le seul skill projet autonome ajouté est `playcanvas-shader-debugging`.
-- Lire aussi `docs/ai/PLAYCANVAS_PROJECT_ADAPTATIONS.md` pour chaque Skill PlayCanvas officiel retenu.
-- Les instructions Projet ChatGPT et la bibliothèque sont sous `docs/ai/`. Un Projet ChatGPT ne garantit pas l'autodécouverte d'Agent Skills : lire explicitement chaque fichier et remplir `skills/ACTIVE_TASK.json`.
+Sur le commit de logique `3a416d21bbfb231ff0cf0d15b1c1562ee78c6349` avant le dernier renforcement du test :
+- Suite Vitest complète : PASS, 426 tests passés, 4 ignorés.
+- TypeScript strict : PASS.
+- Build production PlayCanvas : PASS.
+- Run stable `49616912834` : suite complète passée ; A* / jobs autonomes encore en cours lors du dernier relevé.
+- Run browser `49616912626` : installation Chromium/Playwright en cours lors du dernier relevé.
+- Le renforcement `4466700cba7df6e08de83b8d6939f015c54335c7` ajoute la vérification off_shift après livraison et après hydrate ; cette assertion et les workflows doivent être relus sur le HEAD final de PR #31. Aucun PASS de la totalité Netlify/Chromium ne doit être inféré avant leur fin.
 
-## Assets et pipeline PlayCanvas
+## Skills et continuité
 
-- Tranche active : `work/playcanvas-asset-pipeline`, née de `main@5bea3835`, fusionnée avec le handoff `main@758bb5cb` sans écraser son historique.
-- Catalogue prévu : 42 fichiers suivis — 4 GLB, 36 PNG, 2 WebP de référence ; 3 GLB + 27 PNG chargés directement par PlayCanvas.
-- Modèles runtime : cottage, chêne procédural et charrette procédurale. `hemp-field.glb` est un prototype non chargé.
-- Les 2 WebP Bud sont reference-only ; source, auteur et licence non consignés. Ne pas les redistribuer sans vérification.
-- Aucun modèle hero GLB/Blend de Bud trouvé dans les assets suivis. Pas de revendication AAA.
-- Le sol PlayCanvas reste une surface plane ; le heightfield/relief réaliste est une dette visuelle prioritaire.
-- Validateur ajouté en stdlib Python : GLB (headers/chunks/accessors/materials/images/triangles), PNG CRC/décompression/dimensions, WebP RIFF, taille/hash Git, chemins et correspondance URL avec le loader PlayCanvas. `npm run assets:validate` est désormais un gate du workflow stable.
-- Ce validateur est structurel, pas un rendu navigateur ni une revue de licence. Il doit encore passer la CI sur le HEAD final de PR #25.
-
-## Tranche active et Git
-
-- PR #25 à ouvrir depuis `work/playcanvas-asset-pipeline` après fusion du commit handoff #24.
-- Périmètre : catalogue, validateur/test stdlib, gate CI, correction des MD moteur/art, politique de branches, mémoire et tâche suivante. Aucun code gameplay/save schema ni asset externe modifié.
-- Règle : une branche par tranche complète, pas par sous-tâche/document/test. Avant d'ouvrir une branche, examiner les PR ouvertes ; réutiliser celle qui porte déjà le chantier.
-- Après merge et CI verte, revenir sur `main` et relire le HEAD courant. Ne supprimer aucune branche historique sans vérifier commits uniques/PR/worktrees et sans autorisation.
-- `NEXT_TASK.md` contient une seule tranche suivante non commencée ; les sous-étapes de la tranche active sont dans ACTIVE_TASK/PR.
+- Skills projet canoniques sous `skills/<nom>/SKILL.md`, sélectionnés via `skills/TASK_ROUTING.json`.
+- Lire `AGENTS.md`, `MEMORY.md`, `NEXT_TASK.md`, `CHECKS.md`, le skill de routage exact, puis uniquement les modules/Skills du profil actif.
+- Les Skills PlayCanvas amont restent sous `.agents/skills/` avec adaptations dans `docs/ai/PLAYCANVAS_PROJECT_ADAPTATIONS.md`.
+- Un Projet ChatGPT ne garantit pas l'autodécouverte des Agent Skills : lire explicitement les fichiers et remplir `skills/ACTIVE_TASK.json`.
+- Une branche courte par tranche, une PR, CI sur le HEAD final, squash merge. Ne pas développer Three en parallèle.
+- Ne pas prétendre supprimer une branche si l'action GitHub de suppression n'est pas disponible.
 
 ## Limites non négociables
 
-- La double tournée deux charrettes n'a pas encore de preuve E2E navigateur complète ; PR #23 valide domaine/scheduler mais pas toute la tournée chargée.
-- Parité PlayCanvas incomplète : transports multi-zones, shipments inter-villages, autres bâtiments, transitions de toutes régions, device loss/restore, animation de travail, terrain relief et benchmark matériel restent à certifier.
-- Vite signale encore des chunks volumineux ; ne pas prétendre à un gain sans mesures.
-- Build vert, GLB structurellement valide ou test SwiftShader ne signifient pas qualité AAA.
-
-
-## Sculta — pipeline de modélisation et premier kit 3D
-
-- PR #26 : intégration du pipeline Sculta dans `feature/sculta-model-pipeline`, rebasée sur `main@019dfcc005fe1d0ecc9cd39d68f534e507b8749f`. Head validé : `8a02fef018ac7ffaa280767b981a1d5112e73ff7`.
-- Version outil : `sculta-3d@0.4.6`, CLI réellement exécutée par GitHub Actions. Aucune dépendance Sculta dans le package runtime.
-- Sources textuelles : `assets/sculta/models/*.sculta`; catalogue : `assets/sculta/catalog.json`; Skill : `.agents/skills/sculta/SKILL.md`; procédure et MCP : `docs/ai/SCULTA_INTEGRATION.md`.
-- Cinq modèles produits en mètres / source Z-up, GLB Y-up : charrette de coursier, pressoir à huile de graines, décortiqueuse de fibres, claie de séchage, caisse renforcée. Total contrôlé : 10 692 triangles, 43 matériaux, zéro arête non-manifold; chaque source Sculta renvoie `WT=ok`, `NM=0`.
-- Exports versionnés : `public/models/sculta/*.glb` et manifeste SHA-256. Previews PNG et plans SVG fournis comme artefacts CI; l'asset pack téléchargeable provient du run Sculta `49487391092`.
-- Catalogue d'assets mis à jour : 47 ressources suivies, dont 9 GLB. Les cinq modèles Sculta sont `runtime=false` : leurs URLs stables sont préparées dans `src/systems/assets/scultaModelManifest.ts`, mais elles ne sont pas encore chargées par `PlayCanvasWorldRuntime.ts`.
-- CI sur le HEAD `8a02fef` : Sculta build `49487391092` PASS; runtime PlayCanvas/Ammo Chromium `49487391096` PASS; stable/Netlify `49487391105` PASS. Audit Skills, suite complète, A* et autonomie production, simulation économique/matière 120 jours, build Netlify, vérification renderer PlayCanvas par défaut et rollback Three passent.
-- Limite de contrôle local : le fichier de configuration Proxima sur le poste Windows n'est pas monté ici. Ne pas prétendre avoir installé le MCP local. Snippet stdio épinglé à `sculta-3d@0.4.6` dans `docs/ai/SCULTA_INTEGRATION.md`; Proxima doit démarrer `npx -y -p sculta-3d@0.4.6 sculta-mcp`.
-- Sculta cible les objets hard-surface. Garder Meshy/Blender pour l'organique, rigs/skinning et animation; PlayCanvas reste le moteur et l'autorité gameplay reste TypeScript/Zustand/Command Gateway.
+- La PR #31 prouve la logique multi-coursiers, réservation partielle, livraison et save/load par test d'intégration TypeScript ; la tournée complète à deux coursiers n'a pas encore sa preuve E2E Chromium avec deux modèles Sculta visibles simultanément.
+- Chromium CI utilise SwiftShader ; pas de benchmark GPU matériel ni de certification WebGPU.
+- Vite émet encore des avertissements de chunks volumineux ; optimiser par mesure, pas par intuition.
+- Terrain relief, transitions de toutes les régions, device loss/restore, animation de travail et parité de tous les bâtiments restent à certifier.
+- Les quatre autres GLB Sculta ne doivent pas créer de machines, inventaires ou matière fictifs ; ils ne seront raccordés qu'à des postes métier existants.

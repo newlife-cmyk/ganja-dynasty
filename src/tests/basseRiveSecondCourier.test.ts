@@ -16,6 +16,15 @@ import {
   createBasseRivePhysicalWorld,
 } from '../simulation/physicalWorldFactory';
 import { getResidentHomePoint } from '../simulation/residentTravel';
+import { dispatchPhysicalHaulingRequests } from '../simulation/physicalHaulingScheduler';
+import { advancePhysicalHaulingJobs } from '../simulation/physicalWorldHauling';
+import { createBasseRivePhysicalCommandContext } from '../simulation/physicalWorldSpatial';
+import {
+  BASSE_RIVE_LOGISTICS_DISPATCHER_ID,
+  REPAIR_BENCH_INPUT_ID,
+  SCRAP_WORLD_ITEM_ID,
+} from '../simulation/physicalWorldFactory';
+import { createSave, migrateSave, SAVE_KEY, SAVE_VERSION, writeSaveRecoverably } from '../systems/save/saveGame';
 
 const original = useGameStore.getState();
 const COURIER_POST_ID = 'br-coursier';
@@ -143,4 +152,229 @@ describe('Basse-Rive second physical courier', () => {
     expect(restored.containers[cartId]).toEqual(cart);
     expect(restored.containers[BASSE_RIVE_COURIER_CART_ID]).toBeDefined();
   });
+  it('dispatches two reserved portions to two hired couriers and resumes both carts after a v14 save/load', () => {
+    const base = useGameStore.getState();
+    const office = buildRecruitmentOffice(initialVillageWorld(), 'basse_rive', 1);
+    expect(office.success).toBe(true);
+    if (!office.success) throw new Error('Basse-Rive recruitment office setup failed.');
+
+    useGameStore.setState({
+      economy: { ...base.economy, day: 1, community: office.world },
+      physicalWorld: createBasseRivePhysicalWorld().state,
+      zone: 'zone_verte',
+      activePhysicalCartId: null,
+    });
+
+    // Both residents are hired through the same public action used by the employment UI.
+    expect(useGameStore.getState().hireResidentForPost('basse_rive', COURIER_POST_ID)).toBe(true);
+    const firstHire = useGameStore.getState();
+    const community = firstHire.economy.community;
+    advanceRecruitmentArrivals(community, 8, 7);
+    useGameStore.setState({ economy: { ...firstHire.economy, day: 8, community } });
+    expect(useGameStore.getState().hireResidentForPost('basse_rive', COURIER_POST_ID)).toBe(true);
+
+    const hired = useGameStore.getState();
+    const secondResident = hired.economy.community.residents.find(resident => resident.id === 'voyageur-basse_rive-8');
+    expect(secondResident?.profession).toBe('coursier');
+    const secondActorId = 'resident:voyageur-basse_rive-8';
+    const secondCartId = 'basse-rive-courier-cart:voyageur-basse_rive-8';
+    const firstActorId = `resident:${BASSE_RIVE_COURIER_RESIDENT_ID}`;
+    const firstCartId = BASSE_RIVE_COURIER_CART_ID;
+    let world = hired.physicalWorld;
+
+    expect(world.items[SCRAP_WORLD_ITEM_ID]).toMatchObject({
+      quantity: 2,
+      location: { kind: 'world', zoneId: 'zone_verte' },
+    });
+    expect(world.containers[firstCartId]?.access).toMatchObject({ policy: 'owner', ownerId: firstActorId });
+    expect(world.containers[secondCartId]?.access).toMatchObject({ policy: 'owner', ownerId: secondActorId });
+
+    const courierIds = new Set([firstActorId, secondActorId]);
+    const unavailableResidents = Object.keys(world.actors)
+      .filter(actorId => actorId.startsWith('resident:') && !courierIds.has(actorId));
+    const context = createBasseRivePhysicalCommandContext();
+    const dispatch = dispatchPhysicalHaulingRequests(world, BASSE_RIVE_LOGISTICS_DISPATCHER_ID, [
+      {
+        id: 'basse-rive-two-couriers-scrap-a',
+        jobId: 'basse-rive-two-couriers-scrap-a',
+        reservationId: 'basse-rive-two-couriers-scrap-a-reservation',
+        itemId: SCRAP_WORLD_ITEM_ID,
+        quantity: 1,
+        destinationContainerId: REPAIR_BENCH_INPUT_ID,
+        priority: 100,
+        createdTick: world.worldTick,
+        speedMetresPerTick: 3.4,
+        sourceApproach: [5, 1.85],
+        destinationApproach: [3.5, 2],
+      },
+      {
+        id: 'basse-rive-two-couriers-scrap-b',
+        jobId: 'basse-rive-two-couriers-scrap-b',
+        reservationId: 'basse-rive-two-couriers-scrap-b-reservation',
+        itemId: SCRAP_WORLD_ITEM_ID,
+        quantity: 1,
+        destinationContainerId: REPAIR_BENCH_INPUT_ID,
+        priority: 99,
+        createdTick: world.worldTick,
+        speedMetresPerTick: 3.4,
+        sourceApproach: [5, 1.85],
+        destinationApproach: [3.5, 2],
+      },
+      {
+        id: 'basse-rive-two-couriers-scrap-overbook',
+        jobId: 'basse-rive-two-couriers-scrap-overbook',
+        reservationId: 'basse-rive-two-couriers-scrap-overbook-reservation',
+        itemId: SCRAP_WORLD_ITEM_ID,
+        quantity: 1,
+        destinationContainerId: REPAIR_BENCH_INPUT_ID,
+        priority: 98,
+        createdTick: world.worldTick,
+        speedMetresPerTick: 3.4,
+        sourceApproach: [5, 1.85],
+        destinationApproach: [3.5, 2],
+      },
+    ], context, 3, unavailableResidents);
+
+    expect(dispatch.assigned).toHaveLength(2);
+    expect(dispatch.failures).toEqual([expect.objectContaining({
+      requestId: 'basse-rive-two-couriers-scrap-overbook',
+      code: 'ITEM_UNAVAILABLE',
+    })]);
+    expect(new Set(dispatch.assigned.map(assignment => assignment.workerActorId))).toEqual(courierIds);
+    world = dispatch.state;
+
+    const activeJobIds = dispatch.assigned.map(assignment => assignment.jobId);
+    for (const assignment of dispatch.assigned) {
+      const job = world.haulingJobs?.[assignment.jobId];
+      expect(job).toMatchObject({
+        phase: 'to-source',
+        workerActorId: assignment.workerActorId,
+        quantity: 1,
+        destinationContainerId: REPAIR_BENCH_INPUT_ID,
+      });
+      const workerCart = world.containers[job!.workerContainerId];
+      expect(workerCart).toMatchObject({
+        kind: 'cart',
+        access: { policy: 'owner', ownerId: assignment.workerActorId },
+      });
+    }
+    const reservationsBeforeSave = Object.values(world.reservations ?? {})
+      .filter(reservation => activeJobIds.includes(reservation.jobId ?? ''));
+    expect(reservationsBeforeSave).toHaveLength(2);
+    expect(reservationsBeforeSave.reduce((sum, reservation) => sum + reservation.quantity, 0)).toBe(2);
+
+    // The logical workforce state must follow every assigned worker, not just Mireille.
+    useGameStore.setState({ economy: hired.economy, physicalWorld: world, zone: 'zone_verte' });
+    useGameStore.getState().advanceWorldHour();
+    const firstTick = useGameStore.getState();
+    expect(firstTick.economy.community.residents.find(resident => resident.id === BASSE_RIVE_COURIER_RESIDENT_ID)?.workforceState)
+      .toBe('hauling');
+    expect(firstTick.economy.community.residents.find(resident => resident.id === secondResident?.id)?.workforceState)
+      .toBe('hauling');
+    world = firstTick.physicalWorld;
+
+    // Advance only until both couriers have picked up their reserved portions.
+    // The following save therefore captures two live, cargo-bearing cart journeys.
+    for (let tick = 0; tick < 12; tick += 1) {
+      const jobs = activeJobIds.map(id => world.haulingJobs?.[id]);
+      if (jobs.every(job => job?.phase === 'to-destination')) break;
+      const advanced = advancePhysicalHaulingJobs(world, context);
+      expect(advanced.failures).toEqual([]);
+      world = advanced.state;
+    }
+    const outboundJobs = activeJobIds.map(id => world.haulingJobs?.[id]);
+    expect(outboundJobs.every(job => job?.phase === 'to-destination')).toBe(true);
+    for (const job of outboundJobs) {
+      expect(job).toBeDefined();
+      if (!job) throw new Error('Missing persisted courier job.');
+      expect(world.containers[job.workerContainerId]?.itemIds).toContain(job.itemId);
+    }
+
+    useGameStore.setState({ economy: firstTick.economy, physicalWorld: world, zone: 'zone_verte' });
+    const midRouteStorage = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => midRouteStorage.get(key) ?? null,
+      setItem: (key: string, value: string) => { midRouteStorage.set(key, value); },
+      removeItem: (key: string) => { midRouteStorage.delete(key); },
+    };
+    writeSaveRecoverably(storage, createSave([0, -0.08, 5]));
+    const midRouteSerialized = storage.getItem(SAVE_KEY);
+    expect(midRouteSerialized).toBeDefined();
+    const midRouteSave = migrateSave(JSON.parse(midRouteSerialized ?? 'null'));
+    expect(midRouteSave?.version).toBe(SAVE_VERSION);
+    expect(midRouteSave?.physicalWorld?.haulingJobs).toMatchObject({
+      [activeJobIds[0]]: { phase: 'to-destination' },
+      [activeJobIds[1]]: { phase: 'to-destination' },
+    });
+    expect(midRouteSave?.physicalWorld?.containers[secondCartId]?.access)
+      .toMatchObject({ policy: 'owner', ownerId: secondActorId });
+    if (!midRouteSave?.physicalWorld || !midRouteSave.economy) {
+      throw new Error('The active two-courier save could not be migrated.');
+    }
+
+    // Hydrate the exact serialized v14 world and continue the persisted A* paths.
+    useGameStore.getState().hydrate({
+      economy: midRouteSave.economy,
+      physicalWorld: midRouteSave.physicalWorld,
+    });
+    world = useGameStore.getState().physicalWorld;
+    for (let tick = 0; tick < 24; tick += 1) {
+      if (activeJobIds.every(id => world.haulingJobs?.[id]?.phase === 'completed')) break;
+      const advanced = advancePhysicalHaulingJobs(world, context);
+      expect(advanced.failures).toEqual([]);
+      world = advanced.state;
+    }
+
+    expect(activeJobIds.every(id => world.haulingJobs?.[id]?.phase === 'completed')).toBe(true);
+    const deliveredItems = world.containers[REPAIR_BENCH_INPUT_ID]?.itemIds ?? [];
+    expect(deliveredItems).toHaveLength(2);
+    expect(new Set(deliveredItems).size).toBe(2);
+    for (const id of activeJobIds) {
+      const job = world.haulingJobs?.[id];
+      expect(job?.phase).toBe('completed');
+      expect(world.containers[job!.workerContainerId]?.itemIds).toHaveLength(0);
+    }
+    expect(Object.values(world.reservations ?? {}).filter(reservation => activeJobIds.includes(reservation.jobId ?? '')))
+      .toHaveLength(0);
+    const scrapUnitsAfterDelivery = Object.values(world.items)
+      .filter(item => item.definitionId === 'ferraille')
+      .reduce((sum, item) => sum + item.quantity, 0);
+    expect(scrapUnitsAfterDelivery).toBe(2);
+
+    // Let the store observe both completed jobs; neither resident may remain stuck in "hauling".
+    useGameStore.setState({ physicalWorld: world });
+    useGameStore.getState().advanceWorldHour();
+    const deliveredState = useGameStore.getState();
+    expect(deliveredState.economy.community.residents.find(resident => resident.id === BASSE_RIVE_COURIER_RESIDENT_ID)?.workforceState)
+      .toBe('off_shift');
+    expect(deliveredState.economy.community.residents.find(resident => resident.id === secondResident?.id)?.workforceState)
+      .toBe('off_shift');
+    world = deliveredState.physicalWorld;
+
+    // A second v14 round-trip must preserve completed jobs, both owner links and delivered cargo.
+    writeSaveRecoverably(storage, createSave([0, -0.08, 5]));
+    const deliveredSave = migrateSave(JSON.parse(storage.getItem(SAVE_KEY) ?? 'null'));
+    expect(deliveredSave?.version).toBe(SAVE_VERSION);
+    if (!deliveredSave?.physicalWorld || !deliveredSave.economy) {
+      throw new Error('The completed two-courier save could not be migrated.');
+    }
+    useGameStore.getState().hydrate({
+      economy: deliveredSave.economy,
+      physicalWorld: deliveredSave.physicalWorld,
+    });
+    const restoredState = useGameStore.getState();
+    const restored = restoredState.physicalWorld;
+    expect(restoredState.economy.community.residents.find(resident => resident.id === BASSE_RIVE_COURIER_RESIDENT_ID)?.workforceState)
+      .toBe('off_shift');
+    expect(restoredState.economy.community.residents.find(resident => resident.id === secondResident?.id)?.workforceState)
+      .toBe('off_shift');
+    expect(activeJobIds.every(id => restored.haulingJobs?.[id]?.phase === 'completed')).toBe(true);
+    expect(restored.containers[REPAIR_BENCH_INPUT_ID]?.itemIds).toEqual(deliveredItems);
+    expect(restored.containers[firstCartId]?.access).toMatchObject({ policy: 'owner', ownerId: firstActorId });
+    expect(restored.containers[secondCartId]?.access).toMatchObject({ policy: 'owner', ownerId: secondActorId });
+    expect(Object.values(restored.items)
+      .filter(item => item.definitionId === 'ferraille')
+      .reduce((sum, item) => sum + item.quantity, 0)).toBe(2);
+  });
+
 });
