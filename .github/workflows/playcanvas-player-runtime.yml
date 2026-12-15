@@ -308,6 +308,9 @@ jobs:
             );
             const physicalCartProjection = await page.locator('canvas.pc-preview__canvas').evaluate(canvas => ({
               cartCount: Number(canvas.dataset.playcanvasPhysicalCartCount ?? 0),
+              cartIds: JSON.parse(canvas.dataset.playcanvasPhysicalCartIds ?? '[]'),
+              visualProfile: canvas.dataset.playcanvasPhysicalCartVisualProfile ?? null,
+              scultaAssetStatus: canvas.dataset.playcanvasScultaCartAssetStatus ?? null,
               cargoItemCount: Number(canvas.dataset.playcanvasPhysicalCartCargoItemCount ?? 0),
               cargoQuantity: Number(canvas.dataset.playcanvasPhysicalCartCargoQuantity ?? 0),
               activeHaulCount: Number(canvas.dataset.playcanvasPhysicalCartActiveHaulCount ?? 0),
@@ -315,11 +318,16 @@ jobs:
             }));
             evidence.stages.physicalCart = physicalCartProjection;
             if (!Number.isSafeInteger(physicalCartProjection.cartCount) || physicalCartProjection.cartCount < 1
+                || !Array.isArray(physicalCartProjection.cartIds)
+                || physicalCartProjection.cartIds.length !== physicalCartProjection.cartCount
+                || new Set(physicalCartProjection.cartIds).size !== physicalCartProjection.cartCount
+                || physicalCartProjection.visualProfile !== 'sculta-courier-handcart-v1'
+                || physicalCartProjection.scultaAssetStatus !== 'loaded'
                 || !Number.isSafeInteger(physicalCartProjection.cargoItemCount) || physicalCartProjection.cargoItemCount < 0
                 || !Number.isSafeInteger(physicalCartProjection.cargoQuantity) || physicalCartProjection.cargoQuantity < 0
                 || !Number.isSafeInteger(physicalCartProjection.activeHaulCount) || physicalCartProjection.activeHaulCount < 0
                 || physicalCartProjection.collisionCount !== physicalCartProjection.cartCount) {
-              throw new Error(`PlayCanvas did not project the persisted Basse-Rive physical cart: ${JSON.stringify(physicalCartProjection)}`);
+              throw new Error(`PlayCanvas did not project the Sculta physical-cart visual, unique entity roots and separate gameplay colliders: ${JSON.stringify(physicalCartProjection)}`);
             }
 
             // Exercise the real raycast-to-store pickup pipeline using the closest
