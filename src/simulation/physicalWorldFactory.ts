@@ -3,6 +3,7 @@ import type { PhysicalWorldState, ItemEntity, ItemDefinition, PhysicalInstallSoc
 import type { Resident } from './villages';
 import { BASSE_RIVE_COURIER_POST_ID } from './villageEmployment';
 import { getResidentHomePoint } from './residentTravel';
+import { isVillageWalkablePoint } from './villageLayout';
 import {
   createDefaultPhysicalAgricultureState,
   ensurePhysicalAgricultureInfrastructure,
@@ -102,6 +103,52 @@ function courierCartPosition(workerPosition: WorldVector3, heading = 0): WorldVe
   };
 }
 
+const COURIER_CART_MIN_CENTRE_SEPARATION_METRES = 1.72;
+const COURIER_CART_PARKING_CLEARANCE_METRES = 0.85;
+
+/**
+ * Find a repeatable parking point for a newly hired courier.
+ *
+ * The PlayCanvas cart collider has a 0.52 × 0.62 m half-footprint. A 1.72 m
+ * centre separation keeps the bounding circles apart regardless of cart yaw;
+ * the village-layout query also rejects road corridors and building/yard
+ * footprints. Recruitment fails closed if the settlement has no safe slot.
+ */
+function findCourierCartParkingPosition(
+  source: PhysicalWorldState,
+  workerPosition: WorldVector3,
+): WorldVector3 | null {
+  const occupied = Object.values(source.containers)
+    .filter((container): container is ContainerEntity & { position: WorldVector3 } =>
+      container.kind === 'cart' && !!container.position
+    )
+    .map(container => container.position);
+  const radii = [1.8, 2.1, 2.4, 2.7] as const;
+  const angleSteps = 16;
+
+  // Start with the side of the door, then fan around the resident in a stable order.
+  for (const radius of radii) {
+    for (let step = 0; step < angleSteps; step += 1) {
+      const angle = -Math.PI / 2 + step * (Math.PI * 2 / angleSteps);
+      const candidate: WorldVector3 = {
+        x: workerPosition.x + Math.cos(angle) * radius,
+        y: WORLD_SURFACE_Y,
+        z: workerPosition.z + Math.sin(angle) * radius,
+      };
+      if (!isVillageWalkablePoint(
+        [candidate.x, candidate.z],
+        COURIER_CART_PARKING_CLEARANCE_METRES,
+      )) continue;
+      if (occupied.some(position => Math.hypot(
+        candidate.x - position.x,
+        candidate.z - position.z,
+      ) < COURIER_CART_MIN_CENTRE_SEPARATION_METRES)) continue;
+      return candidate;
+    }
+  }
+  return null;
+}
+
 /**
  * Provision a courier's owned cart only after the authoritative recruitment action
  * has promoted a real Basse-Rive itinerant to the br-coursier post. This operation
@@ -132,9 +179,12 @@ export function provisionBasseRiveCourierCartForResident(
 
   const [homeX, homeZ] = getResidentHomePoint(resident);
   const position: WorldVector3 = { x: homeX, y: WORLD_SURFACE_Y, z: homeZ };
-  // Mireille's authored cart already parks directly behind this shared household.
-  // Offset later hires diagonally so their physical carts do not spawn on top of it.
-  const parkingHeading = Math.PI / 4;
+  const cartPosition = findCourierCartParkingPosition(source, position);
+  if (!cartPosition) return null;
+  const cartHeading = Math.atan2(
+    position.x - cartPosition.x,
+    position.z - cartPosition.z,
+  );
   const actor: PhysicalActor = {
     id: actorId,
     position,
@@ -148,7 +198,8 @@ export function provisionBasseRiveCourierCartForResident(
     capacityVolumeLitres: 160,
     maxSlots: 16,
     access: { policy: 'owner', ownerId: actorId, actorIds: [BUD_ACTOR_ID] },
-    position: courierCartPosition(position, parkingHeading),
+    position: cartPosition,
+    heading: cartHeading,
     interactionPosition: { ...position },
     version: 0,
   };
