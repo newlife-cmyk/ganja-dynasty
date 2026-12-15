@@ -665,6 +665,22 @@
         "quality-engineering-and-release"
       ],
       "sourceModules": []
+    },
+    "playcanvas-cart-interaction": {
+      "description": "Rendre la charrette physique interactive dans PlayCanvas: inspection de l'inventaire, capacité et transferts réels cart ↔ sacoche via commandes PhysicalWorld transactionnelles. React affiche un snapshot read-only; le moteur ne mute jamais ItemEntity.",
+      "canonicalSkills": [
+        "project-onboarding",
+        "playcanvas-engine-migration",
+        "engine-runtime-device-and-renderer-parity",
+        "world-rendering-and-performance",
+        "authoritative-gameplay-backend",
+        "physical-world-items-and-interactions",
+        "world-item-automation-and-simulation",
+        "persistence-and-transactions",
+        "autonomous-physical-logistics",
+        "quality-engineering-and-release"
+      ],
+      "sourceModules": []
     }
   }
 }
