@@ -1591,11 +1591,38 @@ jobs:
                 + 'within ' + maxFundingWaitHours + ' hours. '
                 + JSON.stringify({ finance: finance.boardText, candidate: secondCourierCandidate, fundingWaitHours }));
             }
-            if (!(await secondCourierPost.getByRole('button', { name: /RECRUTER/ }).isEnabled())) {
-              throw new Error('The second courier recruitment button remains disabled despite a funded village treasury: '
-                + JSON.stringify({ finance, candidate: secondCourierCandidate }));
+            // Read the live DOM gate and click in one browser task. The simulation
+            // keeps advancing while the board is open, so a separate isEnabled()
+            // followed by Playwright's multi-frame actionability wait can race a
+            // treasury update even though the displayed gate was just affordable.
+            const secondCourierRecruitmentClick = await secondCourierPost
+              .getByRole('button', { name: /RECRUTER/ })
+              .evaluate(button => {
+                const village = button.closest('.employment-village');
+                const post = button.closest('.employment-post');
+                const cashText = [...(village?.querySelectorAll('.employment-kpis span') ?? [])]
+                  .find(element => element.textContent?.includes('Caisse'))
+                  ?.textContent?.trim() ?? null;
+                const state = {
+                  clicked: false,
+                  disabled: !(button instanceof HTMLButtonElement) || button.disabled,
+                  label: button.textContent?.trim() ?? '',
+                  candidate: village?.querySelector('.employment-candidate b')?.textContent?.trim() ?? null,
+                  treasuryText: cashText,
+                  postText: post?.innerText ?? null,
+                  villageText: village?.innerText ?? null,
+                };
+                if (!state.disabled && button instanceof HTMLButtonElement) {
+                  button.click();
+                  state.clicked = true;
+                }
+                return state;
+              });
+            evidence.stages.secondCourierRecruitmentClick = secondCourierRecruitmentClick;
+            if (!secondCourierRecruitmentClick.clicked) {
+              throw new Error('The second courier recruitment gate was disabled at the exact click boundary: '
+                + JSON.stringify({ finance, candidate: secondCourierCandidate, gate: secondCourierRecruitmentClick }));
             }
-            await secondCourierPost.getByRole('button', { name: /RECRUTER/ }).click();
 
             const readCourierRuntime = () => page.evaluate(() => new Promise(resolve => {
               const timeout = window.setTimeout(() => resolve({ probeTimedOut: true }), 2000);
