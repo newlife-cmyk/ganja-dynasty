@@ -64,7 +64,7 @@ export function getBuildingEntryPath(building: VillageBuildingPlacement): { from
   const dx = building.position[0] - frontage.point[0];
   const dz = building.position[1] - frontage.point[1];
   const length = Math.hypot(dx, dz) || 1;
-  const vergeDistance = edge.width / 2 + getRoadVisualShoulder(edge) + 0.2;
+  const vergeDistance = edge.width / 2 + getRoadVisualShoulder(edge);
   const verge: RoadPoint = [frontage.point[0] + dx / length * vergeDistance, frontage.point[1] + dz / length * vergeDistance];
   return { from: doorstep, to: verge, roadId: edge.id };
 }
@@ -83,7 +83,7 @@ export function getWorkshopEntryPath(workshop: CraftWorkshopPlacement): { from: 
   const dx = workshop.position[0] - frontage.point[0];
   const dz = workshop.position[1] - frontage.point[1];
   const length = Math.hypot(dx, dz) || 1;
-  const vergeDistance = edge.width / 2 + getRoadVisualShoulder(edge) + 0.2;
+  const vergeDistance = edge.width / 2 + getRoadVisualShoulder(edge) + 0.04;
   const to: RoadPoint = [frontage.point[0] + dx / length * vergeDistance, frontage.point[1] + dz / length * vergeDistance];
   return { from, to, roadId: edge.id };
 }

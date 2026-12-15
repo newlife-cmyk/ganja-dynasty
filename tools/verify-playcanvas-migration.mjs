@@ -12,7 +12,7 @@ const exists = async (file) => {
   try { await access(resolve(root, file), constants.R_OK); return true; } catch { return false; }
 };
 
-const [pkg, app, main, runtime, preview, vite, adr] = await Promise.all([
+const [pkg, app, main, runtime, preview, vite, adr, smokeSource] = await Promise.all([
   read('package.json'),
   read('src/ui/App.tsx'),
   read('src/main.tsx'),
@@ -20,6 +20,7 @@ const [pkg, app, main, runtime, preview, vite, adr] = await Promise.all([
   read('src/engine/playcanvas/PlayCanvasMigrationPreview.tsx'),
   read('vite.config.ts'),
   read('docs/adr/0004-playcanvas-renderer-migration.md'),
+  read('tools/verify-renderer-react-recovery.mjs'),
 ]);
 
 const pkgJson = JSON.parse(pkg);
@@ -42,18 +43,32 @@ ok('dynamic sky is mandatory, not silently optional', runtime.includes('if (!Sky
 ok('dynamic sky generates environment lighting and haze', runtime.includes('activeDynamicSky.lighting = true') && runtime.includes('activeDynamicSky.haze = true'));
 ok('DynamicSkyEffect is owned and explicitly destroyed', runtime.includes('dynamicSky?.destroy()'));
 ok('scene fog API is configured through FogParams.type', runtime.includes('app.scene.fog.type = pc.FOG_NONE') && !/app\.scene\.fog\s*=/.test(runtime));
-ok('solar shadow mapping stays enabled in all quality tiers', runtime.includes('qualityLight.castShadows = true'));
+ok('solar shadows remain active on compatible hardware and disable only for constrained renderers', runtime.includes('qualityLight.castShadows = !runtimeConstrained') && runtime.includes('let runtimeConstrained = isSoftwareRenderer(gpu)') && runtime.includes('runtimeConstrained = true;'));
+ok('solar shadow depth tuning uses the documented shadowBias property', runtime.includes('shadowBias: 0.00035') && !/\\bbias\\s*:/.test(runtime));
 ok('SSAO uses the documented SSAO type switch instead of a nonexistent enabled flag', runtime.includes('cameraFrame!.ssao.type = preset.ssao ? pc.SSAOTYPE_COMBINE : pc.SSAOTYPE_NONE') && !runtime.includes('cameraFrame!.ssao.enabled'));
 ok('quality profiles use 1/2/4 cascades', /cascades:\s*1/.test(runtime) && /cascades:\s*2/.test(runtime) && /cascades:\s*4/.test(runtime));
 ok('shadow maps respect the documented 2048 maximum', /shadowResolution:\s*1024/.test(runtime) && /shadowResolution:\s*2048/.test(runtime) && runtime.match(/shadowResolution:\s*2048/g)?.length >= 2);
-ok('adaptive DPR is applied after AppBase initialization', runtime.indexOf('app.init(options)') < runtime.indexOf('device.maxPixelRatio = Math.min(window.devicePixelRatio || 1, QUALITY[quality].pixelRatio)'));
+ok('adaptive DPR is applied after AppBase initialization with a software-renderer ceiling', runtime.indexOf('app.init(options)') < runtime.indexOf('device.maxPixelRatio = resolvePlayCanvasPixelRatio(window.devicePixelRatio || 1, preset.pixelRatio, runtimeConstrained)') && runtime.includes('resolvePlayCanvasPixelRatio(window.devicePixelRatio || 1, preset.pixelRatio, runtimeConstrained)'));
+ok(
+  'Standalone AppBase validates and initializes BatchManager before spatial groups are added',
+  runtime.includes("typeof pc.BatchManager !== 'function'")
+    && runtime.includes('options.batchManager = pc.BatchManager;')
+    && runtime.includes('if (!app.batcher)')
+    && runtime.indexOf('options.batchManager = pc.BatchManager;') < runtime.indexOf('app.init(options)')
+    && runtime.indexOf('app.init(options)') < runtime.indexOf('if (!app.batcher)')
+    && runtime.indexOf('if (!app.batcher)') < runtime.indexOf("app.batcher.addGroup('Ganja Dynasty · static regional chunks'")
+);
+ok('unknown software renderers are constrained after two slow completed-frame windows', runtime.includes('slowFrameWindows >= 2') && runtime.includes('warmupFrames >= 8') && runtime.includes('frameP95Ms ?? 1000 / Math.max(1, fps)'));
+ok('software profile disables costly shadows, TAA, sky lighting and bloom but leaves physical GPU shadows on', runtime.includes('qualityLight.castShadows = !runtimeConstrained') && runtime.includes('cameraFrame!.taa.enabled = preset.taa && !runtimeConstrained') && runtime.includes('dynamicSky.lighting = !runtimeConstrained') && runtime.includes('cameraFrame!.bloom.intensity = runtimeConstrained ? 0 : preset.bloom'));
+ok('renderer diagnostics expose actual GPU, warmup frames and constrained profile', preview.includes('data-runtime-constrained={status.runtimeConstrained ? "true" : "false"}') && preview.includes('data-warmup-frames={status.warmupFrames ?? 0}') && runtime.includes('warmupFrames,') && runtime.includes('runtimeConstrained,'));
 ok('actual and target pixel ratios are both reported from the graphics back buffer', runtime.includes('pixelRatio: actualPixelRatio') && runtime.includes('targetPixelRatio: device.maxPixelRatio') && runtime.includes('device.width / canvas.clientWidth'));
 ok('warm-up gate counts completed frameend renders, not update callbacks', runtime.includes("app.on('frameend', onFrameEnd)") && /warmupFrames\s*>=\s*45/.test(runtime) && runtime.includes('images réellement terminées'));
 ok('PBR roughness maps are interpreted with glossInvert', runtime.includes('material.glossMap = roughnessMap') && runtime.includes('material.glossInvert = true'));
-ok('preview reports PBR, IBL, shadows and preloaded asset count', preview.includes('DYNAMIC SKY / IBL / PBR / SHADOWS') && preview.includes('status.loadedAssets'));
+ok('preview reports renderer capabilities and preloaded asset progress', preview.includes('DYNAMIC SKY / IBL / PBR / SHADOWS') && preview.includes('status.loadedAssets') && preview.includes('status.totalAssets'));
+ok('production Chromium smoke opens the real diagnostics panel before requiring 30/30 assets and warmup evidence', smokeSource.includes('getByRole(\'button\', { name: \'DIAGNOSTIC\' }).click()') && smokeSource.includes('expected 30/30 (27 PBR textures + 3 GLB)') && smokeSource.includes('evidence.totalAssets !== 30'));
 ok('save schema stays at v14', (await read('src/systems/save/saveGame.ts')).includes('export const SAVE_VERSION = 14'));
 ok('Netlify build uses the existing bootstrap', Boolean(pkgJson.scripts?.['build:netlify']));
-ok('Static environment uses spatially chunked engine batching', runtime.includes("app.batcher.addGroup('Ganja Dynasty · static regional chunks', false, 128)") && runtime.includes('app.batcher.generate([staticBatchGroup.id])'));
+ok('Static environment uses separate spatial regional and greenhouse batch groups', runtime.includes("app.batcher.addGroup('Ganja Dynasty · static regional chunks', false, 128)") && runtime.includes("app.batcher.addGroup('Ganja Dynasty · Serre 7 static geometry', false, 64)") && runtime.includes('app.batcher.generate([staticBatchGroup.id, greenhouseBatchGroup.id])'));
 ok('Imported static GLB render components join the batch group', runtime.includes("entity.findComponents('render')") && runtime.includes('render.batchGroupId = batchGroupId'));
 ok('Renderer telemetry uses native draw, CPU, GPU and VRAM counters', runtime.includes('stats.drawCallCount') && runtime.includes('stats.cpuRenderTime') && runtime.includes('stats.gpuFrameTime') && runtime.includes('stats.vramTotalBytes'));
 ok('GPU profiler is enabled when exposed by the backend', runtime.includes('device.gpuProfiler.enabled = true'));
@@ -76,9 +91,9 @@ const modelResults = await Promise.all(modelUrls.map(async (url) => ({ url, exis
 const missingModels = modelResults.filter((item) => !item.exists).map((item) => item.url);
 ok('all four GLB containers exist', missingModels.length === 0, missingModels.length ? missingModels.join(', ') : '4/4');
 ok('procedural preview GLB provenance and regeneration are documented', await exists('public/models/engine-preview/README.md') && (await read('public/models/engine-preview/README.md')).includes('tools/generate_playcanvas_preview_assets.py'));
-ok('preload budget is 31 standalone assets', runtime.includes('const totalAssets = 31'));
+ok('preload budget is 30 standalone assets (27 used PBR textures + 3 GLB containers)', runtime.includes('const totalAssets = 30') && runtime.includes('27 used PBR texture maps') && runtime.includes('cottage, oak and medieval cart GLB containers'));
 ok('unused glass, dark-wood and linen-clay maps are not preloaded', !/\['(?:darkWood|glass|linenClay)[A-Za-z]+',/.test(runtime));
-ok('migration ADR explicitly prevents production cutover before acceptance', adr.includes('non validé en production') && adr.includes('demeure le chemin de jeu par défaut'));
+ok('migration ADR explicitly prevents production cutover before acceptance', adr.includes('non validé en production') && adr.includes('demeure le chemin de jeu par défaut') && adr.includes('Aucun switch tant que les systèmes essentiels ne sont pas tous PASS'));
 
 const failed = checks.filter((check) => !check.passed);
 for (const check of checks) {

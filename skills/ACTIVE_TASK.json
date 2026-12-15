@@ -1,38 +1,128 @@
 {
   "schemaVersion": 1,
-  "taskId": "netlify-build-reliability",
-  "goal": "Preview.47 — corriger et fiabiliser le build Netlify avant toute nouvelle production gameplay. Verrouiller Node/npm et toutes les versions directes ; forcer les devDependencies ; générer un vrai package-lock par npm et le valider ; réparer une installation incomplète avec délai borné ; exécuter TypeScript + Vite puis un smoke test du vrai serveur preview. Ne pas inventer de lockfile et ne pas déclarer de compilation réussie sans installation réelle.",
+  "taskId": "playcanvas-production-migration",
+  "goal": "Migration complète du renderer de production vers PlayCanvas 2.24.4. Porter le monde réel (terrain, routes, bâtiments, agriculture), Bud et caméra, PNJ/animations, physique/charrettes/colliders, items physiques/containers/workstations, interactions par entityId vers commandes autoritaires, UI/overlay, transitions et cycle save/load. WebGPU prioritaire avec fallback WebGL2. Three/R3F n'est qu'un renderer de comparaison/rollback temporaire; aucune suppression tant que la matrice de parité n'est pas verte. Ne jamais créer de stock, de job, de position résidente ou de résultat de simulation côté moteur.",
   "selectedCanonicalSkills": [
     "project-onboarding",
-    "quality-engineering-and-release",
-    "asset-pipeline"
+    "playcanvas-engine-migration",
+    "engine-runtime-device-and-renderer-parity",
+    "world-rendering-and-performance",
+    "asset-pipeline",
+    "authoritative-gameplay-backend",
+    "physical-world-items-and-interactions",
+    "world-item-automation-and-simulation",
+    "persistence-and-transactions",
+    "npc-ai-and-navigation",
+    "recruitment-and-village-employment",
+    "autonomous-physical-logistics",
+    "world-authoring-and-telemetry",
+    "gameplay-ui-and-progression",
+    "bud-character-art",
+    "simulation-economy",
+    "global-trade-network",
+    "adaptive-world-simulation",
+    "open-world-streaming-and-lod",
+    "immersion-audio-and-game-feel",
+    "quality-engineering-and-release"
   ],
   "selectedSourceModules": [
+    "architecture_jeu",
+    "data_driven_design",
     "tests_et_debug",
+    "performance_profiling",
+    "pipeline_assets_3d",
+    "world_tools_et_telemetrie",
+    "navmesh_et_pathfinding",
+    "pathfinding_crowds",
+    "job_system_et_priorites",
+    "sauvegarde",
+    "persistance_monde",
+    "animation_et_feedback",
+    "simulation_stocks_et_entrepots",
     "git_et_versioning",
     "ci_cd",
     "documentation",
     "release_qa_et_telemetrie",
-    "securite_privacy_et_supply_chain"
+    "securite_privacy_et_supply_chain",
+    "audio_et_ui"
   ],
   "loadedCanonicalSkills": [
     "project-onboarding",
-    "quality-engineering-and-release",
-    "asset-pipeline"
+    "playcanvas-engine-migration",
+    "engine-runtime-device-and-renderer-parity",
+    "world-rendering-and-performance",
+    "asset-pipeline",
+    "authoritative-gameplay-backend",
+    "physical-world-items-and-interactions",
+    "world-item-automation-and-simulation",
+    "persistence-and-transactions",
+    "npc-ai-and-navigation",
+    "recruitment-and-village-employment",
+    "autonomous-physical-logistics",
+    "world-authoring-and-telemetry",
+    "gameplay-ui-and-progression",
+    "bud-character-art",
+    "simulation-economy",
+    "global-trade-network",
+    "adaptive-world-simulation",
+    "open-world-streaming-and-lod",
+    "immersion-audio-and-game-feel",
+    "quality-engineering-and-release"
   ],
   "loadedSourceModules": [
+    "architecture_jeu",
+    "data_driven_design",
     "tests_et_debug",
+    "performance_profiling",
+    "pipeline_assets_3d",
+    "world_tools_et_telemetrie",
+    "navmesh_et_pathfinding",
+    "pathfinding_crowds",
+    "job_system_et_priorites",
+    "sauvegarde",
+    "persistance_monde",
+    "animation_et_feedback",
+    "simulation_stocks_et_entrepots",
     "git_et_versioning",
     "ci_cd",
     "documentation",
     "release_qa_et_telemetrie",
-    "securite_privacy_et_supply_chain"
+    "securite_privacy_et_supply_chain",
+    "audio_et_ui"
   ],
   "selectionRationale": {
-    "install": "Netlify installe les dépendances avant la commande de build. La racine est explicite, Node/npm sont alignés et npm include=dev force les outils de compilation même si l’environnement omet les devDependencies.",
-    "lockfile": "Les versions directes sont exactes. Le build exige un package-lock npm v3 réel, vérifié contre les sections dependencies/devDependencies du manifeste. En absence de lock ou de paquets, une installation bornée est tentée sur Netlify.",
-    "build": "Le wrapper exécute tsc -b puis vite build, vérifie dist/index.html et lance vite preview pour contrôler les assets JS/CSS et une route SPA imbriquée.",
-    "honesty": "Le registre DNS est inaccessible dans cette session. Le contrat et le wrapper sont testables, mais le vrai npm install, npm ci, build Vite et démarrage navigateur restent non certifiés jusqu’à succès sur Netlify ou environnement avec accès npm."
+    "route": "Le profil playcanvas-production-migration est le périmètre commun actif; open-world-rendering est conservé comme profil de l'ancien renderer et du rollback visuel.",
+    "ownership": "TypeScript/Zustand et les commandes métier possèdent état, transactions, identité ItemEntity, réservations, emploi, économie, A* et sauvegarde. PlayCanvas ne projette que des snapshots et émet des intentions qui reviennent aux commandes.",
+    "git": "main est l'unique tronc stable; toute tranche suivante est une PR courte work/* ou fix/* vers main, jamais une branche durable par preview ou moteur."
   },
-  "readReceipt": "Profil netlify-build-reliability chargé : 3 skills canoniques et 6 modules source avec leurs références et exemples. La documentation officielle Netlify sur NPM_FLAGS, NPM_VERSION, NODE_VERSION et la sélection de package manager a été consultée. Le vrai registre npm échoue EAI_AGAIN ; aucun package-lock artificiel ne sera livré."
+  "readReceipt": "Lecture courante: AGENTS.md, README, MEMORY/NEXT_TASK/CHECKS/GIT_HISTORY du socle PlayCanvas, ADR 0004/0005, package.json et lockfile. Chargement des 21 Skills canoniques du profil PlayCanvas. Inspection du PlayCanvasWorldRuntime, deviceInfo, Preview React, world snapshot/layout, mouvement Ammo/Bud, picking/collectWorldItem, commandes physiques, ItemEntity/ContainerEntity, A*, navigation piétonne, simulation villages/npc, saveGame v14, validators, workflows migration/runtime et scripts Netlify. Inspection des correctifs preview48: useShallow resident selectors/React #185, graphiques GPU software, ciel Three, terrain, canopées et tests. Contrôle de divergence main/PC/preview : 28 commits spécifiques à main; seuls deux fichiers mouvement étaient différents, et le comportement de saut temporisé plus complet de la branche PC est conservé. Aucun résultat de build du nouvel arbre intégré n'est présumé avant sa CI. Audit initial intégré : le contrôle `audit:agent-skills` a détecté trois modules sélectionnés mais non cochés comme chargés; le reçu est maintenant aligné exactement avec `selectedSourceModules` et `selectedCanonicalSkills`.",
+  "currentSlice": {
+    "task": "Consolider PlayCanvas production + correctifs preview48 dans un arbre stable commun",
+    "status": "in_progress",
+    "branch": "integration/playcanvas-stable",
+    "baseHeads": {
+      "main": "afc3a453bee21da170ed7da79a0b92da4b31b4f3",
+      "playcanvas": "e5dde621d4ef315d4c59e8d1cdc50607d6f2a6e1",
+      "preview48": "df06da0e8d41df5630149a22985eb5ad5eee740d"
+    },
+    "changesInProgress": [
+      "Fusion à trois parents, main en premier parent, migration PlayCanvas et correctifs preview48",
+      "Profil GPU logiciel, plafond DPR 0.60, désactivation ciblée des effets lourds, fallback par fenêtres de frame lentes",
+      "Fix React useShallow, rendu Three rollback (ciel analytique, terrain, forêt)",
+      "Unifier les workflows et les faire tourner depuis main avec npm ci"
+    ],
+    "completionGates": [
+      "L'arbre commun conserve les données économiques/main et l'intégralité du runtime PlayCanvas Ammo, snapshots et interactions.",
+      "Skills, documentation, imports, audit npm, TypeScript strict, Vitest et les validateurs métier passent.",
+      "Netlify build produit les distributions Three rollback et PlayCanvas preview.48; unzip -t et SHA-256 sont vérifiés.",
+      "Smoke navigateur confirme PlayCanvas: device/backend réel, Ammo/Bud, mouvement/saut, snapshots et pickup ItemEntity idempotent après save/load.",
+      "Aucun basculement du renderer par défaut ni retrait Three avant parité zones, PNJ, transports, colliders, UI, save/load, perte/restauration device et benchmark matériel."
+    ]
+  },
+  "completionGates": [
+    "Main reçoit l'intégration PlayCanvas + preview48 avec historique Git conservé.",
+    "La nouvelle CI sur le commit intégré passe tests, TypeScript, economy, Netlify et browser runtime.",
+    "Deux archives Netlify preview.48 sont générées et vérifiées.",
+    "La migration reste déclarée en cours jusqu'à la matrice de parité complète."
+  ]
 }

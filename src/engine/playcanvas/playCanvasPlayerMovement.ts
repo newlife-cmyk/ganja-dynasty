@@ -12,7 +12,7 @@ import {
   readGamepadMove,
   type InputState,
 } from '../../systems/input/inputState';
-import { PLAYER_MOVEMENT } from '../../systems/assets/scaleContract';
+import { PLAYER_MOVEMENT } from '../../systems/assets/worldScaleConstants';
 
 export interface PlayCanvasPlayerVelocity {
   x: number;
@@ -27,7 +27,10 @@ export interface PlayCanvasPlayerMotionState {
   axes: MovementAxes;
   gamepad: { x: number; y: number };
   direction: HorizontalDirection;
+  jumpBufferSeconds: number;
 }
+
+const JUMP_BUFFER_SECONDS = 0.2;
 
 export function createPlayCanvasPlayerMotionState(): PlayCanvasPlayerMotionState {
   return {
@@ -35,6 +38,7 @@ export function createPlayCanvasPlayerMotionState(): PlayCanvasPlayerMotionState
     axes: { forward: 0, strafe: 0 },
     gamepad: { x: 0, y: 0 },
     direction: { x: 0, z: 0 },
+    jumpBufferSeconds: 0,
   };
 }
 
@@ -72,7 +76,20 @@ export function calculatePlayCanvasPlayerVelocity(
   let y = currentVelocity.y;
 
   if (grounded && y < 0) y = -0.5;
-  if (consumeJustPressed(input, 'Space') && grounded) y = PLAYER_MOVEMENT.jumpSpeed;
+
+  // A short jump buffer bridges a one-frame contact/raycast mismatch. The
+  // just-pressed edge is consumed once, but retained in motion state until
+  // Bud is grounded or the 200 ms input window expires.
+  if (consumeJustPressed(input, 'Space')) {
+    state.jumpBufferSeconds = JUMP_BUFFER_SECONDS;
+  } else {
+    const remainingJumpBuffer = state.jumpBufferSeconds - delta;
+    state.jumpBufferSeconds = remainingJumpBuffer > 1e-4 ? remainingJumpBuffer : 0;
+  }
+  if (grounded && state.jumpBufferSeconds > 0) {
+    y = PLAYER_MOVEMENT.jumpSpeed;
+    state.jumpBufferSeconds = 0;
+  }
 
   return {
     x,

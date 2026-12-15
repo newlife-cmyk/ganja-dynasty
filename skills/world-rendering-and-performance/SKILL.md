@@ -17,7 +17,7 @@ Active-le pour une scène, un composant R3F, une géométrie 3D, un matériau, u
 - Runtime de jeu par défaut : React 19, React Three Fiber 9, Three.js 0.186, Rapier 2.2, Drei 10 et Vite 7.
 - Moteur cible en laboratoire : PlayCanvas Engine 2.24.4 sous `?renderer=playcanvas-preview`.
 - La migration est progressive : ne jamais supposer que le renderer PlayCanvas possède déjà les systèmes de monde, physique, navigation, animation ou UI du runtime historique.
-- Pour toute modification du runtime cible, lire `../playcanvas-engine-migration/SKILL.md` et l'ADR 0004.
+- Pour toute modification du runtime cible, lire `../playcanvas-engine-migration/SKILL.md`, `../engine-runtime-device-and-renderer-parity/SKILL.md` et l'ADR 0004.
 - Vérifier les versions installées et les signatures de l'API du pin exact avant toute modification.
 
 ## Frontière simulation / rendu

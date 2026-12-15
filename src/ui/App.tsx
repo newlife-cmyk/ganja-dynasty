@@ -17,7 +17,7 @@ import { isSafeSavedPosition } from '../world/worldNavigation';
 import { getVillageArrival, type VillageDestination } from '../world/travelRoutes';
 import { createWorldTransitionGate, releaseWorldTransition, requestWorldTransition } from '../world/worldTransition';
 import { WorldLightingRig } from '../world/WorldLightingRig';
-import { readBrowserGraphicsHints, selectGraphicsProfile } from '../systems/rendering/graphicsQuality';
+import { isSoftwareRenderer, readBrowserGraphicsHints, selectGraphicsProfile } from '../systems/rendering/graphicsQuality';
 import { AdaptiveGraphicsController } from '../systems/rendering/AdaptiveGraphicsController';
 import { initialAdaptivePixelRatio } from '../systems/rendering/adaptiveGraphics';
 import { NpcAnimationSystem } from '../systems/rendering/NpcAnimationSystem';
@@ -98,8 +98,7 @@ function StartupRenderReady({ onReady }: { onReady: () => void }) {
 }
 
 function GameRuntime() {
-  const [sceneWarm, setSceneWarm] = useState(false);
-  const markSceneWarm = useCallback(() => setSceneWarm(true), []);
+  const [sceneWarmZone, setSceneWarmZone] = useState<string | null>(null);
   const graphicsProfile = useMemo(() => selectGraphicsProfile(readBrowserGraphicsHints()), []);
   const [adaptiveDpr, setAdaptiveDpr] = useState(() => initialAdaptivePixelRatio(graphicsProfile));
   const createRenderer = useCallback((defaults: THREE.WebGLRendererParameters) => {
@@ -113,10 +112,19 @@ function GameRuntime() {
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.04;
-    renderer.shadowMap.enabled = true;
+    const rendererHints = readBrowserGraphicsHints(renderer.getContext());
+    if (isSoftwareRenderer(rendererHints.renderer)) {
+      // Chromium CI / remote desktops may expose SwiftShader instead of a GPU.
+      // Drop the buffer scale and shadow pass before the first expensive world frame.
+      renderer.setPixelRatio(0.6);
+      renderer.shadowMap.enabled = false;
+      window.setTimeout(() => setAdaptiveDpr(0.6), 0);
+    } else {
+      renderer.shadowMap.enabled = true;
+    }
     renderer.shadowMap.type = THREE.PCFShadowMap;
     return renderer;
-  }, [graphicsProfile.tier]);
+  }, [graphicsProfile.tier, setAdaptiveDpr]);
   const position = useRef<[number, number, number]>([0, PLAYER_ROOT_SPAWN_Y, 5.2]);
   const scavengerPosition = useRef<[number, number, number]>([5, 0, -1]);
   const [spawn, setSpawn] = useState<[number, number, number]>([0, PLAYER_ROOT_SPAWN_Y, 5.2]);
@@ -131,6 +139,8 @@ function GameRuntime() {
   const setDialogue = useGameStore(state => state.setDialogue);
   const meetNpc = useGameStore(state => state.meetNpc);
   const zone = useGameStore(state => state.zone);
+  const sceneWarm = sceneWarmZone === zone;
+  const markSceneWarm = useCallback(() => setSceneWarmZone(zone), [zone]);
   const setZone = useGameStore(state => state.setZone);
   const transitionGate = useRef(createWorldTransitionGate());
   const transitionStartedAt = useRef<number | null>(null);
@@ -338,12 +348,12 @@ function GameRuntime() {
   }, [setDialogue]);
 
   return (
-    <main className="game-shell" data-world-zone={zone}>
+    <main className="game-shell" data-world-zone={zone} data-scene-warm={sceneWarm ? "true" : "false"}>
       {/* An object enables shadows while explicitly keeping the supported
           PCFShadowMap; the boolean shorthand selects deprecated PCFSoft mode. */}
       <Canvas fallback={<div className="renderer-fallback"><strong>Ganja Dynasty · rendu 3D indisponible</strong><span>Ce navigateur ou ce pilote graphique ne fournit pas WebGL. Essaie Firefox ou active l’accélération matérielle.</span></div>} shadows={{ type: THREE.PCFShadowMap }} camera={{ position: [0, 3.4, -4.8], fov: 48, near: 0.1, far: 180 }} dpr={adaptiveDpr} gl={createRenderer}>
-        <color attach="background" args={['#a8b99c']} />
-        <fog attach="fog" args={['#a8b99c', 48, 142]} />
+        <color attach="background" args={['#9fb4b2']} />
+        <fog attach="fog" args={['#9fb4b2', 52, 154]} />
         <WorldLightingRig />
         <WebGLContextMonitor onStatusChange={handleWebGLContextStatus} />
         <RenderIntegrityMonitor zone={zone} />
@@ -352,7 +362,7 @@ function GameRuntime() {
         <PerformanceProbe />
         <WorldSceneBoundary key={zone} zone={zone} onRecover={zone === 'serre7' ? () => window.location.reload() : returnToGreenhouse}>
           <Suspense fallback={<>
-            <color attach="background" args={['#a8b99c']} />
+            <color attach="background" args={['#9fb4b2']} />
             <ambientLight intensity={0.75} />
             <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.08, 0]}>
               <planeGeometry args={[80, 80]} />

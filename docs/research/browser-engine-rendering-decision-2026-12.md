@@ -1,8 +1,15 @@
 # Recherche moteur graphique navigateur — décision du 11 décembre 2026
 
-## Conclusion exécutive
+## Conclusion exécutive — état de la recherche
 
-**Candidat retenu : PlayCanvas Engine 2.24.4.** Il offre le meilleur compromis mesuré pour notre cible navigateur : coût CPU de soumission de draws compétitif, API de moteur intégrée, WebGPU avec repli WebGL2, PBR, ombres multi-cascades, post-traitement moderne, batching et instancing. Il ne faut toutefois pas confondre benchmark de draw calls et benchmark de jeu : le prototype Ganja Dynasty doit fournir la preuve sur notre scène, avec la GTX 980, les 40 habitants, les charrettes et le quartier chargé.
+**Candidat graphique de recherche : PlayCanvas Engine 2.24.4 ; moteur de production non encore tranché.** Les microbenchmarks disponibles donnent un avantage au coût CPU de soumission des draws, mais aucune mesure ne couvre encore le quartier Ganja complet, les PNJ, les charrettes, la simulation, la navigation et le GPU cible. Le laboratoire PlayCanvas de preview.47 ne rend pas la scène gameplay : son succès de bootstrap ne constitue pas une parité moteur.
+
+L'ADR 0005 du 14 décembre 2026 remplace toute interprétation de « candidat retenu » par une décision conditionnelle : Three.js reste en continuité, PlayCanvas demeure candidat prioritaire à tester, Babylon.js devient challenger complet (Havok + Recast), et un protocole de scène identique doit départager les trois avant suppression d'une branche moteur.
+
+- Correctif PlayCanvas AppBase / BatchManager et asset gravel : certifiés par CI 49350914107.
+- Warm-up PlayCanvas : la capture validée était encore à 1/45 ; certification de warm-up complet et test GPU matériel restent ouverts.
+- Three.js : reste le seul runtime gameplay intégré ; son visuel et ses performances de zone_verte doivent être reconstruits.
+- Référence normative actuelle : [ADR 0005 — choix du moteur et remise à niveau visuelle](../adr/0005-browser-engine-selection-and-visual-reset.md).
 
 ## 1. Versions réellement publiées au 11/12/2026
 

@@ -59,7 +59,14 @@ describe('ordres de production persistants', () => {
     expect(completed[0].reservedBatches).toBe(0);
     expect(completed[0].completedTaskIds).toEqual([taskId]);
     expect(replayed).toEqual(completed);
-    expect(changeWorkshopOrderState(completed, orderId, 'cancel', 1, 11).orders).toEqual(completed);
+    const cancellation = changeWorkshopOrderState(completed, orderId, 'cancel', 1, 11);
+    expect(cancellation.success).toBe(true);
+    const cancelled = cancellation.orders;
+    expect(cancelled[0].status).toBe('cancelled');
+    expect(cancelled[0].completedBatches).toBe(1);
+    expect(cancelled[0].completedTaskIds).toEqual([taskId]);
+    expect(cancelled[0].history.at(-1)?.kind).toBe('cancelled');
+    expect(changeWorkshopOrderState(cancelled, orderId, 'cancel', 1, 12).orders).toEqual(cancelled);
   });
 
   it('permet aux lots engagés de finir après suspension ou annulation sans relancer la file', () => {

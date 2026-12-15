@@ -2858,3 +2858,13 @@ e224f6c618fb39ec6ac471c70e2b3d8e37aa93b6 refs/heads/main
  18 files changed, 834 insertions(+), 169 deletions(-)
 ```
 
+
+
+## Consolidation PlayCanvas stable et preview48 — 2026-12-15
+
+- La stratégie de branche stable devient `main` unique; branche d'intégration temporaire `integration/playcanvas-stable`, puis PR vers main. Les lignes durables par preview/moteur sont abandonnées après intégration.
+- Intégration prévue avec merge à trois parents: main `afc3a453bee21da170ed7da79a0b92da4b31b4f3`, PlayCanvas production `e5dde621d4ef315d4c59e8d1cdc50607d6f2a6e1`, recovery/visuel preview48 `df06da0e8d41df5630149a22985eb5ad5eee740d`.
+- Conserver le runtime PlayCanvas production, le lockfile sync-ammo, les snapshots, Ammo, pickup idempotent, tests player movement avec jump buffer 200 ms et les vérifications économiques/main. Ne pas importer les workflows/bootstrap preview47 ponctuels, les ZIP internes ou le rapport d'archive.
+- Reprendre preview48: React useShallow/React #185, Three rollback art direction (Sky, terrain PBR, canopées), tests, Netlify comparison packager, économie/pathfinding/workforce audits et profil GPU logiciel PlayCanvas.
+- Profil logiciel: SwiftShader/llvmpipe/softpipe/WARP démarre Low, DPR <=0.60, ombres/post-effets lourds réduits; si identité GPU masquée, deux fenêtres lentes FPS<=10 et P95>=80ms déclenchent Low. Le backend réel et frames warmup sont visibles.
+- Version package/lock/runtime/html alignée `0.12.3-preview.48`; save v14/schema1 inchangés. Aucun basculement renderer avant parité complète.

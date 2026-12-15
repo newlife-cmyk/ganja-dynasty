@@ -1,3 +1,31 @@
+import { getUnmaskedRenderer, isSoftwareRenderer, requiresLowTierProfile, resolvePlayCanvasPixelRatio } from './deviceInfo';
+import type { PlayCanvasWorldSnapshot } from './playCanvasWorldSnapshot';
+import { buildPlayCanvasRegionalWorldLayout } from './playCanvasWorldLayout';
+import { PLAYCANVAS_GREENHOUSE_LAYOUT } from './playCanvasGreenhouseLayout';
+import { getPlayCanvasShipmentPose } from './playCanvasShipmentPath';
+import { createWorldForestLayout } from '../../world/forestLayout';
+import { getVillageArrival } from '../../world/travelRoutes';
+import { getPlayCanvasCameraYawForLocation } from './playCanvasCameraOrientation';
+import {
+  PLAYER_COLLIDER,
+  BUD_VISUAL_SCALE,
+  PLAYER_MOVEMENT,
+  PLAYER_ROOT_SPAWN_Y,
+  WORLD_SURFACE_Y,
+} from '../../systems/assets/worldScaleConstants';
+import {
+  clearInput,
+  createInputState,
+  pressInput,
+  releaseInput,
+} from '../../systems/input/inputState';
+import { shortestAngleDelta } from '../../entities/player/movement';
+import { getBudGaitPose } from '../../entities/player/budRig';
+import { crossedPortal, WORLD_PORTALS } from '../../world/worldNavigation';
+import {
+  calculatePlayCanvasPlayerVelocity,
+  createPlayCanvasPlayerMotionState,
+} from './playCanvasPlayerMovement';
 import type {
   AppBase,
   Entity as PlayCanvasEntity,
@@ -24,11 +52,23 @@ export type RendererStatus = {
   gpuTextureMemoryMb?: number;
   loadedAssets?: number;
   totalAssets?: number;
+  warmupFrames?: number;
+  runtimeConstrained?: boolean;
 };
+
+export type PlayCanvasInteractionTarget =
+  | { kind: 'item'; id: string }
+  | { kind: 'resident'; id: string }
+  | { kind: 'container'; id: string }
+  | { kind: 'workstation'; id: string }
+  | { kind: 'crop'; id: string; plotId: string; stage: PlayCanvasWorldSnapshot['crops'][number]['stage'] }
+  | { kind: 'greenhouse-valve'; id: 'serre7-greenhouse-valve' };
 
 export type PlayCanvasWorldHandle = {
   app: AppBase;
   setQuality: (quality: RenderQuality) => void;
+  setCameraYaw: (yawRadians: number) => void;
+  updateWorld: (snapshot: PlayCanvasWorldSnapshot) => void;
   destroy: () => void;
 };
 
@@ -77,20 +117,7 @@ const QUALITY = {
   },
 } as const;
 
-const WORLD = {
-  groundSize: 360,
-  cottageScale: 1,
-  cottagePositions: [
-    [-12, -8, 0.08], [-4.5, -12, -0.12], [4.5, -10, 0.22], [13, -5, -0.18],
-    [-15, 3, 0.14], [-5, 6, -0.08], [8, 8, 0.12], [17, 7, -0.2],
-  ] as const,
-  treePositions: [
-    [-34, -25, 0.92], [-27, -34, 1.03], [-17, -36, 0.86], [-5, -34, 0.95],
-    [9, -36, 1.02], [23, -32, 0.91], [35, -24, 1.08], [41, -9, 0.9],
-    [-40, -8, 1.02], [-38, 9, 0.88], [-34, 25, 0.96], [-22, 33, 1.04],
-    [-8, 37, 0.9], [9, 35, 1.02], [25, 33, 0.94], [38, 23, 1.04],
-  ] as const,
-};
+
 
 type RuntimePc = typeof import('playcanvas');
 type DynamicSkyRuntime = {
@@ -136,6 +163,7 @@ type SurfaceMaps = {
   timberRoughness: PcTexture;
   thatchColor: PcTexture;
   thatchNormal: PcTexture;
+  thatchRoughness: PcTexture;
   hempPlasterColor: PcTexture;
   hempPlasterNormal: PcTexture;
   hempPlasterRoughness: PcTexture;
@@ -215,7 +243,8 @@ async function loadSurfaceMaps(pc: RuntimePc, app: AppBase, onProgress: (loaded:
   // Complete PBR manifest: base color (sRGB), normal and roughness (linear).
   // Roughness maps are fed through PlayCanvas glossInvert rather than being
   // mistaken for gloss maps. Every source map is decoded before the scene starts.
-  const manifest = [
+  type SurfaceMapManifestEntry = readonly [key: keyof SurfaceMaps, name: string, url: string, srgb: boolean];
+  const manifest: readonly SurfaceMapManifestEntry[] = [
     ['packedEarthColor', 'Packed earth · color', '/textures/village/roads/packed-earth-color.png', true],
     ['packedEarthNormal', 'Packed earth · normal', '/textures/village/roads/packed-earth-normal.png', false],
     ['packedEarthRoughness', 'Packed earth · roughness', '/textures/village/roads/packed-earth-roughness.png', false],
@@ -277,6 +306,7 @@ function addPrimitive(
   material: PcStandardMaterial,
   shadows: { cast?: boolean; receive?: boolean } = {},
   batchGroupId?: number,
+  parent?: PlayCanvasEntity,
 ): PlayCanvasEntity {
   const entity = new pc.Entity(name);
   entity.addComponent('render', {
@@ -288,8 +318,27 @@ function addPrimitive(
   if (batchGroupId !== undefined && entity.render) entity.render.batchGroupId = batchGroupId;
   entity.setLocalPosition(position[0], position[1], position[2]);
   entity.setLocalScale(scale[0], scale[1], scale[2]);
-  app.root.addChild(entity);
+  (parent ?? app.root).addChild(entity);
   return entity;
+}
+
+function addStaticBoxCollider(
+  pc: RuntimePc,
+  app: AppBase,
+  id: string,
+  position: [number, number, number],
+  halfExtents: [number, number, number],
+  parent?: PlayCanvasEntity,
+): PlayCanvasEntity {
+  const collider = new pc.Entity(`Physics · ${id}`);
+  collider.setLocalPosition(position[0], position[1], position[2]);
+  collider.addComponent('collision', {
+    type: 'box',
+    halfExtents: new pc.Vec3(halfExtents[0], halfExtents[1], halfExtents[2]),
+  });
+  collider.addComponent('rigidbody', { type: 'static', friction: 0.82, restitution: 0 });
+  (parent ?? app.root).addChild(collider);
+  return collider;
 }
 
 function createCamera(pc: RuntimePc, app: AppBase) {
@@ -318,71 +367,356 @@ function createSun(pc: RuntimePc, app: AppBase) {
     cascadeDistribution: 0.42,
     shadowDistance: 145,
     normalOffsetBias: 0.035,
-    bias: 0.00035,
+    shadowBias: 0.00035,
   });
   sun.setLocalEulerAngles(48, 28, -24);
   app.root.addChild(sun);
   return sun;
 }
 
-function addSettlementProps(pc: RuntimePc, app: AppBase, maps: SurfaceMaps, staticBatchGroupId: number) {
-  const stone = makeMappedMaterial(pc, '#b7b2a1', maps.stoneColor, maps.stoneNormal, maps.stoneRoughness, [2.4, 2.4]);
-  const timber = makeMappedMaterial(pc, '#d4c0a1', maps.timberColor, maps.timberNormal, maps.timberRoughness, [2.2, 1.5]);
-  const hempcrete = makeMappedMaterial(pc, '#ded0ae', maps.hempPlasterColor, maps.hempPlasterNormal, maps.hempPlasterRoughness, [2.8, 2]);
-  const thatch = makeMappedMaterial(pc, '#c6a96d', maps.thatchColor, maps.thatchNormal, maps.thatchRoughness, [2.1, 2]);
-  const soil = makeMappedMaterial(pc, '#9b8662', maps.packedEarthColor, maps.packedEarthNormal, maps.packedEarthRoughness, [18, 18]);
-  const road = makeMappedMaterial(pc, '#b6a58a', maps.packedEarthColor, maps.packedEarthNormal, maps.packedEarthRoughness, [2.8, 18]);
-  const cobble = makeMappedMaterial(pc, '#d0c8b7', maps.cobbleColor, maps.cobbleNormal, maps.cobbleRoughness, [5, 4]);
-  const gravel = makeMappedMaterial(pc, '#b8aa90', maps.gravelColor, maps.gravelNormal, maps.gravelRoughness, [3, 2]);
-  const serviceTrack = makeMappedMaterial(pc, '#a08a6b', maps.serviceTrackColor, maps.serviceTrackNormal, maps.serviceTrackRoughness, [3, 16]);
-  const iron = makeMappedMaterial(pc, '#77766e', maps.ironColor, maps.ironNormal, maps.ironRoughness, [1.2, 1.2], 0.82);
+function addAuthoredRegionalWorld(
+  pc: RuntimePc,
+  app: AppBase,
+  maps: SurfaceMaps,
+  staticBatchGroupId: number,
+  cottageModel: RenderContainer,
+  treeModel: RenderContainer,
+  sceneRoot: PlayCanvasEntity,
+) {
+  const layout = buildPlayCanvasRegionalWorldLayout();
+  const bounds = layout.bounds;
+  const minX = bounds.minX;
+  const maxX = bounds.maxX;
+  const minZ = bounds.minZ;
+  const maxZ = bounds.maxZ;
+  const centreX = (minX + maxX) / 2;
+  const centreZ = (minZ + maxZ) / 2;
+
   const grass = makeMaterial(pc, '#536d42', 0.035);
-  const meadow = makeMaterial(pc, '#647a52', 0.03);
-  const darkStone = makeMaterial(pc, '#555a50', 0.04);
+  const packedEarth = makeMappedMaterial(pc, '#a18c6c', maps.packedEarthColor, maps.packedEarthNormal, maps.packedEarthRoughness, [24, 20]);
+  const cobble = makeMappedMaterial(pc, '#c4bba9', maps.cobbleColor, maps.cobbleNormal, maps.cobbleRoughness, [5, 4]);
+  const serviceTrack = makeMappedMaterial(pc, '#9c896d', maps.serviceTrackColor, maps.serviceTrackNormal, maps.serviceTrackRoughness, [3, 16]);
+  const stone = makeMappedMaterial(pc, '#aaa596', maps.stoneColor, maps.stoneNormal, maps.stoneRoughness, [2.4, 2.4]);
+  const timber = makeMappedMaterial(pc, '#b89d78', maps.timberColor, maps.timberNormal, maps.timberRoughness, [2.2, 1.5]);
+  const plaster = makeMappedMaterial(pc, '#d5c7a9', maps.hempPlasterColor, maps.hempPlasterNormal, maps.hempPlasterRoughness, [2.8, 2]);
+  const thatch = makeMappedMaterial(pc, '#bfa36e', maps.thatchColor, maps.thatchNormal, maps.thatchRoughness, [2.1, 2]);
+  const plotSoil = makeMappedMaterial(pc, '#80694b', maps.packedEarthColor, maps.packedEarthNormal, maps.packedEarthRoughness, [2.1, 2.1]);
 
-  // Rolling ground is staged as a large receiver; the real regional heightfield
-  // will replace this preview plane once the terrain tile exporter is connected.
-  addPrimitive(pc, app, 'Regional terrain', 'plane', [0, -0.08, 0], [WORLD.groundSize, 1, WORLD.groundSize], grass, { receive: true }, staticBatchGroupId);
-  addPrimitive(pc, app, 'Village green · soil detail', 'plane', [0, -0.035, 0], [95, 1, 95], soil, { receive: true }, staticBatchGroupId);
-  addPrimitive(pc, app, 'Village meadow overlay', 'plane', [0, -0.026, 0], [76, 1, 76], grass, { receive: true }, staticBatchGroupId);
-
-  // Physically textured roads and market apron.
-  addPrimitive(pc, app, 'Main village road', 'plane', [0, 0.004, -1.5], [6.8, 1, 88], road, { receive: true }, staticBatchGroupId);
-  addPrimitive(pc, app, 'Cross village road', 'plane', [2, 0.006, -2], [62, 1, 5.2], road, { receive: true }, staticBatchGroupId);
-  addPrimitive(pc, app, 'Market square', 'plane', [-1.5, 0.009, -1.5], [19, 1, 16], cobble, { receive: true }, staticBatchGroupId);
-  addPrimitive(pc, app, 'Workshop loading apron', 'plane', [21, 0.016, -2], [13, 1, 5.2], gravel, { receive: true }, staticBatchGroupId);
-  addPrimitive(pc, app, 'Hemp field service track', 'plane', [31, 0.018, 6.6], [6.8, 1, 18], serviceTrack, { receive: true }, staticBatchGroupId);
-  addPrimitive(pc, app, 'West road verge', 'plane', [-4.1, 0.012, -1.5], [0.22, 1, 86], darkStone, {}, staticBatchGroupId);
-  addPrimitive(pc, app, 'East road verge', 'plane', [4.1, 0.012, -1.5], [0.22, 1, 86], darkStone, {}, staticBatchGroupId);
-
-  // A timber-and-hemp service workshop. Each face uses the shared PBR material
-  // set; collision is intentionally not created by this render-only prototype.
-  addPrimitive(pc, app, 'Workshop stone footing', 'box', [21, 0.22, -9], [9.6, 0.44, 7.8], stone, { cast: true, receive: true }, staticBatchGroupId);
-  addPrimitive(pc, app, 'Workshop body', 'box', [21, 2.1, -9], [8.8, 3.35, 7.1], hempcrete, { cast: true, receive: true }, staticBatchGroupId);
-  addPrimitive(pc, app, 'Workshop timber beam', 'box', [21, 3.9, -9], [9.3, 0.25, 7.5], timber, { cast: true }, staticBatchGroupId);
-  addPrimitive(pc, app, 'Workshop roof', 'box', [21, 4.3, -9], [9.8, 0.35, 8], thatch, { cast: true }, staticBatchGroupId);
-  for (const x of [17.2, 24.8]) addPrimitive(pc, app, 'Loading bay post', 'box', [x, 1.75, -5.35], [0.24, 3.5, 0.24], timber, { cast: true }, staticBatchGroupId);
-  addPrimitive(pc, app, 'Loading bay header', 'box', [21, 3.45, -5.35], [7.9, 0.28, 0.28], timber, { cast: true }, staticBatchGroupId);
-
-  // Fence the field edge; the 3D hemp model itself is loaded as one material batch.
-  for (const x of [20.8, 41.2]) {
-    addPrimitive(pc, app, 'Field fence post', 'box', [x, 0.62, 8.6], [0.18, 1.24, 0.18], timber, { cast: true }, staticBatchGroupId);
-    addPrimitive(pc, app, 'Field fence post', 'box', [x, 0.62, 23.4], [0.18, 1.24, 0.18], timber, { cast: true }, staticBatchGroupId);
+  // One regional ground plane covers the authored world bounds. The current
+  // source terrain is deliberately flat; heightfield chunks are a later port.
+  addPrimitive(
+    pc, app, 'Open world terrain · authored bounds', 'plane',
+    [centreX, WORLD_SURFACE_Y, centreZ], [bounds.width, 1, bounds.depth], grass,
+    { receive: true }, staticBatchGroupId, sceneRoot,
+  );
+  addStaticBoxCollider(
+    pc, app, 'world-ground',
+    [centreX, WORLD_SURFACE_Y - 0.17, centreZ],
+    [bounds.width * 0.5, 0.17, bounds.depth * 0.5],
+    sceneRoot,
+  );
+  addStaticBoxCollider(
+    pc, app, 'world-boundary-west',
+    [minX - 0.5, WORLD_SURFACE_Y + 2.4, centreZ],
+    [0.5, 2.4, bounds.depth * 0.5 + 1],
+    sceneRoot,
+  );
+  addStaticBoxCollider(
+    pc, app, 'world-boundary-east',
+    [maxX + 0.5, WORLD_SURFACE_Y + 2.4, centreZ],
+    [0.5, 2.4, bounds.depth * 0.5 + 1],
+    sceneRoot,
+  );
+  addStaticBoxCollider(
+    pc, app, 'world-boundary-north',
+    [centreX, WORLD_SURFACE_Y + 2.4, minZ - 0.5],
+    [bounds.width * 0.5 + 1, 2.4, 0.5],
+    sceneRoot,
+  );
+  addStaticBoxCollider(
+    pc, app, 'world-boundary-south',
+    [centreX, WORLD_SURFACE_Y + 2.4, maxZ + 0.5],
+    [bounds.width * 0.5 + 1, 2.4, 0.5],
+    sceneRoot,
+  );
+  for (const obstacle of layout.obstacles) {
+    addStaticBoxCollider(
+      pc, app, obstacle.id,
+      [obstacle.x, obstacle.y, obstacle.z],
+      [obstacle.halfWidth, obstacle.halfHeight, obstacle.halfDepth],
+      sceneRoot,
+    );
   }
-  for (const z of [8.6, 23.4]) addPrimitive(pc, app, 'Field fence rail', 'box', [31, 0.8, z], [20.4, 0.12, 0.12], timber, { cast: true }, staticBatchGroupId);
 
-  // Low-cost set dressing to give the imported assets scale and contact context.
-  for (const [x, z, size] of [[-21, 8, 1.1], [27, -18, 0.8], [-30, -10, 0.95], [42, 16, 1.15]] as const) {
-    const boulder = addPrimitive(pc, app, 'Weathered field boulder', 'sphere', [x, size * 0.48, z], [size * 1.3, size * 0.9, size], stone, { cast: true, receive: true }, staticBatchGroupId);
-    boulder.setLocalEulerAngles(14, (x * 9 + z * 3) % 360, 12);
+  // Draw every authoritative road polyline, preserving its source ID, width,
+  // material class and world-space control points from the gameplay road graph.
+  for (const road of layout.roads) {
+    const material = road.surface === 'stone' ? cobble : road.surface === 'service' ? serviceTrack : packedEarth;
+    for (let index = 1; index < road.points.length; index += 1) {
+      const from = road.points[index - 1];
+      const to = road.points[index];
+      const dx = to[0] - from[0];
+      const dz = to[1] - from[1];
+      const length = Math.hypot(dx, dz);
+      if (length < 0.05) continue;
+      const segment = addPrimitive(
+        pc, app, `Road ${road.id} · segment ${index}`, 'plane',
+        [(from[0] + to[0]) / 2, -0.052 + (road.surface === 'stone' ? 0.004 : 0), (from[1] + to[1]) / 2],
+        [road.width, 1, length + 0.03], material,
+        { receive: true }, staticBatchGroupId, sceneRoot,
+      );
+      segment.setLocalEulerAngles(0, Math.atan2(dx, dz) * 180 / Math.PI, 0);
+    }
   }
-  for (let i = 0; i < 7; i += 1) {
-    const hill = addPrimitive(pc, app, 'Distant wooded ridge', 'sphere', [-70 + i * 22, 3 + (i % 3) * 2, -78 - (i % 2) * 11], [30, 11 + (i % 2) * 5, 19], meadow, { cast: false }, staticBatchGroupId);
-    hill.setLocalEulerAngles(0, i * 19, 0);
+
+  // Actual authored agricultural parcels: visible soil fields use the same
+  // plot IDs and dimensions as the simulation/navigation layout.
+  for (const plot of layout.cropPlots) {
+    addPrimitive(
+      pc, app, `Crop plot · ${plot.id}`, 'plane',
+      [plot.x, -0.038, plot.z], [plot.columns * 0.82, 1, plot.rows * 0.9],
+      plotSoil, { receive: true }, staticBatchGroupId, sceneRoot,
+    );
   }
-  // Reuse a single iron material as a small visual accent; no per-prop material
-  // clones are made in the preview scene.
-  addPrimitive(pc, app, 'Market sign iron base', 'box', [-8.7, 0.8, -5], [0.16, 1.6, 0.16], iron, { cast: true }, staticBatchGroupId);
+
+  // All 13 homes are instances of the existing cottage asset at their actual
+  // validated world placements, including scale and authored road-facing yaw.
+  for (const building of layout.buildings) {
+    if (building.kind === 'home') {
+      instantiateContainer(
+        cottageModel,
+        app,
+        `Home · ${building.id}`,
+        [building.x, 0, building.z],
+        building.scale,
+        building.yaw * 180 / Math.PI,
+        staticBatchGroupId,
+        sceneRoot,
+      );
+      continue;
+    }
+
+    // Specialized yards use dimensioned visual shells at the real placement;
+    // their machines, buffers and physical equipment are projected separately
+    // from PhysicalWorkstation / ContainerEntity snapshots.
+    const width = building.halfWidth * 2;
+    const depth = building.halfDepth * 2;
+    const baseY = -0.02;
+    const yardFooting = addPrimitive(
+      pc, app, `Industrial yard footing · ${building.id}`, 'box',
+      [building.x, baseY + 0.18, building.z], [width, 0.36, depth],
+      stone, { cast: true, receive: true }, staticBatchGroupId, sceneRoot,
+    );
+    yardFooting.setLocalEulerAngles(0, building.yaw * 180 / Math.PI, 0);
+    const walls = addPrimitive(
+      pc, app, `Industrial yard shell · ${building.id}`, 'box',
+      [building.x, baseY + 1.55, building.z], [Math.max(1, width - 0.35), 2.45, Math.max(1, depth - 0.35)],
+      plaster, { cast: true, receive: true }, staticBatchGroupId, sceneRoot,
+    );
+    walls.setLocalEulerAngles(0, building.yaw * 180 / Math.PI, 0);
+    const roof = addPrimitive(
+      pc, app, `Industrial yard roof · ${building.id}`, 'box',
+      [building.x, baseY + 2.88, building.z], [width + 0.22, 0.28, depth + 0.22],
+      building.kind === 'teilleuse' ? timber : thatch,
+      { cast: true, receive: true }, staticBatchGroupId, sceneRoot,
+    );
+    roof.setLocalEulerAngles(0, building.yaw * 180 / Math.PI, 0);
+  }
+
+  // The four staffed Basse-Rive workshops use their measured footprints and
+  // loading-frontage yaw; the corresponding physical workstation snapshots
+  // supply live condition and buffer proxies.
+  for (const workshop of layout.workshops) {
+    const width = workshop.halfWidth * 2;
+    const depth = workshop.halfDepth * 2;
+    const base = addPrimitive(
+      pc, app, `Workshop footing · ${workshop.id}`, 'box',
+      [workshop.x, 0.18, workshop.z], [width, 0.36, depth], stone,
+      { cast: true, receive: true }, staticBatchGroupId, sceneRoot,
+    );
+    base.setLocalEulerAngles(0, workshop.yaw * 180 / Math.PI, 0);
+    const shell = addPrimitive(
+      pc, app, `Workshop shell · ${workshop.id}`, 'box',
+      [workshop.x, 1.7, workshop.z], [width - 0.32, 2.65, depth - 0.32], plaster,
+      { cast: true, receive: true }, staticBatchGroupId, sceneRoot,
+    );
+    shell.setLocalEulerAngles(0, workshop.yaw * 180 / Math.PI, 0);
+    const roof = addPrimitive(
+      pc, app, `Workshop roof · ${workshop.id}`, 'box',
+      [workshop.x, 3.15, workshop.z], [width + 0.12, 0.25, depth + 0.12], thatch,
+      { cast: true, receive: true }, staticBatchGroupId, sceneRoot,
+    );
+    roof.setLocalEulerAngles(0, workshop.yaw * 180 / Math.PI, 0);
+  }
+
+  // The forest belt is generated by the same deterministic layout used by the
+  // Three renderer and navigation spacing contract. It avoids road corridors
+  // and the 3 settlement centres; the visual LOD may change, its coordinates do not.
+  const forestTrees = createWorldForestLayout();
+  for (const tree of forestTrees) {
+    instantiateContainer(
+      treeModel,
+      app,
+      `Forest tree · ${tree.id} · species ${tree.species}`,
+      [tree.x, 0, tree.z],
+      tree.scale,
+      tree.yaw * 180 / Math.PI,
+      staticBatchGroupId,
+      sceneRoot,
+    );
+  }
+
+  return {
+    buildingCount: layout.buildings.length,
+    workshopCount: layout.workshops.length,
+    plotCount: layout.cropPlots.length,
+    roadCount: layout.roads.length,
+    obstacleCount: layout.obstacles.length,
+    forestCount: forestTrees.length,
+  };
+}
+
+
+function addAuthoredGreenhouseWorld(
+  pc: RuntimePc,
+  app: AppBase,
+  maps: SurfaceMaps,
+  staticBatchGroupId: number,
+  sceneRoot: PlayCanvasEntity,
+) {
+  const soil = makeMappedMaterial(
+    pc, '#80694b', maps.packedEarthColor, maps.packedEarthNormal, maps.packedEarthRoughness, [6, 6],
+  );
+  const frame = makeMaterial(pc, '#53675a', 0.11);
+  const darkFrame = makeMaterial(pc, '#34483a', 0.07);
+  const stem = makeMaterial(pc, '#526b38', 0.04);
+  const foliage = makeMaterial(pc, '#668747', 0.08);
+  const bedSoil = makeMaterial(pc, '#68796a', 0.03);
+  const capsuleGlow = makeMaterial(pc, '#b8e99a', 0.22);
+  const valveMetal = makeMaterial(pc, '#9baf9c', 0.65);
+  const valveActive = makeMaterial(pc, '#78c879', 0.6);
+
+  const layout = PLAYCANVAS_GREENHOUSE_LAYOUT;
+  addPrimitive(
+    pc, app, 'Serre 7 · sol de culture', 'plane',
+    [...layout.floor.center], [layout.bounds.width, 1, layout.bounds.depth], soil,
+    { receive: true }, staticBatchGroupId, sceneRoot,
+  );
+  addStaticBoxCollider(
+    pc, app, 'serre7-floor',
+    [layout.floor.center[0], layout.floor.center[1] - layout.floor.halfExtents[1], layout.floor.center[2]],
+    [...layout.floor.halfExtents],
+    sceneRoot,
+  );
+
+  // Three physical walls only; the south side stays open for the authored portal.
+  for (const wall of layout.walls) {
+    addStaticBoxCollider(
+      pc, app, `serre7-${wall.id}-wall`,
+      [...wall.position], [...wall.halfExtents], sceneRoot,
+    );
+  }
+
+  addPrimitive(pc, app, 'Serre 7 · paroi nord', 'box',
+    [0, WORLD_SURFACE_Y + 3, -8], [18, 6, 0.22], darkFrame,
+    { cast: false, receive: true }, staticBatchGroupId, sceneRoot);
+  for (const x of [-8, 8]) {
+    addPrimitive(pc, app, `Serre 7 · paroi latérale ${x}`, 'box',
+      [x, WORLD_SURFACE_Y + 2, 0], [0.22, 4, 18], frame,
+      { cast: false, receive: true }, staticBatchGroupId, sceneRoot);
+  }
+
+  // Structure tubulaire et traverses métalliques de la serre.
+  for (const z of [-7, -3, 1, 5]) {
+    const beam = addPrimitive(pc, app, `Serre 7 · arceau longitudinal ${z}`, 'cylinder',
+      [0, 4.25, z], [0.08, 8, 0.08], frame, { cast: true }, staticBatchGroupId, sceneRoot);
+    beam.setLocalEulerAngles(0, 0, 90);
+  }
+  for (const x of [-6, -2, 2, 6]) {
+    const beam = addPrimitive(pc, app, `Serre 7 · traverse ${x}`, 'cylinder',
+      [x, 4.55, 0], [0.06, 18, 0.06], frame, { cast: true }, staticBatchGroupId, sceneRoot);
+    beam.setLocalEulerAngles(90, 0, 0);
+  }
+
+  // Plant positions are shared with the source greenhouse layout contract.
+  for (const plant of layout.plants) {
+    const { id, x, z, scale } = plant;
+    addPrimitive(pc, app, `Serre 7 · tige ${id}`, 'cylinder',
+      [x, WORLD_SURFACE_Y + 0.005 + 0.42 * scale, z],
+      [0.065 * scale, 0.85 * scale, 0.065 * scale], stem,
+      { cast: true, receive: true }, staticBatchGroupId, sceneRoot);
+    for (let leaf = 0; leaf < 5; leaf += 1) {
+      const angle = leaf * 1.25;
+      const node = addPrimitive(pc, app, `Serre 7 · feuille ${plant.index + 1}-${leaf + 1}`, 'sphere',
+        [
+          x + Math.cos(angle) * 0.22 * scale,
+          WORLD_SURFACE_Y + 0.005 + (0.3 + leaf * 0.14) * scale,
+          z + Math.sin(angle) * 0.22 * scale,
+        ],
+        [0.22 * scale, 0.055 * scale, 0.095 * scale],
+        foliage, { cast: true, receive: true }, staticBatchGroupId, sceneRoot);
+      node.setLocalEulerAngles(0, angle * 180 / Math.PI, leaf % 2 ? -40 : 40);
+    }
+  }
+
+  const seedBed = addPrimitive(pc, app, 'Serre 7 · bac de culture',
+    'cylinder', [...layout.plantBed], [0.5, 0.08, 0.5],
+    bedSoil, { cast: false, receive: true }, staticBatchGroupId, sceneRoot);
+  const seedlingRoot = new pc.Entity('Serre 7 · pousse du tutoriel');
+  seedlingRoot.setLocalPosition(layout.plantBed[0], WORLD_SURFACE_Y + 0.05, layout.plantBed[2]);
+  seedlingRoot.enabled = false;
+  sceneRoot.addChild(seedlingRoot);
+  addPrimitive(pc, app, 'Serre 7 · pousse principale', 'cone',
+    [0, 0.42, 0], [0.12, 0.84, 0.12], stem, { cast: true }, staticBatchGroupId, seedlingRoot);
+  for (const side of [-1, 1]) {
+    addPrimitive(pc, app, 'Serre 7 · première feuille', 'sphere',
+      [side * 0.18, 0.32, 0], [0.22, 0.045, 0.095], foliage,
+      { cast: true }, staticBatchGroupId, seedlingRoot).setLocalEulerAngles(0, 0, side * -28);
+  }
+
+  const valveRoot = new pc.Entity('entityId:greenhouse-valve:serre7');
+  valveRoot.setLocalPosition(...layout.valve);
+  valveRoot.addComponent('collision', {
+    type: 'box',
+    halfExtents: new pc.Vec3(0.42, 0.42, 0.42),
+  });
+  valveRoot.addComponent('rigidbody', { type: 'kinematic', friction: 0.5, restitution: 0 });
+  sceneRoot.addChild(valveRoot);
+  const valveBody = addPrimitive(pc, app, 'Serre 7 · corps de vanne', 'cylinder',
+    [0, 0, 0], [0.13, 0.42, 0.13], valveMetal, { cast: true }, undefined, valveRoot);
+  valveBody.setLocalEulerAngles(0, 0, 90);
+  const valveHandle = addPrimitive(pc, app, 'Serre 7 · poignée de vanne', 'box',
+    [0, 0, 0], [0.09, 0.72, 0.09], valveMetal, { cast: true }, undefined, valveRoot);
+  valveHandle.setLocalEulerAngles(0, 0, 90);
+
+  // The open south-facing exit uses the same portal coordinates as worldNavigation.ts.
+  for (const x of layout.exit.pillarsX) {
+    addPrimitive(pc, app, `Serre 7 · montant de sortie ${x}`, 'box',
+      [x, WORLD_SURFACE_Y + layout.exit.pillarY, layout.exit.center[2]],
+      [layout.exit.pillarHalfExtents[0] * 2, layout.exit.pillarHalfExtents[1] * 2, layout.exit.pillarHalfExtents[2] * 2],
+      frame, { cast: true, receive: true }, staticBatchGroupId, sceneRoot);
+  }
+  addPrimitive(pc, app, 'Serre 7 · linteau de sortie', 'box',
+    [layout.exit.center[0], WORLD_SURFACE_Y + layout.exit.lintelY, layout.exit.center[2]],
+    [layout.exit.lintelHalfExtents[0] * 2, layout.exit.lintelHalfExtents[1] * 2, layout.exit.lintelHalfExtents[2] * 2],
+    frame, { cast: true, receive: true }, staticBatchGroupId, sceneRoot);
+  const exitRing = addPrimitive(pc, app, 'Serre 7 · arche lumineuse de sortie', 'torus',
+    [layout.exit.center[0], WORLD_SURFACE_Y + 0.035, 9.5], [1.28, 1.28, 0.06], capsuleGlow,
+    { cast: false, receive: true }, staticBatchGroupId, sceneRoot);
+  exitRing.setLocalEulerAngles(90, 0, 0);
+
+  const pointLight = new pc.Entity('Serre 7 · lumière horticole');
+  pointLight.setLocalPosition(0, 3, -5);
+  pointLight.addComponent('light', {
+    type: 'point',
+    color: new pc.Color(0.60, 0.86, 0.60),
+    intensity: 4.2,
+    range: 14,
+    castShadows: false,
+  });
+  sceneRoot.addChild(pointLight);
+
+  return { seedBed, seedlingRoot, valveRoot, valveBody, valveHandle, valveMetal, valveActive, capsuleGlow };
 }
 
 function instantiateContainer(
@@ -393,6 +727,7 @@ function instantiateContainer(
   scale = 1,
   yawDegrees = 0,
   batchGroupId?: number,
+  parent?: PlayCanvasEntity,
 ): PlayCanvasEntity {
   const entity = container.instantiateRenderEntity({ castShadows: true, receiveShadows: true });
   if (batchGroupId !== undefined) {
@@ -402,14 +737,19 @@ function instantiateContainer(
   entity.setLocalPosition(position[0], position[1], position[2]);
   entity.setLocalEulerAngles(0, yawDegrees, 0);
   entity.setLocalScale(scale, scale, scale);
-  app.root.addChild(entity);
+  (parent ?? app.root).addChild(entity);
   return entity;
 }
 
-function updateCameraOrbit(camera: PlayCanvasEntity, yaw: number, pitch: number, distance: number) {
-  const targetX = 0;
-  const targetY = 1.2;
-  const targetZ = 0;
+function updateCameraOrbit(
+  camera: PlayCanvasEntity,
+  yaw: number,
+  pitch: number,
+  distance: number,
+  targetX: number,
+  targetY: number,
+  targetZ: number,
+) {
   const horizontal = Math.cos(pitch) * distance;
   camera.setLocalPosition(
     targetX + Math.sin(yaw) * horizontal,
@@ -422,9 +762,17 @@ function updateCameraOrbit(camera: PlayCanvasEntity, yaw: number, pitch: number,
 export async function createPlayCanvasWorld(
   canvas: HTMLCanvasElement,
   onStatus: (status: RendererStatus) => void,
+  initialSnapshot: PlayCanvasWorldSnapshot,
+  onPlayerPosition: (position: [number, number, number]) => void,
+  onInteractTarget: (target: PlayCanvasInteractionTarget) => boolean,
+  onZoneTransition: (zone: PlayCanvasWorldSnapshot['zone'], position: [number, number, number]) => void,
 ): Promise<PlayCanvasWorldHandle> {
   const pc = await import('playcanvas');
-  onStatus({ phase: 'starting', message: 'Initialisation du périphérique graphique WebGPU / WebGL2…' });
+  onStatus({ phase: 'starting', message: 'Chargement d’Ammo, puis initialisation du périphérique WebGPU / WebGL2…' });
+  // sync-ammo 0.1.2 documents a default ESM export but does not ship
+  // a matching declaration file; keep the assertion narrow and avoid any.
+  const ammoModule = await import('sync-ammo') as unknown as { default: object };
+  (globalThis as typeof globalThis & { Ammo?: object }).Ammo = ammoModule.default;
 
   const deviceOptions = {
     // CameraFrame TAA is the primary anti-aliasing path. Avoid a second MSAA
@@ -443,21 +791,546 @@ export async function createPlayCanvasWorld(
     deviceTypes: [pc.DEVICETYPE_WEBGPU],
   });
   const backend: 'WebGPU' | 'WebGL 2' = device.deviceType === pc.DEVICETYPE_WEBGPU ? 'WebGPU' : 'WebGL 2';
-  const gpu = device.unmaskedRenderer || 'GPU non exposé par le navigateur';
+  const gpu = getUnmaskedRenderer(device) ?? 'GPU non exposé par le navigateur';
   // Enable asynchronous GPU frame timings when the backend exposes a timer
   // profiler (WebGL timer-query / WebGPU timestamp-query). Unsupported devices
   // simply keep gpuFrameTime undefined; CPU and draw-call counters still work.
   if (device.gpuProfiler) device.gpuProfiler.enabled = true;
-  const lowTierGpu = /GTX\s*9\d\d|GTX\s*10\d\d|Intel\(R\).*HD|UHD Graphics/i.test(gpu);
-  let quality: RenderQuality = lowTierGpu ? 'low' : 'balanced';
+  // Software renderers need an explicit compatibility profile; unknown GPU strings
+  // are classified from sustained frame times after the first completed frames.
+  let runtimeConstrained = isSoftwareRenderer(gpu);
+  let quality: RenderQuality = requiresLowTierProfile(gpu) ? 'low' : 'balanced';
 
   const options = new pc.AppOptions();
   options.graphicsDevice = device;
-  options.componentSystems = [pc.RenderComponentSystem, pc.CameraComponentSystem, pc.LightComponentSystem];
+  // AppBase creates no BatchManager unless the constructor is supplied in AppOptions.
+  // The regional scene relies on spatial groups to keep static meshes batched per 128 m cell.
+  if (typeof pc.BatchManager !== 'function') {
+    throw new Error('BatchManager absent du package PlayCanvas : le batching spatial ne peut pas être initialisé.');
+  }
+  options.batchManager = pc.BatchManager;
+  options.componentSystems = [
+    pc.RenderComponentSystem,
+    pc.CameraComponentSystem,
+    pc.LightComponentSystem,
+    pc.CollisionComponentSystem,
+    pc.RigidBodyComponentSystem,
+  ];
   options.resourceHandlers = [pc.TextureHandler, pc.ContainerHandler];
 
   const app = new pc.AppBase(canvas);
   app.init(options);
+  if (!app.batcher) {
+    app.destroy();
+    throw new Error('AppBase n’a pas initialisé le BatchManager malgré sa déclaration dans AppOptions.');
+  }
+  type AmmoReadyRigidBodySystem = NonNullable<typeof app.systems.rigidbody> & {
+    dispatcher?: unknown;
+    onLibraryLoaded?: () => void;
+  };
+  const physicsSystem = app.systems.rigidbody as AmmoReadyRigidBodySystem | undefined;
+  if (physicsSystem && !physicsSystem.dispatcher) physicsSystem.onLibraryLoaded?.();
+  if (!physicsSystem?.physicsWorld) {
+    app.destroy();
+    throw new Error('Le backend Ammo n’a pas initialisé le monde physique PlayCanvas.');
+  }
+  physicsSystem.gravity.set(0, -18, 0);
+
+  // These nodes are visual projections only. Their IDs always point back to
+  // the authoritative PhysicalWorld records; no renderer entity owns stock,
+  // position, jobs or resident schedules.
+  const regionalSceneRoot = new pc.Entity('Scene root · Zone Verte');
+  const greenhouseSceneRoot = new pc.Entity('Scene root · Serre 7');
+  regionalSceneRoot.enabled = initialSnapshot.zone === 'zone_verte';
+  greenhouseSceneRoot.enabled = initialSnapshot.zone === 'serre7';
+  app.root.addChild(regionalSceneRoot);
+  app.root.addChild(greenhouseSceneRoot);
+  const projectionRoot = new pc.Entity('Authoritative gameplay projections');
+  app.root.addChild(projectionRoot);
+  let greenhouseScene: ReturnType<typeof addAuthoredGreenhouseWorld> | null = null;
+  let activeZone: PlayCanvasWorldSnapshot['zone'] = initialSnapshot.zone;
+  const playerMarkerMaterial = makeMaterial(pc, '#d5b17a', 0.12);
+  const playerActor = initialSnapshot.actors.find(actor => actor.kind === 'player');
+  if (!playerActor) {
+    app.destroy();
+    throw new Error('Le snapshot du monde ne contient pas l’acteur joueur persistant bud.');
+  }
+  const playerEntity = new pc.Entity('entityId:actor:bud · Ammo capsule');
+  playerEntity.setLocalPosition(playerActor.position.x, playerActor.position.y, playerActor.position.z);
+  playerEntity.addComponent('collision', {
+    type: 'capsule',
+    axis: 1,
+    radius: PLAYER_COLLIDER.radius,
+    height: PLAYER_COLLIDER.halfHeight * 2 + PLAYER_COLLIDER.radius * 2,
+    linearOffset: new pc.Vec3(0, PLAYER_COLLIDER.centerY, 0),
+  });
+  playerEntity.addComponent('rigidbody', {
+    type: 'dynamic',
+    mass: 74,
+    friction: 0.12,
+    restitution: 0,
+    linearDamping: 0.04,
+    angularDamping: 1,
+  });
+  if (!playerEntity.rigidbody) {
+    app.destroy();
+    throw new Error('Le corps physique Ammo de Bud n’a pas pu être créé.');
+  }
+  playerEntity.rigidbody.angularFactor = new pc.Vec3(0, 0, 0);
+  playerEntity.rigidbody.gravityScale = PLAYER_MOVEMENT.gravity / 18;
+  app.root.addChild(playerEntity);
+
+  // PlayCanvas-native Bud avatar: metre-based botanical head, fabric hoodie,
+  // articulated arms/legs, face, headset, hands and layered sneakers.
+  const armRigs: { shoulder: PlayCanvasEntity; elbow: PlayCanvasEntity }[] = [];
+  const budVisual = new pc.Entity('Bud · PlayCanvas botanical character rig');
+  budVisual.setLocalPosition(0, PLAYER_MOVEMENT.visualRootOffset, 0);
+  budVisual.setLocalScale(BUD_VISUAL_SCALE, BUD_VISUAL_SCALE, BUD_VISUAL_SCALE);
+  playerEntity.addChild(budVisual);
+
+  const budCloth = makeMaterial(pc, '#596b4a', 0.08);
+  const budClothDark = makeMaterial(pc, '#354536', 0.035);
+  const budClothLight = makeMaterial(pc, '#7b8960', 0.06);
+  const budLeather = makeMaterial(pc, '#171c19', 0.03);
+  const budRubber = makeMaterial(pc, '#080c0a', 0.02);
+  const budSole = makeMaterial(pc, '#d0d0c2', 0.04);
+  const budSkin = makeMaterial(pc, '#bd8b69', 0.05);
+  const budSkinShadow = makeMaterial(pc, '#98694f', 0.035);
+  const budLeafDark = makeMaterial(pc, '#285b2d', 0.06);
+  const budLeaf = makeMaterial(pc, '#4c873d', 0.075);
+  const budLeafLight = makeMaterial(pc, '#85a94f', 0.08);
+  const budFlower = makeMaterial(pc, '#c2d4a2', 0.16);
+  const budPistil = makeMaterial(pc, '#d7a34c', 0.18);
+  const budEye = makeMaterial(pc, '#151a16', 0.025);
+  const budMouth = makeMaterial(pc, '#25100f', 0.02);
+  const budNeon = makeMaterial(pc, '#72e43c', 0.32);
+  const budMetal = makeMaterial(pc, '#778879', 0.72);
+  const budHeadsetBand = makeMaterial(pc, '#1c2920', 0.045);
+
+  // Core silhouette and hoodie construction.
+  const torso = new pc.Entity('Bud rig · torso animation node');
+  torso.setLocalPosition(0, 0, 0);
+  budVisual.addChild(torso);
+  addPrimitive(pc, app, 'Bud · hoodie torso', 'cylinder', [0, 0.69, 0], [0.355, 0.68, 0.285], budCloth, { cast: true }, undefined, torso);
+  addPrimitive(pc, app, 'Bud · hoodie hem', 'torus', [0, 0.37, 0], [0.30, 0.045, 0.245], budClothDark, { cast: true }, undefined, torso);
+  addPrimitive(pc, app, 'Bud · front kangaroo pocket', 'box', [0, 0.55, 0.264], [0.34, 0.19, 0.045], budClothDark, { cast: true }, undefined, torso);
+  addPrimitive(pc, app, 'Bud · hood behind head', 'sphere', [0, 1.17, -0.09], [0.275, 0.31, 0.23], budClothDark, { cast: true }, undefined, torso);
+  for (const side of [-1, 1] as const) {
+    const cord = addPrimitive(pc, app, `Bud · hoodie drawcord ${side}`, 'cylinder',
+      [side * 0.095, 0.89, 0.274], [0.012, 0.22, 0.012], budSole, { cast: true }, undefined, torso);
+    cord.setLocalEulerAngles(0, 0, side * 5);
+    addPrimitive(pc, app, `Bud · drawcord tip ${side}`, 'sphere',
+      [side * 0.095, 0.775, 0.274], [0.022, 0.025, 0.022], budMetal, { cast: true }, undefined, torso);
+  }
+  addPrimitive(pc, app, 'Bud · hoodie chest panel', 'box',
+    [0, 0.93, 0.279], [0.27, 0.055, 0.022], budClothLight, { cast: true }, undefined, torso);
+  addPrimitive(pc, app, 'Bud · hoodie chest badge', 'sphere',
+    [0, 0.79, 0.291], [0.075, 0.075, 0.025], budNeon, { cast: true }, undefined, torso);
+
+  // Articulated upper/lower limbs: joint transforms are updated from the shared gait model.
+  const legRigs: { hip: PlayCanvasEntity; knee: PlayCanvasEntity }[] = [];
+  for (const side of [-1, 1] as const) {
+    const hip = new pc.Entity(`Bud rig · ${side < 0 ? 'left' : 'right'} hip pivot`);
+    hip.setLocalPosition(side * 0.125, 0.39, 0);
+    torso.addChild(hip);
+    addPrimitive(pc, app, `Bud · ${side < 0 ? 'left' : 'right'} trouser leg`, 'cylinder',
+      [0, -0.105, 0], [0.105, 0.255, 0.115], budClothDark, { cast: true }, undefined, hip);
+    const knee = new pc.Entity(`Bud rig · ${side < 0 ? 'left' : 'right'} knee pivot`);
+    knee.setLocalPosition(0, -0.22, 0);
+    hip.addChild(knee);
+    addPrimitive(pc, app, `Bud · ${side < 0 ? 'left' : 'right'} lower leg`, 'cylinder',
+      [0, -0.105, 0], [0.08, 0.22, 0.09], budLeather, { cast: true }, undefined, knee);
+    addPrimitive(pc, app, `Bud · ${side < 0 ? 'left' : 'right'} sneaker upper`, 'sphere',
+      [0, -0.17, 0.075], [0.12, 0.075, 0.19], budLeather, { cast: true }, undefined, knee);
+    addPrimitive(pc, app, `Bud · ${side < 0 ? 'left' : 'right'} sneaker sole`, 'box',
+      [0, -0.22, 0.075], [0.238, 0.045, 0.34], budRubber, { cast: true }, undefined, knee);
+    addPrimitive(pc, app, `Bud · ${side < 0 ? 'left' : 'right'} sneaker midsole`, 'box',
+      [0, -0.197, 0.075], [0.226, 0.025, 0.328], budSole, { cast: true }, undefined, knee);
+    addPrimitive(pc, app, `Bud · ${side < 0 ? 'left' : 'right'} neon sneaker stripe`, 'box',
+      [side * 0.085, -0.208, 0.084], [0.018, 0.025, 0.20], budNeon, { cast: true }, undefined, knee);
+    legRigs.push({ hip, knee });
+
+    const shoulder = new pc.Entity(`Bud rig · ${side < 0 ? 'left' : 'right'} shoulder pivot`);
+    shoulder.setLocalPosition(side * 0.315, 0.99, 0);
+    torso.addChild(shoulder);
+    const sleeve = addPrimitive(pc, app, `Bud · ${side < 0 ? 'left' : 'right'} hoodie sleeve`, 'cylinder',
+      [side * 0.025, -0.19, 0], [0.13, 0.29, 0.135], budCloth, { cast: true }, undefined, shoulder);
+    sleeve.setLocalEulerAngles(0, 0, side * -7);
+    const elbow = new pc.Entity(`Bud rig · ${side < 0 ? 'left' : 'right'} elbow pivot`);
+    elbow.setLocalPosition(side * 0.045, -0.39, 0.015);
+    shoulder.addChild(elbow);
+    addPrimitive(pc, app, `Bud · ${side < 0 ? 'left' : 'right'} forearm`, 'cylinder',
+      [side * 0.015, -0.115, 0.018], [0.085, 0.20, 0.09], budSkin, { cast: true }, undefined, elbow);
+    addPrimitive(pc, app, `Bud · ${side < 0 ? 'left' : 'right'} cuff`, 'torus',
+      [side * 0.015, -0.205, 0.018], [0.086, 0.025, 0.086], budClothDark, { cast: true }, undefined, elbow);
+    addPrimitive(pc, app, `Bud · ${side < 0 ? 'left' : 'right'} palm`, 'sphere',
+      [side * 0.015, -0.255, 0.055], [0.07, 0.07, 0.05], budSkin, { cast: true }, undefined, elbow);
+    for (let finger = 0; finger < 4; finger += 1) {
+      addPrimitive(pc, app, `Bud · ${side < 0 ? 'left' : 'right'} finger ${finger}`, 'cylinder',
+        [side * 0.015 + (finger - 1.5) * 0.028, -0.315, 0.075],
+        [0.014, 0.065, 0.014], budSkin, { cast: true }, undefined, elbow);
+    }
+    addPrimitive(pc, app, `Bud · ${side < 0 ? 'left' : 'right'} thumb`, 'sphere',
+      [side * 0.08, -0.27, 0.07], [0.025, 0.045, 0.025], budSkinShadow, { cast: true }, undefined, elbow);
+    armRigs.push({ shoulder, elbow });
+  }
+
+  // Botanical head, facial features and headset.
+  const head = new pc.Entity('Bud rig · head and expression node');
+  head.setLocalPosition(0, 1.18, 0);
+  torso.addChild(head);
+  addPrimitive(pc, app, 'Bud · botanical face', 'sphere', [0, 0, 0.015], [0.245, 0.255, 0.22], budSkin, { cast: true }, undefined, head);
+  addPrimitive(pc, app, 'Bud · jaw shadow', 'sphere', [0, -0.13, 0.06], [0.16, 0.09, 0.17], budSkinShadow, { cast: true }, undefined, head);
+  for (const side of [-1, 1] as const) {
+    addPrimitive(pc, app, `Bud · eye ${side}`, 'sphere',
+      [side * 0.088, 0.018, 0.206], [0.035, 0.044, 0.022], budEye, { cast: true }, undefined, head);
+    addPrimitive(pc, app, `Bud · eye glint ${side}`, 'sphere',
+      [side * 0.096, 0.032, 0.225], [0.009, 0.011, 0.006], budSole, { cast: true }, undefined, head);
+    addPrimitive(pc, app, `Bud · headset cup ${side}`, 'cylinder',
+      [side * 0.255, 0.005, -0.015], [0.09, 0.15, 0.15], budHeadsetBand, { cast: true }, undefined, head);
+    addPrimitive(pc, app, `Bud · headset pad ${side}`, 'torus',
+      [side * 0.255, 0.005, 0.005], [0.095, 0.095, 0.045], budMetal, { cast: true }, undefined, head);
+  }
+  const headsetArc = addPrimitive(pc, app, 'Bud · headset crown band', 'torus',
+    [0, 0.17, -0.005], [0.235, 0.235, 0.035], budHeadsetBand, { cast: true }, undefined, head);
+  headsetArc.setLocalEulerAngles(90, 0, 0);
+  addPrimitive(pc, app, 'Bud · mouth aperture', 'sphere',
+    [0, -0.105, 0.195], [0.055, 0.028, 0.014], budMouth, { cast: true }, undefined, head);
+  addPrimitive(pc, app, 'Bud · lower lip', 'sphere',
+    [0, -0.139, 0.197], [0.046, 0.012, 0.012], budSkinShadow, { cast: true }, undefined, head);
+
+  // Seven cannabis flower clusters with toothed leaflets, pale trichomes and amber pistils.
+  const crown = new pc.Entity('Bud rig · seven-cluster cannabis crown');
+  crown.setLocalPosition(0, 0.16, -0.02);
+  head.addChild(crown);
+  addPrimitive(pc, app, 'Bud · central flower core', 'sphere',
+    [0, 0.045, 0], [0.115, 0.16, 0.11], budLeafDark, { cast: true }, undefined, crown);
+  for (let cluster = 0; cluster < 7; cluster += 1) {
+    const angle = cluster / 7 * Math.PI * 2;
+    const x = Math.cos(angle) * 0.115;
+    const z = Math.sin(angle) * 0.095;
+    addPrimitive(pc, app, `Bud · flower cluster ${cluster + 1}`, 'sphere',
+      [x, 0.055 + (cluster % 3) * 0.018, z], [0.075, 0.095, 0.072],
+      cluster % 2 ? budLeaf : budLeafDark, { cast: true }, undefined, crown);
+    for (let leaflet = 0; leaflet < 5; leaflet += 1) {
+      const leafAngle = angle + (leaflet - 2) * 0.29;
+      const height = 0.02 + leaflet * 0.018;
+      const leaf = addPrimitive(pc, app, `Bud · serrated leaflet ${cluster + 1}-${leaflet + 1}`, 'sphere',
+        [x + Math.cos(leafAngle) * 0.095, height, z + Math.sin(leafAngle) * 0.072],
+        [0.045, 0.095, 0.014], leaflet % 2 ? budLeafLight : budLeaf,
+        { cast: true }, undefined, crown);
+      leaf.setLocalEulerAngles(0, leafAngle * 180 / Math.PI, (leaflet - 2) * 12);
+    }
+    for (let pistil = 0; pistil < 3; pistil += 1) {
+      addPrimitive(pc, app, `Bud · amber pistil ${cluster + 1}-${pistil + 1}`, 'cylinder',
+        [x + (pistil - 1) * 0.025, 0.11 + (pistil % 2) * 0.02, z],
+        [0.004, 0.045, 0.004], budPistil, { cast: true }, undefined, crown);
+    }
+  }
+  for (let trichome = 0; trichome < 18; trichome += 1) {
+    const angle = trichome * 2.399963;
+    const radius = 0.055 + (trichome % 4) * 0.016;
+    addPrimitive(pc, app, `Bud · flower trichome ${trichome + 1}`, 'sphere',
+      [Math.cos(angle) * radius, 0.13 + (trichome % 5) * 0.009, Math.sin(angle) * radius],
+      [0.009, 0.014, 0.009], budFlower, { cast: true }, undefined, crown);
+  }
+  let lastReportedPlayerPosition: [number, number, number] = [
+    playerActor.position.x, playerActor.position.y, playerActor.position.z,
+  ];
+  const actorMarkerMaterial = makeMaterial(pc, '#9a8060', 0.1);
+  const itemMarkerMaterial = makeMaterial(pc, '#d3bd7c', 0.14);
+  const containerMarkerMaterial = makeMaterial(pc, '#70543b', 0.12);
+  const workstationMarkerMaterial = makeMaterial(pc, '#6d765e', 0.16);
+  const failedWorkstationMarkerMaterial = makeMaterial(pc, '#8d4d42', 0.12);
+  const actorNodes = new Map<string, PlayCanvasEntity>();
+  const itemNodes = new Map<string, PlayCanvasEntity>();
+  const itemEntityIds = new WeakMap<PlayCanvasEntity, string>();
+  const worldEntityTargets = new WeakMap<PlayCanvasEntity, PlayCanvasInteractionTarget>();
+  const containerNodes = new Map<string, PlayCanvasEntity>();
+  const workstationNodes = new Map<string, PlayCanvasEntity>();
+  const residentNodes = new Map<string, PlayCanvasEntity>();
+  const cropNodes = new Map<string, PlayCanvasEntity>();
+  const residentSkinMaterial = makeMaterial(pc, '#bd8b69', 0.06);
+  const residentProfessionMaterials = new Map<string, PcStandardMaterial>();
+  const residentProfessionColors: Readonly<Record<string, string>> = {
+    cultivateur: '#6f8553', teilleur: '#82905a', papetier: '#a18c67', meunier: '#8b7757',
+    boulanger: '#9a6848', fileuse: '#8b7660', tisserand: '#586e60', cordier: '#8b815e',
+    tailleur: '#76677a', carrier: '#70695b', macon: '#827a69', tavernier: '#76513e',
+    marchand: '#65796a', herboriste: '#647a55', pressier: '#a28a62', artisan: '#566b61',
+    mendiant: '#796d5d',
+  };
+  const cropStageMaterials = new Map<string, PcStandardMaterial>();
+  const getResidentMaterial = (profession: string) => {
+    let material = residentProfessionMaterials.get(profession);
+    if (!material) {
+      material = makeMaterial(pc, residentProfessionColors[profession] ?? '#6b765d', 0.04);
+      residentProfessionMaterials.set(profession, material);
+    }
+    return material;
+  };
+  const getCropStageMaterial = (stage: string) => {
+    let material = cropStageMaterials.get(stage);
+    if (!material) {
+      const color = stage === 'withered' ? '#897650' : stage === 'mature' ? '#b6a25e' : stage === 'flowering' ? '#8fa55e' : '#637d49';
+      material = makeMaterial(pc, color, 0.02);
+      cropStageMaterials.set(stage, material);
+    }
+    return material;
+  };
+
+  const synchronizeProjection = <T extends { id: string }>(
+    existing: Map<string, PlayCanvasEntity>,
+    entries: readonly T[],
+    create: (entry: T) => PlayCanvasEntity,
+    update: (entity: PlayCanvasEntity, entry: T) => void,
+  ) => {
+    const seen = new Set<string>();
+    for (const entry of entries) {
+      seen.add(entry.id);
+      let entity = existing.get(entry.id);
+      if (!entity) {
+        entity = create(entry);
+        existing.set(entry.id, entity);
+      }
+      update(entity, entry);
+    }
+    for (const [id, entity] of existing) {
+      if (seen.has(id)) continue;
+      entity.destroy();
+      existing.delete(id);
+    }
+  };
+
+  let activeWorldItems: PlayCanvasWorldSnapshot['items'] = initialSnapshot.items
+    .filter(item => item.zoneId === initialSnapshot.zone);
+  let cartModel: RenderContainer | null = null;
+  const shipmentNodes = new Map<string, PlayCanvasEntity>();
+
+  const synchronizeShipmentCarts = (snapshot: PlayCanvasWorldSnapshot) => {
+    const shipments = snapshot.zone === 'zone_verte' ? snapshot.shipments : [];
+    const seen = new Set<string>();
+    if (cartModel) {
+      for (const shipment of shipments) {
+        const pose = getPlayCanvasShipmentPose(shipment, WORLD_SURFACE_Y + 0.10);
+        if (!pose) continue;
+        seen.add(shipment.id);
+        let cart = shipmentNodes.get(shipment.id);
+        if (!cart) {
+          cart = instantiateContainer(
+            cartModel,
+            app,
+            `entityId:shipment:${shipment.id}`,
+            [pose.x, pose.y, pose.z],
+            0.82,
+            pose.yaw * 180 / Math.PI,
+            undefined,
+            projectionRoot,
+          );
+          cart.name = `entityId:shipment:${shipment.id} · ${shipment.good} × ${shipment.amount}`;
+          shipmentNodes.set(shipment.id, cart);
+        } else {
+          cart.setLocalPosition(pose.x, pose.y, pose.z);
+          cart.setLocalEulerAngles(0, pose.yaw * 180 / Math.PI, 0);
+          cart.enabled = true;
+          cart.name = `entityId:shipment:${shipment.id} · ${shipment.good} × ${shipment.amount} · ${shipment.returning ? 'retour' : 'livraison'}`;
+        }
+      }
+    }
+    for (const [id, cart] of shipmentNodes) {
+      if (seen.has(id)) continue;
+      cart.destroy();
+      shipmentNodes.delete(id);
+    }
+    canvas.dataset.playcanvasShipmentCount = String(shipmentNodes.size);
+  };
+
+  const updateWorld = (snapshot: PlayCanvasWorldSnapshot) => {
+    activeZone = snapshot.zone;
+    synchronizeShipmentCarts(snapshot);
+    regionalSceneRoot.enabled = snapshot.zone === 'zone_verte';
+    greenhouseSceneRoot.enabled = snapshot.zone === 'serre7';
+    activeWorldItems = snapshot.items.filter(item => item.zoneId === snapshot.zone);
+    if (greenhouseScene) {
+      greenhouseScene.seedlingRoot.enabled = snapshot.greenhouse.seedPlanted;
+      const valveMaterial = snapshot.greenhouse.valveActivated
+        ? greenhouseScene.valveActive
+        : greenhouseScene.valveMetal;
+      if (greenhouseScene.valveBody.render) {
+        greenhouseScene.valveBody.render.material = valveMaterial;
+      }
+      if (greenhouseScene.valveHandle.render) {
+        greenhouseScene.valveHandle.render.material = valveMaterial;
+      }
+    }
+    const playerSnapshot = snapshot.actors.find(actor => actor.kind === 'player');
+    if (playerSnapshot) {
+      const externalDisplacement = Math.hypot(
+        playerSnapshot.position.x - lastReportedPlayerPosition[0],
+        playerSnapshot.position.y - lastReportedPlayerPosition[1],
+        playerSnapshot.position.z - lastReportedPlayerPosition[2],
+      );
+      // Large out-of-band moves represent a save load, zone transition or
+      // authoritative recovery. Normal physics samples are never teleported.
+      if (externalDisplacement > 0.45) {
+        playerEntity.rigidbody?.teleport(
+          playerSnapshot.position.x,
+          playerSnapshot.position.y,
+          playerSnapshot.position.z,
+        );
+        lastReportedPlayerPosition = [playerSnapshot.position.x, playerSnapshot.position.y, playerSnapshot.position.z];
+      }
+      if (playerSnapshot.heading !== undefined) {
+        budVisual.setLocalEulerAngles(0, playerSnapshot.heading * 180 / Math.PI, 0);
+      }
+    }
+    synchronizeProjection(
+      actorNodes,
+      snapshot.zone === 'zone_verte' ? snapshot.actors.filter(actor => actor.kind !== 'player') : [],
+      actor => addPrimitive(
+        pc, app, `Gameplay actor · ${actor.id}`, 'sphere',
+        [actor.position.x, actor.position.y + 0.78, actor.position.z],
+        actor.kind === 'player' ? [0.42, 0.78, 0.34] : [0.32, 0.62, 0.28],
+        actor.kind === 'player' ? playerMarkerMaterial : actorMarkerMaterial,
+        { cast: true, receive: true }, undefined, projectionRoot,
+      ),
+      (entity, actor) => {
+        entity.name = `entityId:actor:${actor.id}`;
+        entity.setLocalPosition(actor.position.x, actor.position.y + 0.78, actor.position.z);
+        if (actor.heading !== undefined) entity.setLocalEulerAngles(0, actor.heading * 180 / Math.PI, 0);
+      },
+    );
+
+    synchronizeProjection(
+      itemNodes,
+      activeWorldItems,
+      item => {
+        const entity = addPrimitive(
+          pc, app, `World item · ${item.id}`, 'box',
+          [item.position.x, item.position.y + 0.16, item.position.z],
+          [0.28, 0.28, 0.28], itemMarkerMaterial,
+          { cast: true, receive: true }, undefined, projectionRoot,
+        );
+        entity.addComponent('collision', {
+          type: 'box',
+          halfExtents: new pc.Vec3(0.18, 0.18, 0.18),
+        });
+        entity.addComponent('rigidbody', {
+          type: 'kinematic',
+          friction: 0.45,
+          restitution: 0,
+        });
+        itemEntityIds.set(entity, item.id);
+        worldEntityTargets.set(entity, { kind: 'item', id: item.id });
+        return entity;
+      },
+      (entity, item) => {
+        entity.name = `entityId:item:${item.id} · ${item.definitionId} × ${item.quantity}`;
+        entity.setLocalPosition(item.position.x, item.position.y + 0.16, item.position.z);
+      },
+    );
+
+    synchronizeProjection(
+      containerNodes,
+      snapshot.zone === 'zone_verte' ? snapshot.containers : [],
+      container => {
+        const entity = addPrimitive(
+          pc, app, `Physical container · ${container.id}`, 'box',
+          [container.position.x, container.position.y + 0.34, container.position.z],
+          [0.72, 0.68, 0.58], containerMarkerMaterial,
+          { cast: true, receive: true }, undefined, projectionRoot,
+        );
+        entity.addComponent('collision', { type: 'box', halfExtents: new pc.Vec3(0.38, 0.36, 0.30) });
+        entity.addComponent('rigidbody', { type: 'kinematic' });
+        worldEntityTargets.set(entity, { kind: 'container', id: container.id });
+        return entity;
+      },
+      (entity, container) => {
+        entity.name = `entityId:container:${container.id} · ${container.itemCount} stacks`;
+        entity.setLocalPosition(container.position.x, container.position.y + 0.34, container.position.z);
+      },
+    );
+
+    synchronizeProjection(
+      workstationNodes,
+      snapshot.zone === 'zone_verte' ? snapshot.workstations : [],
+      station => {
+        const entity = addPrimitive(
+          pc, app, `Physical workstation · ${station.id}`, 'cylinder',
+          [station.position.x, station.position.y + 0.48, station.position.z],
+          [0.52, 0.96, 0.52],
+          station.operationalStatus === 'failed' ? failedWorkstationMarkerMaterial : workstationMarkerMaterial,
+          { cast: true, receive: true }, undefined, projectionRoot,
+        );
+        entity.addComponent('collision', { type: 'box', halfExtents: new pc.Vec3(0.30, 0.50, 0.30) });
+        entity.addComponent('rigidbody', { type: 'kinematic' });
+        worldEntityTargets.set(entity, { kind: 'workstation', id: station.id });
+        return entity;
+      },
+      (entity, station) => {
+        entity.name = `entityId:workstation:${station.id} · ${station.operationalStatus ?? 'legacy'} · ${Math.round(station.condition)}%`;
+        entity.setLocalPosition(station.position.x, station.position.y + 0.48, station.position.z);
+      },
+    );
+
+    synchronizeProjection(
+      residentNodes,
+      snapshot.zone === 'zone_verte' ? snapshot.residents : [],
+      resident => {
+        const root = new pc.Entity(`Resident · ${resident.id}`);
+        projectionRoot.addChild(root);
+        root.addComponent('collision', { type: 'box', halfExtents: new pc.Vec3(0.18, 0.68, 0.18) });
+        root.addComponent('rigidbody', { type: 'kinematic' });
+        worldEntityTargets.set(root, { kind: 'resident', id: resident.id });
+        addPrimitive(pc, app, `Resident body · ${resident.profession}`, 'cylinder',
+          [0, 0.72, 0], [0.30, 0.72, 0.27], getResidentMaterial(resident.profession),
+          { cast: true, receive: true }, undefined, root);
+        addPrimitive(pc, app, 'Resident head', 'sphere',
+          [0, 1.20, 0], [0.21, 0.23, 0.20], residentSkinMaterial,
+          { cast: true, receive: true }, undefined, root);
+        addPrimitive(pc, app, 'Resident belt', 'box',
+          [0, 0.47, 0], [0.34, 0.075, 0.29], actorMarkerMaterial,
+          { cast: false }, undefined, root);
+        return root;
+      },
+      (entity, resident) => {
+        entity.name = `entityId:resident:${resident.id} · ${resident.profession} · ${resident.activity}`;
+        entity.setLocalPosition(resident.position.x, resident.position.y, resident.position.z);
+        entity.setLocalEulerAngles(0, resident.heading * 180 / Math.PI, 0);
+      },
+    );
+
+    synchronizeProjection(
+      cropNodes,
+      snapshot.zone === 'zone_verte' ? snapshot.crops.filter(crop => crop.stage !== 'harvested') : [],
+      crop => {
+        const root = new pc.Entity(`Crop · ${crop.id}`);
+        projectionRoot.addChild(root);
+        root.addComponent('collision', { type: 'box', halfExtents: new pc.Vec3(0.28, 0.48, 0.28) });
+        root.addComponent('rigidbody', { type: 'kinematic' });
+        worldEntityTargets.set(root, { kind: 'crop', id: crop.id, plotId: crop.plotId, stage: crop.stage });
+        const height = crop.stage === 'seedling' ? 0.22
+          : crop.stage === 'vegetative' ? 0.48
+          : crop.stage === 'flowering' ? 0.70
+          : crop.stage === 'mature' ? 0.82 : 0.34;
+        for (const offset of [-0.12, 0, 0.12]) {
+          addPrimitive(pc, app, `Hemp stalk · ${crop.id}`, 'cone',
+            [offset, height * 0.5, Math.abs(offset) * 0.5],
+            [0.10, height, 0.10], getCropStageMaterial(crop.stage),
+            { cast: true, receive: true }, undefined, root);
+        }
+        return root;
+      },
+      (entity, crop) => {
+        entity.name = `entityId:crop:${crop.id} · ${crop.cultivarId} · ${crop.stage} · qualité ${Math.round(crop.quality)}%`;
+        entity.setLocalPosition(crop.position.x, crop.position.y, crop.position.z);
+        const height = crop.stage === 'seedling' ? 0.70
+          : crop.stage === 'vegetative' ? 1.0
+          : crop.stage === 'flowering' ? 1.25
+          : crop.stage === 'mature' ? 1.42 : 0.55;
+        entity.setLocalScale(1, height, 1);
+      },
+    );
+  };
   // AppBase initialization applies its own default canvas settings. Set the
   // adaptive DPR only after init, then resize the back buffer so the first
   // rendered frame cannot inherit the browser's uncapped devicePixelRatio.
@@ -466,6 +1339,7 @@ export async function createPlayCanvasWorld(
   // state. This keeps the static settlement cheap without merging the whole
   // region into one uncullable megamesh.
   const staticBatchGroup = app.batcher.addGroup('Ganja Dynasty · static regional chunks', false, 128);
+  const greenhouseBatchGroup = app.batcher.addGroup('Ganja Dynasty · Serre 7 static geometry', false, 64);
   app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
   app.setCanvasResolution(pc.RESOLUTION_AUTO);
   // Outdoor PBR is lit by a physically coherent sky + one sun. Keep the
@@ -474,9 +1348,9 @@ export async function createPlayCanvasWorld(
   app.scene.exposure = 1.0;
   app.scene.fog.type = pc.FOG_NONE; // DynamicSkyEffect provides height-aware aerial haze.
 
-  const totalAssets = 31; // 27 used PBR texture maps + 4 GLB containers.
-  onStatus({ phase: 'device-ready', message: 'Périphérique prêt. Préchargement du quartier et des matériaux PBR…', backend, gpu, quality, pixelRatio: device.maxPixelRatio, loadedAssets: 0, totalAssets });
-  onStatus({ phase: 'loading-world', message: 'Préchargement des 27 cartes PBR utilisées et des 4 modèles GLB…', backend, gpu, quality, pixelRatio: device.maxPixelRatio, loadedAssets: 0, totalAssets });
+  const totalAssets = 30; // 27 used PBR texture maps + cottage, oak and medieval cart GLB containers.
+  onStatus({ phase: 'device-ready', message: 'Périphérique prêt. Préchargement du quartier, des transports et des matériaux PBR…', backend, gpu, quality, pixelRatio: device.maxPixelRatio, loadedAssets: 0, totalAssets });
+  onStatus({ phase: 'loading-world', message: 'Préchargement des 27 cartes PBR utilisées et des 3 modèles GLB…', backend, gpu, quality, pixelRatio: device.maxPixelRatio, loadedAssets: 0, totalAssets });
 
   let loadedAssets = 0;
   const reportAsset = () => {
@@ -497,6 +1371,7 @@ export async function createPlayCanvasWorld(
   let cameraFrame: InstanceType<typeof pc.CameraFrame> | null = null;
   let dynamicSky: DynamicSkyRuntime | null = null;
   try {
+    updateWorld(initialSnapshot);
     // All regional source assets are decoded before the scene is started. The
     // previous Three.js renderer remains the production fallback until this
     // PlayCanvas scene passes the browser and gameplay migration gates.
@@ -507,7 +1382,6 @@ export async function createPlayCanvasWorld(
     const modelUrls = [
       ['/models/hemp-village-cottage.glb', 'hemp-village-cottage.glb'],
       ['/models/engine-preview/oak-tree.glb', 'oak-tree.glb'],
-      ['/models/engine-preview/hemp-field.glb', 'hemp-field.glb'],
       ['/models/engine-preview/medieval-cart.glb', 'medieval-cart.glb'],
     ] as const;
     const modelPromises = modelUrls.map(async ([url, name]) => {
@@ -515,24 +1389,26 @@ export async function createPlayCanvasWorld(
       reportAsset();
       return model;
     });
-    const [maps, [cottageModel, treeModel, hempFieldModel, cartModel]] = await Promise.all([
+    const [maps, [cottageModel, treeModel, loadedCartModel]] = await Promise.all([
       texturePromise,
       Promise.all(modelPromises),
     ]);
+    cartModel = loadedCartModel;
 
     const camera = createCamera(pc, app);
     const sun = createSun(pc, app);
-    addSettlementProps(pc, app, maps, staticBatchGroup.id);
-
-    for (const [index, [x, z, yaw]] of WORLD.cottagePositions.entries()) {
-      instantiateContainer(cottageModel, app, `Hemp cottage ${index + 1}`, [x, 0, z], WORLD.cottageScale, yaw * 180 / Math.PI, staticBatchGroup.id);
-    }
-    for (const [index, [x, z, scale]] of WORLD.treePositions.entries()) {
-      instantiateContainer(treeModel, app, `Oak tree ${index + 1}`, [x, 0, z], scale, (index * 37) % 360, staticBatchGroup.id);
-    }
-    instantiateContainer(hempFieldModel, app, 'Industrial hemp cultivation plot', [31, 0.02, 16], 1, 0, staticBatchGroup.id);
-    instantiateContainer(cartModel, app, 'Regional freight cart', [9.5, 0, 5.8], 0.78, -8);
-    app.batcher.generate([staticBatchGroup.id]);
+    const authoredWorld = addAuthoredRegionalWorld(
+      pc, app, maps, staticBatchGroup.id, cottageModel, treeModel, regionalSceneRoot,
+    );
+    greenhouseScene = addAuthoredGreenhouseWorld(pc, app, maps, greenhouseBatchGroup.id, greenhouseSceneRoot);
+    worldEntityTargets.set(greenhouseScene.valveRoot, { kind: 'greenhouse-valve', id: 'serre7-greenhouse-valve' });
+    onStatus({
+      phase: 'loading-world',
+      message: `Monde PlayCanvas : ${authoredWorld.buildingCount} bâtiments, ${authoredWorld.workshopCount} ateliers, ${authoredWorld.plotCount} parcelles, ${authoredWorld.roadCount} routes, ${authoredWorld.forestCount} arbres · Serre 7 et ses 34 plants chargés.`,
+      backend, gpu, quality, loadedAssets, totalAssets,
+    });
+    app.batcher.generate([staticBatchGroup.id, greenhouseBatchGroup.id]);
+    updateWorld(initialSnapshot);
 
     camera.camera!.gammaCorrection = pc.GAMMA_SRGB;
     cameraFrame = new pc.CameraFrame(app, camera.camera!);
@@ -567,10 +1443,10 @@ export async function createPlayCanvasWorld(
     const applyQuality = (next: RenderQuality) => {
       quality = next;
       const preset = QUALITY[next];
-      device.maxPixelRatio = Math.min(window.devicePixelRatio || 1, preset.pixelRatio);
+      device.maxPixelRatio = resolvePlayCanvasPixelRatio(window.devicePixelRatio || 1, preset.pixelRatio, runtimeConstrained);
       app.setCanvasResolution(pc.RESOLUTION_AUTO);
       app.resizeCanvas();
-      qualityLight.castShadows = true;
+      qualityLight.castShadows = !runtimeConstrained;
       qualityLight.shadowResolution = preset.shadowResolution;
       qualityLight.shadowDistance = preset.shadowDistance;
       qualityLight.numCascades = preset.cascades;
@@ -578,15 +1454,17 @@ export async function createPlayCanvasWorld(
       if (dynamicSky) {
         dynamicSky.cloudType = preset.volumetricClouds ? pc.CLOUDTYPE_VOLUMETRIC : pc.CLOUDTYPE_FLAT;
         dynamicSky.cloudResolution = preset.volumetricClouds ? 0.45 : 0.25;
-        dynamicSky.cloudQuality = next === 'high' ? 0.62 : next === 'balanced' ? 0.42 : 0.28;
-        dynamicSky.atlasSize = next === 'high' ? 512 : next === 'balanced' ? 384 : 256;
+        dynamicSky.cloudQuality = runtimeConstrained ? 0.12 : next === 'high' ? 0.62 : next === 'balanced' ? 0.42 : 0.28;
+        dynamicSky.atlasSize = runtimeConstrained ? 64 : next === 'high' ? 512 : next === 'balanced' ? 384 : 256;
         // PlayCanvas recommends generating sky lighting well above atlas size.
-        dynamicSky.lightingResolution = next === 'high' ? 1024 : next === 'balanced' ? 768 : 512;
+        dynamicSky.lightingResolution = runtimeConstrained ? 64 : next === 'high' ? 1024 : next === 'balanced' ? 768 : 512;
+        dynamicSky.lighting = !runtimeConstrained;
+        dynamicSky.haze = !runtimeConstrained;
       }
-      cameraFrame!.rendering.renderTargetScale = preset.renderScale;
+      cameraFrame!.rendering.renderTargetScale = runtimeConstrained ? 0.42 : preset.renderScale;
       cameraFrame!.rendering.samples = 1;
       cameraFrame!.rendering.sharpness = next === 'low' ? 0.22 : 0.12;
-      cameraFrame!.taa.enabled = preset.taa;
+      cameraFrame!.taa.enabled = preset.taa && !runtimeConstrained;
       // SsaoEffect is controlled by its type, not an `enabled` boolean.
       // COMBINE applies AO to the linear HDR scene before tone mapping.
       cameraFrame!.ssao.type = preset.ssao ? pc.SSAOTYPE_COMBINE : pc.SSAOTYPE_NONE;
@@ -594,13 +1472,13 @@ export async function createPlayCanvasWorld(
       cameraFrame!.ssao.samples = preset.ssaoSamples;
       cameraFrame!.ssao.intensity = preset.ssaoIntensity;
       cameraFrame!.ssao.radius = next === 'high' ? 22 : 14;
-      cameraFrame!.bloom.intensity = preset.bloom;
+      cameraFrame!.bloom.intensity = runtimeConstrained ? 0 : preset.bloom;
       cameraFrame!.bloom.threshold = 1.2;
       cameraFrame!.vignette.intensity = next === 'low' ? 0.025 : 0.045;
       cameraFrame!.update();
       onStatus({
         phase: 'warming-up',
-        message: `Profil ${next.toUpperCase()} appliqué · DPR cible ${preset.pixelRatio.toFixed(2)} · ombres solaires conservées.`,
+        message: `Profil ${next.toUpperCase()}${runtimeConstrained ? ' · compatibilité logicielle' : ''} appliqué · DPR cible ${device.maxPixelRatio.toFixed(2)} · ${runtimeConstrained ? 'ombres et post-effets lourds désactivés' : 'ombres solaires conservées'}.`,
         backend,
         gpu,
         quality: next,
@@ -612,8 +1490,8 @@ export async function createPlayCanvasWorld(
     };
     applyQuality(quality);
 
-    // Compile/allocate the engine only once all map and model resources exist.
-    app.start();
+    // Prepare the canvas now, but do not start the RAF/update loop until every
+    // runtime callback (including player input and physics updates) is attached.
     app.resizeCanvas();
     const resize = () => app.resizeCanvas();
     window.addEventListener('resize', resize);
@@ -626,13 +1504,34 @@ export async function createPlayCanvasWorld(
     const frameSamplesMs: number[] = [];
     let warmupFrames = 0;
     let warmupComplete = false;
+    let slowFrameWindows = 0;
+    let frameEndCount = 0;
+    canvas.dataset.playcanvasFrameEndCount = '0';
+    canvas.dataset.playcanvasRuntimeStarted = 'false';
+    canvas.dataset.playcanvasRuntimeDestroyed = 'false';
+    canvas.dataset.playcanvasDocumentVisibility = document.visibilityState;
     // frameend is emitted after the application has completed its render.
     // Counting update() callbacks would unlock the game even if the canvas had
     // not produced a single visible frame (e.g. background tab / lost context).
     const onFrameEnd = () => {
+      frameEndCount += 1;
+      canvas.dataset.playcanvasFrameEndCount = String(frameEndCount);
+      canvas.dataset.playcanvasLastFrameEndAt = performance.now().toFixed(1);
+      canvas.dataset.playcanvasDocumentVisibility = document.visibilityState;
+      canvas.dataset.playcanvasWindowFocused = String(document.hasFocus());
       warmupFrames += 1;
       renderedFramesInWindow += 1;
       const now = performance.now();
+      const playerPosition = playerEntity.getPosition();
+      const movedSinceStoreSync = Math.hypot(
+        playerPosition.x - lastReportedPlayerPosition[0],
+        playerPosition.y - lastReportedPlayerPosition[1],
+        playerPosition.z - lastReportedPlayerPosition[2],
+      );
+      if (movedSinceStoreSync >= 0.065) {
+        lastReportedPlayerPosition = [playerPosition.x, playerPosition.y, playerPosition.z];
+        onPlayerPosition([...lastReportedPlayerPosition]);
+      }
       const observedFrameMs = app.stats.frameTime;
       if (Number.isFinite(observedFrameMs) && observedFrameMs > 0 && observedFrameMs < 1000) {
         frameSamplesMs.push(observedFrameMs);
@@ -647,6 +1546,15 @@ export async function createPlayCanvasWorld(
       frameSamplesMs.length = 0;
       renderedFramesInWindow = 0;
       frameWindowStart = now;
+      // A hidden GPU string must not trap a slow software renderer in Balanced.
+      if (!runtimeConstrained && warmupFrames >= 8) {
+        const slowWindow = fps <= 10 && (frameP95Ms ?? 1000 / Math.max(1, fps)) >= 80;
+        slowFrameWindows = slowWindow ? slowFrameWindows + 1 : 0;
+        if (slowFrameWindows >= 2) {
+          runtimeConstrained = true;
+          applyQuality('low');
+        }
+      }
       warmupComplete = warmupFrames >= 45;
       const actualPixelRatio = canvas.clientWidth > 0 ? device.width / canvas.clientWidth : device.maxPixelRatio;
       const stats = app.stats;
@@ -654,7 +1562,7 @@ export async function createPlayCanvasWorld(
       onStatus({
         phase: warmupComplete ? 'ready' : 'warming-up',
         message: warmupComplete
-          ? `Monde prêt · ${loadedAssets}/${totalAssets} ressources · ${stats.drawCallCount} draw calls · ciel IBL PBR et ombres actives.`
+          ? `Monde prêt · ${loadedAssets}/${totalAssets} ressources · ${stats.drawCallCount} draw calls · ${runtimeConstrained ? 'profil de compatibilité logicielle' : 'ciel IBL PBR et ombres actives'}.`
           : `Préchauffage GPU · ${warmupFrames}/45 images réellement terminées.`,
         backend,
         gpu,
@@ -671,6 +1579,8 @@ export async function createPlayCanvasWorld(
         gpuTextureMemoryMb: stats.vramTextureBytes / (1024 * 1024),
         loadedAssets,
         totalAssets,
+        warmupFrames,
+        runtimeConstrained,
       });
     };
     app.on('frameend', onFrameEnd);
@@ -679,7 +1589,7 @@ export async function createPlayCanvasWorld(
     const onDeviceLost = () => {
       warmupFrames = 0;
       warmupComplete = false;
-      onStatus({ phase: 'error', message: 'Périphérique GPU perdu. Le moteur tente sa restauration ; ne ferme pas la session.', backend, gpu, quality, loadedAssets, totalAssets });
+      onStatus({ phase: 'error', message: 'Périphérique GPU perdu. Le moteur tente sa restauration ; ne ferme pas la session.', backend, gpu, quality, loadedAssets, totalAssets, warmupFrames, runtimeConstrained });
     };
     const onDeviceRestored = () => {
       warmupFrames = 0;
@@ -688,10 +1598,10 @@ export async function createPlayCanvasWorld(
       frameP95Ms = undefined;
       frameWindowStart = performance.now();
       renderedFramesInWindow = 0;
-      onStatus({ phase: 'warming-up', message: 'Périphérique GPU restauré. Recompilation des shaders et réchauffement du rendu…', backend, gpu, quality, loadedAssets, totalAssets });
+      onStatus({ phase: 'warming-up', message: 'Périphérique GPU restauré. Recompilation des shaders et réchauffement du rendu…', backend, gpu, quality, loadedAssets, totalAssets, warmupFrames, runtimeConstrained });
     };
     const onDeviceRestoreFailed = (error: Error) => {
-      onStatus({ phase: 'error', message: `Le navigateur n’a pas pu restaurer le périphérique GPU : ${error.message}`, backend, gpu, quality, loadedAssets, totalAssets });
+      onStatus({ phase: 'error', message: `Le navigateur n’a pas pu restaurer le périphérique GPU : ${error.message}`, backend, gpu, quality, loadedAssets, totalAssets, warmupFrames, runtimeConstrained });
     };
     device.on('devicelost', onDeviceLost);
     device.on('devicerestored', onDeviceRestored);
@@ -700,37 +1610,310 @@ export async function createPlayCanvasWorld(
     cleanupListeners.push(() => device.off('devicerestored', onDeviceRestored));
     cleanupListeners.push(() => device.off('devicerestorefailed', onDeviceRestoreFailed));
 
-    let yaw = Math.atan2(33, 39);
-    let pitch = 0.48;
-    let distance = 55;
+    let yaw = getPlayCanvasCameraYawForLocation(initialSnapshot.zone, playerActor.position);
+    let pitch = 0.32;
+    let distance = 5.2;
+    let playerFacingYaw = playerActor.heading ?? 0;
     let dragging = false;
+    let pointerStartX = 0;
+    let pointerStartY = 0;
+    let pointerMoved = false;
     let lastX = 0;
     let lastY = 0;
-    const updateCamera = () => updateCameraOrbit(camera, yaw, pitch, distance);
+    const input = createInputState();
+    const playerMotionState = createPlayCanvasPlayerMotionState();
+    const controlledKeys = new Set([
+      'KeyW', 'KeyA', 'KeyS', 'KeyD',
+      'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+      'Space', 'ShiftLeft', 'ShiftRight',
+    ]);
+    let interactAtCenter: (() => void) | null = null;
+    const isEditableTarget = (target: EventTarget | null) => {
+      const element = target as HTMLElement | null;
+      return !!element && (
+        element.isContentEditable
+        || element.tagName === 'INPUT'
+        || element.tagName === 'TEXTAREA'
+        || element.tagName === 'SELECT'
+      );
+    };
+    const keyDown = (event: KeyboardEvent) => {
+      canvas.dataset.playcanvasLastKeyDown = event.code;
+      canvas.dataset.playcanvasLastKeyTarget = (event.target as HTMLElement | null)?.tagName ?? 'unknown';
+      const editableTarget = isEditableTarget(event.target);
+      canvas.dataset.playcanvasLastKeyBlocked = String(editableTarget);
+      if (editableTarget) return;
+      if (event.code === 'KeyE') {
+        event.preventDefault();
+        if (!event.repeat) interactAtCenter?.();
+        return;
+      }
+      if (!controlledKeys.has(event.code)) return;
+      if (event.code === 'Space' || event.code.startsWith('Arrow')) event.preventDefault();
+      pressInput(input, event.code, event.repeat);
+      canvas.dataset.playcanvasPressedKeys = [...input.pressed].sort().join(',');
+    };
+    const keyUp = (event: KeyboardEvent) => {
+      if (controlledKeys.has(event.code)) releaseInput(input, event.code);
+      canvas.dataset.playcanvasPressedKeys = [...input.pressed].sort().join(',');
+    };
+    const resetInput = () => {
+      clearInput(input);
+      canvas.dataset.playcanvasPressedKeys = '';
+    };
+    const visibilityChanged = () => {
+      canvas.dataset.playcanvasDocumentVisibility = document.visibilityState;
+      if (document.visibilityState !== 'visible') resetInput();
+    };
+    window.addEventListener('keydown', keyDown, { passive: false });
+    window.addEventListener('keyup', keyUp);
+    window.addEventListener('blur', resetInput);
+    document.addEventListener('visibilitychange', visibilityChanged);
+    cleanupListeners.push(() => window.removeEventListener('keydown', keyDown));
+    cleanupListeners.push(() => window.removeEventListener('keyup', keyUp));
+    cleanupListeners.push(() => window.removeEventListener('blur', resetInput));
+    cleanupListeners.push(() => document.removeEventListener('visibilitychange', visibilityChanged));
+
+    const updatePickTargetTelemetry = () => {
+      const cameraComponent = camera.camera;
+      const rect = canvas.getBoundingClientRect();
+      if (!cameraComponent || rect.width <= 0 || rect.height <= 0 || activeWorldItems.length === 0) {
+        delete canvas.dataset.playcanvasPickTargetId;
+        delete canvas.dataset.playcanvasPickTargetX;
+        delete canvas.dataset.playcanvasPickTargetY;
+        return;
+      }
+
+      const centerX = rect.width * 0.5;
+      const centerY = rect.height * 0.5;
+      let target: { id: string; x: number; y: number; score: number } | null = null;
+      const viewPosition = new pc.Vec3();
+      for (const item of activeWorldItems) {
+        const worldPosition = new pc.Vec3(item.position.x, item.position.y + 0.16, item.position.z);
+        cameraComponent.viewMatrix.transformPoint(worldPosition, viewPosition);
+        if (viewPosition.z >= -cameraComponent.nearClip) continue;
+        const screenPosition = cameraComponent.worldToScreen(worldPosition, undefined, rect.width, rect.height);
+        if (!Number.isFinite(screenPosition.x) || !Number.isFinite(screenPosition.y)
+            || screenPosition.x < 12 || screenPosition.x > rect.width - 12
+            || screenPosition.y < 12 || screenPosition.y > rect.height - 12) continue;
+        const score = Math.hypot(screenPosition.x - centerX, screenPosition.y - centerY);
+        if (!target || score < target.score) {
+          target = { id: item.id, x: screenPosition.x, y: screenPosition.y, score };
+        }
+      }
+
+      if (target) {
+        canvas.dataset.playcanvasPickTargetId = target.id;
+        canvas.dataset.playcanvasPickTargetX = target.x.toFixed(2);
+        canvas.dataset.playcanvasPickTargetY = target.y.toFixed(2);
+      } else {
+        delete canvas.dataset.playcanvasPickTargetId;
+        delete canvas.dataset.playcanvasPickTargetX;
+        delete canvas.dataset.playcanvasPickTargetY;
+      }
+    };
+
+    const updateCamera = () => {
+      const position = playerEntity.getPosition();
+      const targetY = position.y - 0.015;
+      const horizontal = Math.cos(pitch) * distance;
+      const desiredX = position.x + Math.sin(yaw) * horizontal;
+      const desiredY = targetY + Math.sin(pitch) * distance;
+      const desiredZ = position.z + Math.cos(yaw) * horizontal;
+      const cameraHit = physicsSystem.raycastFirst(
+        new pc.Vec3(position.x, targetY, position.z),
+        new pc.Vec3(desiredX, desiredY, desiredZ),
+        { filterCallback: (entity: PlayCanvasEntity) => entity !== playerEntity },
+      );
+      const actualDistance = cameraHit
+        ? Math.max(0.85, distance * cameraHit.hitFraction - 0.18)
+        : distance;
+      updateCameraOrbit(camera, yaw, pitch, actualDistance, position.x, targetY, position.z);
+      canvas.dataset.playcanvasCameraYaw = yaw.toFixed(4);
+      updatePickTargetTelemetry();
+    };
+
+    const setCameraYaw = (nextYaw: number) => {
+      if (!Number.isFinite(nextYaw)) return;
+      yaw = nextYaw;
+      updateCamera();
+    };
+
+    let playerUpdateCount = 0;
+    const playerUpdate = (deltaSeconds: number) => {
+      playerUpdateCount += 1;
+      canvas.dataset.playcanvasPlayerUpdateCount = String(playerUpdateCount);
+      canvas.dataset.playcanvasLastPlayerUpdateAt = performance.now().toFixed(1);
+      const body = playerEntity.rigidbody;
+      if (!body) return;
+      const position = playerEntity.getPosition();
+      const cameraPosition = camera.getPosition();
+      const cameraForward = {
+        x: position.x - cameraPosition.x,
+        z: position.z - cameraPosition.z,
+      };
+      const currentVelocity = body.linearVelocity;
+      const footRayStart = new pc.Vec3(
+        position.x,
+        position.y + PLAYER_COLLIDER.centerY - PLAYER_COLLIDER.halfHeight - PLAYER_COLLIDER.radius + 0.16,
+        position.z,
+      );
+      const footRayEnd = new pc.Vec3(footRayStart.x, footRayStart.y - 0.28, footRayStart.z);
+      const groundHit = physicsSystem.raycastFirst(footRayStart, footRayEnd, {
+        filterCallback: (entity: PlayCanvasEntity) => entity !== playerEntity,
+      });
+      const grounded = !!groundHit && groundHit.normal.y >= Math.cos(Math.PI / 4) && currentVelocity.y <= 0.35;
+      const velocity = calculatePlayCanvasPlayerVelocity(
+        input,
+        playerMotionState,
+        cameraForward,
+        { x: currentVelocity.x, y: currentVelocity.y, z: currentVelocity.z },
+        deltaSeconds,
+        grounded,
+      );
+      body.linearVelocity = new pc.Vec3(velocity.x, velocity.y, velocity.z);
+      canvas.dataset.playcanvasMotionAxes = [
+        Number(playerMotionState.movementInput.forward),
+        Number(playerMotionState.movementInput.backward),
+        Number(playerMotionState.movementInput.left),
+        Number(playerMotionState.movementInput.right),
+      ].join(',');
+      canvas.dataset.playcanvasMotionVelocity = [velocity.x, velocity.y, velocity.z].map(value => value.toFixed(4)).join(',');
+      canvas.dataset.playcanvasGrounded = String(grounded);
+      canvas.dataset.playcanvasJumpBufferSeconds = playerMotionState.jumpBufferSeconds.toFixed(3);
+      canvas.dataset.playcanvasJumpTriggered = String(velocity.y >= PLAYER_MOVEMENT.jumpSpeed - 0.001);
+      canvas.dataset.playcanvasBodyVelocity = [body.linearVelocity.x, body.linearVelocity.y, body.linearVelocity.z]
+        .map(value => value.toFixed(4)).join(',');
+      canvas.dataset.playcanvasPlayerUpdatePressedKeys = [...input.pressed].sort().join(',');
+
+      if (Math.hypot(velocity.x, velocity.z) > 0.045) {
+        const desiredFacingYaw = Math.atan2(velocity.x, velocity.z);
+        playerFacingYaw += shortestAngleDelta(playerFacingYaw, desiredFacingYaw)
+          * (1 - Math.exp(-PLAYER_MOVEMENT.turnResponsiveness * Math.max(0, deltaSeconds)));
+        budVisual.setLocalEulerAngles(0, playerFacingYaw * 180 / Math.PI, 0);
+      }
+      const animationTime = performance.now() / 1000;
+      const gaitLeft = getBudGaitPose(animationTime, velocity.motionRatio, -1);
+      const gaitRight = getBudGaitPose(animationTime, velocity.motionRatio, 1);
+      legRigs[0].hip.setLocalEulerAngles(gaitLeft.hip * 180 / Math.PI, 0, 0);
+      legRigs[0].knee.setLocalEulerAngles(gaitLeft.knee * 180 / Math.PI, 0, 0);
+      legRigs[1].hip.setLocalEulerAngles(gaitRight.hip * 180 / Math.PI, 0, 0);
+      legRigs[1].knee.setLocalEulerAngles(gaitRight.knee * 180 / Math.PI, 0, 0);
+      const armSwing = Math.sin(animationTime * (velocity.motionRatio > 0.08 ? 10 : 2.2)) * velocity.motionRatio;
+      armRigs[0].shoulder.setLocalEulerAngles(-armSwing * 18, 0, -8);
+      armRigs[1].shoulder.setLocalEulerAngles(armSwing * 18, 0, 8);
+      armRigs[0].elbow.setLocalEulerAngles(Math.max(0, armSwing) * 14, 0, 0);
+      armRigs[1].elbow.setLocalEulerAngles(Math.max(0, -armSwing) * 14, 0, 0);
+      budVisual.setLocalPosition(
+        0,
+        PLAYER_MOVEMENT.visualRootOffset + Math.abs(Math.sin(animationTime * (velocity.motionRatio > 0.08 ? 20 : 2.4))) * velocity.motionRatio * 0.012,
+        0,
+      );
+      head.setLocalEulerAngles(
+        Math.sin(animationTime * 0.82) * 1.8,
+        Math.sin(animationTime * 0.48) * 2.2,
+        Math.sin(animationTime * 1.1) * 0.8,
+      );
+      crown.setLocalEulerAngles(
+        Math.sin(animationTime * 1.1) * 2.5,
+        Math.sin(animationTime * 0.72) * 1.6,
+        Math.sin(animationTime * 0.9) * 1.8,
+      );
+
+      if (activeZone === 'serre7'
+          && crossedPortal({ x: position.x, z: position.z }, WORLD_PORTALS.greenhouseExit)) {
+        const arrival: [number, number, number] = [0, PLAYER_ROOT_SPAWN_Y, 2.0];
+        body.teleport(arrival[0], arrival[1], arrival[2]);
+        lastReportedPlayerPosition = arrival;
+        activeZone = 'zone_verte';
+        yaw = getVillageArrival('basse_rive').cameraYaw;
+        onZoneTransition('zone_verte', arrival);
+        updateCamera();
+        return;
+      }
+
+      if (activeZone === 'zone_verte'
+          && crossedPortal({ x: position.x, z: position.z }, WORLD_PORTALS.villageReturn)) {
+        const arrival: [number, number, number] = [0, PLAYER_ROOT_SPAWN_Y, 5.2];
+        body.teleport(arrival[0], arrival[1], arrival[2]);
+        lastReportedPlayerPosition = arrival;
+        activeZone = 'serre7';
+        yaw = Math.PI;
+        onZoneTransition('serre7', arrival);
+        updateCamera();
+        return;
+      }
+
+      updateCamera();
+    };
+    app.on('update', playerUpdate);
+    cleanupListeners.push(() => app.off('update', playerUpdate));
+
+    const pickWorldTarget = (clientX: number, clientY: number): PlayCanvasInteractionTarget | null => {
+      const rect = canvas.getBoundingClientRect();
+      const screenX = clientX - rect.left;
+      const screenY = clientY - rect.top;
+      if (screenX < 0 || screenY < 0 || screenX > rect.width || screenY > rect.height) return null;
+      const cameraComponent = camera.camera;
+      if (!cameraComponent) return null;
+      const from = camera.getPosition();
+      const to = cameraComponent.screenToWorld(
+        screenX,
+        screenY,
+        cameraComponent.farClip,
+        undefined,
+        rect.width,
+        rect.height,
+      );
+      const hits = physicsSystem.raycastAll(from, to, {
+        filterCallback: (entity: PlayCanvasEntity) => entity !== playerEntity && worldEntityTargets.has(entity),
+        sort: true,
+      });
+      const hit = hits[0];
+      return hit ? worldEntityTargets.get(hit.entity) ?? null : null;
+    };
+
+    interactAtCenter = () => {
+      const rect = canvas.getBoundingClientRect();
+      const target = pickWorldTarget(rect.left + rect.width * 0.5, rect.top + rect.height * 0.5);
+      if (target) onInteractTarget(target);
+    };
+
     const pointerDown = (event: PointerEvent) => {
       if (event.button !== 0) return;
       dragging = true;
+      pointerMoved = false;
+      pointerStartX = event.clientX;
+      pointerStartY = event.clientY;
       lastX = event.clientX;
       lastY = event.clientY;
       canvas.setPointerCapture?.(event.pointerId);
     };
     const pointerMove = (event: PointerEvent) => {
       if (!dragging) return;
+      if (Math.hypot(event.clientX - pointerStartX, event.clientY - pointerStartY) > 8) pointerMoved = true;
       yaw -= (event.clientX - lastX) * 0.004;
       pitch = Math.max(0.12, Math.min(1.05, pitch + (event.clientY - lastY) * 0.003));
       lastX = event.clientX;
       lastY = event.clientY;
       updateCamera();
     };
-    const pointerUp = () => { dragging = false; };
+    const pointerUp = (event: PointerEvent) => {
+      if (dragging && !pointerMoved && event.button === 0) {
+        const target = pickWorldTarget(event.clientX, event.clientY);
+        if (target) onInteractTarget(target);
+      }
+      dragging = false;
+    };
     const wheel = (event: WheelEvent) => {
-      distance = Math.max(18, Math.min(105, distance + event.deltaY * 0.035));
+      event.preventDefault();
+      distance = Math.max(2.8, Math.min(8.5, distance + event.deltaY * 0.0035));
       updateCamera();
     };
     canvas.addEventListener('pointerdown', pointerDown);
     canvas.addEventListener('pointermove', pointerMove);
     window.addEventListener('pointerup', pointerUp);
-    canvas.addEventListener('wheel', wheel, { passive: true });
+    canvas.addEventListener('wheel', wheel, { passive: false });
     cleanupListeners.push(() => canvas.removeEventListener('pointerdown', pointerDown));
     cleanupListeners.push(() => canvas.removeEventListener('pointermove', pointerMove));
     cleanupListeners.push(() => window.removeEventListener('pointerup', pointerUp));
@@ -748,12 +1931,26 @@ export async function createPlayCanvasWorld(
       targetPixelRatio: device.maxPixelRatio,
       loadedAssets,
       totalAssets,
+      warmupFrames,
+      runtimeConstrained,
     });
+
+    // Every update/frame callback and DOM input listener is now registered.
+    // Starting earlier let the preview begin rendering before the gameplay
+    // update callback was guaranteed to be wired to the active app loop.
+    app.start();
+    canvas.dataset.playcanvasRuntimeStarted = 'true';
+    canvas.dataset.playcanvasRuntimeStartedAt = performance.now().toFixed(1);
 
     return {
       app,
       setQuality: applyQuality,
+      setCameraYaw,
+      updateWorld,
       destroy: () => {
+        canvas.dataset.playcanvasRuntimeDestroyed = 'true';
+        canvas.dataset.playcanvasRuntimeDestroyedAt = performance.now().toFixed(1);
+        canvas.dataset.playcanvasRuntimeFrameEndAtDestroy = canvas.dataset.playcanvasFrameEndCount ?? '';
         cleanupListeners.forEach(remove => remove());
         cameraFrame?.destroy();
         dynamicSky?.destroy();

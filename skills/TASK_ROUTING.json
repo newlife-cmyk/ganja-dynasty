@@ -425,6 +425,226 @@
         "release_qa_et_telemetrie",
         "securite_privacy_et_supply_chain"
       ]
+    },
+    "preview47-full-project-audit": {
+      "description": "Audit technique complet de la preview.47 : build Netlify/Node/npm, TypeScript strict, React HUD, PlayCanvas en preview opt-in, renderer Three/R3F par défaut, tests Vitest, navigation/workshops/economie, validation assets Python, sécurité des dépendances et rapports/mémoire. Ne couvre pas une refonte gameplay ni une migration du moteur principal.",
+      "canonicalSkills": [
+        "project-onboarding",
+        "authoritative-gameplay-backend",
+        "quality-engineering-and-release",
+        "asset-pipeline",
+        "playcanvas-engine-migration",
+        "world-rendering-and-performance",
+        "threejs-webgl-art-direction",
+        "gameplay-ui-and-progression",
+        "world-authoring-and-telemetry",
+        "persistence-and-transactions",
+        "npc-ai-and-navigation",
+        "bud-character-art",
+        "simulation-economy",
+        "global-trade-network",
+        "autonomous-physical-logistics",
+        "physical-world-items-and-interactions",
+        "world-item-automation-and-simulation",
+        "adaptive-world-simulation",
+        "open-world-streaming-and-lod"
+      ],
+      "sourceModules": [
+        "architecture_jeu",
+        "tests_et_debug",
+        "performance_profiling",
+        "world_tools_et_telemetrie",
+        "sauvegarde",
+        "animation_et_feedback",
+        "simulation_offre_demande",
+        "consommation_et_besoins",
+        "chaines_de_production",
+        "prix_et_marches",
+        "logistique_et_caravanes",
+        "simulation_stocks_et_entrepots",
+        "commerce_et_agents_marchands",
+        "git_et_versioning",
+        "ci_cd",
+        "documentation",
+        "audio_et_ui",
+        "pipeline_assets_3d",
+        "release_qa_et_telemetrie",
+        "securite_privacy_et_supply_chain"
+      ]
+    },
+    "playcanvas-production-migration": {
+      "description": "Migration complète du renderer de production vers PlayCanvas 2.24.4. Porter le monde réel (terrain, routes, bâtiments, agriculture), Bud et caméra, PNJ/animations, physique/charrettes/colliders, items physiques/containers/workstations, interactions par entityId vers commandes autoritaires, UI/overlay, transitions et cycle save/load. WebGPU prioritaire avec fallback WebGL2. Three/R3F n'est qu'un renderer de comparaison/rollback temporaire; aucune suppression tant que la matrice de parité n'est pas verte. Ne jamais créer de stock, de job, de position résidente ou de résultat de simulation côté moteur.",
+      "canonicalSkills": [
+        "project-onboarding",
+        "playcanvas-engine-migration",
+        "engine-runtime-device-and-renderer-parity",
+        "world-rendering-and-performance",
+        "asset-pipeline",
+        "authoritative-gameplay-backend",
+        "physical-world-items-and-interactions",
+        "world-item-automation-and-simulation",
+        "persistence-and-transactions",
+        "npc-ai-and-navigation",
+        "recruitment-and-village-employment",
+        "autonomous-physical-logistics",
+        "world-authoring-and-telemetry",
+        "gameplay-ui-and-progression",
+        "bud-character-art",
+        "simulation-economy",
+        "global-trade-network",
+        "adaptive-world-simulation",
+        "open-world-streaming-and-lod",
+        "immersion-audio-and-game-feel",
+        "quality-engineering-and-release"
+      ],
+      "sourceModules": [
+        "architecture_jeu",
+        "data_driven_design",
+        "tests_et_debug",
+        "performance_profiling",
+        "pipeline_assets_3d",
+        "world_tools_et_telemetrie",
+        "navmesh_et_pathfinding",
+        "pathfinding_crowds",
+        "job_system_et_priorites",
+        "sauvegarde",
+        "persistance_monde",
+        "animation_et_feedback",
+        "simulation_stocks_et_entrepots",
+        "git_et_versioning",
+        "ci_cd",
+        "documentation",
+        "release_qa_et_telemetrie",
+        "securite_privacy_et_supply_chain",
+        "audio_et_ui"
+      ]
+    },
+    "ai-production-control-integration": {
+      "description": "Intégrer et maintenir le système de production IA dans le dépôt : découverte des capacités, orchestration, mémoire, Git, documentation, QA, sécurité et Skills sans créer de sources de vérité concurrentes.",
+      "canonicalSkills": [
+        "project-onboarding",
+        "quality-engineering-and-release"
+      ],
+      "sourceModules": [
+        "architecture_jeu",
+        "tests_et_debug",
+        "git_et_versioning",
+        "ci_cd",
+        "documentation",
+        "securite_privacy_et_supply_chain",
+        "gestion_projet_et_production"
+      ]
+    },
+    "playcanvas-pickup-command-replay": {
+      "description": "Rejeu idempotent du vrai ramassage PlayCanvas : commande de transfert persistée, adaptation store, événements sans doublon et reprise après sauvegarde v14 dans un document navigateur neuf.",
+      "canonicalSkills": [
+        "project-onboarding",
+        "playcanvas-engine-migration",
+        "engine-runtime-device-and-renderer-parity",
+        "authoritative-gameplay-backend",
+        "physical-world-items-and-interactions",
+        "world-item-automation-and-simulation",
+        "persistence-and-transactions",
+        "gameplay-ui-and-progression",
+        "quality-engineering-and-release"
+      ],
+      "sourceModules": [
+        "architecture_jeu",
+        "tests_et_debug",
+        "persistance_monde",
+        "interaction_3d_et_inspection",
+        "sauvegarde"
+      ]
+    },
+    "shared-water-source-reserve": {
+      "description": "Garantir un plancher atomique sur le puits fini partagé entre compost, papeterie et réapprovisionnement de chaux; préserver les ItemEntity, les réserves aval des ateliers, les retries et les sauvegardes v14.",
+      "canonicalSkills": [
+        "project-onboarding",
+        "authoritative-gameplay-backend",
+        "physical-world-items-and-interactions",
+        "physical-organic-compost-and-soil",
+        "hemp-value-chain",
+        "world-item-automation-and-simulation",
+        "autonomous-physical-logistics",
+        "simulation-economy",
+        "persistence-and-transactions",
+        "quality-engineering-and-release"
+      ],
+      "sourceModules": [
+        "architecture_jeu",
+        "data_driven_design",
+        "tests_et_debug",
+        "persistance_monde",
+        "chaines_de_production",
+        "simulation_stocks_et_entrepots",
+        "logistique_et_caravanes",
+        "sauvegarde"
+      ]
+    },
+    "lime-industrial-status-documentation": {
+      "description": "Réconcilier le backlog, les guides et la mémoire avec les flux réels de quarantaine/séchage/remeasurement/compost/rejet, les procédures de maintenance, les réserves d'eau et leurs preuves CI; distinguer livré, limité et non implémenté.",
+      "canonicalSkills": [
+        "project-onboarding",
+        "authoritative-gameplay-backend",
+        "physical-world-items-and-interactions",
+        "world-item-automation-and-simulation",
+        "physical-organic-compost-and-soil",
+        "hemp-value-chain",
+        "autonomous-physical-logistics",
+        "persistence-and-transactions",
+        "quality-engineering-and-release"
+      ],
+      "sourceModules": [
+        "documentation",
+        "tests_et_debug",
+        "chaines_de_production",
+        "job_system_et_priorites"
+      ]
+    },
+    "shared-water-source-contention": {
+      "description": "Tester l'arbitrage déterministe au même tick entre puisage manuel BUD et approvisionnement autonome de la chaux sur le même puits fini; garantir version attendue, réserve 1 500 ml, receipts, identité des vrais ItemEntity d'eau et absence de double débit ou de job perdu.",
+      "canonicalSkills": [
+        "project-onboarding",
+        "authoritative-gameplay-backend",
+        "physical-world-items-and-interactions",
+        "world-item-automation-and-simulation",
+        "physical-organic-compost-and-soil",
+        "hemp-value-chain",
+        "autonomous-physical-logistics",
+        "persistence-and-transactions",
+        "simulation-economy",
+        "quality-engineering-and-release"
+      ],
+      "sourceModules": [
+        "architecture_jeu",
+        "tests_et_debug",
+        "simulation_stocks_et_entrepots",
+        "chaines_de_production",
+        "logistique_et_caravanes",
+        "job_system_et_priorites",
+        "sauvegarde"
+      ]
+    },
+    "physical-compost-quarantine-dispatch": {
+      "description": "Isoler physiquement les ItemEntity de compost marqués quarantined depuis la sortie du composteur vers un bac fini via le dispatcher A*, en préservant l'identité, la provenance, les réservations, la capacité, la reprise et l'exclusion des workers/recettes.",
+      "canonicalSkills": [
+        "project-onboarding",
+        "authoritative-gameplay-backend",
+        "physical-world-items-and-interactions",
+        "world-item-automation-and-simulation",
+        "physical-organic-compost-and-soil",
+        "autonomous-physical-logistics",
+        "persistence-and-transactions",
+        "quality-engineering-and-release"
+      ],
+      "sourceModules": [
+        "architecture_jeu",
+        "tests_et_debug",
+        "simulation_stocks_et_entrepots",
+        "logistique_et_caravanes",
+        "job_system_et_priorites",
+        "sauvegarde"
+      ]
     }
   }
 }

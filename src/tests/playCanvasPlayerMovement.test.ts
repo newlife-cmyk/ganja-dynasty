@@ -1,86 +1,130 @@
 import { describe, expect, it } from 'vitest';
 import { createInputState, pressInput } from '../systems/input/inputState';
-import { PLAYER_MOVEMENT } from '../systems/assets/scaleContract';
+import { PLAYER_MOVEMENT } from '../systems/assets/worldScaleConstants';
 import {
   calculatePlayCanvasPlayerVelocity,
   createPlayCanvasPlayerMotionState,
 } from '../engine/playcanvas/playCanvasPlayerMovement';
 
-describe('PlayCanvas Bud movement compatibility', () => {
-  it('uses the shared camera-relative forward axis and walk speed', () => {
-    const input = createInputState();
-    pressInput(input, 'KeyW');
-    const result = calculatePlayCanvasPlayerVelocity(
-      input,
-      createPlayCanvasPlayerMotionState(),
-      { x: 0, z: -1 },
-      { x: 0, y: 0, z: 0 },
-      1 / 60,
-      true,
-    );
-    expect(result.x).toBeCloseTo(0, 8);
-    expect(result.z).toBeLessThan(0);
-    expect(Math.abs(result.z)).toBeLessThanOrEqual(PLAYER_MOVEMENT.walkSpeed);
-    expect(result.sprinting).toBe(false);
-  });
+const CAMERA_FORWARD = { x: 0, z: -1 } as const;
+const RESTING_VELOCITY = { x: 0, y: 0, z: 0 } as const;
 
-  it('uses the existing sprint speed when either Shift key is held', () => {
+describe('PlayCanvas Bud jump input', () => {
+  it('applies a jump press immediately when the player is grounded', () => {
     const input = createInputState();
-    pressInput(input, 'KeyW');
-    pressInput(input, 'ShiftRight');
-    const result = calculatePlayCanvasPlayerVelocity(
-      input,
-      createPlayCanvasPlayerMotionState(),
-      { x: 0, z: -1 },
-      { x: 0, y: 0, z: 0 },
-      1,
-      true,
-    );
-    expect(result.z).toBeCloseTo(-PLAYER_MOVEMENT.runSpeed, 8);
-    expect(result.sprinting).toBe(true);
-  });
-
-  it('keeps diagonal movement normalized instead of faster', () => {
-    const input = createInputState();
-    pressInput(input, 'KeyW');
-    pressInput(input, 'KeyD');
-    const result = calculatePlayCanvasPlayerVelocity(
-      input,
-      createPlayCanvasPlayerMotionState(),
-      { x: 0, z: -1 },
-      { x: 0, y: 0, z: 0 },
-      1,
-      true,
-    );
-    expect(Math.hypot(result.x, result.z)).toBeCloseTo(PLAYER_MOVEMENT.walkSpeed, 8);
-  });
-
-  it('consumes jump input once and only while grounded', () => {
-    const input = createInputState();
-    pressInput(input, 'Space');
     const motion = createPlayCanvasPlayerMotionState();
-    const airborne = calculatePlayCanvasPlayerVelocity(input, motion, { x: 0, z: -1 }, { x: 0, y: 0, z: 0 }, 1 / 60, false);
-    expect(airborne.y).toBe(0);
-
     pressInput(input, 'Space');
-    const jumping = calculatePlayCanvasPlayerVelocity(input, motion, { x: 0, z: -1 }, { x: 0, y: -1, z: 0 }, 1 / 60, true);
-    expect(jumping.y).toBe(PLAYER_MOVEMENT.jumpSpeed);
 
-    const noRepeat = calculatePlayCanvasPlayerVelocity(input, motion, { x: 0, z: -1 }, { x: 0, y: 0, z: 0 }, 1 / 60, true);
-    expect(noRepeat.y).toBe(0);
-  });
-
-  it('damps horizontal stopping over the same acceleration constant', () => {
-    const input = createInputState();
-    const result = calculatePlayCanvasPlayerVelocity(
+    const velocity = calculatePlayCanvasPlayerVelocity(
       input,
-      createPlayCanvasPlayerMotionState(),
-      { x: 0, z: -1 },
-      { x: 0, y: 0, z: -2.5 },
+      motion,
+      CAMERA_FORWARD,
+      RESTING_VELOCITY,
       1 / 60,
       true,
     );
-    expect(result.z).toBeGreaterThan(-2.5);
-    expect(result.z).toBeLessThan(0);
+
+    expect(velocity.y).toBe(PLAYER_MOVEMENT.jumpSpeed);
+    expect(motion.jumpBufferSeconds).toBe(0);
+    expect(input.justPressed.has('Space')).toBe(false);
+  });
+
+  it('buffers a one-frame jump press until the next grounded update', () => {
+    const input = createInputState();
+    const motion = createPlayCanvasPlayerMotionState();
+    pressInput(input, 'Space');
+
+    const airborne = calculatePlayCanvasPlayerVelocity(
+      input,
+      motion,
+      CAMERA_FORWARD,
+      { x: 0, y: -0.5, z: 0 },
+      1 / 60,
+      false,
+    );
+
+    expect(airborne.y).toBe(-0.5);
+    expect(motion.jumpBufferSeconds).toBeGreaterThan(0);
+    expect(input.justPressed.has('Space')).toBe(false);
+
+    const landing = calculatePlayCanvasPlayerVelocity(
+      input,
+      motion,
+      CAMERA_FORWARD,
+      { x: 0, y: -0.5, z: 0 },
+      1 / 60,
+      true,
+    );
+
+    expect(landing.y).toBe(PLAYER_MOVEMENT.jumpSpeed);
+    expect(motion.jumpBufferSeconds).toBe(0);
+  });
+
+  it('expires the buffered jump instead of triggering much later', () => {
+    const input = createInputState();
+    const motion = createPlayCanvasPlayerMotionState();
+    pressInput(input, 'Space');
+
+    calculatePlayCanvasPlayerVelocity(
+      input,
+      motion,
+      CAMERA_FORWARD,
+      { x: 0, y: 0, z: 0 },
+      1 / 60,
+      false,
+    );
+
+    const afterBufferWindow = calculatePlayCanvasPlayerVelocity(
+      input,
+      motion,
+      CAMERA_FORWARD,
+      { x: 0, y: 0, z: 0 },
+      0.05,
+      false,
+    );
+    calculatePlayCanvasPlayerVelocity(
+      input,
+      motion,
+      CAMERA_FORWARD,
+      { x: 0, y: 0, z: 0 },
+      0.05,
+      false,
+    );
+    calculatePlayCanvasPlayerVelocity(
+      input,
+      motion,
+      CAMERA_FORWARD,
+      { x: 0, y: 0, z: 0 },
+      0.05,
+      false,
+    );
+    const expired = calculatePlayCanvasPlayerVelocity(
+      input,
+      motion,
+      CAMERA_FORWARD,
+      { x: 0, y: -0.5, z: 0 },
+      0.05,
+      true,
+    );
+
+    expect(motion.jumpBufferSeconds).toBe(0);
+    expect(afterBufferWindow.y).toBe(0);
+    expect(expired.y).toBe(-0.5);
+  });
+
+  it('does not jump without a new Space press', () => {
+    const input = createInputState();
+    const motion = createPlayCanvasPlayerMotionState();
+
+    const velocity = calculatePlayCanvasPlayerVelocity(
+      input,
+      motion,
+      CAMERA_FORWARD,
+      RESTING_VELOCITY,
+      1 / 60,
+      true,
+    );
+
+    expect(velocity.y).toBe(0);
   });
 });

@@ -1,4 +1,4 @@
-import { PLAYER_ROOT_SPAWN_Y } from '../systems/assets/scaleContract';
+import { PLAYER_ROOT_SPAWN_Y } from '../systems/assets/worldScaleConstants';
 
 export type VillageDestination = 'basse_rive' | 'val_morne' | 'hautes_tiges';
 

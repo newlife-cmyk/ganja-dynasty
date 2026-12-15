@@ -1,0 +1,5 @@
+# Dependencies for deterministic Python-based asset validation and generation tools.
+# This file is tooling-only; it is not part of the browser runtime bundle.
+Pillow==13.0.0
+numpy==2.5.0
+trimesh==5.2.4

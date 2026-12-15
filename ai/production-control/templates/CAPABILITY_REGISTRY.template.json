@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "host": "REPLACE_WITH_HOST_AND_VERSION",
+  "checkedAt": "YYYY-MM-DD",
+  "capabilities": [
+    {
+      "name": "filesystem",
+      "status": "TESTED",
+      "evidence": "Read repository and wrote/deleted a temporary file"
+    },
+    {
+      "name": "git",
+      "status": "TESTED",
+      "evidence": "git status/log/worktree listing"
+    },
+    {
+      "name": "github",
+      "status": "REQUIRES_USER",
+      "evidence": "Do not include tokens or account secrets"
+    },
+    {
+      "name": "browser",
+      "status": "NOT_NEEDED",
+      "evidence": "No browser scenario in this session"
+    }
+  ],
+  "notes": [
+    "A detected executable does not prove authentication or authorization.",
+    "Never store secrets, cookies, tokens, personal account data or private browser profile paths."
+  ]
+}

@@ -28,11 +28,16 @@ type PlayerPosition = readonly [number, number, number];
 const physicalContext = createBasseRivePhysicalCommandContext();
 const PHYSICAL_WORLD_ITEM_DEFINITIONS = new Set(['ferraille', 'capsule_graines', 'kit_reparation', HEMP_SEED_DEFINITION_ID, HEMP_RAW_SEED_DEFINITION_ID, HEMP_CLEANED_SEED_DEFINITION_ID, HEMP_SEED_CHAFF_DEFINITION_ID, HEMP_FRESH_STALK_DEFINITION_ID, HEMP_SEED_HEARTS_ID, HEMP_SEED_HULLS_ID, HEMP_SEED_OIL_ID, HEMP_SEED_CAKE_ID, HEMP_SEED_BUTTER_ID, HEMP_SEED_PROTEIN_FLOUR_ID, HEMP_SEED_HULL_FLOUR_ID, HEMP_SEED_PROCESSING_FINES_ID, HEMP_SEED_GALETTE_ID, HEMP_RETTED_STALK_ID, HEMP_DRY_STALK_ID, HEMP_LONG_BAST_FIBRE_ID, HEMP_TOW_FIBRE_ID, HEMP_DECORTICATION_HURD_ID, HEMP_DECORTICATION_DUST_ID, HEMP_FINE_YARN_ID, HEMP_STANDARD_YARN_ID, HEMP_SPINNING_WASTE_ID, HEMP_FINE_CORDAGE_ID, HEMP_STANDARD_CORDAGE_ID, HEMP_CORDAGE_WASTE_ID, HEMP_CARDED_TOW_ID, HEMP_CARDING_FINES_ID, HEMP_WET_PAPER_PULP_ID, HEMP_PAPER_SHEET_ID, HEMP_PAPER_TRIMMINGS_ID, PHYSICAL_COMPOST_ITEM_ID, PHYSICAL_COMPOST_WATER_ITEM_ID, HEMP_LIME_CLEAN_HURD_ID, HEMP_LIME_CLEANING_FINES_ID, HEMP_LIME_BINDER_ID, HEMP_LIME_WET_MIX_ID, HEMP_LIME_WET_BLOCK_ID, HEMP_LIME_CURED_BLOCK_ID]);
 
-function movePhysicalActor(world: PhysicalWorldState, position?: PlayerPosition): PhysicalWorldState {
-  if (!position || position.length !== 3 || !position.every(Number.isFinite)) return world;
+function movePhysicalActor(
+  world: PhysicalWorldState,
+  position?: PlayerPosition,
+  minimumDisplacementMetres = 0.015,
+): PhysicalWorldState {
+  if (!position || position.length !== 3 || !position.every(Number.isFinite)
+      || !Number.isFinite(minimumDisplacementMetres) || minimumDisplacementMetres < 0) return world;
   const actor = world.actors[BUD_ACTOR_ID];
   if (!actor) return world;
-  if (Math.hypot(actor.position.x - position[0], actor.position.y - position[1], actor.position.z - position[2]) < 0.015) return world;
+  if (Math.hypot(actor.position.x - position[0], actor.position.y - position[1], actor.position.z - position[2]) < minimumDisplacementMetres) return world;
   return {
     ...world,
     worldVersion: world.worldVersion + 1,
@@ -100,12 +105,13 @@ function countPhysicalItems(world: PhysicalWorldState, containerId: string, defi
   }, 0);
 }
 
-interface GameState {
+export interface GameState {
   stress: number; satiety: number; currency: number; zone: ZoneId; economy: EconomyState; conquest: ConquestData; npcBonds: Record<NpcId, NpcBond>; activeNpc: NpcId | null; activeNpcMood: Mood | null; activeNpcLine: string; attributes: { densite: number; aura: number; vivacite: number; empathie: number; debrouillardise: number };
   inventory: { id: string; count: number }[]; physicalWorld: PhysicalWorldState; transactionReceipts: string[];
   quests: Record<string, QuestStatus>; reputation: Record<Faction, number>;
   activeResident: string | null; activePhysicalPantryId: string | null; flags: Record<string, boolean>; dialogue: string | null; message: string;
   addItem: (id: string, count?: number) => void; removeItem: (id: string, count?: number) => void;
+  collectWorldItem: (itemId: string, position?: PlayerPosition, commandId?: string) => boolean;
   collectGreenhouseCapsule: (position?: PlayerPosition) => boolean; activateGreenhouseValve: () => boolean;
   collectHempSeeds: (position?: PlayerPosition) => boolean; collectHarvestedHempSeeds: (position?: PlayerPosition) => boolean;
   sellPhysicalHempItem: (itemId: string, quantity: number, position?: PlayerPosition) => boolean;
@@ -120,7 +126,7 @@ interface GameState {
   drawPhysicalCompostWater: (position?: PlayerPosition) => boolean;
   hydratePhysicalCompost: (position?: PlayerPosition) => boolean;
   depositHempIndustryInput: (workstationId: string, position?: PlayerPosition) => boolean;
-  plantHempSeed: (position?: PlayerPosition) => boolean; harvestHempCrop: (position?: PlayerPosition) => boolean; applyCompostToHempPlot: (position?: PlayerPosition) => boolean; collectHempStalks: (position?: PlayerPosition) => boolean;
+  plantHempSeed: (position?: PlayerPosition) => boolean; harvestHempCrop: (position?: PlayerPosition) => boolean; harvestHempCropAtPlot: (plotId: string, position?: PlayerPosition) => boolean; applyCompostToHempPlot: (position?: PlayerPosition) => boolean; collectHempStalks: (position?: PlayerPosition) => boolean;
   collectDistrictScrap: (position?: PlayerPosition) => boolean; craftRepairKit: (position?: PlayerPosition) => boolean; craftAtWorkshop: (workshop: WorkshopId, transactionId: string) => boolean;
   openPhysicalHouseholdPantry: (containerId: string, position?: PlayerPosition) => boolean; closePhysicalHouseholdPantry: () => void; setHouseholdShoppingMode: (containerId: string, mode: 'paid-market' | 'cooperative-ration') => boolean; setFlag: (id: string, value: boolean) => void; signVillagePact: (id: VillageKey) => boolean; constructEmploymentOffice: (village: VillageKey) => boolean; hireResidentForPost: (village: VillageKey, postId: string) => boolean; hireResidentAutomatically: (village: VillageKey) => boolean; setWorkPriority: (residentId: string, priority: number) => boolean; createWorkshopOrder: (residentId: string, recipeId: string, targetBatches: number, priority: number) => boolean; setWorkshopOrderAction: (orderId: string, action: WorkshopOrderAction) => boolean; meetResident:(id:string)=>void; chooseResident:(choice:VillageChoice)=>void; tradeVillage:(transactionId:string,village:VillageKey,good:Material,side:'buy'|'sell')=>boolean;
   depositVillageStock:(transactionId:string,village:VillageKey,locationId:string,material:Material,amount:number)=>boolean;
@@ -128,6 +134,7 @@ interface GameState {
   reservePhysicalMaterial:(reservationId:string,locationId:string,material:Material,amount:number,purpose:string)=>boolean;
   releasePhysicalMaterial:(reservationId:string)=>boolean;
   completeWorkshopBatch:(command:CompleteWorkshopBatchCommand)=>boolean;
+  setPlayerPosition: (position: PlayerPosition) => void;
   setZone: (zone: ZoneId) => void; repairRelay: (position?: PlayerPosition) => boolean; useItem: (id: string, position?: PlayerPosition) => boolean;
   startQuest: (id: string) => void; completeQuest: (id: string) => void; advanceWorldHour: () => void; meetNpc: (id: NpcId) => void; chooseNpc: (choice: 'help'|'honest'|'trade'|'rude'|'promise') => void;
   setDialogue: (id: string | null) => void; applyChoice: (effect?: string, next?: string) => void;
@@ -157,6 +164,70 @@ export const useGameStore = create<GameState>((set, get) => ({
     set(s => ({ inventory: removeInventoryItem(s.inventory, id, count) }));
   },
   setFlag: (id, value) => set(s => ({ flags: { ...s.flags, [id]: value } })),
+  collectWorldItem: (itemId, position, commandId) => {
+    let collected = false;
+    set(s => {
+      // A caller retrying a completed interaction must reach the core receipt
+      // before checking the item's current location or moving Bud again.
+      const previousReceipt = commandId ? s.physicalWorld.receipts[commandId] : undefined;
+      if (previousReceipt) {
+        const matchingPickupEvent = s.physicalWorld.events.some(event =>
+          event.commandId === previousReceipt.commandId
+          && event.type === 'ItemPickedUp'
+          && event.itemId === itemId
+          && previousReceipt.eventIds.includes(event.eventId),
+        );
+        if (!matchingPickupEvent) {
+          return { message: 'Cette clé ne correspond pas à un reçu de ramassage pour cet objet.' };
+        }
+        const replay = executeTransferItem(s.physicalWorld, {
+          type: 'transfer-item',
+          commandId: previousReceipt.commandId,
+          actorId: BUD_ACTOR_ID,
+          itemId,
+          quantity: previousReceipt.movedQuantity ?? 1,
+          destinationContainerId: BUD_BACKPACK_ID,
+          expectedWorldVersion: previousReceipt.resultingWorldVersion - 1,
+        }, physicalContext);
+        if (!replay.ok) {
+          return { message: `Impossible de rejouer cette commande : ${replay.error.message}` };
+        }
+        if (!replay.receipt.replayed) {
+          return { message: 'La commande n’a pas été reconnue comme un rejeu.' };
+        }
+        collected = true;
+        return { message: 'Commande de ramassage déjà appliquée · aucun transfert supplémentaire.' };
+      }
+
+      const world = movePhysicalActor(s.physicalWorld, position);
+      const item = world.items[itemId];
+      if (!item) return { message: 'Objet physique introuvable.' };
+      if (item.location.kind !== 'world') {
+        return { message: 'Cet objet n’est plus disponible au sol. Vérifie ton sac ou son emplacement.' };
+      }
+      const transfer = executeTransferItem(world, {
+        type: 'transfer-item',
+        commandId: commandId ?? nextPhysicalCommandId(world, `collect-world-item:${item.id}`),
+        actorId: BUD_ACTOR_ID,
+        itemId: item.id,
+        quantity: item.quantity,
+        destinationContainerId: BUD_BACKPACK_ID,
+        expectedWorldVersion: world.worldVersion,
+      }, physicalContext);
+      if (!transfer.ok) {
+        return {
+          ...(world !== s.physicalWorld ? { physicalWorld: world } : {}),
+          message: `Impossible de ramasser cet objet : ${transfer.error.message}`,
+        };
+      }
+      collected = true;
+      return {
+        physicalWorld: transfer.state,
+        message: `Objet récupéré · ${item.quantity} unité(s) de ${item.definitionId} dans la sacoche.`,
+      };
+    });
+    return collected;
+  },
   collectGreenhouseCapsule: position => {
     let collected = false;
     set(s => {
@@ -747,6 +818,28 @@ export const useGameStore = create<GameState>((set, get) => ({
     });
     return harvested;
   },
+  harvestHempCropAtPlot: (plotId, position) => {
+    let harvested = false;
+    set(s => {
+      const world = movePhysicalActor(s.physicalWorld, position);
+      const result = harvestPhysicalCrop(world, {
+        type: 'harvest-physical-crop',
+        commandId: nextPhysicalCommandId(world, `harvest-hemp-plot:${plotId}`),
+        actorId: BUD_ACTOR_ID,
+        plotId,
+        expectedWorldVersion: world.worldVersion,
+      }, physicalContext);
+      if (!result.ok) {
+        return { physicalWorld: world, message: `Récolte impossible : ${result.error.message}` };
+      }
+      harvested = true;
+      return {
+        physicalWorld: result.state,
+        message: `Récolte effectuée · parcelle ${plotId} · ${result.receipt.movedQuantity ?? 0} unités de tiges fraîches créées en lots physiques traçables.`,
+      };
+    });
+    return harvested;
+  },
   collectHempStalks: position => {
     let collected = false;
     set(s => {
@@ -1122,6 +1215,11 @@ export const useGameStore = create<GameState>((set, get) => ({
       };
     });
     return signed;
+  },
+  setPlayerPosition: position => {
+    const currentWorld = get().physicalWorld;
+    const nextWorld = movePhysicalActor(currentWorld, position, 0.06);
+    if (nextWorld !== currentWorld) set({ physicalWorld: nextWorld });
   },
   setZone: zone => set({ zone }),
   useItem: (id, position) => {

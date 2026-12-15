@@ -1,33 +1,36 @@
-# Prochaine tranche — Ganja Dynasty
+# NEXT TASK — Parité gameplay PlayCanvas: habitants autonomes, ateliers et charrettes
 
-## Base actuelle
+## Base
 
-- Version de travail : `0.12.3-preview.47`.
-- Branche : `feature/playcanvas-engine-migration-preview47-netlify-build-repair`.
-- Base applicative : preview.46 ; changements de déploiement isolés de tout nouveau système de gameplay.
-- Sauvegarde : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`, inchangées.
-- Renderer de production : Three.js/R3F/Drei/Rapier ; PlayCanvas reste expérimental et opt-in.
+- Version: `0.12.3-preview.48`.
+- Tronc: `main`; branche intégration courante: `integration/playcanvas-stable`.
+- Moteur cible: PlayCanvas 2.24.4; Three/R3F/Rapier reste rollback jusqu'à la matrice complète.
+- Save v14, physicalWorld schema1, inchangés.
 
-## Preview.47 — fiabilisation Netlify
+## Objectif de la prochaine tranche
 
-1. `netlify.toml` fixe `base = "."`, `command = "npm run build:netlify"` et `publish = "dist"` pour empêcher un ancien base directory dans la configuration du site de déplacer le build hors de la racine du dépôt.
-2. Node `22.16.0` et npm `10.9.2` sont alignés entre `.nvmrc`, `engines`, `packageManager` et `netlify.toml`.
-3. Toutes les versions directes de `dependencies` et `devDependencies` sont épinglées exactement. Vite `7.3.8`, Vitest `3.2.7` et `@vitejs/plugin-react` `5.2.0` restent sur une combinaison compatible Vite 7.
-4. `NPM_FLAGS=--include=dev` et `NPM_CONFIG_INCLUDE=dev` empêchent l'omission des outils de build. `.npmrc` exige un lockfile, l'engine Node supporté et les sauvegardes de dépendances exactes.
-5. Le wrapper contrôle les fichiers, Node/npm, tous les paquets directs installés et le lockfile npm v3 contre le manifeste. Sur Netlify, il lance une installation bornée à 180 secondes avec `--include=dev` et `--package-lock=true` si le lockfile ou des paquets manquent.
-6. Le build est considéré valide seulement après lockfile npm v3 cohérent, `tsc -b`, `vite build`, présence de `dist/index.html`, puis smoke test du vrai serveur `vite preview` sur la page, les assets JS/CSS et une route SPA profonde. Le wrapper utilise `npm ci` si le lockfile est valide et tente `npm install` s’il manque ou est périmé.
+Porter le cycle visuel/interactif des habitants et transports de Basse-Rive sur les snapshots métier existants, sans créer une deuxième simulation côté PlayCanvas.
 
-## Limite de certification — registre npm indisponible
+1. Projeter les habitants/résidents avec position, orientation et rôle depuis les snapshots autoritaires; garder leur identité lors de LOD et transitions.
+2. Relier locomotion/animations aux phases persistées `commuting`, `collecting`, `hauling_in`, `operating`, `hauling_out`, `blocked`, `off_shift`; une animation ne doit jamais déclencher une recette.
+3. Projeter les ItemEntity et cargo réels dans les chariots, avec quantités/IDs identiques aux containers source et destination.
+4. Mettre les colliders de bâtiments, portes, points d'accès, zones de chargement et charrettes dans un registre spatial explicite aligné sur le graphe et A*.
+5. Relier picking/interactions aux entityIds et au Command Gateway; pas de téléportation ou mutation directe dans les composants PlayCanvas.
+6. Garantir save/load v14, sortie/entrée de zone, device loss/restore et annulation de chargement sans perte de réservations ou d'items.
 
-Le DNS du registre `registry.npmjs.org` échoue (`EAI_AGAIN`) dans l'environnement de travail et le cache npm local ne contient pas les dépendances du projet. Il est donc impossible ici de générer un lockfile réel, de faire `npm ci`, d'exécuter Vitest/TypeScript/Vite ou de lancer un runtime WebGL. Aucun `package-lock.json` factice n'est livré. Le contrat et le wrapper sont testés, mais la release ne doit pas être présentée comme un build Netlify réussi avant une installation réelle et un build/smoke test verts.
+## Contrats non négociables
 
-## Prochaine tranche après certification
+- Les snapshots restent read-only; l'ECS PlayCanvas possède uniquement les projections, interpolations, collisions et rendu.
+- Les stocks, réservations, monnaie, jobs, décisions Utility AI/HTN, routes et bilans matière restent TypeScript.
+- A* et road graph restent les oracles tant que le navmesh/crowd ne passe pas la comparaison de trajectoires.
+- Un seul propriétaire par ItemEntity et conteneur; transfert par commande idempotente et mêmes IDs.
+- LOD peut réduire la fréquence des animations, jamais supprimer l'identité ou le résultat du job.
+- Pas de changement SAVE_VERSION/schema sans migration additive testée.
 
-1. Depuis Netlify ou une machine avec accès au registre, lire le log de la phase `Installing dependencies` et obtenir un `package-lock.json` npm v3 généré par `npm install`, puis le committer afin que les déploiements suivants puissent utiliser `npm ci`.
-2. Exécuter `npm ci`, `npm test`, `npm run build:netlify`; récupérer les éventuelles erreurs TypeScript/Vite restantes.
-3. Déployer une preview et ouvrir le jeu dans Chrome/Firefox avec WebGL2 ; vérifier console, assets, sauvegarde, HUD, navigation et chargement de Basse-Rive.
-4. Une fois le pipeline fiable, reprendre la tranche hydraulique/chaleur du slaker/four, instrumentation du concasseur et concurrence multi-machines.
+## Done
 
-## Skills
-
-Pour cette tranche, utiliser le profil `netlify-build-reliability` dans `skills/TASK_ROUTING.json`. Vérifier `npm run check:skills` et garder le journal texte unique dans `GIT_HISTORY.md`.
+- Tests headless positifs/négatifs pour résidents, transitions de phase, cargo, colliders et retries.
+- Tests snapshot/layout/A*/hauling et conservation de matière.
+- Vitest complet, TS strict, check:skills/docs/imports/npm audit, Netlify build.
+- Chromium: PlayCanvas WebGL2 et WebGPU si disponible, Ammo live, 2 charrettes, résidents/jobs réels, pickup idempotent, save/load et device loss/restore; zéro console/network/HTTP error.
+- Captures identiques Three/PlayCanvas sur hardware avant toute déclaration de performance ou cutover.

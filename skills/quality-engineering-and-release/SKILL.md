@@ -9,11 +9,11 @@ description: "Définit les tests, validations statiques et runtime, mesures de p
 
 Distinguer analyse statique, typecheck, tests unitaires, intégration ledger, simulation longue, build, navigateur/runtime, validation visuelle et profilage GPU. Un niveau inférieur ne prouve pas les niveaux supérieurs.
 
-## Base vérifiée documentairement
+## Source de vérité des preuves
 
-Lors de la refonte documentaire du 9 décembre 2026, les contrôles autonomes suivants ont passé : environnement Node 22.16.0, validateurs textiles (33 assertions), index stock atelier (12), copie ledger (25), export régional (56), sélection ledger atelier (52), TypeScript simulation strict, validation structure GLB. Vitest complet, build Vite et navigateur/WebGL n'ont pas été exécutés, car `node_modules/` et le lockfile sont absents de l'archive auditée.
+Consulter `../../CHECKS.md` et le commit Git courant pour le dernier état. Ne jamais conserver ici un tableau de résultats qui deviendra obsolète. Chaque preuve doit identifier le commit, la commande exacte, l'environnement, le statut et les limites.
 
-Toujours consulter `../../CHECKS.md` pour le dernier enregistrement, et relancer les tests ciblés avant de modifier les systèmes concernés.
+Les anciens résultats du 9 décembre 2026 restent dans l'historique Git ou les sections explicitement historiques de `CHECKS.md`. Ils ne décrivent pas le HEAD actuel.
 
 ## Commandes
 

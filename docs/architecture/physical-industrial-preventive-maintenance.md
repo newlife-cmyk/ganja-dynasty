@@ -37,4 +37,6 @@ The preventive incident reason and recommendation event use the already-persiste
 
 `npm run check:physical-industrial-preventive-maintenance` verifies all four aggregate thresholds, grinder component thresholds, one-shot recommendations, readiness from finite stock and in-flight deliveries, priority ordering, current-order completion, blocking of new work, real kiln spare dispatch and physical repair, event persistence and save invariants. Existing corrective maintenance tests continue to cover the crusher failure/recovery path and the specialist kiln, slaker and grinder procedures.
 
+CI evidence on 14 December 2026: migration run `49316008638` passed this preventive validator (76 assertions), the crusher corrective recovery validator (79 assertions), and the separate multi-part procedure validator for kiln/slaker/grinder (190 assertions). The same run also passed the full Vitest suite (60 files, 357 passed, 4 skipped), strict TypeScript and Netlify production build with HTTP/SPA smoke. This is evidence for the four authored Basse-Rive machines, not a multi-region or multi-mechanic maintenance network.
+
 The UI is a read-only projection. It must not start jobs, reserve stock or change a workstation's condition; only the authoritative world automation and domain commands may do so.
