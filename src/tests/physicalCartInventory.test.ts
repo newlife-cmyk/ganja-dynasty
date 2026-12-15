@@ -9,7 +9,7 @@ import type { PhysicalWorldState } from '../simulation/physicalWorldCore';
 const original = useGameStore.getState();
 
 function makeCartWorld(): PhysicalWorldState {
-  const world = createBasseRivePhysicalWorld().state;
+  const world = ensureBasseRiveCourierInfrastructure(createBasseRivePhysicalWorld().state);
   const cart = world.containers[BASSE_RIVE_COURIER_CART_ID];
   const actor = world.actors[BUD_ACTOR_ID];
   const approach = cart?.interactionPosition ?? cart?.position;
