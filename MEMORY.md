@@ -4,8 +4,8 @@
 
 ## État du dépôt
 
-- Application : `0.12.3-preview.47`.
-- Branche de travail : `feature/playcanvas-engine-migration-preview47-netlify-build-repair`; commits de release consignés dans `GIT_HISTORY.md`.
+- Application : `0.12.3-preview.48` (version constante, titre HTML et package alignés dans le commit `4b07682`).
+- Branche active : `feat/preview48-engine-audit-react-recovery`; HEAD `4b07682b7065d08591ed91dba6451c490d41debd`.
 - Sauvegarde : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`; champ instrumentation additif, absent des anciennes parties sans migration ni données rétroactives inventées.
 - Renderer production : Three.js / React Three Fiber / Drei / Rapier. PlayCanvas reste isolé en preview opt-in ; aucune bascule du renderer principal sans satisfaire l’ADR 0004 et les tests réels.
 - Simulation : modules TypeScript sous `src/simulation`; les transactions et commandes métier restent autoritaires. HUD et renderer sont des projections read-only. Tick déterministe indépendant de la fréquence de rendu.
@@ -103,7 +103,7 @@ Avant chaque tranche : lire `NEXT_TASK.md` et `AGENTS.md`, vérifier Git, résou
 - Le workflow `preview48-renderer-react-recovery.yml` exécute A*/pathfinding, autonomie workforce, commandes physiques et audit économique déterministe de 120 jours, puis construit et vérifie deux ZIP Netlify (un par moteur). Run initial de cette nouvelle certification : `49433322583` (résultat à vérifier).
 - Le moteur de production reste Three.js/R3F/Rapier. PlayCanvas reste opt-in et non paritaire. Les deux distributions Netlify partagent le bundle Vite mais choisissent un moteur par défaut distinct via query string.
 - Économie : `tools/audit-village-economy.cjs` exécute l'économie autoritaire et contrôle stocks non négatifs, ledger, salaires, repas, chaîne de production, exports et trésorerie. Renderers et navigateurs ne possèdent jamais les quantités. Navigation : graphe de routes + A* stratégique et recherche piétonne locale, chemin mis en cache et interpolation hors de la boucle frame.
-- Ne pas incrémenter `package.json` au-delà de `0.12.3-preview.47` avant que la CI complète et les deux packages aient réussi. SAVE_VERSION reste 14 ; `physicalWorld.schemaVersion` reste 1.
+- Release `0.12.3-preview.48` préparée après la CI `49433322583` verte. SAVE_VERSION reste 14 ; `physicalWorld.schemaVersion` reste 1.
 
 ## Livrables certifiés preview48 — 15/12/2026
 
