@@ -4,6 +4,7 @@ import {
   getScultaCourierCartCargoLocalPosition,
   getScultaCourierCartCargoMarkerLocalScale,
   resolveScultaCourierCartVisualPose,
+  SCULTA_COURIER_CART_AUTHORED_DECK_SURFACE_Y_METRES,
 } from '../engine/playcanvas/playCanvasScultaProfiles';
 
 describe('PlayCanvas Sculta courier cart visual profile', () => {
@@ -37,8 +38,12 @@ describe('PlayCanvas Sculta courier cart visual profile', () => {
     const first = getScultaCourierCartCargoLocalPosition(0);
     const last = getScultaCourierCartCargoLocalPosition(15);
 
-    expect(first).toEqual([-0.36, 1.15, -0.54]);
-    expect(last).toEqual([0.36, 1.15, 0.54]);
+    expect(first).not.toBeNull();
+    expect(last).not.toBeNull();
+    expect(first?.[0]).toBeCloseTo(-0.36, 8);
+    expect(first?.[2]).toBeCloseTo(-0.54, 8);
+    expect(last?.[0]).toBeCloseTo(0.36, 8);
+    expect(last?.[2]).toBeCloseTo(0.54, 8);
     expect(getScultaCourierCartCargoLocalPosition(16)).toBeNull();
     expect(getScultaCourierCartCargoLocalPosition(-1)).toBeNull();
     expect(getScultaCourierCartCargoLocalPosition(1.5)).toBeNull();
@@ -49,6 +54,13 @@ describe('PlayCanvas Sculta courier cart visual profile', () => {
       if (!slot) continue;
       expect(Math.abs(slot[0]) + 0.095).toBeLessThan(0.65);
       expect(Math.abs(slot[2]) + 0.10).toBeLessThan(0.86);
+      const [, markerLocalY] = getScultaCourierCartCargoMarkerLocalScale(
+        resolveScultaCourierCartVisualPose({ x: 0, y: 0, z: 0 }, 0).scale,
+      );
+      expect(slot[1] - markerLocalY / 2).toBeCloseTo(
+        SCULTA_COURIER_CART_AUTHORED_DECK_SURFACE_Y_METRES,
+        8,
+      );
     }
   });
 
