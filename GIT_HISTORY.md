@@ -2868,3 +2868,37 @@ e224f6c618fb39ec6ac471c70e2b3d8e37aa93b6 refs/heads/main
 - Reprendre preview48: React useShallow/React #185, Three rollback art direction (Sky, terrain PBR, canopées), tests, Netlify comparison packager, économie/pathfinding/workforce audits et profil GPU logiciel PlayCanvas.
 - Profil logiciel: SwiftShader/llvmpipe/softpipe/WARP démarre Low, DPR <=0.60, ombres/post-effets lourds réduits; si identité GPU masquée, deux fenêtres lentes FPS<=10 et P95>=80ms déclenchent Low. Le backend réel et frames warmup sont visibles.
 - Version package/lock/runtime/html alignée `0.12.3-preview.48`; save v14/schema1 inchangés. Aucun basculement renderer avant parité complète.
+
+
+## Résidents PlayCanvas et certification de release — 2026-12-15
+
+### eae8083 — feat(playcanvas): animate residents on cached pedestrian routes
+
+- SHA : `eae80835d54c4783234312ac790f6d6bf622f907`
+- PR : #14, squash-merge depuis `work/playcanvas-resident-commute`
+- Ajoute `playCanvasResidentMotion.ts`: cache des trajets piétons et progression de pose hors pathfinding par frame.
+- Snapshot résident: expose le stade de tâche persisté, sans mutation de l'économie.
+- PlayCanvas: animation centralisée marche/portage/travail/repos/blocage; les états workforce déterminent la destination; collisions résidents ignorées par le raycast de caméra.
+- Tests: commute, portage, operating, off-shift, blocked, activité périmée et lecture du stade de tâche.
+- Runtime browser: 40 résidents projetés; déplacement/saut/atterrissage de Bud, ramassage physique et rejeu idempotent verts.
+
+### 710e4f8 — docs(checks): certify PlayCanvas resident merge and Netlify release
+
+- SHA : `710e4f885b082060931acfa5fbb9e0c855f09fac`
+- CHECKS.md documente la certification stable du 15 décembre: Vitest, A*, workforce, économie 120 jours, Netlify Drop, runtime PlayCanvas et rollback Three.
+
+### 2e5c01a — docs(memory): record merged resident projection and current CI certification
+
+- SHA : `2e5c01acafcfdc6b16d79e0515dce3d73ba5dd4b`
+- MEMORY.md actualise le HEAD, les preuves CI, les artefacts et le nettoyage Git restant.
+
+### 82f1cf6 — docs(plan): mark resident PlayCanvas slice complete and start cart cargo
+
+- SHA : `82f1cf627c83ca9fbab250143c168253fcf771f3`
+- NEXT_TASK.md ferme la tranche résidents et définit la prochaine tranche charrettes/cargo réel.
+
+### Preuves de certification
+
+- Browser runtime: run `49451323445`, artifact `16838262023`.
+- Stable Netlify + gameplay: run `49451323447`, artifacts `16839600115` (Netlify Drop) et `16838003609` (renderer evidence).
+- Netlify Drop SHA-256: `5cf76d8ce52008e2dc5aa9c273d9770215d1ff727c13b9d685f793cf057d23e7`.
