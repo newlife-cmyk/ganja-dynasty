@@ -2926,3 +2926,13 @@ Branche : `feat/preview48-engine-audit-react-recovery`. Base au démarrage : `ca
 Workflow `49433322583` was triggered on HEAD `9f8bba7282096bbf2d92513e881779cdf7bb60f8`; record its final result after completion. Earlier completed preview48 proof: run `49431652958` — 355 passed / 4 skipped in 55 test files, Netlify build and browser smoke passed. PlayCanvas was ready after 51 rendered frames and 31/31 assets, but headless observation was SwiftShader (10 FPS, P95 183.3 ms, DPR 0.60, 35 draws): not hardware performance data.
 
 Current limits: PlayCanvas renders a demo settlement, not full Basse-Rive simulation. Three remains production with Rapier. PC physics, NPC/job parity and same-snapshot benchmark are not complete. New Three sky/foliage change still needs a post-change browser screenshot on hardware. No release version bump until CI and both Netlify ZIPs are verified.
+
+
+## Certification finale des drops preview48 — 2026-12-15
+
+- Run 49433322583 — SUCCESS, HEAD du build `9f8bba7282096bbf2d92513e881779cdf7bb60f8`. Tests full suite + A*/pathfinding + autonomous workforce + physical commands/hauling/food/hemp-seed/industrial-maintenance PASS ; 120-day authoritative economy/material audit PASS ; Netlify build/preview PASS ; packaging and Chromium browser verification PASS.
+- GitHub artifacts: `ganja-dynasty-netlify-drops-9f8bba7282096bbf2d92513e881779cdf7bb60f8` (32,674,997 bytes) and `ganja-preview48-renderer-recovery-9f8bba7282096bbf2d92513e881779cdf7bb60f8` (766,932 bytes). Individual archives are 16,382,120 bytes Three and 16,382,134 bytes PlayCanvas; each ZIP is valid and contains root `index.html` plus `BUILD_INFO.json`, 74 build assets.
+- Build SHA256: Three `63e69e148be8ebd078db06cd48f64a243a135ce8491aa1d498bf78cda469b200`; PlayCanvas `23bffa9874ed5aad4545031320df7978c86e9874152d52d0fcedbf8a1199f9e6`.
+- PlayCanvas Chromium evidence: WebGL2/SwiftShader, 31/31 assets, 55 warm-up frames, READY, no console/page/request/HTTP errors, 12 FPS, DPR 0.60, 35 draw calls, GPU frame 66.6 ms, P95 100 ms. Software GPU only; no hardware comparison.
+- Three Chromium evidence: actual production Vite app, Serre 7 → zone verte transition and warm state PASS, no React #185, console/page/network errors. Screenshot attempt timed out after 8 s, so visual art-direction remains unconfirmed via CI screenshot.
+- The Netlify packages share the same 74-file JS/CSS bundle and vary the renderer query default. This is packaging success, not full engine parity. Three remains real gameplay production renderer with Rapier. PlayCanvas remains a visual proof scene, not yet integrated with the complete real village physics, NPC/job AI, A*, ItemEntity and authoritative economy. Hardware benchmark must await same-scene parity.
