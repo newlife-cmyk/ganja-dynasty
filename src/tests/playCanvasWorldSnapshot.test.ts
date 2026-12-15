@@ -263,6 +263,7 @@ describe('PlayCanvas authoritative world snapshot', () => {
       quantity: cargo.quantity,
       reservedQuantity,
       condition: cargo.condition,
+      provenance: [...cargo.provenance],
       ...(cargo.ownerId ? { ownerId: cargo.ownerId } : {}),
       ...(cargo.lotId ? { lotId: cargo.lotId } : {}),
       ...(cargo.quality !== undefined ? { quality: cargo.quality } : {}),
