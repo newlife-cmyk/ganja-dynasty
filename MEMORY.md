@@ -13,17 +13,18 @@
 
 ## Dernier état vérifié — 15 décembre 2026
 
-- Tronc `main`: `eae80835d54c4783234312ac790f6d6bf622f907`; PR #14 intégrée par squash-merge.
-- PR #14 porte les trajets résidents vers PlayCanvas: routes piétonnes calculées/cachées hors boucle frame, projection des phases de tâches, animations centralisées et filtrage des collisions résidents pour l'orbite caméra. Les snapshots restent read-only; aucune commande économique n'est déclenchée par le renderer.
-- Workflow navigateur `PlayCanvas Bud and physical-item browser runtime`: run `49451323445` PASS. 40 résidents projetés; marche Bud 0,263 m; saut +0,437 m; atterrissage erreur 0,109 m; pickup ferraille delta -1; replay idempotent; 0 erreur console/page/réseau/HTTP.
-- Workflow stable `Stable gameplay, engine migration and Netlify release`: run `49451323447` PASS. Vitest 66 fichiers / 405 passés / 4 ignorés; A* 29 assertions; géométrie route 1 095; workforce 78; Physical World Commands 143; maintenance 76; audit économique/matières 120 jours; build Netlify, SPA smoke, packaging et tests Chromium PlayCanvas + rollback Three.
-- Netlify Drop `GANJA_DYNASTY_PLAYCANVAS_NETLIFY.zip`: 78 fichiers, 16 835 776 octets, `unzip -t` PASS; SHA-256 `5cf76d8ce52008e2dc5aa9c273d9770215d1ff727c13b9d685f793cf057d23e7`.
-- Artefacts: Netlify `16839600115`; navigateur Bud/résidents `16838262023`; preuve moteur/rollback `16838003609`.
-- Backend CI navigateur: WebGL2 Chromium/SwiftShader. Ne pas confondre avec benchmark GPU matériel ni preuve de WebGPU.
-- Vite build avertit encore sur les chunks volumineux (>500 kB; PlayCanvas ~2,87 MB, Ammo ~1,91 MB, physics ~2,26 MB non gzippés). Build validé, code-splitting différé à traiter.
-- Échantillon résidentiel: 40 acteurs projetés (19 bloqués, 18 repos, 3 idle au snapshot); les tests unitaires couvrent marche, portage, travail, blocage et repos. Les scénarios workforce autonomes passent leurs assertions dédiées.
-- Audit Git: 29 branches visibles. Huit branches n'ont aucun commit unique et sont strictement derrière `main`: `docs/record-water-contention-and-compost-quarantine-next`, `feat/preview48-engine-audit-react-recovery`, `feature/playcanvas-engine-migration-preview47-netlify-build-repair`, `feature/playcanvas-production-migration`, `fix/preview47-full-project-audit`, `fix/preview47-playcanvas-bootstrap-recovery`, `integration/playcanvas-stable`, `ops/netlify-renderer-compare-preview47-once`. Vingt branches sont divergentes: `work/playcanvas-resident-commute` est la branche de PR #14 déjà squash-mergée (ahead 32/behind 5) et peut être supprimée; 19 autres ont des commits uniques à examiner avant toute suppression. L'intégration GitHub connectée ne fournit pas de suppression de refs distantes; effectuer le nettoyage manuel via GitHub UI/Git local, sans suppression aveugle.
-- Ne pas déclarer la parité complète ni supprimer le rollback Three tant que charrettes/cargo réel, toutes zones, device loss/restore et benchmarks GPU matériel ne sont pas validés.
+- Tronc `main`: `4cd4eafbc48146180f5ad81ba621b633fb825660`; PR #14 résidents PlayCanvas squash-mergée et certifiée.
+- PR #15 `work/playcanvas-cart-cargo` ouverte : charrette physique Mireille + projection du cargo ItemEntity.
+- Migration additive crée `mireille-push-cart` (80 kg / 160 L / 16 slots), propriétaire `resident:mireille-mendiante`. Le panier historique est conservé comme fallback; les jobs déjà liés à ce panier ne sont pas migrés.
+- Dispatcher cart-first puis panier/sac; réservation des capacités entrantes à l'affectation. Le chariot suit le travailleur avec un offset arrière de 0,85 m et un point d'interaction au porteur.
+- Snapshot PlayCanvas expose owner, heading, job actif et chaque ItemEntity contenu avec ID, définition, quantité, quantité réservée, condition/qualité/lot. Le renderer crée un cargo mesh par item réel sans en faire un world drop.
+- Tests ajoutés/étendus : migration/idempotence, cart-first/fallback capacité, livraison, blocage/reprise, JSON save/load, split d'ItemEntity, snapshot et non-duplication, télémétrie Chromium.
+- **État CI PR #15 non certifié** : les workflows PR n'ont pas encore fourni de run consultable. Ne pas annoncer TypeScript, Vitest, build Netlify ou Chromium verts tant qu'un run exploitable ne les confirme.
+- PR #14 reste la dernière release certifiée : run navigateur `49451323445` et workflow stable `49451323447`; preuves et empreintes dans `CHECKS.md`.
+- Chromium des preuves antérieures utilise WebGL2/SwiftShader; pas un benchmark GPU matériel ni preuve de WebGPU.
+- Vite avertit encore sur les chunks volumineux (>500 kB); le code-splitting différé reste à traiter.
+- Ne pas déclarer la parité complète ni supprimer le rollback Three tant que charrettes multi-workers, shipments physiques, toutes zones, colliders détaillés, device loss/restore et benchmarks GPU matériel ne sont pas validés.
+
 ## PlayCanvas déjà présent
 
 - WebGPU demandé en premier, WebGL2 fallback sur le même canvas; backend réellement créé reporté.
@@ -58,3 +59,12 @@
 - Migration PlayCanvas: workflow `49325805325` SUCCESS sur la branche production.
 - Runtime React/rendering preview48: workflow `49434033657` SUCCESS sur le commit de version `4b07682b7065d08591ed91dba6451c490d41debd`.
 - Le présent arbre d'intégration doit rejouer les validations après résolution des collisions; ne pas reporter automatiquement les statuts historiques.
+
+
+## Tranche en cours — 15 décembre 2026
+
+- Branche courte: `work/playcanvas-cart-cargo`, base `main@4cd4eafbc48146180f5ad81ba621b633fb825660`.
+- Objectif: transformer le transporteur de Mireille en vrai `ContainerEntity(kind=cart)` persistant (80 kg / 160 L / 16 slots), tout en gardant son panier comme fallback et compatibilité.
+- Changements en cours: priorité de sélection cart > basket > backpack avec fallback capacité; transform de charrette trailing 0,85 m derrière le worker; `interactionPosition` reste au worker; snapshot expose propriétaire, heading, job actif, ItemEntity exact et quantité réservée; PlayCanvas projette le GLB, cargo, interpolation et collider cinématique.
+- Les tests backend vérifient le même ItemEntity du pickup à la livraison, le split de stack, la migration ancienne sauvegarde, la capacité et le fallback panier. Le test snapshot vérifie que le cargo contenu n'est pas dupliqué dans les items du monde. Le workflow Chromium vérifie la présence du cart dans Basse-Rive.
+- Ne pas considérer cette tranche validée avant Vitest, scripts de logistique, TypeScript strict, audit npm, build Netlify, runtime Chromium et audit 120 jours verts.

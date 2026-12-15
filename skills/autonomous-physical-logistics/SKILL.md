@@ -16,7 +16,7 @@ Un ordre logistique ne déplace jamais une quantité abstraite. Il référence u
 
 - Les demandes sont des intentions typées émises par bâtiments, work orders, stocks ou contrats. `PhysicalWorkstation.autoSupply` déclare recette, nombre de batches visé, priorité, inputs autorisés, types de dépôts sources et dispatcher.
 - Le planner trie les postes selon priorité décroissante puis ID ; dans une passe, une même ItemEntity source ne peut être proposée à deux destinations. Le dispatcher trie ensuite de façon déterministe par priorité, tick de création et ID.
-- Un worker ne possède qu'un transport actif à la fois ; il doit disposer d'un sac, panier ou chariot possédé. Le joueur BUD n'est pas un worker autonome et ne doit jamais être choisi comme transporteur par le dispatcher.
+- Un worker ne possède qu'un transport actif à la fois ; il doit disposer d'un sac, panier ou chariot possédé. À Basse-Rive, Mireille utilise désormais `mireille-push-cart` (80 kg, 160 L, 16 slots), prioritaire si la capacité est disponible; son panier personnel reste le fallback et la compatibilité des anciennes sauvegardes. Le joueur BUD n'est pas un worker autonome et ne doit jamais être choisi comme transporteur par le dispatcher.
 - Les sources sont des `ItemEntity` au sol ou rangés dans un conteneur autorisé (`chest`, `shelf`, `generic`, `cargo` par défaut). Un job persiste `sourceContainerId` lorsque le prélèvement commence dans un stockage.
 - Le candidat est choisi selon une métrique stable (distance/coût de route), puis un A* piéton vérifie les deux segments. Les items et conteneurs peuvent fournir `interactionPosition` : point d'approche sûr distinct du centre du mesh.
 - Les points d'approche sont des données de level design lorsque le mesh source ou le bâtiment bloque la grille. Ils doivent rester dans la portée d'interaction et la ligne de vue.
@@ -44,7 +44,7 @@ Un ordre logistique ne déplace jamais une quantité abstraite. Il référence u
 - La progression se fait sur tick logique, jamais dans `useFrame`.
 - Les jobs, chemins, index de chemin, worker, item, quantité et réservations sont persistés.
 - Les obstacles dynamiques exigent replanification A* depuis la position réelle ; ne jamais téléporter le worker ou sa charge.
-- Les chariots sont des conteneurs physiques avec capacité, propriétaire, transform et éventuellement un acteur de traction. Pas de cargo doublé dans une liste parallèle.
+- Les chariots sont des `ContainerEntity(kind=cart)` physiques avec capacité, propriétaire, transform persisté et acteur de traction existant. Le transform suit le worker avec 0,85 m de trail; `interactionPosition` reste le point de chargement du worker. Les IDs, quantités, réservations, provenance et lots du cargo viennent exclusivement des `ItemEntity` contenus, jamais d'une liste parallèle. PlayCanvas projette le GLB, un collider kinematic et des meshes de cargaison interpolés depuis le snapshot; il ne possède ni stock ni commande.
 - Le niveau de simulation lointain peut réduire les ticks de déplacement, pas changer les résultats économiques ou l'identité des items.
 
 ## Tests bloquants

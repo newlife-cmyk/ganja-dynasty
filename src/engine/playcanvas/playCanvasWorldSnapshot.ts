@@ -4,6 +4,7 @@ import type {
   ContainerEntity,
   ItemEntity,
   PhysicalActor,
+  PhysicalHaulingJob,
   PhysicalWorkstation,
   WorldVector3,
 } from '../../simulation/physicalWorldCore';
@@ -47,17 +48,43 @@ export interface PlayCanvasContainerContentSnapshot {
   reservedQuantity: number;
 }
 
+export interface PlayCanvasContainerItemSnapshot {
+  id: string;
+  definitionId: string;
+  quantity: number;
+  reservedQuantity: number;
+  condition: number;
+  provenance: readonly string[];
+  ownerId?: string;
+  lotId?: string;
+  quality?: number;
+  moisturePercent?: number;
+}
+
+export interface PlayCanvasContainerHaulingSnapshot {
+  id: string;
+  workerActorId: string;
+  phase: PhysicalHaulingJob['phase'];
+  itemId: string;
+  quantity: number;
+  blockedReason?: string;
+}
+
 export interface PlayCanvasContainerSnapshot {
   id: string;
   kind: ContainerEntity['kind'];
   position: WorldVector3;
   interactionPosition?: WorldVector3;
+  ownerActorId?: string;
+  heading?: number;
   capacityMassKg: number;
   capacityVolumeLitres: number;
   maxSlots: number;
   itemCount: number;
   quantityTotal: number;
   contents: readonly PlayCanvasContainerContentSnapshot[];
+  items: readonly PlayCanvasContainerItemSnapshot[];
+  haulingJob?: PlayCanvasContainerHaulingSnapshot;
 }
 
 export interface PlayCanvasWorkstationSnapshot {
@@ -148,6 +175,10 @@ export interface PlayCanvasWorldSnapshot {
     activeWorkOrderCount: number;
     residentCount: number;
     shipmentCount: number;
+    activeHaulingJobCount: number;
+    physicalCartCount: number;
+    physicalCartCargoItemCount: number;
+    physicalCartCargoQuantity: number;
   };
 }
 
@@ -225,22 +256,61 @@ function positionedContainers(
   containers: Readonly<Record<string, ContainerEntity>>,
   items: Readonly<Record<string, ItemEntity>>,
   reservations: GameState['physicalWorld']['reservations'],
+  actors: Readonly<Record<string, PhysicalActor>>,
+  haulingJobs: GameState['physicalWorld']['haulingJobs'],
 ): PlayCanvasContainerSnapshot[] {
   return Object.values(containers)
     .filter((container): container is ContainerEntity & { position: WorldVector3 } => !!container.position)
     .map(container => {
       const contents = containerContents(container, items, reservations);
+      const ownerActorId = container.access.policy === 'owner' ? container.access.ownerId : undefined;
+      const owner = ownerActorId ? actors[ownerActorId] : undefined;
+      const activeHaulingJob = Object.values(haulingJobs ?? {})
+        .filter(job => job.workerContainerId === container.id
+          && (job.phase === 'to-source' || job.phase === 'to-destination' || job.phase === 'blocked'))
+        .sort((a, b) => a.createdTick - b.createdTick || a.id.localeCompare(b.id))[0];
+      const containedItems = container.itemIds.flatMap(itemId => {
+        const item = items[itemId];
+        if (!item || item.location.kind !== 'container' || item.location.containerId !== container.id) return [];
+        return [{
+          id: item.id,
+          definitionId: item.definitionId,
+          quantity: item.quantity,
+          reservedQuantity: Object.values(reservations ?? {})
+            .filter(reservation => reservation.itemId === item.id)
+            .reduce((total, reservation) => total + reservation.quantity, 0),
+          condition: item.condition,
+          provenance: [...item.provenance],
+          ...(item.ownerId ? { ownerId: item.ownerId } : {}),
+          ...(item.lotId ? { lotId: item.lotId } : {}),
+          ...(item.quality !== undefined ? { quality: item.quality } : {}),
+          ...(item.moisturePercent !== undefined ? { moisturePercent: item.moisturePercent } : {}),
+        }];
+      }).sort(byId);
       return {
         id: container.id,
         kind: container.kind,
         position: cloneVector(container.position),
         ...(container.interactionPosition ? { interactionPosition: cloneVector(container.interactionPosition) } : {}),
+        ...(ownerActorId ? { ownerActorId } : {}),
+        ...(owner?.heading !== undefined ? { heading: owner.heading } : {}),
         capacityMassKg: container.capacityMassKg,
         capacityVolumeLitres: container.capacityVolumeLitres,
         maxSlots: container.maxSlots,
         itemCount: contents.reduce((total, content) => total + content.itemIds.length, 0),
         quantityTotal: contents.reduce((total, content) => total + content.quantity, 0),
         contents,
+        items: containedItems,
+        ...(activeHaulingJob ? {
+          haulingJob: {
+            id: activeHaulingJob.id,
+            workerActorId: activeHaulingJob.workerActorId,
+            phase: activeHaulingJob.phase,
+            itemId: activeHaulingJob.itemId,
+            quantity: activeHaulingJob.quantity,
+            ...(activeHaulingJob.blockedReason ? { blockedReason: activeHaulingJob.blockedReason } : {}),
+          },
+        } : {}),
       };
     })
     .sort(byId);
@@ -358,12 +428,14 @@ export function buildPlayCanvasWorldSnapshot(state: GameState): PlayCanvasWorldS
   const world = state.physicalWorld;
   const actors = positionedActors(world.actors);
   const items = worldItems(world.items);
-  const containers = positionedContainers(world.containers, world.items, world.reservations);
+  const containers = positionedContainers(world.containers, world.items, world.reservations, world.actors, world.haulingJobs);
   const positionedWorkstations = workstations(state);
   const cropSnapshots = crops(world);
   const residentSnapshots = residents(state.economy.community.residents);
   const shipmentSnapshots = shipments(state.economy.community.shipments);
   const activeWorkOrderCount = Object.values(world.workOrders ?? {}).filter(order => order.status === 'running').length;
+  const activeHaulingJobCount = Object.values(world.haulingJobs ?? {}).filter(job => job.phase === 'to-source' || job.phase === 'to-destination' || job.phase === 'blocked').length;
+  const physicalCarts = containers.filter(container => container.kind === 'cart');
 
   return {
     schemaVersion: 1,
@@ -390,6 +462,10 @@ export function buildPlayCanvasWorldSnapshot(state: GameState): PlayCanvasWorldS
       activeWorkOrderCount,
       residentCount: residentSnapshots.length,
       shipmentCount: shipmentSnapshots.length,
+      activeHaulingJobCount,
+      physicalCartCount: physicalCarts.length,
+      physicalCartCargoItemCount: physicalCarts.reduce((total, cart) => total + cart.items.length, 0),
+      physicalCartCargoQuantity: physicalCarts.reduce((total, cart) => total + cart.items.reduce((quantity, item) => quantity + item.quantity, 0), 0),
     },
   };
 }

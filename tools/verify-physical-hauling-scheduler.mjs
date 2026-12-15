@@ -23,13 +23,32 @@ const context = spatial.createBasseRivePhysicalCommandContext();
 let world = factory.createBasseRivePhysicalWorld().state;
 const workerId = 'resident:scheduler-worker-02';
 const basketId = 'scheduler-worker-02-basket';
+const cartId = 'scheduler-worker-02-cart';
+const courierPosition = world.actors[factory.BASSE_RIVE_COURIER_ACTOR_ID].position;
+const prioritySource = world.items[factory.SCRAP_WORLD_ITEM_ID];
+const prioritySourcePosition = prioritySource.interactionPosition ?? prioritySource.location.position;
+const workerPosition = { ...courierPosition };
+assert.ok(
+  Math.hypot(courierPosition.x - prioritySourcePosition.x, courierPosition.z - prioritySourcePosition.z)
+    <= Math.hypot(workerPosition.x - prioritySourcePosition.x, workerPosition.z - prioritySourcePosition.z),
+  'the authored courier is tied for nearest and wins the stable actor-ID tie-break',
+);
 const capsule = world.items[factory.GREENHOUSE_CAPSULE_WORLD_ITEM_ID];
 const capsulePosition = capsule.location.position;
 world = {
   ...world,
   worldVersion: world.worldVersion + 1,
-  actors: { ...world.actors, [workerId]: { id: workerId, position: { x: world.actors[factory.BASSE_RIVE_COURIER_ACTOR_ID].position.x + 0.15, y: 0, z: world.actors[factory.BASSE_RIVE_COURIER_ACTOR_ID].position.z + 0.15 }, interactionRangeMetres: 1.8 } },
-  containers: { ...world.containers, [basketId]: { id: basketId, kind: 'basket', itemIds: [], capacityMassKg: 12, capacityVolumeLitres: 16, maxSlots: 8, access: { policy: 'owner', ownerId: workerId }, version: 0 } },
+  actors: { ...world.actors, [workerId]: { id: workerId, position: workerPosition, interactionRangeMetres: 1.8 } },
+  containers: {
+    ...world.containers,
+    [basketId]: { id: basketId, kind: 'basket', itemIds: [], capacityMassKg: 12, capacityVolumeLitres: 16, maxSlots: 8, access: { policy: 'owner', ownerId: workerId }, version: 0 },
+    [cartId]: {
+      id: cartId, kind: 'cart', itemIds: [], capacityMassKg: 48, capacityVolumeLitres: 64, maxSlots: 16,
+      access: { policy: 'owner', ownerId: workerId },
+      position: { x: workerPosition.x, y: workerPosition.y, z: workerPosition.z - factory.BASSE_RIVE_COURIER_CART_TRAILING_METRES },
+      interactionPosition: { ...workerPosition }, version: 0,
+    },
+  },
 };
 const scrap = world.items[factory.SCRAP_WORLD_ITEM_ID];
 const secondScrapId = 'scheduler-second-scrap-stack';
@@ -41,6 +60,21 @@ const requests = [
 const result = scheduler.dispatchPhysicalHaulingRequests(world, factory.BASSE_RIVE_LOGISTICS_DISPATCHER_ID, requests, context);
 assert.equal(result.assigned.length, 2, `expected two dispatches; failures: ${JSON.stringify(result.failures)}`);
 assert.equal(result.assigned[0].requestId, 'deliver-scrap-priority', 'highest priority request dispatches first');
+const scrapSourcePosition = world.items[factory.SCRAP_WORLD_ITEM_ID].location.position;
+const courierDistance = Math.hypot(
+  world.actors[factory.BASSE_RIVE_COURIER_ACTOR_ID].position.x - scrapSourcePosition.x,
+  world.actors[factory.BASSE_RIVE_COURIER_ACTOR_ID].position.z - scrapSourcePosition.z,
+);
+const secondWorkerDistance = Math.hypot(
+  world.actors[workerId].position.x - scrapSourcePosition.x,
+  world.actors[workerId].position.z - scrapSourcePosition.z,
+);
+const expectedFirstWorkerId = courierDistance <= secondWorkerDistance ? factory.BASSE_RIVE_COURIER_ACTOR_ID : workerId;
+const expectedFirstCartId = expectedFirstWorkerId === factory.BASSE_RIVE_COURIER_ACTOR_ID ? factory.BASSE_RIVE_COURIER_CART_ID : cartId;
+const expectedSecondCartId = expectedFirstWorkerId === factory.BASSE_RIVE_COURIER_ACTOR_ID ? cartId : factory.BASSE_RIVE_COURIER_CART_ID;
+assert.equal(result.assigned[0].workerActorId, expectedFirstWorkerId, 'priority request goes to the closest available worker');
+assert.equal(result.state.haulingJobs['haul:deliver-scrap-priority'].workerContainerId, expectedFirstCartId, 'the selected worker uses its cart before its basket');
+assert.equal(result.state.haulingJobs['haul:deliver-second-scrap'].workerContainerId, expectedSecondCartId, 'the second worker also uses its cart before its basket');
 assert.notEqual(result.assigned[0].workerActorId, result.assigned[1].workerActorId, 'one worker cannot receive concurrent active jobs');
 assert.equal(result.state.haulingJobs['haul:deliver-scrap-priority'].reservedDestinationSlots, 1, 'first job reserves one destination slot');
 assert.equal(result.state.haulingJobs['haul:deliver-second-scrap'].reservedDestinationSlots, 1, 'second job reserves one destination slot');
@@ -57,5 +91,26 @@ const oneSlot = scheduler.dispatchPhysicalHaulingRequests(oneSlotWorld, factory.
 assert.equal(oneSlot.assigned.length, 1, 'only one incoming load can reserve a one-slot destination');
 assert.equal(oneSlot.failures.length, 1, 'second incoming load is rejected instead of overbooking');
 assert.equal(core.getReservedHaulCapacity(oneSlot.state, factory.REPAIR_BENCH_INPUT_ID).slots, 1, 'reserved destination capacity never exceeds one slot');
-console.log(JSON.stringify({ assertions: 11, assigned: result.assigned, reservedDestinationCapacity: reserved, capacityRace: { assigned: oneSlot.assigned.length, rejected: oneSlot.failures.length }, failures: result.failures }, null, 2));
+
+const fallbackBase = factory.createBasseRivePhysicalWorld().state;
+const fallbackCartId = factory.BASSE_RIVE_COURIER_CART_ID;
+const fillerId = 'scheduler-cart-capacity-filler';
+const fallbackCart = { ...fallbackBase.containers[fallbackCartId], maxSlots: 1, itemIds: [fillerId] };
+const fallbackWorld = {
+  ...fallbackBase,
+  items: { ...fallbackBase.items, [fillerId]: {
+    id: fillerId, definitionId: 'ferraille', quantity: 1,
+    location: { kind: 'container', containerId: fallbackCartId }, condition: 100,
+    provenance: ['test:occupy-cart-capacity'], version: 0,
+  } },
+  containers: { ...fallbackBase.containers, [fallbackCartId]: fallbackCart },
+};
+const fallback = scheduler.dispatchPhysicalHaulingRequests(fallbackWorld, factory.BASSE_RIVE_LOGISTICS_DISPATCHER_ID, [
+  { id: 'cart-full-fallback', itemId: factory.SCRAP_WORLD_ITEM_ID, quantity: 1,
+    destinationContainerId: factory.REPAIR_BENCH_INPUT_ID, priority: 10, createdTick: 0,
+    sourceApproach: [5, 1.85], destinationApproach: [3.5, 2] },
+], context);
+assert.equal(fallback.assigned.length, 1, 'a full cart does not make its worker unavailable');
+assert.equal(fallback.state.haulingJobs['haul:cart-full-fallback'].workerContainerId, factory.BASSE_RIVE_COURIER_BASKET_ID, 'the dispatcher falls back to the legacy basket when cart capacity is exhausted');
+console.log(JSON.stringify({ assertions: 17, assigned: result.assigned, reservedDestinationCapacity: reserved, capacityRace: { assigned: oneSlot.assigned.length, rejected: oneSlot.failures.length }, failures: result.failures }, null, 2));
 await rm(buildDir, { recursive: true, force: true });

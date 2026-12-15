@@ -1,6 +1,6 @@
 # Physical hauling jobs — Ganja Dynasty
 
-**Status:** première intégration runtime jouable, limitée à la course de Mireille à Basse-Rive.
+**Status:** première intégration runtime jouable, limitée à la course de Mireille à Basse-Rive; passage du panier au chariot physique en cours dans `work/playcanvas-cart-cargo`.
 **Base:** preview.15, `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`.
 
 ## 1. Contrat
@@ -9,7 +9,7 @@ Un transport PNJ est une tâche métier persistée, pas une animation. Il réfé
 
 Le cycle v1 est :
 
-`dispatch → réserver l'item au sol → chemin A* vers la source → prélèvement au même ID (ou stack enfant si fractionné) → portage dans le panier du PNJ → chemin vers le buffer → dépôt au même ID → livraison terminée`.
+`dispatch → réserver l'item au sol → chemin A* vers la source → prélèvement au même ID (ou stack enfant si fractionné) → chargement dans le chariot possédé de Mireille (panier fallback) → chemin vers le buffer → dépôt au même ID → livraison terminée`.
 
 Toute mutation d'emplacement passe par `executeTransferItem`; aucun renderer, HUD, mouvement visuel ou tableau workforce ne déplace d'item.
 
@@ -20,7 +20,7 @@ Toute mutation d'emplacement passe par `executeTransferItem`; aucun renderer, HU
 - `src/simulation/physicalWorldHauling.ts` : planification A* et progression déterministe de la course.
 - `src/simulation/physicalWorldSpatial.ts` : règle géométrique de la verticale Basse-Rive, en utilisant `isPedestrianSegmentClear` et les obstacles du village.
 - `src/simulation/physicalWorldAutomation.ts` : progression de hauling + work orders par tick logique.
-- `src/simulation/physicalWorldFactory.ts` : acteur `resident:mireille-mendiante`, panier personnel, dispatcher et IDs stables.
+- `src/simulation/physicalWorldFactory.ts` : acteur `resident:mireille-mendiante`, chariot `mireille-push-cart` (80 kg / 160 L / 16 slots), panier fallback, dispatcher et IDs stables. La création/migration est additive et idempotente; un job déjà affecté au panier reste affecté au même conteneur.
 - `src/core/store.ts` : dispatch au démarrage de `district_relay`, projection des états de tâche sur le tableau résident et recette qui accepte la ferraille livrée dans le buffer.
 - `src/world/GreenDistrict.tsx` / `src/entities/npcs/VillagerAvatar.tsx` : interpolation visuelle de l'acteur autoritaire et représentation du paquet réellement porté.
 - `src/systems/save/saveGame.ts` : migration additive de l'infrastructure pour les snapshots physiques plus anciens.
@@ -30,7 +30,7 @@ Toute mutation d'emplacement passe par `executeTransferItem`; aucun renderer, HU
 | Phase | Autorité et invariant |
 |---|---|
 | `to-source` | Item encore au sol ; réservation `jobId` détenue par le travailleur ; aucune autre commande ne peut consommer cette quantité. |
-| `to-destination` | Item/stack enfant dans le panier du même travailleur ; réservation source libérée ; job suit le nouvel ID si le stack a été fractionné. |
+| `to-destination` | Item/stack enfant dans le chariot (ou panier fallback) du même travailleur ; réservation source libérée ; job suit le nouvel ID si le stack a été fractionné. |
 | `blocked` | Charge conservée dans son emplacement, `resumePhase` et raison persistées ; la tâche peut réessayer. |
 | `completed` | Événement de livraison vérifiable (`haulingJobId`, itemId, from panier, to destination) ; plus de réservation. L'item peut ensuite être consommé, vendu ou transformé sans invalider l'historique de livraison. |
 | `cancelled` | Réservation libérée avant toute reprise ; l'item reste à son dernier emplacement réel. |
@@ -39,13 +39,13 @@ Un job de transport ne consomme pas son item. Il déplace son emplacement. La co
 
 ## 4. Navigation, temps et rendu
 
-Le plan utilise `findPedestrianPath` avant l'affectation, puis chaque segment est revalidé par `isPedestrianSegmentClear`. Les points sont sauvegardés pour assurer une reprise déterministe ; le pathfinding ne tourne pas dans `useFrame`. Le déplacement et les transferts progressent par `advanceWorldHour` / ticks de simulation. Le rendu interpole l'acteur physique et lit le panier pour afficher la charge.
+Le plan utilise `findPedestrianPath` avant l'affectation, puis chaque segment est revalidé par `isPedestrianSegmentClear`. Les points sont sauvegardés pour assurer une reprise déterministe ; le pathfinding ne tourne pas dans `useFrame`. Le déplacement et les transferts progressent par `advanceWorldHour` / ticks de simulation. Le rendu interpole l'acteur physique et le chariot; le snapshot expose le heading, le job actif et les ItemEntity exacts contenus. Le rendu crée seulement des meshes de cargo dérivés de ces IDs.
 
 Le mouvement actuel est volontairement discret (un segment/étape de polyline par tick) et la scène ne possède qu'une route de test authored. Ne pas présenter ce prototype comme un crowd system universel ni remplacer le graphe routier/nav local existant.
 
 ## 5. Blocages et reprise
 
-La destination est vérifiée à l'affectation et à la livraison. Si une autre mutation legacy ou un système non raccordé remplit le buffer entre-temps, le job passe `blocked`, garde son cargo et réessaie lors d'un tick suivant. La capacité future doit être réservée de façon concurrente pour tous les jobs d'une destination ; cette garantie globale n'est pas encore implémentée.
+La destination est vérifiée à l'affectation et à la livraison. Si une autre mutation legacy ou un système non raccordé remplit le buffer entre-temps, le job passe `blocked`, garde son cargo et réessaie lors d'un tick suivant. La capacité entrante est réservée atomiquement à l'affectation (`reservedDestinationMassKg`, `reservedDestinationVolumeLitres`, `reservedDestinationSlots`). `getReservedHaulCapacity` additionne les jobs actifs et le dispatcher refuse une nouvelle affectation qui dépasserait les limites. Les commandes de transfert tiennent compte de ces réservations. Une écriture legacy qui contournerait les commandes peut encore saturer tardivement le buffer : le job passe alors `blocked`, conserve le cargo dans le chariot et reprend après libération de capacité.
 
 La route sauvegardée ne se recalcule pas encore en cas de chantier ou obstacle dynamique. Il faut alors bloquer avec cause, demander une nouvelle route A* et ne jamais téléporter le worker ou sa charge.
 
@@ -53,7 +53,7 @@ La route sauvegardée ne se recalcule pas encore en cas de chantier ou obstacle 
 
 1. Nora active `district_relay`.
 2. Le dispatcher affecte Mireille à la ferraille existante de Basse-Rive.
-3. Mireille va au pallet et emporte le même item dans son panier.
+3. Mireille va au pallet et emporte le même item dans son chariot.
 4. Elle livre les pièces dans l'entrée réelle de l'établi.
 5. BUD récupère une capsule réelle dans Serre 7 et l'apporte à l'établi.
 6. La recette réserve les deux intrants, l'outil et le buffer sortie ; l'établi produit le kit aux ticks dus.
@@ -73,7 +73,7 @@ Les tests Vitest, le build Vite/Netlify et le test navigateur n'ont pas été ex
 
 ## 8. Limites et prochaine migration
 
-- Un seul travailleur dédié, un seul item de quête, un panier et une destination authored.
+- Un seul travailleur dédié, un seul item de quête, un chariot (panier fallback) et une destination authored.
 - La course s'arrête à la livraison ; cycle de retour, planning multi-courses, priorités de village et reprise de poste à bâtir.
 - Les autres jobs des 40 résidents restent sur le système workforce existant ; ils ne transportent pas encore tous des `ItemEntity` par ce noyau.
 - Les autres objets, inventaires, machines, cultures, marchés, ménages et exportations ne sont pas tous migrés.

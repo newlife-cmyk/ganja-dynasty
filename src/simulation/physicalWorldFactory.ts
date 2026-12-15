@@ -35,6 +35,8 @@ export const REPAIR_WORK_ORDER_ID = 'basse-rive-relay-repair-order';
 export const BASSE_RIVE_COURIER_RESIDENT_ID = 'mireille-mendiante';
 export const BASSE_RIVE_COURIER_ACTOR_ID = `resident:${BASSE_RIVE_COURIER_RESIDENT_ID}`;
 export const BASSE_RIVE_COURIER_BASKET_ID = 'mireille-carry-basket';
+export const BASSE_RIVE_COURIER_CART_ID = 'mireille-push-cart';
+export const BASSE_RIVE_COURIER_CART_TRAILING_METRES = 0.85;
 export const BASSE_RIVE_LOGISTICS_DISPATCHER_ID = 'automation:basse-rive-logistics';
 export const BASSE_RIVE_SCRAP_HAUL_JOB_ID = 'basse-rive-scrap-courier-job';
 export const BASSE_RIVE_SCRAP_HAUL_RESERVATION_ID = 'basse-rive-scrap-courier-reservation';
@@ -89,11 +91,25 @@ function courierHomePosition(): WorldVector3 {
   return { x, y: WORLD_SURFACE_Y, z };
 }
 
+function courierCartPosition(workerPosition: WorldVector3, heading = 0): WorldVector3 {
+  const trailingDistance = BASSE_RIVE_COURIER_CART_TRAILING_METRES;
+  return {
+    x: workerPosition.x - Math.sin(heading) * trailingDistance,
+    y: workerPosition.y,
+    z: workerPosition.z - Math.cos(heading) * trailingDistance,
+  };
+}
+
 /** Additive migration for preview.15 saves created before physical courier jobs existed. */
 export function ensureBasseRiveCourierInfrastructure(source: PhysicalWorldState, startingBudBalanceMinorUnits = 800): PhysicalWorldState {
   const hasActor = !!source.actors[BASSE_RIVE_COURIER_ACTOR_ID];
   const hasDispatcher = !!source.actors[BASSE_RIVE_LOGISTICS_DISPATCHER_ID];
   const hasBasket = !!source.containers[BASSE_RIVE_COURIER_BASKET_ID];
+  const existingCart = source.containers[BASSE_RIVE_COURIER_CART_ID];
+  const hasCart = existingCart?.kind === 'cart'
+    && existingCart.access.policy === 'owner'
+    && existingCart.access.ownerId === BASSE_RIVE_COURIER_ACTOR_ID
+    && !!existingCart.position && !!existingCart.interactionPosition;
   const hasJobMap = !!source.haulingJobs;
   const repairWorkstation = source.workstations?.[REPAIR_BENCH_ID];
   const hasSupplyPolicy = !!repairWorkstation?.autoSupply;
@@ -103,7 +119,7 @@ export function ensureBasseRiveCourierInfrastructure(source: PhysicalWorldState,
     && !!source.definitions[HEMP_SEED_DEFINITION_ID]
     && !!source.definitions[HEMP_FRESH_STALK_DEFINITION_ID]
     && source.agriculture.seedSourceItemId === HEMP_SEED_WORLD_ITEM_ID;
-  if (hasActor && hasDispatcher && hasBasket && hasJobMap && hasSupplyPolicy && hasInputInteractionPoint && agricultureReady) {
+  if (hasActor && hasDispatcher && hasBasket && hasCart && hasJobMap && hasSupplyPolicy && hasInputInteractionPoint && agricultureReady) {
     return ensurePhysicalLimeIndustryInfrastructure(ensurePhysicalHempConstructionInfrastructure(ensurePhysicalHempCommerceInfrastructure(ensurePhysicalOrganicCompostInfrastructure(ensurePhysicalHempIndustryInfrastructure(ensurePhysicalAgricultureInfrastructure(source))), startingBudBalanceMinorUnits)));
   }
   const actorPosition = source.actors[BASSE_RIVE_COURIER_ACTOR_ID]?.position ?? courierHomePosition();
@@ -112,6 +128,19 @@ export function ensureBasseRiveCourierInfrastructure(source: PhysicalWorldState,
     [BASSE_RIVE_COURIER_BASKET_ID]: source.containers[BASSE_RIVE_COURIER_BASKET_ID] ?? {
       id: BASSE_RIVE_COURIER_BASKET_ID, kind: 'basket', itemIds: [], capacityMassKg: 12, capacityVolumeLitres: 16,
       maxSlots: 8, access: { policy: 'owner', ownerId: BASSE_RIVE_COURIER_ACTOR_ID }, version: 0,
+    },
+    [BASSE_RIVE_COURIER_CART_ID]: {
+      ...(existingCart ?? {}),
+      id: BASSE_RIVE_COURIER_CART_ID,
+      kind: 'cart',
+      itemIds: existingCart?.itemIds ?? [],
+      capacityMassKg: existingCart?.capacityMassKg ?? 80,
+      capacityVolumeLitres: existingCart?.capacityVolumeLitres ?? 160,
+      maxSlots: existingCart?.maxSlots ?? 16,
+      access: { policy: 'owner', ownerId: BASSE_RIVE_COURIER_ACTOR_ID },
+      position: existingCart?.position ?? courierCartPosition(actorPosition, source.actors[BASSE_RIVE_COURIER_ACTOR_ID]?.heading ?? 0),
+      interactionPosition: existingCart?.interactionPosition ?? { ...actorPosition },
+      version: (existingCart?.version ?? 0) + (hasCart ? 0 : 1),
     },
   };
   if (inputContainer) nextContainers[REPAIR_BENCH_INPUT_ID] = {
@@ -275,6 +304,13 @@ export function createBasseRivePhysicalWorld(options: PhysicalWorldMigrationOpti
       [BASSE_RIVE_COURIER_BASKET_ID]: {
         id: BASSE_RIVE_COURIER_BASKET_ID, kind: 'basket', itemIds: [], capacityMassKg: 12, capacityVolumeLitres: 16,
         maxSlots: 8, access: { policy: 'owner', ownerId: BASSE_RIVE_COURIER_ACTOR_ID }, version: 0,
+      },
+      [BASSE_RIVE_COURIER_CART_ID]: {
+        id: BASSE_RIVE_COURIER_CART_ID, kind: 'cart', itemIds: [],
+        capacityMassKg: 80, capacityVolumeLitres: 160, maxSlots: 16,
+        access: { policy: 'owner', ownerId: BASSE_RIVE_COURIER_ACTOR_ID },
+        position: courierCartPosition(courierHomePosition()),
+        interactionPosition: courierHomePosition(), version: 0,
       },
       [REPAIR_BENCH_INPUT_ID]: {
         id: REPAIR_BENCH_INPUT_ID, kind: 'workbench-input', itemIds: [],

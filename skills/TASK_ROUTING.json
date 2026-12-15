@@ -645,6 +645,26 @@
         "job_system_et_priorites",
         "sauvegarde"
       ]
+    },
+    "playcanvas-cart-cargo-projection": {
+      "description": "Porter la charrette physique de Basse-Rive et son cargo ItemEntity réel vers PlayCanvas. Le conteneur cart, sa capacité, son propriétaire, sa position et ses ItemEntity restent autoritaires dans PhysicalWorld; le renderer ne crée aucun stock et ne duplique pas les items.",
+      "canonicalSkills": [
+        "project-onboarding",
+        "playcanvas-engine-migration",
+        "engine-runtime-device-and-renderer-parity",
+        "world-rendering-and-performance",
+        "asset-pipeline",
+        "authoritative-gameplay-backend",
+        "physical-world-items-and-interactions",
+        "world-item-automation-and-simulation",
+        "persistence-and-transactions",
+        "npc-ai-and-navigation",
+        "recruitment-and-village-employment",
+        "autonomous-physical-logistics",
+        "world-authoring-and-telemetry",
+        "quality-engineering-and-release"
+      ],
+      "sourceModules": []
     }
   }
 }

@@ -37,13 +37,18 @@ function advance(world) { return automation.advancePhysicalWorldWithAutomation(w
 
 let world = factory.createBasseRivePhysicalWorld().state;
 const workerId = factory.BASSE_RIVE_COURIER_ACTOR_ID;
+const workerCartId = factory.BASSE_RIVE_COURIER_CART_ID;
 const workerBasketId = factory.BASSE_RIVE_COURIER_BASKET_ID;
 const jobId = factory.BASSE_RIVE_SCRAP_HAUL_JOB_ID;
 const scrapId = factory.SCRAP_WORLD_ITEM_ID;
 const inputId = factory.REPAIR_BENCH_INPUT_ID;
 const workerStart = world.actors[workerId].position;
 check(Math.abs(workerStart.x + 2.8196) < 0.02 && Math.abs(workerStart.z - 5.5) < 0.02, 'Mireille spawns at the actual Maison du Moulin doorstep');
-equal(world.containers[workerBasketId].access.ownerId, workerId, 'the physical basket is owned by Mireille');
+equal(world.containers[workerCartId].access.ownerId, workerId, 'the physical cart is owned by Mireille');
+equal(world.containers[workerCartId].kind, 'cart', 'Mireille owns a wheeled physical container');
+equal(world.containers[workerCartId].capacityMassKg, 80, 'the physical cart has an 80 kg mass capacity');
+equal(world.containers[workerCartId].capacityVolumeLitres, 160, 'the physical cart has a 160 L volume capacity');
+equal(world.containers[workerCartId].maxSlots, 16, 'the physical cart exposes sixteen real item slots');
 valid(core.validatePhysicalWorldInvariants(world), 'fresh courier world preserves invariants');
 
 const assigned = hauling.assignBasseRiveScrapCourier(world, context);
@@ -85,13 +90,21 @@ for (let tick = 0; tick < 8 && !pickedUp; tick += 1) {
   const result = advance(world);
   world = result.state;
   const item = world.items[scrapId];
-  if (item.location.kind === 'container' && item.location.containerId === workerBasketId) pickedUp = true;
+  if (item.location.kind === 'container' && item.location.containerId === workerCartId) pickedUp = true;
   valid(core.validatePhysicalWorldInvariants(world), `invariants after courier movement tick ${tick + 2}`);
 }
 check(pickedUp, 'Mireille reaches the pallet and physically picks up the existing scrap stack');
 equal(world.haulingJobs[jobId].phase, 'to-destination', 'pickup atomically switches the job to its delivery leg');
-check(!world.reservations[factory.BASSE_RIVE_SCRAP_HAUL_RESERVATION_ID], 'source reservation is consumed when the item enters the worker basket');
-equal(world.containers[workerBasketId].itemIds.filter(id => id === scrapId).length, 1, 'one item identity is present in the basket');
+const cartAfterPickup = world.containers[workerCartId];
+const workerAfterPickup = world.actors[workerId];
+check(Math.abs(Math.hypot(cartAfterPickup.position.x - workerAfterPickup.position.x,
+  cartAfterPickup.position.z - workerAfterPickup.position.z) - 0.85) < 0.02,
+  'the cart trails the moving courier by the persisted 0.85 metre offset');
+check(Math.hypot(cartAfterPickup.interactionPosition.x - workerAfterPickup.position.x,
+  cartAfterPickup.interactionPosition.z - workerAfterPickup.position.z) < 0.02,
+  'the cart interaction point remains at the worker loading point');
+check(!world.reservations[factory.BASSE_RIVE_SCRAP_HAUL_RESERVATION_ID], 'source reservation is consumed when the item enters the worker cart');
+equal(world.containers[workerCartId].itemIds.filter(id => id === scrapId).length, 1, 'one item identity is present in the cart');
 
 // Force a late destination-capacity conflict: the courier must retain its cargo and retry, never drop it.
 const fillers = Array.from({ length: 12 }, (_, index) => `courier-buffer-filler-${index}`);
@@ -114,7 +127,7 @@ for (let tick = 0; tick < 4 && !reachedBlocked; tick += 1) {
   reachedBlocked = world.haulingJobs[jobId].phase === 'blocked';
 }
 check(reachedBlocked, 'courier blocks when the real destination buffer fills after dispatch');
-equal(world.items[scrapId].location.containerId, workerBasketId, 'blocked delivery keeps the actual item in Mireille’s basket');
+equal(world.items[scrapId].location.containerId, workerCartId, 'blocked delivery keeps the actual item in Mireille’s cart');
 check(!!world.haulingJobs[jobId].blockedReason, 'blocked job stores an actionable reason');
 
 // Clear only the temporary test cargo, then let the same job resume automatically.
@@ -136,7 +149,7 @@ for (let tick = 0; tick < 3 && !delivered; tick += 1) {
 check(delivered, 'blocked courier resumes automatically after destination capacity becomes available');
 equal(world.items[scrapId].location.kind, 'container', 'the scrap remains a container item after delivery');
 equal(world.items[scrapId].location.containerId, inputId, 'the same scrap identity is delivered into the real repair-bench input');
-equal(world.containers[workerBasketId].itemIds.includes(scrapId), false, 'the worker basket no longer contains the delivered item');
+equal(world.containers[workerCartId].itemIds.includes(scrapId), false, 'the worker cart no longer contains the delivered item');
 equal(world.containers[inputId].itemIds.filter(id => id === scrapId).length, 1, 'the destination contains exactly one reference to the real item');
 check(world.events.some(event => event.haulingJobId === jobId && event.type === 'ItemTransferred'), 'delivery event references the physical hauling job');
 valid(core.validatePhysicalWorldInvariants(world), 'completed courier delivery preserves all physical invariants');
@@ -199,7 +212,7 @@ const route = routeTemplate.state.haulingJobs[jobId];
 const partialJobId = 'basse-rive-partial-stack-courier-test';
 const partialAssignment = commands.executePhysicalWorldDomainCommand(partialWorld, {
   type: 'assign-haul-job', commandId: 'courier-test:assign-partial-stack', actorId: factory.BASSE_RIVE_LOGISTICS_DISPATCHER_ID,
-  jobId: partialJobId, workerActorId: workerId, workerContainerId: workerBasketId,
+  jobId: partialJobId, workerActorId: workerId, workerContainerId: workerCartId,
   itemId: scrapId, quantity: 2, reservationId: 'basse-rive-partial-stack-reservation',
   destinationContainerId: inputId, sourcePath: route.sourcePath, destinationPath: route.destinationPath,
   speedMetresPerTick: 4.2, expectedWorldVersion: partialWorld.worldVersion,
@@ -217,7 +230,7 @@ const childItemId = partialWorld.haulingJobs[partialJobId].itemId;
 check(childItemId !== scrapId, 'partial pickup assigns a distinct child item identity to the job');
 equal(partialWorld.items[scrapId].quantity, 2, 'unreserved remainder stays at the source pallet');
 equal(partialWorld.items[childItemId].quantity, 2, 'child stack contains only the reserved shipment quantity');
-equal(partialWorld.items[childItemId].location.containerId, workerBasketId, 'child stack physically occupies the worker basket');
+equal(partialWorld.items[childItemId].location.containerId, workerCartId, 'child stack physically occupies the worker cart');
 let partialDelivered = false;
 for (let tick = 0; tick < 4 && !partialDelivered; tick += 1) {
   partialWorld = advance(partialWorld).state;
@@ -230,10 +243,10 @@ valid(core.validatePhysicalWorldInvariants(partialWorld), 'partial delivery keep
 // An old preview.15 save receives courier actors/container/job map additively without changing SAVE_VERSION.
 const oldPreview = { ...factory.createBasseRivePhysicalWorld().state };
 const oldActors = { ...oldPreview.actors }; delete oldActors[workerId]; delete oldActors[factory.BASSE_RIVE_LOGISTICS_DISPATCHER_ID];
-const oldContainers = { ...oldPreview.containers }; delete oldContainers[workerBasketId];
+const oldContainers = { ...oldPreview.containers }; delete oldContainers[workerBasketId]; delete oldContainers[workerCartId];
 const { haulingJobs: _haulingJobs, ...legacyWorld } = oldPreview;
 const migrated = factory.ensureBasseRiveCourierInfrastructure({ ...legacyWorld, actors: oldActors, containers: oldContainers });
-check(!!migrated.actors[workerId] && !!migrated.containers[workerBasketId] && !!migrated.haulingJobs, 'old physical-world save receives courier infrastructure additively');
+check(!!migrated.actors[workerId] && !!migrated.containers[workerBasketId] && migrated.containers[workerCartId]?.kind === 'cart' && !!migrated.haulingJobs, 'old physical-world save receives courier basket and cart infrastructure additively');
 equal(factory.ensureBasseRiveCourierInfrastructure(migrated), migrated, 'courier save migration is idempotent');
 valid(core.validatePhysicalWorldInvariants(migrated), 'migrated old save preserves physical invariants');
 

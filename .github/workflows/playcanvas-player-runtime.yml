@@ -300,6 +300,27 @@ jobs:
               throw new Error(`PlayCanvas resident projections or visual-state telemetry are incomplete: ${JSON.stringify({ ...residentProjection, classifiedResidents })}`);
             }
 
+            await page.waitForFunction(() =>
+              Number(document.querySelector('canvas.pc-preview__canvas')?.dataset.playcanvasPhysicalCartCount ?? 0) > 0,
+              null,
+              { polling: 100, timeout: 30000 }
+            );
+            const physicalCartProjection = await page.locator('canvas.pc-preview__canvas').evaluate(canvas => ({
+              cartCount: Number(canvas.dataset.playcanvasPhysicalCartCount ?? 0),
+              cargoItemCount: Number(canvas.dataset.playcanvasPhysicalCartCargoItemCount ?? 0),
+              cargoQuantity: Number(canvas.dataset.playcanvasPhysicalCartCargoQuantity ?? 0),
+              activeHaulCount: Number(canvas.dataset.playcanvasPhysicalCartActiveHaulCount ?? 0),
+              collisionCount: Number(canvas.dataset.playcanvasPhysicalCartCollisionCount ?? 0)
+            }));
+            evidence.stages.physicalCart = physicalCartProjection;
+            if (!Number.isSafeInteger(physicalCartProjection.cartCount) || physicalCartProjection.cartCount < 1
+                || !Number.isSafeInteger(physicalCartProjection.cargoItemCount) || physicalCartProjection.cargoItemCount < 0
+                || !Number.isSafeInteger(physicalCartProjection.cargoQuantity) || physicalCartProjection.cargoQuantity < 0
+                || !Number.isSafeInteger(physicalCartProjection.activeHaulCount) || physicalCartProjection.activeHaulCount < 0
+                || physicalCartProjection.collisionCount !== physicalCartProjection.cartCount) {
+              throw new Error(`PlayCanvas did not project the persisted Basse-Rive physical cart: ${JSON.stringify(physicalCartProjection)}`);
+            }
+
             // Exercise the real raycast-to-store pickup pipeline using the closest
             // world item that PlayCanvas projects inside the visible canvas.
             // Picking telemetry is updated by the camera itself; opening the optional
@@ -547,26 +568,55 @@ jobs:
             );
             const targetDeltaX = 5 - pickupApproach.x;
             const targetDeltaZ = 1 - pickupApproach.z;
-            const desiredScrapYaw = Math.atan2(-targetDeltaX, -targetDeltaZ);
-            const dragPixels = Math.round((cameraYawBeforeScrapAim - desiredScrapYaw) / 0.004);
+            // Put the orbit camera on the same side as the pickup target so
+            // the item is visible in front of Bud rather than hidden behind him.
+            const desiredScrapYaw = Math.atan2(targetDeltaX, targetDeltaZ);
+            const yawDelta = Math.atan2(
+              Math.sin(cameraYawBeforeScrapAim - desiredScrapYaw),
+              Math.cos(cameraYawBeforeScrapAim - desiredScrapYaw),
+            );
+            const dragPixels = Math.round(yawDelta / 0.004);
             const cameraCenterX = scrapCanvasBox.x + scrapCanvasBox.width * 0.5;
             const cameraCenterY = scrapCanvasBox.y + scrapCanvasBox.height * 0.5;
             await page.mouse.move(cameraCenterX, cameraCenterY);
             await page.mouse.down();
             await page.mouse.move(cameraCenterX + dragPixels, cameraCenterY, { steps: 16 });
             await page.mouse.up();
-
-            await page.waitForFunction((expectedId) => {
+            await page.waitForFunction((expectedYaw) => {
               const canvas = document.querySelector('canvas.pc-preview__canvas');
-              return canvas?.dataset.playcanvasPickTargetId === expectedId;
-            }, scrapItemId, { polling: 100, timeout: 60000 });
-            const scrapPickTarget = await scrapCanvas.evaluate(canvas => ({
-              id: canvas.dataset.playcanvasPickTargetId ?? '',
-              x: Number(canvas.dataset.playcanvasPickTargetX),
-              y: Number(canvas.dataset.playcanvasPickTargetY),
-              yaw: Number(canvas.dataset.playcanvasCameraYaw ?? Number.NaN)
-            }));
-            evidence.stages.scrapPickTarget = { ...scrapPickTarget, desiredYaw: desiredScrapYaw, dragPixels };
+              if (!canvas) return false;
+              const yaw = Number(canvas.dataset.playcanvasCameraYaw ?? Number.NaN);
+              return Number.isFinite(yaw)
+                && Math.abs(Math.atan2(Math.sin(yaw - expectedYaw), Math.cos(yaw - expectedYaw))) < 0.035;
+            }, desiredScrapYaw, { polling: 50, timeout: 5000 });
+
+            const scrapPickTargetHandle = await page.waitForFunction((expectedId) => {
+              const canvas = document.querySelector('canvas.pc-preview__canvas');
+              if (!canvas) return null;
+              const candidates = JSON.parse(canvas.dataset.playcanvasProjectedWorldItems ?? '[]');
+              return candidates.find(candidate => candidate.id === expectedId) ?? null;
+            }, scrapItemId, { polling: 100, timeout: 30000 }).catch(async error => {
+              const diagnostics = await scrapCanvas.evaluate((canvas, expectedYaw) => ({
+                cameraYaw: Number(canvas.dataset.playcanvasCameraYaw ?? Number.NaN),
+                cameraDistance: Number(canvas.dataset.playcanvasCameraDistance ?? Number.NaN),
+                desiredYaw: expectedYaw,
+                projectedTargets: JSON.parse(canvas.dataset.playcanvasProjectedWorldItems ?? '[]'),
+                selectedTargetId: canvas.dataset.playcanvasPickTargetId ?? '',
+                worldItemCount: Number(document.querySelector('[data-testid="playcanvas-preview"]')?.getAttribute('data-world-item-count') ?? 0)
+              }), desiredScrapYaw);
+              evidence.stages.scrapProjectionFailure = diagnostics;
+              await page.screenshot({ path: 'reports/playcanvas-player-runtime/scrap-pick-projection-failure.png', fullPage: false });
+              throw new Error(`The authored scrap ItemEntity was not projected inside the active PlayCanvas camera: ${JSON.stringify({ diagnostics, error: error instanceof Error ? error.message : String(error) })}`);
+            });
+            const scrapPickTarget = await scrapPickTargetHandle.jsonValue();
+            await scrapPickTargetHandle.dispose();
+            evidence.stages.scrapPickTarget = {
+              ...scrapPickTarget,
+              cameraYawBefore: cameraYawBeforeScrapAim,
+              cameraYaw: await scrapCanvas.evaluate(canvas => Number(canvas.dataset.playcanvasCameraYaw ?? Number.NaN)),
+              desiredYaw: desiredScrapYaw,
+              dragPixels
+            };
             await page.mouse.click(scrapCanvasBox.x + scrapPickTarget.x, scrapCanvasBox.y + scrapPickTarget.y);
             await page.locator('.pc-preview__interaction-toast').waitFor({ state: 'visible', timeout: 10000 });
             await page.waitForFunction((before) => {

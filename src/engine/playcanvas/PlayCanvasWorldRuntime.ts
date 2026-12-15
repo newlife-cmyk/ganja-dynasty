@@ -1109,6 +1109,14 @@ export async function createPlayCanvasWorld(
     .filter(item => item.zoneId === initialSnapshot.zone);
   let cartModel: RenderContainer | null = null;
   const shipmentNodes = new Map<string, PlayCanvasEntity>();
+  const physicalCartNodes = new Map<string, {
+    root: PlayCanvasEntity;
+    cargoNodes: Map<string, PlayCanvasEntity>;
+    currentPosition: [number, number, number];
+    targetPosition: [number, number, number];
+    currentHeading: number;
+    targetHeading: number;
+  }>();
 
   const synchronizeShipmentCarts = (snapshot: PlayCanvasWorldSnapshot) => {
     const shipments = snapshot.zone === 'zone_verte' ? snapshot.shipments : [];
@@ -1148,6 +1156,128 @@ export async function createPlayCanvasWorld(
     canvas.dataset.playcanvasShipmentCount = String(shipmentNodes.size);
   };
 
+  const synchronizePhysicalCartContainers = (snapshot: PlayCanvasWorldSnapshot) => {
+    const carts = snapshot.zone === 'zone_verte'
+      ? snapshot.containers.filter(container => container.kind === 'cart')
+      : [];
+    const seen = new Set<string>();
+    let cargoItemCount = 0;
+    let cargoQuantityTotal = 0;
+
+    if (cartModel) {
+      for (const cart of carts) {
+        seen.add(cart.id);
+        let visual = physicalCartNodes.get(cart.id);
+        if (!visual) {
+          const targetPosition: [number, number, number] = [cart.position.x, cart.position.y + 0.10, cart.position.z];
+          const targetHeading = cart.heading ?? 0;
+          const root = instantiateContainer(
+            cartModel,
+            app,
+            `entityId:container:${cart.id}`,
+            targetPosition,
+            0.82,
+            targetHeading * 180 / Math.PI,
+            undefined,
+            projectionRoot,
+          );
+          if (!root.collision) {
+            root.addComponent('collision', {
+              type: 'box',
+              halfExtents: new pc.Vec3(0.52, 0.38, 0.62),
+              linearOffset: new pc.Vec3(0, 0.28, 0),
+            });
+          }
+          if (!root.rigidbody) {
+            root.addComponent('rigidbody', { type: 'kinematic', mass: 80, friction: 0.85, restitution: 0 });
+          }
+          worldEntityTargets.set(root, { kind: 'container', id: cart.id });
+          visual = {
+            root,
+            cargoNodes: new Map(),
+            currentPosition: [...targetPosition],
+            targetPosition: [...targetPosition],
+            currentHeading: targetHeading,
+            targetHeading,
+          };
+          physicalCartNodes.set(cart.id, visual);
+        }
+
+        visual.root.enabled = true;
+        visual.root.name = `entityId:container:${cart.id} · cart · ${cart.haulingJob?.phase ?? 'idle'} · ${cart.items.length} stacks`;
+        const nextPosition: [number, number, number] = [cart.position.x, cart.position.y + 0.10, cart.position.z];
+        if (Math.hypot(
+          nextPosition[0] - visual.currentPosition[0],
+          nextPosition[2] - visual.currentPosition[2],
+        ) > 6) {
+          visual.currentPosition = [...nextPosition];
+        }
+        visual.targetPosition = nextPosition;
+        visual.targetHeading = cart.heading ?? 0;
+
+        const cargoSeen = new Set<string>();
+        cart.items.forEach((item, index) => {
+          cargoSeen.add(item.id);
+          cargoItemCount += 1;
+          cargoQuantityTotal += item.quantity;
+          let cargo = visual!.cargoNodes.get(item.id);
+          const slot = index % 8;
+          const layer = Math.floor(index / 8);
+          const column = slot % 4;
+          const row = Math.floor(slot / 4);
+          const localPosition: [number, number, number] = [
+            (column - 1.5) * 0.19,
+            0.58 + layer * 0.16,
+            (row - 0.5) * 0.22,
+          ];
+          if (!cargo) {
+            cargo = addPrimitive(
+              pc,
+              app,
+              `entityId:cargo:${cart.id}:${item.id}`,
+              'box',
+              localPosition,
+              [0.19, 0.18, 0.20],
+              itemMarkerMaterial,
+              { cast: true, receive: true },
+              undefined,
+              visual!.root,
+            );
+            visual!.cargoNodes.set(item.id, cargo);
+          }
+          cargo.enabled = true;
+          cargo.name = `entityId:cargo:${cart.id}:${item.id} · ${item.definitionId} × ${item.quantity} · réservé ${item.reservedQuantity}`;
+          cargo.setLocalPosition(localPosition[0], localPosition[1], localPosition[2]);
+        });
+
+        for (const [itemId, cargo] of visual.cargoNodes) {
+          if (cargoSeen.has(itemId)) continue;
+          itemEntityIds.delete(cargo);
+          worldEntityTargets.delete(cargo);
+          cargo.destroy();
+          visual.cargoNodes.delete(itemId);
+        }
+      }
+    }
+
+    for (const [cartId, visual] of physicalCartNodes) {
+      if (seen.has(cartId)) continue;
+      worldEntityTargets.delete(visual.root);
+      for (const cargo of visual.cargoNodes.values()) {
+        itemEntityIds.delete(cargo);
+        worldEntityTargets.delete(cargo);
+      }
+      visual.root.destroy();
+      physicalCartNodes.delete(cartId);
+    }
+    canvas.dataset.playcanvasPhysicalCartCount = String(physicalCartNodes.size);
+    canvas.dataset.playcanvasPhysicalCartCargoItemCount = String(cargoItemCount);
+    canvas.dataset.playcanvasPhysicalCartCargoQuantity = String(cargoQuantityTotal);
+    canvas.dataset.playcanvasPhysicalCartActiveHaulCount = String(carts.filter(cart => !!cart.haulingJob).length);
+    canvas.dataset.playcanvasPhysicalCartCollisionCount = String([...physicalCartNodes.values()]
+      .filter(visual => !!visual.root.collision && visual.root.rigidbody?.type === 'kinematic').length);
+  };
+
   const updateWorld = (snapshot: PlayCanvasWorldSnapshot) => {
     activeZone = snapshot.zone;
     activeResidentsById = new Map<string, PlayCanvasWorldSnapshot['residents'][number]>((snapshot.zone === 'zone_verte' ? snapshot.residents : []).map(resident => [resident.id, resident] as const));
@@ -1158,6 +1288,7 @@ export async function createPlayCanvasWorld(
       }
     }
     synchronizeShipmentCarts(snapshot);
+    synchronizePhysicalCartContainers(snapshot);
     regionalSceneRoot.enabled = snapshot.zone === 'zone_verte';
     greenhouseSceneRoot.enabled = snapshot.zone === 'serre7';
     activeWorldItems = snapshot.items.filter(item => item.zoneId === snapshot.zone);
@@ -1242,7 +1373,7 @@ export async function createPlayCanvasWorld(
 
     synchronizeProjection(
       containerNodes,
-      snapshot.zone === 'zone_verte' ? snapshot.containers : [],
+      snapshot.zone === 'zone_verte' ? snapshot.containers.filter(container => container.kind !== 'cart') : [],
       container => {
         const entity = addPrimitive(
           pc, app, `Physical container · ${container.id}`, 'box',
@@ -1720,12 +1851,14 @@ export async function createPlayCanvasWorld(
         delete canvas.dataset.playcanvasPickTargetId;
         delete canvas.dataset.playcanvasPickTargetX;
         delete canvas.dataset.playcanvasPickTargetY;
+        delete canvas.dataset.playcanvasProjectedWorldItems;
         return;
       }
 
       const centerX = rect.width * 0.5;
       const centerY = rect.height * 0.5;
       let target: { id: string; x: number; y: number; score: number } | null = null;
+      const projectedWorldItems: { id: string; x: number; y: number }[] = [];
       const viewPosition = new pc.Vec3();
       for (const item of activeWorldItems) {
         const worldPosition = new pc.Vec3(item.position.x, item.position.y + 0.16, item.position.z);
@@ -1735,11 +1868,19 @@ export async function createPlayCanvasWorld(
         if (!Number.isFinite(screenPosition.x) || !Number.isFinite(screenPosition.y)
             || screenPosition.x < 12 || screenPosition.x > rect.width - 12
             || screenPosition.y < 12 || screenPosition.y > rect.height - 12) continue;
+        projectedWorldItems.push({ id: item.id, x: screenPosition.x, y: screenPosition.y });
         const score = Math.hypot(screenPosition.x - centerX, screenPosition.y - centerY);
         if (!target || score < target.score) {
           target = { id: item.id, x: screenPosition.x, y: screenPosition.y, score };
         }
       }
+
+      // Screen-space projections are diagnostic only. They let browser QA
+      // click an exact authoritative ItemEntity without steering the camera
+      // until it happens to be the single closest item to the crosshair.
+      canvas.dataset.playcanvasProjectedWorldItems = JSON.stringify(
+        projectedWorldItems.sort((left, right) => left.id.localeCompare(right.id, 'en')),
+      );
 
       if (target) {
         canvas.dataset.playcanvasPickTargetId = target.id;
@@ -1762,13 +1903,18 @@ export async function createPlayCanvasWorld(
       const cameraHit = physicsSystem.raycastFirst(
         new pc.Vec3(position.x, targetY, position.z),
         new pc.Vec3(desiredX, desiredY, desiredZ),
-        { filterCallback: (entity: PlayCanvasEntity) => entity !== playerEntity && worldEntityTargets.get(entity)?.kind !== 'resident' },
+        { filterCallback: (entity: PlayCanvasEntity) => {
+          const target = worldEntityTargets.get(entity);
+          return entity !== playerEntity && target?.kind !== 'resident'
+            && !(target?.kind === 'container' && physicalCartNodes.has(target.id));
+        } },
       );
       const actualDistance = cameraHit
         ? Math.max(0.85, distance * cameraHit.hitFraction - 0.18)
         : distance;
       updateCameraOrbit(camera, yaw, pitch, actualDistance, position.x, targetY, position.z);
       canvas.dataset.playcanvasCameraYaw = yaw.toFixed(4);
+      canvas.dataset.playcanvasCameraDistance = actualDistance.toFixed(3);
       updatePickTargetTelemetry();
     };
 
@@ -1786,6 +1932,15 @@ export async function createPlayCanvasWorld(
       const body = playerEntity.rigidbody;
       if (!body) return;
       const residentDelta = Number.isFinite(deltaSeconds) ? Math.max(0, Math.min(0.1, deltaSeconds)) : 0;
+      const cartSmoothing = 1 - Math.exp(-residentDelta * 8);
+      for (const visual of physicalCartNodes.values()) {
+        visual.currentPosition[0] += (visual.targetPosition[0] - visual.currentPosition[0]) * cartSmoothing;
+        visual.currentPosition[1] += (visual.targetPosition[1] - visual.currentPosition[1]) * cartSmoothing;
+        visual.currentPosition[2] += (visual.targetPosition[2] - visual.currentPosition[2]) * cartSmoothing;
+        visual.currentHeading += shortestAngleDelta(visual.currentHeading, visual.targetHeading) * cartSmoothing;
+        visual.root.setLocalPosition(visual.currentPosition[0], visual.currentPosition[1], visual.currentPosition[2]);
+        visual.root.setLocalEulerAngles(0, visual.currentHeading * 180 / Math.PI, 0);
+      }
       const residentAnimationTime = performance.now() / 1000;
       let walkingResidents = 0;
       let carryingResidents = 0;
@@ -1956,7 +2111,14 @@ export async function createPlayCanvasWorld(
         rect.height,
       );
       const hits = physicsSystem.raycastAll(from, to, {
-        filterCallback: (entity: PlayCanvasEntity) => entity !== playerEntity && worldEntityTargets.has(entity),
+        filterCallback: (entity: PlayCanvasEntity) => {
+          if (entity === playerEntity) return false;
+          const target = worldEntityTargets.get(entity);
+          // The cart collider blocks the world and camera, but its inventory
+          // has no dedicated UI yet. Do not send it to the household-pantry
+          // handler or let contained cargo masquerade as world loot.
+          return !!target && !(target.kind === 'container' && physicalCartNodes.has(target.id));
+        },
         sort: true,
       });
       const hit = hits[0];

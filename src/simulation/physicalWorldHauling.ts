@@ -3,6 +3,7 @@ import { executeTransferItem, type TransferValidationContext } from './physicalW
 import type { PhysicalWorldDomainContext } from './physicalWorldCommands';
 import { dispatchPhysicalHaulingRequests } from './physicalHaulingScheduler';
 import {
+  BASSE_RIVE_COURIER_CART_TRAILING_METRES,
   BASSE_RIVE_LOGISTICS_DISPATCHER_ID,
   BASSE_RIVE_SCRAP_HAUL_JOB_ID,
   BASSE_RIVE_SCRAP_HAUL_RESERVATION_ID,
@@ -103,6 +104,15 @@ function moveWorkerTowardNextPoint(
   };
   const reachedWaypoint = travel >= distance - POSITION_EPSILON;
   const isFinal = reachedWaypoint && job.pathIndex === path.length - 1;
+  const heading = Math.atan2(dx, dz);
+  const workerContainer = state.containers[job.workerContainerId];
+  const containerPosition = workerContainer?.kind === 'cart'
+    ? {
+      x: nextPosition.x - Math.sin(heading) * BASSE_RIVE_COURIER_CART_TRAILING_METRES,
+      y: nextPosition.y,
+      z: nextPosition.z - Math.cos(heading) * BASSE_RIVE_COURIER_CART_TRAILING_METRES,
+    }
+    : nextPosition;
   const nextJob: PhysicalHaulingJob = {
     ...job,
     ...(reachedWaypoint && !isFinal ? { pathIndex: job.pathIndex + 1 } : {}),
@@ -112,14 +122,15 @@ function moveWorkerTowardNextPoint(
   return {
     state: {
       ...state,
-      actors: { ...state.actors, [worker.id]: { ...worker, position: nextPosition, heading: Math.atan2(dx, dz) } },
+      actors: { ...state.actors, [worker.id]: { ...worker, position: nextPosition, heading } },
       containers: {
         ...state.containers,
-        ...(state.containers[job.workerContainerId] ? {
+        ...(workerContainer ? {
           [job.workerContainerId]: {
-            ...state.containers[job.workerContainerId],
-            position: { ...nextPosition }, interactionPosition: { ...nextPosition },
-            version: state.containers[job.workerContainerId].version + 1,
+            ...workerContainer,
+            position: { ...containerPosition },
+            interactionPosition: { ...nextPosition },
+            version: workerContainer.version + 1,
           },
         } : {}),
       },

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "taskId": "playcanvas-production-migration",
+  "taskId": "playcanvas-cart-cargo-projection",
   "goal": "Migration complète du renderer de production vers PlayCanvas 2.24.4. Porter le monde réel (terrain, routes, bâtiments, agriculture), Bud et caméra, PNJ/animations, physique/charrettes/colliders, items physiques/containers/workstations, interactions par entityId vers commandes autoritaires, UI/overlay, transitions et cycle save/load. WebGPU prioritaire avec fallback WebGL2. Three/R3F n'est qu'un renderer de comparaison/rollback temporaire; aucune suppression tant que la matrice de parité n'est pas verte. Ne jamais créer de stock, de job, de position résidente ou de résultat de simulation côté moteur.",
   "selectedCanonicalSkills": [
     "project-onboarding",
@@ -16,36 +16,9 @@
     "recruitment-and-village-employment",
     "autonomous-physical-logistics",
     "world-authoring-and-telemetry",
-    "gameplay-ui-and-progression",
-    "bud-character-art",
-    "simulation-economy",
-    "global-trade-network",
-    "adaptive-world-simulation",
-    "open-world-streaming-and-lod",
-    "immersion-audio-and-game-feel",
     "quality-engineering-and-release"
   ],
-  "selectedSourceModules": [
-    "architecture_jeu",
-    "data_driven_design",
-    "tests_et_debug",
-    "performance_profiling",
-    "pipeline_assets_3d",
-    "world_tools_et_telemetrie",
-    "navmesh_et_pathfinding",
-    "pathfinding_crowds",
-    "job_system_et_priorites",
-    "sauvegarde",
-    "persistance_monde",
-    "animation_et_feedback",
-    "simulation_stocks_et_entrepots",
-    "git_et_versioning",
-    "ci_cd",
-    "documentation",
-    "release_qa_et_telemetrie",
-    "securite_privacy_et_supply_chain",
-    "audio_et_ui"
-  ],
+  "selectedSourceModules": [],
   "loadedCanonicalSkills": [
     "project-onboarding",
     "playcanvas-engine-migration",
@@ -60,69 +33,43 @@
     "recruitment-and-village-employment",
     "autonomous-physical-logistics",
     "world-authoring-and-telemetry",
-    "gameplay-ui-and-progression",
-    "bud-character-art",
-    "simulation-economy",
-    "global-trade-network",
-    "adaptive-world-simulation",
-    "open-world-streaming-and-lod",
-    "immersion-audio-and-game-feel",
     "quality-engineering-and-release"
   ],
-  "loadedSourceModules": [
-    "architecture_jeu",
-    "data_driven_design",
-    "tests_et_debug",
-    "performance_profiling",
-    "pipeline_assets_3d",
-    "world_tools_et_telemetrie",
-    "navmesh_et_pathfinding",
-    "pathfinding_crowds",
-    "job_system_et_priorites",
-    "sauvegarde",
-    "persistance_monde",
-    "animation_et_feedback",
-    "simulation_stocks_et_entrepots",
-    "git_et_versioning",
-    "ci_cd",
-    "documentation",
-    "release_qa_et_telemetrie",
-    "securite_privacy_et_supply_chain",
-    "audio_et_ui"
-  ],
+  "loadedSourceModules": [],
   "selectionRationale": {
-    "route": "Le profil playcanvas-production-migration est le périmètre commun actif; open-world-rendering est conservé comme profil de l'ancien renderer et du rollback visuel.",
-    "ownership": "TypeScript/Zustand et les commandes métier possèdent état, transactions, identité ItemEntity, réservations, emploi, économie, A* et sauvegarde. PlayCanvas ne projette que des snapshots et émet des intentions qui reviennent aux commandes.",
-    "git": "main est l'unique tronc stable; toute tranche suivante est une PR courte work/* ou fix/* vers main, jamais une branche durable par preview ou moteur."
+    "route": "La tranche courte playcanvas-cart-cargo-projection s'inscrit dans le profil global playcanvas-production-migration.",
+    "ownership": "PhysicalWorld/ItemEntity/ContainerEntity/PhysicalHaulingJob et executeTransferItem possèdent l'identité, les quantités, les réservations, les transferts et les transforms. PlayCanvas ne projette que le snapshot.",
+    "git": "main reste le tronc stable. Une seule branche courte work/* est ouverte pour la tranche charrette; squash-merge vers main après CI, puis suppression manuelle de la branche fusionnée."
   },
-  "readReceipt": "Lecture courante: AGENTS.md, README, MEMORY/NEXT_TASK/CHECKS/GIT_HISTORY du socle PlayCanvas, ADR 0004/0005, package.json et lockfile. Chargement des 21 Skills canoniques du profil PlayCanvas. Inspection du PlayCanvasWorldRuntime, deviceInfo, Preview React, world snapshot/layout, mouvement Ammo/Bud, picking/collectWorldItem, commandes physiques, ItemEntity/ContainerEntity, A*, navigation piétonne, simulation villages/npc, saveGame v14, validators, workflows migration/runtime et scripts Netlify. Inspection des correctifs preview48: useShallow resident selectors/React #185, graphiques GPU software, ciel Three, terrain, canopées et tests. Contrôle de divergence main/PC/preview : 28 commits spécifiques à main; seuls deux fichiers mouvement étaient différents, et le comportement de saut temporisé plus complet de la branche PC est conservé. Aucun résultat de build du nouvel arbre intégré n'est présumé avant sa CI. Audit initial intégré : le contrôle `audit:agent-skills` a détecté trois modules sélectionnés mais non cochés comme chargés; le reçu est maintenant aligné exactement avec `selectedSourceModules` et `selectedCanonicalSkills`.",
+  "readReceipt": "Lecture courante: AGENTS.md, README, MEMORY.md, NEXT_TASK.md, CHECKS.md, GIT_HISTORY.md, ADR 0004, package.json et lockfile. Lecture des 21 Skills canoniques PlayCanvas, avec sélection ciblée de 14 skills pour cette tranche. Audit du ContainerEntity, ItemEntity, PhysicalHaulingJob, moveWorkerTowardNextPoint, dispatcher A*, executeTransferItem, factory de Basse-Rive, migrations de sauvegarde, tests courier/scheduler, snapshot PlayCanvas et runtime PlayCanvas. La tranche résidents PR #14 est squash-mergée et certifiée. La charrette suivante doit être un vrai ContainerEntity kind=cart, possédé par Mireille, avec transform et contenu ItemEntity exact; le mesh et les cargaisons ne sont que des projections. Le vieux panier reste une compatibilité/fallback, pas un deuxième stock. Revue de la validation de la tâche active et correction du reçu: le GLB de charrette est projeté et interpolé, mais aucun collider interactif/physique dédié n'a encore été certifié pour le chariot. Revue runtime mise à jour après le collider cinématique de charrette: le conteneur participe aux collisions monde, mais est filtré du picking jusqu'à une UI de chariot dédiée; les meshes cargo restent non ramassables séparément.",
   "currentSlice": {
-    "task": "Consolider PlayCanvas production + correctifs preview48 dans un arbre stable commun",
+    "task": "Ajouter la charrette physique de Mireille et projeter son cargo ItemEntity réel dans PlayCanvas",
     "status": "in_progress",
-    "branch": "integration/playcanvas-stable",
+    "branch": "work/playcanvas-cart-cargo",
     "baseHeads": {
-      "main": "afc3a453bee21da170ed7da79a0b92da4b31b4f3",
-      "playcanvas": "e5dde621d4ef315d4c59e8d1cdc50607d6f2a6e1",
-      "preview48": "df06da0e8d41df5630149a22985eb5ad5eee740d"
+      "main": "4cd4eafbc48146180f5ad81ba621b633fb825660"
     },
     "changesInProgress": [
-      "Fusion à trois parents, main en premier parent, migration PlayCanvas et correctifs preview48",
-      "Profil GPU logiciel, plafond DPR 0.60, désactivation ciblée des effets lourds, fallback par fenêtres de frame lentes",
-      "Fix React useShallow, rendu Three rollback (ciel analytique, terrain, forêt)",
-      "Unifier les workflows et les faire tourner depuis main avec npm ci"
+      "Migration additive idempotente: ContainerEntity kind=cart, propriétaire resident:mireille, capacité et transform persistés",
+      "Dispatcher: préférer la charrette aux paniers/sacs possédés lorsqu'elle a une capacité libre; fallback déterministe si pleine",
+      "Trajet: position de charrette en arrière du worker à partir du heading autoritaire, déplacement sur ticks logiques",
+      "Snapshot: exposer ownerActorId, heading, ItemEntity exact (ID, definitionId, quantité, réservations) et phase du hauling job",
+      "PlayCanvas: rendre le GLB de charrette avec collider cinématique monde, filtré du raycast caméra et du picking générique; cargo dérivé des ItemEntity et interpolation visuelle; exclure cart du proxy générique"
     ],
     "completionGates": [
-      "L'arbre commun conserve les données économiques/main et l'intégralité du runtime PlayCanvas Ammo, snapshots et interactions.",
-      "Skills, documentation, imports, audit npm, TypeScript strict, Vitest et les validateurs métier passent.",
-      "Netlify build produit les distributions Three rollback et PlayCanvas preview.48; unzip -t et SHA-256 sont vérifiés.",
-      "Smoke navigateur confirme PlayCanvas: device/backend réel, Ammo/Bud, mouvement/saut, snapshots et pickup ItemEntity idempotent après save/load.",
-      "Aucun basculement du renderer par défaut ni retrait Three avant parité zones, PNJ, transports, colliders, UI, save/load, perte/restauration device et benchmark matériel."
+      "Migration v14 additive, idempotente et validée pour ancienne sauvegarde avec panier et nouvelle sauvegarde avec cart",
+      "Dispatcher sélectionne cart, réserve capacité et transporte le même ItemEntity; aucune duplication ni perte",
+      "Blocage, reprise, annulation, livraison et save/load préservent cargo, réservations, position et invariants",
+      "Snapshot stable et trié expose chaque item réel du cart et son propriétaire/orientation",
+      "PlayCanvas projette le GLB et le cargo à partir du snapshot; aucune quantité/ID inventé; pas de doublon avec containerNodes",
+      "Runtime Chromium confirme le chargement du GLB, un collider cinématique par cart, l'exclusion du picking générique et les compteurs cargo; les scénarios cargo plein/non vide et livraison sont couverts par les tests métier et snapshot",
+      "Vitest, contrôles métier, TypeScript strict, audit npm, build Netlify et workflow stable verts"
     ]
   },
   "completionGates": [
-    "Main reçoit l'intégration PlayCanvas + preview48 avec historique Git conservé.",
-    "La nouvelle CI sur le commit intégré passe tests, TypeScript, economy, Netlify et browser runtime.",
-    "Deux archives Netlify preview.48 sont générées et vérifiées.",
-    "La migration reste déclarée en cours jusqu'à la matrice de parité complète."
+    "La migration PlayCanvas conserve l'état économique et physique autoritaire et le rollback Three explicite.",
+    "Les résidents sont projetés sur routes A* cachées et leurs phases visuelles sont certifiées.",
+    "La tranche charrette/cargo physique passe les tests backend, snapshot, PlayCanvas, save/load et Chromium.",
+    "Les autres transports, toutes zones, colliders détaillés, UI, device loss/restore et benchmarks GPU matériel restent à certifier avant retrait Three."
   ]
 }
