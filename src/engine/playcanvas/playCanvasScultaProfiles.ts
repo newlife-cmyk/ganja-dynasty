@@ -1,6 +1,6 @@
 import { CART_VISUAL } from '../../simulation/cartVisual';
 
-export const SCULTA_COURIER_CART_AUTHORED_WHEEL_RADIUS_METRES = 0.49;
+export const SCULTA_COURIER_CART_AUTHORED_WHEEL_RADIUS_METRES = 0.56;
 export const SCULTA_COURIER_CART_HANDLE_YAW_OFFSET_RADIANS = Math.PI;
 export const SCULTA_COURIER_CART_SLOT_CAPACITY = 16;
 
@@ -21,7 +21,7 @@ export interface ScultaCourierCartVisualPose {
  * Sculta's source model pivot is the ground plane between the wheels.
  * Its handles are authored toward game -Z; a physical cart trails its owner,
  * so the visual model is turned 180° relative to the courier's travel heading.
- * The scale is derived from the authored 0.49 m wheel radius and the existing
+ * The scale is derived from the measured 0.56 m wheel radius in the GLB position accessor and the existing
  * game's 0.18 m cart wheel target, not from a guessed overall bounding box.
  */
 export function resolveScultaCourierCartVisualPose(

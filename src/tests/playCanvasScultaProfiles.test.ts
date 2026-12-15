@@ -13,7 +13,7 @@ describe('PlayCanvas Sculta courier cart visual profile', () => {
     );
 
     expect(pose.position).toEqual({ x: 4, y: -0.08, z: -3 });
-    expect(pose.scale * 0.49).toBeCloseTo(CART_VISUAL.wheelRadius, 8);
+    expect(pose.scale * 0.56).toBeCloseTo(CART_VISUAL.wheelRadius, 8);
     expect(pose.yawRadians).toBeCloseTo(Math.PI * 1.5, 8);
     expect(pose.localGroundOffsetY).toBe(0);
   });
