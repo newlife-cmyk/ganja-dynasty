@@ -38,12 +38,23 @@ Une politique peut porter `activationQuestId`. Le store transmet les quêtes act
 
 `getReservedHaulCapacity` additionne les jobs actifs (`to-source`, `to-destination`, `blocked`) pour un conteneur. `executeAssignHaulJob` tient compte de ces promesses et des réservations de sortie des work orders avant d'accepter une autre livraison. `executeTransferItem` protège aussi les transferts ordinaires contre l'occupation d'une capacité promise. Pendant la livraison, le job entrant est exclu de son propre calcul afin de consommer sa réservation, mais les autres réservations restent protégées.
 
+## Réservations source concurrentes par quantité — PR #31
+
+Une même pile `ItemEntity` peut maintenant alimenter plusieurs `PhysicalHaulingJob` lorsque chaque job porte sa propre réservation et que la somme des réservations reste inférieure ou égale à la quantité disponible. Le Command Gateway revalide cette somme au commit ; la disponibilité calculée par le scheduler ne constitue donc pas l'unique barrière contre le surbooking.
+
+- Un travailleur conserve l'exclusivité : aucun acteur ne peut recevoir deux transports physiques actifs simultanément.
+- Deux travailleurs distincts peuvent partager une source `ItemEntity` si la quantité est fractionnable.
+- Lors du premier pickup partiel, `executeTransferItem` crée un child ID déterministe ; le job du coursier suit ce child et le reliquat reste sur l'ID parent.
+- La réservation du second job reste liée à l'ID parent et ne peut prélever que la quantité réellement restante.
+- Un troisième job qui dépasserait le stock libre est refusé avant mutation.
+- Le test `basseRiveSecondCourier.test.ts` vérifie recrutement, ownership des deux charrettes, split, dispatch parallèle, livraison, conservation de quantité et save/load v14 en route puis après dépôt.
+
 ## Contraintes / limites connues
 
 - Une seule station dispose d'une politique runtime ; les autres bâtiments et les métiers du chanvre ne sont pas encore connectés.
 - La politique active auto-approvisionne seulement la ferraille de Basse-Rive ; la capsule reste apportée par BUD.
 - Le contexte spatial ne gère pas encore toutes les régions/districts, les droits de faction ou les transports lourds par charrette.
-- Le scheduler ne planifie pas le retour au poste, la tournée multi-livraisons ni le repos/horaires des 40 habitants.
+- Le scheduler sait maintenant distribuer deux demandes concurrentes sur une pile fractionnable à plusieurs travailleurs ; la tournée multi-livraisons, le retour au poste et le repos/horaires globaux des 40 habitants restent à faire.
 - Les routes sont calculées à l'affectation ; replanification d'obstacles dynamiques et changement de destination pendant le trajet restent à faire.
 
 ## Vérification
@@ -51,3 +62,4 @@ Une politique peut porter `activationQuestId`. Le store transmet les quêtes act
 - `npm run check:physical-hauling-scheduler` : priorité, deux travailleurs, capacité entrante réservée, rejet d'un buffer à un slot, invariants et anti-doublon.
 - `npm run check:physical-workstation-supply` : 27 assertions, coffre réel → panier PNJ → buffer établi, pas de doublon inbound, BUD transfère la capsule, auto-start machine, recette terminée et output physique, save JSON round-trip.
 - `npm run check:physical-courier` et `npm run check:physical-courier-store` : non-régression de la course world-pickup existante et de sa boucle store.
+- `src/tests/basseRiveSecondCourier.test.ts` : deux coursiers recrutés normalement, deux réservations d'une même pile, refus d'une troisième réservation, split/dispatch/livraison des deux portions et deux round-trips save v14.
