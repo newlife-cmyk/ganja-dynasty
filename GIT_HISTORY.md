@@ -2910,3 +2910,19 @@ Branche isolée : feat/preview48-engine-audit-react-recovery, base 8c290bdcd6528
 - db87d36 — CHECKS mis à jour avec le premier échec et la validation en cours.
 
 Première CI 49360481436 a passé les validations skills/docs/imports/dependencies/PlayCanvas et le typage simulation strict, puis a échoué sur le fixture ; build et navigateur n'ont donc pas été lancés. Le fixture a été corrigé ; run 49360988903 sur le HEAD du premier essai est en attente de certification. Ne pas conclure à un fix React confirmé avant que le parcours navigateur passe.
+
+
+## Reprise preview48 — certification, graphisme et deux drops — 2026-12-15
+
+Branche : `feat/preview48-engine-audit-react-recovery`. Base au démarrage : `caf485224f1c8607a3f441960a6bea4bde2d206b`.
+
+- `cb27df9` — test: raise the visual detail floor for forest canopies.
+- `de69149` — feat: rebuild instanced woodland canopy silhouettes (20×14 sphere tessellation per lobe, multi-scale silhouette perturbation, shared InstancedMesh batches).
+- `12e24aa` — feat: replace flat sky with analytic atmosphere and tiered clouds (official Three.js Sky addon; clouds disabled at Low and reduced at Balanced).
+- `ed26e12` — style: harmonize scene fog with the atmospheric sky.
+- `9f8bba7` — ci: certify economy, navigation and package both Netlify builds (CI runs pathfinding/workforce/physical-chain checks, 120-day economy audit, packages two Netlify Drop ZIPs with manifest/checksums).
+- `MEMORY.md` and `NEXT_TASK.md` refreshed to separate measured facts from remaining work.
+
+Workflow `49433322583` was triggered on HEAD `9f8bba7282096bbf2d92513e881779cdf7bb60f8`; record its final result after completion. Earlier completed preview48 proof: run `49431652958` — 355 passed / 4 skipped in 55 test files, Netlify build and browser smoke passed. PlayCanvas was ready after 51 rendered frames and 31/31 assets, but headless observation was SwiftShader (10 FPS, P95 183.3 ms, DPR 0.60, 35 draws): not hardware performance data.
+
+Current limits: PlayCanvas renders a demo settlement, not full Basse-Rive simulation. Three remains production with Rapier. PC physics, NPC/job parity and same-snapshot benchmark are not complete. New Three sky/foliage change still needs a post-change browser screenshot on hardware. No release version bump until CI and both Netlify ZIPs are verified.
