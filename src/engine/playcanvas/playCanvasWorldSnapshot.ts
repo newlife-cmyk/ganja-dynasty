@@ -54,7 +54,7 @@ export interface PlayCanvasContainerItemSnapshot {
   quantity: number;
   reservedQuantity: number;
   condition: number;
-  reservedQuantity: number;
+  provenance: readonly string[];
   ownerId?: string;
   lotId?: string;
   quality?: number;
@@ -178,6 +178,7 @@ export interface PlayCanvasWorldSnapshot {
     activeHaulingJobCount: number;
     physicalCartCount: number;
     physicalCartCargoItemCount: number;
+    physicalCartCargoQuantity: number;
   };
 }
 
@@ -279,7 +280,7 @@ function positionedContainers(
             .filter(reservation => reservation.itemId === item.id)
             .reduce((total, reservation) => total + reservation.quantity, 0),
           condition: item.condition,
-          reservedQuantity: Object.values(reservations ?? {}).reduce((total, reservation) => total + (reservation.itemId === item.id ? reservation.quantity : 0), 0),
+          provenance: [...item.provenance],
           ...(item.ownerId ? { ownerId: item.ownerId } : {}),
           ...(item.lotId ? { lotId: item.lotId } : {}),
           ...(item.quality !== undefined ? { quality: item.quality } : {}),
@@ -464,6 +465,7 @@ export function buildPlayCanvasWorldSnapshot(state: GameState): PlayCanvasWorldS
       activeHaulingJobCount,
       physicalCartCount: physicalCarts.length,
       physicalCartCargoItemCount: physicalCarts.reduce((total, cart) => total + cart.items.length, 0),
+      physicalCartCargoQuantity: physicalCarts.reduce((total, cart) => total + cart.items.reduce((quantity, item) => quantity + item.quantity, 0), 0),
     },
   };
 }
