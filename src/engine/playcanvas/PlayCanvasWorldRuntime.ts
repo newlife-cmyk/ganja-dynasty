@@ -1109,6 +1109,10 @@ export async function createPlayCanvasWorld(
     .filter(item => item.zoneId === initialSnapshot.zone);
   let cartModel: RenderContainer | null = null;
   const shipmentNodes = new Map<string, PlayCanvasEntity>();
+  const physicalCartNodes = new Map<string, {
+    root: PlayCanvasEntity;
+    cargoNodes: Map<string, PlayCanvasEntity>;
+  }>();
 
   const synchronizeShipmentCarts = (snapshot: PlayCanvasWorldSnapshot) => {
     const shipments = snapshot.zone === 'zone_verte' ? snapshot.shipments : [];
@@ -1148,6 +1152,91 @@ export async function createPlayCanvasWorld(
     canvas.dataset.playcanvasShipmentCount = String(shipmentNodes.size);
   };
 
+  const synchronizePhysicalCartContainers = (snapshot: PlayCanvasWorldSnapshot) => {
+    const carts = snapshot.zone === 'zone_verte'
+      ? snapshot.containers.filter(container => container.kind === 'cart')
+      : [];
+    const seen = new Set<string>();
+    let cargoItemCount = 0;
+
+    if (cartModel) {
+      for (const cart of carts) {
+        seen.add(cart.id);
+        let visual = physicalCartNodes.get(cart.id);
+        if (!visual) {
+          const root = instantiateContainer(
+            cartModel,
+            app,
+            `entityId:container:${cart.id}`,
+            [cart.position.x, cart.position.y, cart.position.z],
+            0.82,
+            (cart.heading ?? 0) * 180 / Math.PI,
+            undefined,
+            projectionRoot,
+          );
+          worldEntityTargets.set(root, { kind: 'container', id: cart.id });
+          visual = { root, cargoNodes: new Map() };
+          physicalCartNodes.set(cart.id, visual);
+        }
+
+        visual.root.enabled = true;
+        visual.root.name = `entityId:container:${cart.id} · cart · ${cart.haulingJob?.phase ?? 'idle'} · ${cart.items.length} stacks`;
+        visual.root.setLocalPosition(cart.position.x, cart.position.y, cart.position.z);
+        visual.root.setLocalEulerAngles(0, (cart.heading ?? 0) * 180 / Math.PI, 0);
+
+        const cargoSeen = new Set<string>();
+        cart.items.forEach((item, index) => {
+          cargoSeen.add(item.id);
+          cargoItemCount += 1;
+          let cargo = visual!.cargoNodes.get(item.id);
+          const slot = index % 8;
+          const layer = Math.floor(index / 8);
+          const column = slot % 4;
+          const row = Math.floor(slot / 4);
+          const localPosition: [number, number, number] = [
+            (column - 1.5) * 0.19,
+            0.58 + layer * 0.16,
+            (row - 0.5) * 0.22,
+          ];
+          if (!cargo) {
+            cargo = addPrimitive(
+              pc,
+              app,
+              `entityId:cargo:${cart.id}:${item.id}`,
+              'box',
+              localPosition,
+              [0.19, 0.18, 0.20],
+              itemMarkerMaterial,
+              { cast: true, receive: true },
+              undefined,
+              visual!.root,
+            );
+            itemEntityIds.set(cargo, item.id);
+            visual!.cargoNodes.set(item.id, cargo);
+          }
+          cargo.enabled = true;
+          cargo.name = `entityId:cargo:${cart.id}:${item.id} · ${item.definitionId} × ${item.quantity}`;
+          cargo.setLocalPosition(localPosition[0], localPosition[1], localPosition[2]);
+        });
+
+        for (const [itemId, cargo] of visual.cargoNodes) {
+          if (cargoSeen.has(itemId)) continue;
+          cargo.destroy();
+          visual.cargoNodes.delete(itemId);
+        }
+      }
+    }
+
+    for (const [cartId, visual] of physicalCartNodes) {
+      if (seen.has(cartId)) continue;
+      visual.root.destroy();
+      physicalCartNodes.delete(cartId);
+    }
+    canvas.dataset.playcanvasPhysicalCartCount = String(physicalCartNodes.size);
+    canvas.dataset.playcanvasPhysicalCartCargoItemCount = String(cargoItemCount);
+    canvas.dataset.playcanvasPhysicalCartActiveHaulCount = String(carts.filter(cart => !!cart.haulingJob).length);
+  };
+
   const updateWorld = (snapshot: PlayCanvasWorldSnapshot) => {
     activeZone = snapshot.zone;
     activeResidentsById = new Map<string, PlayCanvasWorldSnapshot['residents'][number]>((snapshot.zone === 'zone_verte' ? snapshot.residents : []).map(resident => [resident.id, resident] as const));
@@ -1158,6 +1247,7 @@ export async function createPlayCanvasWorld(
       }
     }
     synchronizeShipmentCarts(snapshot);
+    synchronizePhysicalCartContainers(snapshot);
     regionalSceneRoot.enabled = snapshot.zone === 'zone_verte';
     greenhouseSceneRoot.enabled = snapshot.zone === 'serre7';
     activeWorldItems = snapshot.items.filter(item => item.zoneId === snapshot.zone);
@@ -1242,7 +1332,7 @@ export async function createPlayCanvasWorld(
 
     synchronizeProjection(
       containerNodes,
-      snapshot.zone === 'zone_verte' ? snapshot.containers : [],
+      snapshot.zone === 'zone_verte' ? snapshot.containers.filter(container => container.kind !== 'cart') : [],
       container => {
         const entity = addPrimitive(
           pc, app, `Physical container · ${container.id}`, 'box',
@@ -1762,7 +1852,7 @@ export async function createPlayCanvasWorld(
       const cameraHit = physicsSystem.raycastFirst(
         new pc.Vec3(position.x, targetY, position.z),
         new pc.Vec3(desiredX, desiredY, desiredZ),
-        { filterCallback: (entity: PlayCanvasEntity) => entity !== playerEntity && worldEntityTargets.get(entity)?.kind !== 'resident' },
+        { filterCallback: (entity: PlayCanvasEntity) => entity !== playerEntity && worldEntityTargets.get(entity)?.kind !== 'resident' && !(worldEntityTargets.get(entity)?.kind === 'container' && physicalCartNodes.has(worldEntityTargets.get(entity)!.id)) },
       );
       const actualDistance = cameraHit
         ? Math.max(0.85, distance * cameraHit.hitFraction - 0.18)
