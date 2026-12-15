@@ -13,15 +13,17 @@
 
 ## Dernier état vérifié — 15 décembre 2026
 
-- Tronc `main`: `61f0a42a5ff0223759ef19254a4067a842d878d3` au début de la tranche résidents.
-- Le workflow `Stable gameplay, engine migration and Netlify release` a réussi sur `c929b02` et a produit un Netlify Drop PlayCanvas. Ce build est antérieur aux derniers commits de diagnostic/documentation.
-- Le workflow `PlayCanvas Bud and physical-item browser runtime` a réussi sur `61f0a42a5ff0223759ef19254a4067a842d878d3` (run `49448278662`): WASD, saut Space, atterrissage, pickup physique, rejeu idempotent, sauvegarde v14, rechargement dans un nouveau document et transition Serre 7/Basse-Rive. Zéro erreur console/JS/réseau/HTTP.
-- Backend CI réellement créé: WebGL2 Chromium/SwiftShader. Cela certifie le chemin WebGL2 logiciel, pas les performances sur GPU matériel ni WebGPU.
-- Artefact de preuve navigateur: `https://github.com/newlife-cmyk/ganja-dynasty/actions/runs/49448278662/artifacts/16837516210`.
-- PR #14 `work/playcanvas-resident-commute` porte les trajets résidents vers PlayCanvas à partir des routes piétonnes calculées hors frame et projette les phases persistées de tâches. Elle reste non fusionnée jusqu'à tests, TypeScript, build Netlify et navigateur verts.
-- Ne pas déclarer la parité complète ni supprimer le rollback Three.js tant que les scénarios habitants/charrettes, toutes les zones, les colliders, device loss/restore et les benchmarks GPU matériel ne sont pas validés.
-- Audit Git actuel: 28 branches au total (main + 27 temporaires). Huit branches n'ont aucun commit unique et sont derrière main: `docs/record-water-contention-and-compost-quarantine-next`, `feat/preview48-engine-audit-react-recovery`, `feature/playcanvas-engine-migration-preview47-netlify-build-repair`, `feature/playcanvas-production-migration`, `fix/preview47-full-project-audit`, `fix/preview47-playcanvas-bootstrap-recovery`, `integration/playcanvas-stable`, `ops/netlify-renderer-compare-preview47-once`. Dix-huit branches divergentes contiennent des commits uniques: conserver jusqu'à tri/revue. PR #14 est l'unique branche de travail active et est en avance de 18 commits (plusieurs commits de contenu via API); squash-merge puis supprimer la branche après CI. L'outil GitHub connecté ne fournit pas la suppression de refs distantes.
-
+- Tronc `main`: `eae80835d54c4783234312ac790f6d6bf622f907`; PR #14 intégrée par squash-merge.
+- PR #14 porte les trajets résidents vers PlayCanvas: routes piétonnes calculées/cachées hors boucle frame, projection des phases de tâches, animations centralisées et filtrage des collisions résidents pour l'orbite caméra. Les snapshots restent read-only; aucune commande économique n'est déclenchée par le renderer.
+- Workflow navigateur `PlayCanvas Bud and physical-item browser runtime`: run `49451323445` PASS. 40 résidents projetés; marche Bud 0,263 m; saut +0,437 m; atterrissage erreur 0,109 m; pickup ferraille delta -1; replay idempotent; 0 erreur console/page/réseau/HTTP.
+- Workflow stable `Stable gameplay, engine migration and Netlify release`: run `49451323447` PASS. Vitest 66 fichiers / 405 passés / 4 ignorés; A* 29 assertions; géométrie route 1 095; workforce 78; Physical World Commands 143; maintenance 76; audit économique/matières 120 jours; build Netlify, SPA smoke, packaging et tests Chromium PlayCanvas + rollback Three.
+- Netlify Drop `GANJA_DYNASTY_PLAYCANVAS_NETLIFY.zip`: 78 fichiers, 16 835 776 octets, `unzip -t` PASS; SHA-256 `5cf76d8ce52008e2dc5aa9c273d9770215d1ff727c13b9d685f793cf057d23e7`.
+- Artefacts: Netlify `16839600115`; navigateur Bud/résidents `16838262023`; preuve moteur/rollback `16838003609`.
+- Backend CI navigateur: WebGL2 Chromium/SwiftShader. Ne pas confondre avec benchmark GPU matériel ni preuve de WebGPU.
+- Vite build avertit encore sur les chunks volumineux (>500 kB; PlayCanvas ~2,87 MB, Ammo ~1,91 MB, physics ~2,26 MB non gzippés). Build validé, code-splitting différé à traiter.
+- Échantillon résidentiel: 40 acteurs projetés (19 bloqués, 18 repos, 3 idle au snapshot); les tests unitaires couvrent marche, portage, travail, blocage et repos. Les scénarios workforce autonomes passent leurs assertions dédiées.
+- Audit Git: 29 branches visibles. Huit anciennes branches sont strictement derrière `main` et sans commits uniques; 18 autres branches divergentes gardent des commits uniques à examiner. La branche squash-merge `work/playcanvas-resident-commute` existe encore et doit être supprimée manuellement avec les branches obsolètes. L'intégration GitHub connectée ne fournit pas de suppression de refs distantes; ne pas supprimer les branches divergentes sans tri.
+- Ne pas déclarer la parité complète ni supprimer le rollback Three tant que charrettes/cargo réel, toutes zones, device loss/restore et benchmarks GPU matériel ne sont pas validés.
 ## PlayCanvas déjà présent
 
 - WebGPU demandé en premier, WebGL2 fallback sur le même canvas; backend réellement créé reporté.
