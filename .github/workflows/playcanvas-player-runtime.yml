@@ -805,8 +805,12 @@ jobs:
               z: Number(element.getAttribute('data-player-z')),
               worldItems: Number(element.getAttribute('data-world-item-count'))
             }));
+            if (![savedPlayerPosition.x, savedPlayerPosition.y, savedPlayerPosition.z].every(Number.isFinite)) {
+              throw new Error(`The live PlayCanvas player position was not finite before save: ${JSON.stringify(savedPlayerPosition)}`);
+            }
+            evidence.stages.savedPlayerPosition = savedPlayerPosition;
             await clickHudButton('SAUVER');
-            await page.waitForFunction(() => {
+            await page.waitForFunction((expectedPosition) => {
               const raw = localStorage.getItem('tdbo-save-v14');
               if (!raw) return false;
               try {
@@ -814,13 +818,14 @@ jobs:
                 const item = save.physicalWorld?.items?.['basse-rive-scrap-pile-01'];
                 const backpack = save.physicalWorld?.containers?.['bud-backpack'];
                 return save.version === 14 && save.zone === 'zone_verte'
-                  && Math.abs(save.player.x) < 0.001
-                  && Math.abs(save.player.z - 2) < 0.001
+                  && Math.abs(save.player.x - expectedPosition.x) < 0.001
+                  && Math.abs(save.player.y - expectedPosition.y) < 0.001
+                  && Math.abs(save.player.z - expectedPosition.z) < 0.001
                   && item?.location?.kind === 'container'
                   && item.location.containerId === 'bud-backpack'
                   && backpack?.itemIds?.filter(id => id === 'basse-rive-scrap-pile-01').length === 1;
               } catch { return false; }
-            }, null, { polling: 100, timeout: 15000 });
+            }, savedPlayerPosition, { polling: 100, timeout: 15000 });
             const persistedSave = await page.evaluate(() => {
               const raw = localStorage.getItem('tdbo-save-v14');
               const save = raw ? JSON.parse(raw) : null;
