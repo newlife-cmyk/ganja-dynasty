@@ -209,6 +209,9 @@ describe('PlayCanvas authoritative world snapshot', () => {
     const cargo = world.items[cargoId];
     expect(cargo).toBeDefined();
     if (!cargo) return;
+    const reservedQuantity = Object.values(world.reservations ?? {}).reduce(
+      (total, reservation) => total + (reservation.itemId === cargoId ? reservation.quantity : 0), 0,
+    );
 
     const ownerActorId = 'resident:mireille-mendiante';
     const owner = world.actors[ownerActorId];
@@ -258,7 +261,7 @@ describe('PlayCanvas authoritative world snapshot', () => {
       id: cargoId,
       definitionId: cargo.definitionId,
       quantity: cargo.quantity,
-      reservedQuantity: 0,
+      reservedQuantity,
       condition: cargo.condition,
       ...(cargo.ownerId ? { ownerId: cargo.ownerId } : {}),
       ...(cargo.lotId ? { lotId: cargo.lotId } : {}),
@@ -267,6 +270,7 @@ describe('PlayCanvas authoritative world snapshot', () => {
     }]);
     expect(projected?.contents.find(entry => entry.definitionId === cargo.definitionId)?.itemIds).toEqual([cargoId]);
     expect(snapshot.items.some(item => item.id === cargoId)).toBe(false);
+    expect(snapshot.containers.flatMap(container => container.items.map(item => item.id)).filter(id => id === cargoId)).toHaveLength(1);
     expect(useGameStore.getState()).toBe(state);
   });
 
