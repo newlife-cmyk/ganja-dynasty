@@ -1756,6 +1756,15 @@ jobs:
               null,
               { polling: 100, timeout: 240000 }
             );
+            // A fresh document starts from the default session state. Loading a
+            // v14 save is an explicit player action; do not mistake page.reload()
+            // for an automatic save hydration path.
+            await clickHudButton('CHARGER');
+            await page.waitForFunction(() => {
+              const root = document.querySelector('[data-testid="playcanvas-preview"]');
+              return root?.getAttribute('data-zone') === 'zone_verte'
+                && root?.getAttribute('data-player-id') === 'bud';
+            }, null, { polling: 100, timeout: 30000 });
             await page.waitForFunction(() => {
               const canvas = document.querySelector('canvas.pc-preview__canvas');
               const carts = JSON.parse(canvas?.dataset.playcanvasProjectedPhysicalCarts ?? '[]');
