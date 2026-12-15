@@ -1541,16 +1541,46 @@ jobs:
             const secondCourierPost = basseRiveBoard.locator('.employment-post').filter({ hasText: 'Coursier' });
             await secondCourierPost.getByRole('button', { name: /RECRUTER/ }).click({ force: true });
 
-            await page.waitForFunction(() => {
-              const canvas = document.querySelector('canvas.pc-preview__canvas');
-              const carts = JSON.parse(canvas?.dataset.playcanvasProjectedPhysicalCarts ?? '[]');
-              return Number(canvas?.dataset.playcanvasPhysicalCartCount ?? 0) === 2
-                && Number(canvas?.dataset.playcanvasPhysicalCartCollisionCount ?? 0) === 2
-                && Number(canvas?.dataset.playcanvasPhysicalCartScultaVisualCount ?? 0) === 2
-                && Number(canvas?.dataset.playcanvasPhysicalCartFallbackVisualCount ?? 0) === 0
-                && carts.length === 2
-                && carts.every(cart => cart.usesSculta);
-            }, null, { polling: 100, timeout: 20000 });
+            const readCourierRuntime = () => page.evaluate(() => new Promise(resolve => {
+              const timeout = window.setTimeout(() => resolve({ probeTimedOut: true }), 2000);
+              window.dispatchEvent(new CustomEvent('gd:inspect-courier-runtime', {
+                detail: {
+                  onResult: snapshot => {
+                    window.clearTimeout(timeout);
+                    resolve(snapshot);
+                  }
+                }
+              }));
+            }));
+            evidence.stages.secondCourierAfterHire = await readCourierRuntime();
+
+            try {
+              await page.waitForFunction(() => {
+                const canvas = document.querySelector('canvas.pc-preview__canvas');
+                const carts = JSON.parse(canvas?.dataset.playcanvasProjectedPhysicalCarts ?? '[]');
+                return Number(canvas?.dataset.playcanvasPhysicalCartCount ?? 0) === 2
+                  && Number(canvas?.dataset.playcanvasPhysicalCartCollisionCount ?? 0) === 2
+                  && Number(canvas?.dataset.playcanvasPhysicalCartScultaVisualCount ?? 0) === 2
+                  && Number(canvas?.dataset.playcanvasPhysicalCartFallbackVisualCount ?? 0) === 0
+                  && carts.length === 2
+                  && carts.every(cart => cart.usesSculta);
+              }, null, { polling: 100, timeout: 20000 });
+            } catch (error) {
+              evidence.stages.secondCourierProjectionFailure = {
+                state: await readCourierRuntime(),
+                canvas: await page.locator('canvas.pc-preview__canvas').evaluate(canvas => ({
+                  cartCount: Number(canvas.dataset.playcanvasPhysicalCartCount ?? 0),
+                  collisionCount: Number(canvas.dataset.playcanvasPhysicalCartCollisionCount ?? 0),
+                  scultaCount: Number(canvas.dataset.playcanvasPhysicalCartScultaVisualCount ?? 0),
+                  fallbackCount: Number(canvas.dataset.playcanvasPhysicalCartFallbackVisualCount ?? 0),
+                  carts: JSON.parse(canvas.dataset.playcanvasProjectedPhysicalCarts ?? '[]')
+                })),
+                boardText: await basseRiveBoard.innerText(),
+                error: error instanceof Error ? error.message : String(error),
+              };
+              throw new Error('Second courier cart projection failed: '
+                + JSON.stringify(evidence.stages.secondCourierProjectionFailure));
+            }
             const dualCartProjection = await page.locator('canvas.pc-preview__canvas').evaluate(canvas => ({
               cartCount: Number(canvas.dataset.playcanvasPhysicalCartCount ?? 0),
               collisionCount: Number(canvas.dataset.playcanvasPhysicalCartCollisionCount ?? 0),
