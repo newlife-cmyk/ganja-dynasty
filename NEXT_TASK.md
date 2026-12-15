@@ -63,6 +63,6 @@ Base: `main@4cd4eafbc48146180f5ad81ba621b633fb825660`
 - Le dispatcher choisit le cart en premier si sa capacité est disponible, puis retombe sur basket/backpack.
 - Le cart suit le worker avec un décalage arrière autoritaire de 0,85 m; `interactionPosition` reste au point de chargement.
 - Le snapshot PlayCanvas expose le propriétaire, le heading, l'état du job et chaque ItemEntity réellement contenu (ID, définition, quantité).
-- PlayCanvas affiche le GLB `medieval-cart.glb` et les cargaisons depuis le snapshot; aucun stock synthétique ni doublon dans les items du monde.
+- PlayCanvas affiche le GLB `medieval-cart.glb`, un collider cinématique filtré de la caméra et les cargaisons ItemEntity depuis le snapshot; interpolation visuelle entre ticks, aucun stock synthétique ni doublon dans les items du monde.
 - Valider migration/save-load, pickup/livraison/rejeu, capacité/fallback, projection Chromium, build Netlify et audit économique.
 
