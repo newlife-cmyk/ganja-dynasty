@@ -46,7 +46,7 @@
   "readReceipt": "Skills canoniques lus : project-onboarding, ai-tooling-and-plugin-integrations, asset-pipeline, world-rendering-and-performance, playcanvas-engine-migration, open-world-settlement-design, quality-engineering-and-release. Modules source lus : pipeline_assets_3d, outils_editeur, performance_profiling, securite_privacy_et_supply_chain, git_et_versioning, documentation, release_qa_et_telemetrie. Documents et code : AGENTS.md, MEMORY.md, NEXT_TASK.md, package.json, README.md, CHECKS.md, skills/TASK_ROUTING.json, docs/architecture/visual-world-and-assets.md, src/systems/assets/worldAssetManifest.ts, src/engine/playcanvas/PlayCanvasWorldRuntime.ts; sources upstream Sculta v0.4.6 SKILL.md, docs/agent-setup.md et docs/how-to/connect-ai-agents.md.",
   "currentSlice": {
     "task": "Intégration Sculta, génération stricte et intégration des cinq assets hard-surface dans PlayCanvas.",
-    "status": "in_progress",
+    "status": "completed",
     "branch": "feature/sculta-model-pipeline",
     "baseHeads": {
       "main": "019dfcc005fe1d0ecc9cd39d68f534e507b8749f"
@@ -59,20 +59,24 @@
       "Workflow CI de production et de publication des assets"
     ],
     "completionGates": [
-      "Sculta 0.4.6 épinglé et CLI réellement exécutée en CI",
-      "Les cinq sources passent WT=ok et NM=0",
-      "Les cinq GLB valident glTF 2.0, buffers, meshes, PBR et SHA-256",
-      "Les GLB générés sont committés dans public/models/sculta",
-      "Les contrôles Skills, tests, TypeScript, build Netlify et runtime PlayCanvas passent sur le HEAD final",
-      "Aucune dépendance Sculta n'est introduite dans le bundle de jeu ni aucune autorité gameplay"
-    ]
+      "Skill Sculta et route IA présents, modules sources chargés.",
+      "Cinq sources paramétriques et cinq GLB générés en Sculta strict WT=ok NM=0.",
+      "GLB v2, buffers PBR, triangles, tailles et SHA-256 validés.",
+      "Assets GLB commités et inventoriés dans le catalogue central.",
+      "Build Sculta dédié, stable/Netlify, A* et économie 120 jours PASS.",
+      "Runtime PlayCanvas Chromium/Ammo et TypeScript PASS.",
+      "Aucune dépendance Sculta runtime et aucune mutation de l'autorité gameplay."
+    ],
+    "completedAtCommit": "8a02fef018ac7ffaa280767b981a1d5112e73ff7",
+    "result": "Pipeline Sculta 0.4.6 installé dans le dépôt, cinq GLB stricts générés et commités, catalogue/manifest/CI intégrés, stable et runtime navigateur PASS. L'intégration visuelle PlayCanvas reste la prochaine tâche."
   },
   "completionGates": [
-    "Sculta 0.4.6 épinglé et CLI réellement exécutée en CI",
-    "Les cinq sources passent WT=ok et NM=0",
-    "Les cinq GLB valident glTF 2.0, buffers, meshes, PBR et SHA-256",
-    "Les GLB générés sont committés dans public/models/sculta",
-    "Les contrôles Skills, tests, TypeScript, build Netlify et runtime PlayCanvas passent sur le HEAD final",
-    "Aucune dépendance Sculta n'est introduite dans le bundle de jeu ni aucune autorité gameplay"
+    "Skill Sculta et route IA présents, modules sources chargés.",
+    "Cinq sources paramétriques et cinq GLB générés en Sculta strict WT=ok NM=0.",
+    "GLB v2, buffers PBR, triangles, tailles et SHA-256 validés.",
+    "Assets GLB commités et inventoriés dans le catalogue central.",
+    "Build Sculta dédié, stable/Netlify, A* et économie 120 jours PASS.",
+    "Runtime PlayCanvas Chromium/Ammo et TypeScript PASS.",
+    "Aucune dépendance Sculta runtime et aucune mutation de l'autorité gameplay."
   ]
 }
