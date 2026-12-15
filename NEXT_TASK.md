@@ -1,44 +1,56 @@
-# NEXT TASK — intégrer le kit Sculta au runtime PlayCanvas et prouver les deux coursiers
+# NEXT TASK — props industriels Sculta et playtest réel des deux coursiers
 
-## Base
+## Base certifiée
 
-- Après fusion de la PR #26, vérifier le vrai HEAD de `main` avant toute modification.
+- HEAD actuel de `main` : `49320044394b8d96ed9b5b8053d109ec4ac0f93` (PR #30 fusionnée).
 - Version déclarée : `0.12.3-preview.49`.
-- Renderer de production : PlayCanvas Engine 2.24.4. Three/R3F/Rapier restent rollback explicite seulement.
-- `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`.
-- Sculta `sculta-3d@0.4.6` est installé comme pipeline de développement du dépôt. Les cinq sources `.sculta`, cinq GLB, catalogue et Skill existent déjà. Ne pas refaire l'installation ni régénérer les modèles sans raison.
-- `public/models/sculta/*.glb` contient : charrette, pressoir à huile, décortiqueuse, claie de séchage et caisse. Le catalogue les marque volontairement `runtime=false`; le manifeste stable est `src/systems/assets/scultaModelManifest.ts`.
+- Renderer de production : PlayCanvas Engine 2.24.4; Three/R3F/Rapier restent un rollback explicite uniquement.
+- Sauvegarde : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`.
+- Pipeline Sculta : `sculta-3d@0.4.6`; cinq sources et cinq GLB existent déjà. Ne pas réinstaller ni régénérer sans raison.
+- Déjà intégré : GLB de charrette Sculta dans le runtime PlayCanvas. Il reste visuel; l'entité conteneur, le collider, l'interaction et les ItemEntity restent autoritaires.
+- Non terminé : le pressoir, la décortiqueuse, la claie et la caisse ne sont pas encore raccordés aux vrais postes/conteneurs dans le runtime. Le navigateur main ne valide encore qu'une charrette.
+- Preuve domaine disponible : le scheduler headless couvre deux embauches et deux workers avec chariots distincts, capacité, réservations et fallback panier (20 assertions). Il manque le parcours navigateur complet à deux coursiers.
 
 ## Objectif
 
-Faire apparaître les nouveaux modèles dans le vrai monde PlayCanvas sans déplacer l'autorité métier : commencer par le modèle de charrette Sculta sur les deux charrettes physiques des coursiers, puis rattacher les quatre props industriels/agricoles aux vrais postes/bâtiments existants. Compléter le playtest navigateur des deux coursiers et de leurs cargaisons physiques dans la même tranche si le scénario permet de conserver un diff lisible.
+Porter proprement sur le HEAD courant les éléments Sculta manquants, puis prouver dans un navigateur réel le recrutement du second coursier, l'existence de deux charrettes physiques indépendantes, une tournée et la persistance v14. Aucun GLB ne doit créer de logique métier ou de stock.
+
+## Sources de référence et prudence Git
+
+- PR #30 est la base de l'intégration charrette; ne pas la réimplémenter.
+- L'ancienne branche `work/playcanvas-sculta-runtime` / draft PR #28 contient des profils de calibration et des essais industriels/second coursier utiles comme référence. Elle est divergente et en conflit avec le main courant : ne pas la merger telle quelle, ne pas la traiter comme déjà intégrée. Porter seulement les changements relus et réécrits sur une branche courte créée depuis le HEAD actuel.
+- Relire `MEMORY.md`, `AGENTS.md`, `CHECKS.md`, `skills/TASK_ROUTING.json`, `skills/ACTIVE_TASK.json`, `docs/ai/SCULTA_INTEGRATION.md`, le catalogue central des assets et les skills métier avant de modifier.
 
 ## Procédure
 
-1. Recharger les Skills canoniques via `skills/TASK_ROUTING.json` : onboarding, asset-pipeline, PlayCanvas migration, world rendering/performance, open-world settlement, browser testing, quality/release et Git workflow. Lire les adaptations PlayCanvas ainsi que `docs/ai/SCULTA_INTEGRATION.md`, le catalogue central des assets et les sources concernées.
-2. Examiner l'API d'asset loading déjà utilisée dans `PlayCanvasWorldRuntime.ts` et `worldAssetManifest.ts`. Ajouter les GLB au flux de chargement existant, avec fallback déterministe vers les modèles actuels en cas d'échec.
-3. Vérifier en Chromium les dimensions GLB réelles, l'axe vertical/orientation, pivots, échelle mètres, matériaux, ombres et performances. Capturer la scène PlayCanvas avec les vrais modèles, pas uniquement la preview Sculta.
-4. Remplacer uniquement la projection visuelle de la charrette des deux `ContainerEntity(kind=cart)`. Garder les mêmes entity IDs, propriétaires, transforms, cargo, masses, volumes, slots, réservations, interactions et sauvegardes. Le GLB ne crée aucune entité, ItemEntity ou règle métier.
-5. Définir les colliders gameplay séparément du maillage visuel. Vérifier roues, essieu, prise en main, hauteur du plateau, accès au cargo, navmesh/A* et passage dans les portes/ruelles. Aucun collider généré automatiquement à partir de la seule géométrie GLB.
-6. Rattacher le pressoir, la décortiqueuse, la claie et la caisse à des postes ou conteneurs déjà présents dans les données réelles. Ne pas créer de fausses machines, inventaires ou stocks ; pas de matière produite par l'affichage.
-7. Prouver la tournée réelle à deux coursiers : recrutement par le flux normal, dispatch sur deux workers, deux charrettes distinctes, ItemEntity réservées, transfert via les vraies interfaces, livraison sans duplication/perte, charrette pleine/fallback panier et routes bloquées.
-8. Sauvegarder pendant le trajet et après livraison, recharger un nouveau document Chromium et vérifier `SAVE_VERSION=14`, les deux résidents, charrettes, transforms, jobs, réservations et cargos.
-9. Exécuter suite domain/store/scheduler, validation assets, TypeScript, build Netlify, PlayCanvas runtime Chromium et stable CI sur le SHA exact. Mettre à jour mémoire, tâche suivante et trace Git.
+1. Créer une seule branche courte depuis le HEAD exact de `main`; vérifier les PR ouvertes afin d'éviter une branche concurrente.
+2. Examiner les profils Sculta existants et mesurer les dimensions/orientations/pivots GLB. Calibrer échelle, yaw, surface du plateau et slots cargo de la charrette; garder le fallback legacy et le collider gameplay indépendant.
+3. Charger les quatre autres GLB via le pipeline déjà utilisé. Rattacher le pressoir, la décortiqueuse et la claie uniquement à des `PhysicalWorkstation` existants par tags métier; rattacher les caisses seulement à des `ContainerEntity` output déjà existants. Ne créer ni atelier, ni stock, ni cargo fictif pour faire apparaître un modèle.
+4. Mettre à jour les télémétries de chargement/fallback et les gates de migration. Tester GLB absent/invalide, échec de chargement, changement de snapshot et destruction de scène sans fuite ni doublon.
+5. Compléter le playtest Chromium via le panneau d'emploi réel : attendre l'arrivée normale d'un itinérant, le recruter avec les fonds/postes/logements disponibles, vérifier que l'identité est convertie une seule fois et que le second acteur/chariot est provisionné avec propriétaire unique.
+6. Dispatcher deux demandes simultanées depuis des sources physiques réelles sur deux workers et deux charrettes distincts. Vérifier A*, routes bloquées, réservation de masse/volume/slots, capacité pleine et fallback panier, collecte/livraison via les commandes et interfaces existantes.
+7. Sauvegarder pendant le trajet puis après livraison; ouvrir un nouveau document navigateur, charger la sauvegarde v14 et vérifier résidents, IDs des deux chariots, transforms, jobs, réservations et mêmes ItemEntity/quantités sans duplication ni perte.
+8. Inspecter une capture avec les deux charrettes et les quatre props visibles, la console, les requêtes HTTP, les métriques runtime et le comportement de la scène PlayCanvas. SwiftShader n'est pas une preuve de performance GPU matériel.
+9. Exécuter Vitest complet, tests métier/scheduler, validation des cinq assets, TypeScript strict, build Netlify, Chromium PlayCanvas et stable CI sur le même SHA; vérifier le ZIP et son SHA-256.
+10. Mettre à jour `MEMORY.md`, `CHECKS.md`, `NEXT_TASK.md`, `skills/ACTIVE_TASK.json` et la trace Git; squash-merge seulement après les gates vertes sur le HEAD exact.
 
 ## Critères d'acceptation bloquants
 
-- Les cinq modèles se chargent sans 404, erreur glTF ou fuite de ressources; la scène montre une preuve browser.
-- Les deux charrettes de coursiers utilisent le même profil visuel Sculta mais restent deux entités physiques possédées et persistantes.
-- Collisions, navigation et interactions sont validées indépendamment de la géométrie de rendu.
-- Les machines/props apparaissent seulement sur des postes ou conteneurs métier existants.
-- Masse, volume, slots, provenance, réservations, livraison et sauvegarde restent déterministes; aucun item créé par la couche rendu.
-- Aucun défaut de performance significatif par rapport au build PlayCanvas précédent; backend graphique réellement rapporté.
-- CI stable, Netlify, TypeScript et PlayCanvas Chromium PASS sur le même commit.
+- Les cinq GLB se chargent sans 404/glTF error; fallback déterministe présent et testée.
+- Les trois modèles machine et les caisses ne sont attachés qu'à des entités métier existantes.
+- Deux coursiers recrutés par le vrai flux UI; deux résidents, acteurs et ContainerEntity chariots distincts, sauvegardés/rechargés v14.
+- Deux jobs simultanés conservent worker, item, quantité, réservation, route, capacité et reçu idempotent; aucun transfert virtuel.
+- Ramassage, chargement, livraison, saturation, route bloquée et fallback sont observables sans téléportation ni création de stock.
+- Captures Chromium avec deux chariots et modèles Sculta visibles, zéro console/page/network/HTTP error.
+- Netlify, TypeScript, tests, validation assets et workflows stable/runtime PASS sur le même SHA.
+- Aucun gain de FPS ou parité GPU revendiqué sans benchmark matériel contrôlé.
 
-## Périmètre ultérieur
+## Dette technique à ne pas mélanger à cette tranche
 
-Après le raccordement des cinq premiers modèles, poursuivre le catalogue hard-surface Sculta avec métiers/industrie du chanvre (trieur et nettoyeur de graines, stockage huile, balles de fibres, bobines et métiers à tisser, établis, tonneaux, outils et modules de bâtiments). Garder Meshy/Blender pour formes organiques, habitants et animaux, rigs/animations. Pas de nouvelle logique d'économie ou de production créée pour satisfaire un modèle visuel.
+- Optimiser le code-splitting Vite : avertissements de chunks non gzippés supérieurs à 500 kB (PlayCanvas ~2,87 MB, Physics ~2,26 MB, Ammo ~1,91 MB, Three legacy ~756 kB, store ~671 kB). Charger les modules legacy de façon différée uniquement si le rollback reste fonctionnel.
+- Mesurer sur GPU matériel réel les FPS, frame time p95, draw calls, mémoire GPU et effets PBR/ombres; comparer sur scène identique et plusieurs runs.
+- Continuer ensuite les props hard-surface Sculta pour métiers et industrie chanvrière; Meshy/Blender restent les outils des formes organiques et rigs.
 
 ## Git
 
-Une seule branche courte par tranche complète. Partir du HEAD réel de main, éviter les branches redondantes, ajouter tests et preuve navigateur, mettre à jour les fichiers de mémoire, PR vers main, attendre les workflows verts sur le HEAD exact, squash-merge puis supprimer la branche.
+Une branche courte par tranche complète. Toujours partir du HEAD réel de `main`; pas de merge aveugle d'une branche ancienne. Garder les branches historiques en lecture seule tant que leur contenu utile n'a pas été porté ou archivé.
