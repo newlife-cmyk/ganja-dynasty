@@ -43,11 +43,12 @@ describe('PlayCanvas resident commute projection', () => {
     expect(resident).toBeDefined();
     if (!resident) return;
 
-    const motion = createPlayCanvasResidentMotion(resident);
+    const workingResident = { ...resident, activity: 'travaille : ' + resident.workplace };
+    const motion = createPlayCanvasResidentMotion(workingResident);
     motion.state.travelled = motion.journey?.totalLength ?? 0;
 
     const hauling = advancePlayCanvasResidentMotion(motion, {
-      ...resident,
+      ...workingResident,
       activity: 'transporte des matériaux',
       workforceState: 'hauling',
       workTaskStage: 'hauling_in',
@@ -56,7 +57,7 @@ describe('PlayCanvas resident commute projection', () => {
     expect(hauling.travelling).toBe(false);
 
     const operating = advancePlayCanvasResidentMotion(motion, {
-      ...resident,
+      ...workingResident,
       activity: 'travaille : ' + resident.workplace,
       workforceState: 'working',
       workTaskStage: 'operating',
@@ -69,20 +70,22 @@ describe('PlayCanvas resident commute projection', () => {
     const state = useGameStore.getState();
     const snapshot = buildPlayCanvasWorldSnapshot(state);
     const resident = snapshot.residents[0];
-    const motion = createPlayCanvasResidentMotion(resident);
+    const workingResident = { ...resident, activity: 'travaille : ' + resident.workplace };
+    const motion = createPlayCanvasResidentMotion(workingResident);
+    motion.state.travelled = motion.journey?.totalLength ?? 0;
     const blocked = advancePlayCanvasResidentMotion(motion, {
-      ...resident,
+      ...workingResident,
       workforceState: 'blocked',
       workforceReason: 'Accès atelier encombré',
     }, 1 / 30);
     const offShift = advancePlayCanvasResidentMotion(motion, {
-      ...resident,
+      ...workingResident,
       activity: 'se repose au foyer',
       workforceState: 'off_shift',
     }, 1 / 30);
 
     const offShiftDuringOldWorkLabel = advancePlayCanvasResidentMotion(motion, {
-      ...resident,
+      ...workingResident,
       activity: 'travaille : ' + resident.workplace,
       workforceState: 'off_shift',
     }, 1 / 30);
