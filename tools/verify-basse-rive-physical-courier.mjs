@@ -92,6 +92,14 @@ for (let tick = 0; tick < 8 && !pickedUp; tick += 1) {
 }
 check(pickedUp, 'Mireille reaches the pallet and physically picks up the existing scrap stack');
 equal(world.haulingJobs[jobId].phase, 'to-destination', 'pickup atomically switches the job to its delivery leg');
+const cartAfterPickup = world.containers[workerCartId];
+const workerAfterPickup = world.actors[workerId];
+check(Math.abs(Math.hypot(cartAfterPickup.position.x - workerAfterPickup.position.x,
+  cartAfterPickup.position.z - workerAfterPickup.position.z) - 0.85) < 0.02,
+  'the cart trails the moving courier by the persisted 0.85 metre offset');
+check(Math.hypot(cartAfterPickup.interactionPosition.x - workerAfterPickup.position.x,
+  cartAfterPickup.interactionPosition.z - workerAfterPickup.position.z) < 0.02,
+  'the cart interaction point remains at the worker loading point');
 check(!world.reservations[factory.BASSE_RIVE_SCRAP_HAUL_RESERVATION_ID], 'source reservation is consumed when the item enters the worker cart');
 equal(world.containers[workerCartId].itemIds.filter(id => id === scrapId).length, 1, 'one item identity is present in the cart');
 
