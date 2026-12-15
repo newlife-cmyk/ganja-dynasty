@@ -113,6 +113,40 @@ jobs:
             }
           };
 
+          const captureCanvasFrame = async (targetPage, canvasLocator, path) => {
+            try {
+              const bounds = await canvasLocator.boundingBox({ timeout: 3000 });
+              if (!bounds) throw new Error('PlayCanvas canvas has no visible bounding box.');
+              const session = await targetPage.context().newCDPSession(targetPage);
+              try {
+                const screenshot = await session.send('Page.captureScreenshot', {
+                  format: 'png',
+                  fromSurface: true,
+                  captureBeyondViewport: false,
+                  clip: {
+                    x: Math.max(0, bounds.x),
+                    y: Math.max(0, bounds.y),
+                    width: bounds.width,
+                    height: bounds.height,
+                    scale: 1
+                  }
+                });
+                fs.writeFileSync(path, Buffer.from(screenshot.data, 'base64'));
+                evidence.screenshots.push(path);
+              } finally {
+                await session.detach();
+              }
+            } catch (error) {
+              // Canvas capture is diagnostic only. WebGL continuously updates
+              // its surface, so it must never be treated like an idle DOM node
+              // whose pixels need to remain stable across animation frames.
+              evidence.screenshotErrors.push({
+                path,
+                message: error instanceof Error ? error.message : String(error)
+              });
+            }
+          };
+
           try {
             const browserContext = await browser.newContext({
               viewport: { width: 1440, height: 900 },
@@ -387,11 +421,11 @@ jobs:
                   cameraDistance: Number(canvas.dataset.playcanvasCameraDistance ?? Number.NaN),
                   carts: JSON.parse(canvas.dataset.playcanvasProjectedPhysicalCarts ?? '[]'),
                 }));
-                await scultaCanvas.screenshot({
-                  path: 'reports/playcanvas-player-runtime/playcanvas-sculta-world-projection.png',
-                  timeout: 6000,
-                });
-                evidence.screenshots.push('reports/playcanvas-player-runtime/playcanvas-sculta-world-projection.png');
+                await captureCanvasFrame(
+                  page,
+                  scultaCanvas,
+                  'reports/playcanvas-player-runtime/playcanvas-sculta-world-projection.png'
+                );
                 evidence.stages.scultaVisualFrame = diagnosticFrame;
               } else {
                 throw new Error('Cart or camera world coordinates are unavailable for a focused Sculta screenshot.');
@@ -1363,11 +1397,11 @@ jobs:
                 || !loadedCartVisual.carts.some(cart => cart.id === 'mireille-push-cart' && cart.inViewport && cart.usesSculta)) {
               throw new Error('Loaded physical cargo was not visible on the Sculta cart visual: ' + JSON.stringify(loadedCartVisual));
             }
-            await cartCanvas.screenshot({
-              path: 'reports/playcanvas-player-runtime/playcanvas-sculta-cart-loaded-cargo.png',
-              timeout: 6000,
-            });
-            evidence.screenshots.push('reports/playcanvas-player-runtime/playcanvas-sculta-cart-loaded-cargo.png');
+            await captureCanvasFrame(
+              page,
+              cartCanvas,
+              'reports/playcanvas-player-runtime/playcanvas-sculta-cart-loaded-cargo.png'
+            );
             await cartCargo.getByRole('button', { name: /REPRENDRE/ }).click();
 
             const returnedScrapRow = playerBackpack.getByTestId('physical-cart-item-basse-rive-scrap-pile-01');
