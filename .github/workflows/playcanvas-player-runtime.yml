@@ -1340,13 +1340,13 @@ jobs:
                 || loadedScrap.reservedQuantity !== 0) {
               throw new Error('Loading the cart duplicated or mutated the same ItemEntity: ' + JSON.stringify(loadedScrap));
             }
-            await page.waitForFunction(() => {
+            await page.waitForFunction((expectedQuantity) => {
               const canvas = document.querySelector('canvas.pc-preview__canvas');
               const carts = JSON.parse(canvas?.dataset.playcanvasProjectedPhysicalCarts ?? '[]');
               return Number(canvas?.dataset.playcanvasPhysicalCartCargoItemCount ?? 0) === 1
-                && Number(canvas?.dataset.playcanvasPhysicalCartCargoQuantity ?? 0) === loadedScrap.quantity
+                && Number(canvas?.dataset.playcanvasPhysicalCartCargoQuantity ?? 0) === expectedQuantity
                 && carts.some(cart => cart.id === 'mireille-push-cart' && cart.usesSculta && cart.inFront && cart.inViewport);
-            }, null, { polling: 100, timeout: 8000 });
+            }, loadedScrap.quantity, { polling: 100, timeout: 8000 });
             const loadedCartVisual = await cartCanvas.evaluate(canvas => ({
               profile: canvas.dataset.playcanvasPhysicalCartVisualProfile ?? null,
               itemCount: Number(canvas.dataset.playcanvasPhysicalCartCargoItemCount ?? 0),
