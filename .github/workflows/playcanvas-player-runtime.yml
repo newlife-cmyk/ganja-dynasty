@@ -1018,11 +1018,25 @@ jobs:
             if (!cartTarget || !cartCanvasBox) throw new Error('The cart collider is not visible to the active PlayCanvas camera.');
             evidence.stages.cartRootTarget = cartTarget;
             await page.mouse.click(cartCanvasBox.x + cartTarget.x, cartCanvasBox.y + cartTarget.y);
-            await page.waitForFunction(() => {
-              const canvas = document.querySelector('canvas.pc-preview__canvas');
-              return canvas?.dataset.playcanvasLastInteractTargetKind === 'container'
-                && canvas?.dataset.playcanvasLastInteractTargetId === 'mireille-push-cart';
-            }, null, { polling: 100, timeout: 10000 });
+            await page.waitForTimeout(250);
+            const cartRootPick = await cartCanvas.evaluate(canvas => ({
+              kind: canvas.dataset.playcanvasLastInteractTargetKind ?? null,
+              id: canvas.dataset.playcanvasLastInteractTargetId ?? null,
+              pointerDownCount: Number(canvas.dataset.playcanvasPointerDownCount ?? 0),
+              pointerUpCount: Number(canvas.dataset.playcanvasPointerUpCount ?? 0),
+              lastPointerDown: canvas.dataset.playcanvasLastPointerDown
+                ? JSON.parse(canvas.dataset.playcanvasLastPointerDown) : null,
+              lastPointerUp: canvas.dataset.playcanvasLastPointerUp
+                ? JSON.parse(canvas.dataset.playcanvasLastPointerUp) : null,
+              hitCount: Number(canvas.dataset.playcanvasLastPickHitCount ?? 0),
+              hits: canvas.dataset.playcanvasLastPickHits
+                ? JSON.parse(canvas.dataset.playcanvasLastPickHits) : []
+            }));
+            evidence.stages.cartRootPick = cartRootPick;
+            fs.writeFileSync('reports/playcanvas-player-runtime/browser-evidence.json', JSON.stringify(evidence, null, 2));
+            if (cartRootPick.kind !== 'container' || cartRootPick.id !== 'mireille-push-cart') {
+              throw new Error('Cart root click did not select its own collider: ' + JSON.stringify(cartRootPick));
+            }
 
             const cartPanel = page.getByTestId('physical-cart-inventory');
             await cartPanel.waitFor({ state: 'visible', timeout: 10000 });
