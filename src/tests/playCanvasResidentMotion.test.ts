@@ -81,8 +81,15 @@ describe('PlayCanvas resident commute projection', () => {
       workforceState: 'off_shift',
     }, 1 / 30);
 
+    const offShiftDuringOldWorkLabel = advancePlayCanvasResidentMotion(motion, {
+      ...resident,
+      activity: 'travaille : ' + resident.workplace,
+      workforceState: 'off_shift',
+    }, 1 / 30);
+
     expect(blocked.visualState).toBe('blocked');
     expect(offShift.visualState).toBe('resting');
+    expect(offShiftDuringOldWorkLabel.visualState).toBe('resting');
     expect(useGameStore.getState()).toBe(state);
   });
   it('projects the persisted workshop task stage without manufacturing a task', () => {
