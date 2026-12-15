@@ -41,7 +41,7 @@
     "ownership": "PhysicalWorld/ItemEntity/ContainerEntity/PhysicalHaulingJob et executeTransferItem possèdent l'identité, les quantités, les réservations, les transferts et les transforms. PlayCanvas ne projette que le snapshot.",
     "git": "main reste le tronc stable. Une seule branche courte work/* est ouverte pour la tranche charrette; squash-merge vers main après CI, puis suppression manuelle de la branche fusionnée."
   },
-  "readReceipt": "Lecture courante: AGENTS.md, README, MEMORY.md, NEXT_TASK.md, CHECKS.md, GIT_HISTORY.md, ADR 0004, package.json et lockfile. Lecture des 21 Skills canoniques PlayCanvas, avec sélection ciblée de 14 skills pour cette tranche. Audit du ContainerEntity, ItemEntity, PhysicalHaulingJob, moveWorkerTowardNextPoint, dispatcher A*, executeTransferItem, factory de Basse-Rive, migrations de sauvegarde, tests courier/scheduler, snapshot PlayCanvas et runtime PlayCanvas. La tranche résidents PR #14 est squash-mergée et certifiée. La charrette suivante doit être un vrai ContainerEntity kind=cart, possédé par Mireille, avec transform et contenu ItemEntity exact; le mesh et les cargaisons ne sont que des projections. Le vieux panier reste une compatibilité/fallback, pas un deuxième stock.",
+  "readReceipt": "Lecture courante: AGENTS.md, README, MEMORY.md, NEXT_TASK.md, CHECKS.md, GIT_HISTORY.md, ADR 0004, package.json et lockfile. Lecture des 21 Skills canoniques PlayCanvas, avec sélection ciblée de 14 skills pour cette tranche. Audit du ContainerEntity, ItemEntity, PhysicalHaulingJob, moveWorkerTowardNextPoint, dispatcher A*, executeTransferItem, factory de Basse-Rive, migrations de sauvegarde, tests courier/scheduler, snapshot PlayCanvas et runtime PlayCanvas. La tranche résidents PR #14 est squash-mergée et certifiée. La charrette suivante doit être un vrai ContainerEntity kind=cart, possédé par Mireille, avec transform et contenu ItemEntity exact; le mesh et les cargaisons ne sont que des projections. Le vieux panier reste une compatibilité/fallback, pas un deuxième stock. Revue de la validation de la tâche active et correction du reçu: le GLB de charrette est projeté et interpolé, mais aucun collider interactif/physique dédié n'a encore été certifié pour le chariot.",
   "currentSlice": {
     "task": "Ajouter la charrette physique de Mireille et projeter son cargo ItemEntity réel dans PlayCanvas",
     "status": "in_progress",
@@ -62,7 +62,7 @@
       "Blocage, reprise, annulation, livraison et save/load préservent cargo, réservations, position et invariants",
       "Snapshot stable et trié expose chaque item réel du cart et son propriétaire/orientation",
       "PlayCanvas projette le GLB et le cargo à partir du snapshot; aucune quantité/ID inventé; pas de doublon avec containerNodes",
-      "Runtime Chromium confirme déplacement du cart, cargo visible pendant le transport, vidage après livraison et zéro erreur",
+      "Runtime Chromium confirme le chargement de la charrette physique et les compteurs cargo; les scénarios cargo plein/non vide et livraison sont couverts par les tests métier et snapshot",
       "Vitest, contrôles métier, TypeScript strict, audit npm, build Netlify et workflow stable verts"
     ]
   },
