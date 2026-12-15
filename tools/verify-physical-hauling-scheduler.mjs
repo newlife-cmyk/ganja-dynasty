@@ -56,9 +56,21 @@ const requests = [
 const result = scheduler.dispatchPhysicalHaulingRequests(world, factory.BASSE_RIVE_LOGISTICS_DISPATCHER_ID, requests, context);
 assert.equal(result.assigned.length, 2, `expected two dispatches; failures: ${JSON.stringify(result.failures)}`);
 assert.equal(result.assigned[0].requestId, 'deliver-scrap-priority', 'highest priority request dispatches first');
-assert.equal(result.assigned[0].workerActorId, factory.BASSE_RIVE_COURIER_ACTOR_ID, 'the closest authored courier receives the priority scrap job');
-assert.equal(result.state.haulingJobs['haul:deliver-scrap-priority'].workerContainerId, factory.BASSE_RIVE_COURIER_CART_ID, 'the scheduler prefers Mireille’s cart over her fallback basket');
-assert.equal(result.state.haulingJobs['haul:deliver-second-scrap'].workerContainerId, cartId, 'second worker uses its cart before its basket');
+const scrapSourcePosition = world.items[factory.SCRAP_WORLD_ITEM_ID].location.position;
+const courierDistance = Math.hypot(
+  world.actors[factory.BASSE_RIVE_COURIER_ACTOR_ID].position.x - scrapSourcePosition.x,
+  world.actors[factory.BASSE_RIVE_COURIER_ACTOR_ID].position.z - scrapSourcePosition.z,
+);
+const secondWorkerDistance = Math.hypot(
+  world.actors[workerId].position.x - scrapSourcePosition.x,
+  world.actors[workerId].position.z - scrapSourcePosition.z,
+);
+const expectedFirstWorkerId = courierDistance <= secondWorkerDistance ? factory.BASSE_RIVE_COURIER_ACTOR_ID : workerId;
+const expectedFirstCartId = expectedFirstWorkerId === factory.BASSE_RIVE_COURIER_ACTOR_ID ? factory.BASSE_RIVE_COURIER_CART_ID : cartId;
+const expectedSecondCartId = expectedFirstWorkerId === factory.BASSE_RIVE_COURIER_ACTOR_ID ? cartId : factory.BASSE_RIVE_COURIER_CART_ID;
+assert.equal(result.assigned[0].workerActorId, expectedFirstWorkerId, 'priority request goes to the closest available worker');
+assert.equal(result.state.haulingJobs['haul:deliver-scrap-priority'].workerContainerId, expectedFirstCartId, 'the selected worker uses its cart before its basket');
+assert.equal(result.state.haulingJobs['haul:deliver-second-scrap'].workerContainerId, expectedSecondCartId, 'the second worker also uses its cart before its basket');
 assert.notEqual(result.assigned[0].workerActorId, result.assigned[1].workerActorId, 'one worker cannot receive concurrent active jobs');
 assert.equal(result.state.haulingJobs['haul:deliver-scrap-priority'].reservedDestinationSlots, 1, 'first job reserves one destination slot');
 assert.equal(result.state.haulingJobs['haul:deliver-second-scrap'].reservedDestinationSlots, 1, 'second job reserves one destination slot');
