@@ -247,6 +247,16 @@ describe('Basse-Rive second physical courier', () => {
     expect(reservationsBeforeSave).toHaveLength(2);
     expect(reservationsBeforeSave.reduce((sum, reservation) => sum + reservation.quantity, 0)).toBe(2);
 
+    // The logical workforce state must follow every assigned worker, not just Mireille.
+    useGameStore.setState({ economy: hired.economy, physicalWorld: world, zone: 'zone_verte' });
+    useGameStore.getState().advanceWorldHour();
+    const firstTick = useGameStore.getState();
+    expect(firstTick.economy.community.residents.find(resident => resident.id === BASSE_RIVE_COURIER_RESIDENT_ID)?.workforceState)
+      .toBe('hauling');
+    expect(firstTick.economy.community.residents.find(resident => resident.id === secondResident?.id)?.workforceState)
+      .toBe('hauling');
+    world = firstTick.physicalWorld;
+
     // Advance only until both couriers have picked up their reserved portions.
     // The following save therefore captures two live, cargo-bearing cart journeys.
     for (let tick = 0; tick < 12; tick += 1) {
@@ -264,7 +274,7 @@ describe('Basse-Rive second physical courier', () => {
       expect(world.containers[job.workerContainerId]?.itemIds).toContain(job.itemId);
     }
 
-    useGameStore.setState({ economy: hired.economy, physicalWorld: world, zone: 'zone_verte' });
+    useGameStore.setState({ economy: firstTick.economy, physicalWorld: world, zone: 'zone_verte' });
     const midRouteStorage = new Map<string, string>();
     const storage = {
       getItem: (key: string) => midRouteStorage.get(key) ?? null,
