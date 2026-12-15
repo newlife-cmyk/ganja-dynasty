@@ -103,6 +103,15 @@ function moveWorkerTowardNextPoint(
   };
   const reachedWaypoint = travel >= distance - POSITION_EPSILON;
   const isFinal = reachedWaypoint && job.pathIndex === path.length - 1;
+  const heading = Math.atan2(dx, dz);
+  const workerContainer = state.containers[job.workerContainerId];
+  const containerPosition = workerContainer?.kind === 'cart'
+    ? {
+      x: nextPosition.x - Math.sin(heading) * 0.85,
+      y: nextPosition.y,
+      z: nextPosition.z - Math.cos(heading) * 0.85,
+    }
+    : nextPosition;
   const nextJob: PhysicalHaulingJob = {
     ...job,
     ...(reachedWaypoint && !isFinal ? { pathIndex: job.pathIndex + 1 } : {}),
@@ -112,14 +121,15 @@ function moveWorkerTowardNextPoint(
   return {
     state: {
       ...state,
-      actors: { ...state.actors, [worker.id]: { ...worker, position: nextPosition, heading: Math.atan2(dx, dz) } },
+      actors: { ...state.actors, [worker.id]: { ...worker, position: nextPosition, heading } },
       containers: {
         ...state.containers,
-        ...(state.containers[job.workerContainerId] ? {
+        ...(workerContainer ? {
           [job.workerContainerId]: {
-            ...state.containers[job.workerContainerId],
-            position: { ...nextPosition }, interactionPosition: { ...nextPosition },
-            version: state.containers[job.workerContainerId].version + 1,
+            ...workerContainer,
+            position: { ...containerPosition },
+            interactionPosition: { ...nextPosition },
+            version: workerContainer.version + 1,
           },
         } : {}),
       },
