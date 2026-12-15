@@ -46,10 +46,10 @@ function resolveVisualState(
   resident: PlayCanvasResidentSnapshot,
   travelling: boolean,
 ): PlayCanvasResidentVisualState {
-  if (travelling) return 'walking';
   if (resident.workforceState === 'blocked'
       || resident.workforceState === 'waiting_inputs'
       || resident.workforceState === 'waiting_order') return 'blocked';
+  if (travelling) return 'walking';
   if (resident.workforceState === 'off_shift'
       || resident.workforceState === 'paused'
       || /pause|mange|dort|repose|discute|échange|foyer/.test(resident.activity.toLocaleLowerCase('fr'))) return 'resting';
@@ -93,12 +93,20 @@ export function advancePlayCanvasResidentMotion(
     motion.state = next.state;
   }
 
+  // Off-shift is authoritative over a stale production label: the resident
+  // returns home. Blocked/waiting workers hold their current route position.
+  const activity = resident.workforceState === 'off_shift' ? 'dort chez lui' : resident.activity;
+  const delta = resident.workforceState === 'blocked'
+      || resident.workforceState === 'waiting_inputs'
+      || resident.workforceState === 'waiting_order'
+    ? 0
+    : deltaSeconds;
   const commute = advanceResidentJourney(
     motion.state,
-    resident.activity,
+    activity,
     resident.lifeStage,
     motion.journey,
-    deltaSeconds,
+    delta,
   );
   const fallback = commute.destination === 'home' ? resident.homePosition : resident.workPosition;
   return {
