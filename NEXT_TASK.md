@@ -1,44 +1,40 @@
-# NEXT TASK — intégrer le kit Sculta au runtime PlayCanvas et prouver les deux coursiers
+# NEXT TASK — prouver en Chromium une tournée physique à deux coursiers
 
 ## Base
 
-- Après fusion de la PR #26, vérifier le vrai HEAD de `main` avant toute modification.
-- Version déclarée : `0.12.3-preview.49`.
-- Renderer de production : PlayCanvas Engine 2.24.4. Three/R3F/Rapier restent rollback explicite seulement.
-- `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`.
-- Sculta `sculta-3d@0.4.6` est installé comme pipeline de développement du dépôt. Les cinq sources `.sculta`, cinq GLB, catalogue et Skill existent déjà. Ne pas refaire l'installation ni régénérer les modèles sans raison.
-- `public/models/sculta/*.glb` contient : charrette, pressoir à huile, décortiqueuse, claie de séchage et caisse. Le catalogue les marque volontairement `runtime=false`; le manifeste stable est `src/systems/assets/scultaModelManifest.ts`.
+- Attendre la fusion de la PR #31 et relire le HEAD réel de `main` avant de créer la prochaine branche.
+- Version déclarée observée : `0.12.3-preview.49`.
+- Renderer de production : PlayCanvas Engine 2.24.4 ; Three legacy uniquement pour rollback explicite.
+- Persistance : `SAVE_VERSION=14`, `physicalWorld.schemaVersion=1`.
+- La charrette Sculta est maintenant le visuel runtime des `ContainerEntity(kind=cart)` physiques ; root, collider, rigidbody, owner, interaction et cargo `ItemEntity` restent autoritaires.
+- La PR #31 couvre en domaine/scheduler une réservation partielle concurrente, le dispatch de deux travailleurs, la livraison et la reprise v14. Elle ne constitue pas encore une preuve navigateur multi-coursiers.
 
 ## Objectif
 
-Faire apparaître les nouveaux modèles dans le vrai monde PlayCanvas sans déplacer l'autorité métier : commencer par le modèle de charrette Sculta sur les deux charrettes physiques des coursiers, puis rattacher les quatre props industriels/agricoles aux vrais postes/bâtiments existants. Compléter le playtest navigateur des deux coursiers et de leurs cargaisons physiques dans la même tranche si le scénario permet de conserver un diff lisible.
+Construire un scénario Playwright/Chromium qui utilise le flux public de recrutement et la simulation physique pour faire circuler deux coursiers, deux charrettes Sculta distinctes et deux `ItemEntity` différentes, avec sauvegarde pendant le trajet et reprise après rechargement du document navigateur.
 
 ## Procédure
 
-1. Recharger les Skills canoniques via `skills/TASK_ROUTING.json` : onboarding, asset-pipeline, PlayCanvas migration, world rendering/performance, open-world settlement, browser testing, quality/release et Git workflow. Lire les adaptations PlayCanvas ainsi que `docs/ai/SCULTA_INTEGRATION.md`, le catalogue central des assets et les sources concernées.
-2. Examiner l'API d'asset loading déjà utilisée dans `PlayCanvasWorldRuntime.ts` et `worldAssetManifest.ts`. Ajouter les GLB au flux de chargement existant, avec fallback déterministe vers les modèles actuels en cas d'échec.
-3. Vérifier en Chromium les dimensions GLB réelles, l'axe vertical/orientation, pivots, échelle mètres, matériaux, ombres et performances. Capturer la scène PlayCanvas avec les vrais modèles, pas uniquement la preview Sculta.
-4. Remplacer uniquement la projection visuelle de la charrette des deux `ContainerEntity(kind=cart)`. Garder les mêmes entity IDs, propriétaires, transforms, cargo, masses, volumes, slots, réservations, interactions et sauvegardes. Le GLB ne crée aucune entité, ItemEntity ou règle métier.
-5. Définir les colliders gameplay séparément du maillage visuel. Vérifier roues, essieu, prise en main, hauteur du plateau, accès au cargo, navmesh/A* et passage dans les portes/ruelles. Aucun collider généré automatiquement à partir de la seule géométrie GLB.
-6. Rattacher le pressoir, la décortiqueuse, la claie et la caisse à des postes ou conteneurs déjà présents dans les données réelles. Ne pas créer de fausses machines, inventaires ou stocks ; pas de matière produite par l'affichage.
-7. Prouver la tournée réelle à deux coursiers : recrutement par le flux normal, dispatch sur deux workers, deux charrettes distinctes, ItemEntity réservées, transfert via les vraies interfaces, livraison sans duplication/perte, charrette pleine/fallback panier et routes bloquées.
-8. Sauvegarder pendant le trajet et après livraison, recharger un nouveau document Chromium et vérifier `SAVE_VERSION=14`, les deux résidents, charrettes, transforms, jobs, réservations et cargos.
-9. Exécuter suite domain/store/scheduler, validation assets, TypeScript, build Netlify, PlayCanvas runtime Chromium et stable CI sur le SHA exact. Mettre à jour mémoire, tâche suivante et trace Git.
+1. Lire `MEMORY.md`, `CHECKS.md`, `skills/ACTIVE_TASK.json`, `skills/TASK_ROUTING.json` et le skill méta navigateur ; charger les Skills emploi/recrutement, logistique physique, persistance, renderer PlayCanvas et release.
+2. Partir du HEAD réel de `main`; inspecter les hooks E2E existants dans `PlayCanvasMigrationPreview.tsx` et `.github/workflows/playcanvas-player-runtime.yml`.
+3. Préparer l'office de recrutement et l'arrivée de la caravane par les commandes/actions publiques ; recruter deux coursiers par `hireResidentForPost`. Éviter les injections Zustand directes qui sautent les invariants de gameplay.
+4. Déclencher le dispatcher officiel sur des matières réellement présentes ; contrôler les deux réservations, les deux workers et les deux conteneurs possédés. Un troisième ordre doit être rejeté si la quantité source est déjà réservée.
+5. Vérifier en Chromium les deux racines de charrette Sculta, les IDs uniques, le propriétaire de chaque charrette, le collider gameplay indépendant et les deux cargaisons visuelles référencées par les mêmes IDs métier.
+6. Sauvegarder au moment où les deux charrettes transportent leur portion ; recharger une nouvelle page/document et reprendre la simulation depuis le JSON v14. Les réservations, jobs, transforms, owners, quantités et IDs doivent rester identiques.
+7. Terminer les trajets ; vérifier que les deux portions sont déposées une fois, que les deux charrettes sont vides, que les réservations disparaissent et que la quantité totale est conservée.
+8. Inspecter captures et diagnostics ; zéro 404/glTF, console/page/network errors, collision en double ou interaction perdue. SwiftShader n'est pas une validation GPU matériel.
+9. Lancer tests ciblés, suite complète, TS strict, A*, économie/matières 120 jours, build Netlify, smoke PlayCanvas/Ammo, et stable/runtime workflows sur le même SHA.
+10. Mettre à jour mémoire, tâche suivante et trace Git ; ouvrir une seule PR, attendre les deux workflows verts sur le HEAD exact, squash-merge puis confirmer le nouveau HEAD.
 
 ## Critères d'acceptation bloquants
 
-- Les cinq modèles se chargent sans 404, erreur glTF ou fuite de ressources; la scène montre une preuve browser.
-- Les deux charrettes de coursiers utilisent le même profil visuel Sculta mais restent deux entités physiques possédées et persistantes.
-- Collisions, navigation et interactions sont validées indépendamment de la géométrie de rendu.
-- Les machines/props apparaissent seulement sur des postes ou conteneurs métier existants.
-- Masse, volume, slots, provenance, réservations, livraison et sauvegarde restent déterministes; aucun item créé par la couche rendu.
-- Aucun défaut de performance significatif par rapport au build PlayCanvas précédent; backend graphique réellement rapporté.
-- CI stable, Netlify, TypeScript et PlayCanvas Chromium PASS sur le même commit.
+- Deux coursiers recrutés par le flux normal et deux charrettes possédées distinctes.
+- Deux réservations partielles sur la même pile fractionnable, sans dépassement de quantité ; un ordre excédentaire est rejeté.
+- Deux `ItemEntity` transportés et visibles par ID exact ; aucune duplication, téléportation ou perte.
+- Même save v14 restauré après un rechargement complet de page ; jobs, réservations, owners, cargo et itinéraires cohérents.
+- Livraison idempotente et bilan quantité/matière exact.
+- PlayCanvas/Ammo Chromium, Netlify, tests et TS PASS sur le même SHA ; limites SwiftShader clairement indiquées.
 
 ## Périmètre ultérieur
 
-Après le raccordement des cinq premiers modèles, poursuivre le catalogue hard-surface Sculta avec métiers/industrie du chanvre (trieur et nettoyeur de graines, stockage huile, balles de fibres, bobines et métiers à tisser, établis, tonneaux, outils et modules de bâtiments). Garder Meshy/Blender pour formes organiques, habitants et animaux, rigs/animations. Pas de nouvelle logique d'économie ou de production créée pour satisfaire un modèle visuel.
-
-## Git
-
-Une seule branche courte par tranche complète. Partir du HEAD réel de main, éviter les branches redondantes, ajouter tests et preuve navigateur, mettre à jour les fichiers de mémoire, PR vers main, attendre les workflows verts sur le HEAD exact, squash-merge puis supprimer la branche.
+Après cette preuve browser, raccorder les quatre autres modèles Sculta (pressoir, décortiqueuse, claie, caisse) aux vrais postes/conteneurs productifs déjà définis. Ne créer aucune station, recette, capacité ou ressource artificielle pour faire apparaître un modèle.
