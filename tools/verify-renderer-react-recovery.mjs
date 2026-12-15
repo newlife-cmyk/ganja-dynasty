@@ -70,7 +70,13 @@ async function captureRenderer(name, route, verify) {
     if (!response || response.status() !== 200) throw new Error(`${name} returned HTTP ${response?.status() ?? 'no response'}`);
     // A renderer that blocks the page must fail with evidence, not hold CI until the job-wide timeout.
     await withTimeout(verify(page, evidence), 300000, `${name} browser verification`);
-    await withTimeout(page.screenshot({ path: evidence.screenshot, fullPage: false }), 8000, `${name} success screenshot`);
+    try {
+      await withTimeout(page.screenshot({ path: evidence.screenshot, fullPage: false }), 8000, `${name} success screenshot`);
+    } catch (screenshotError) {
+      // Screenshot readback can stall on software GPUs; readiness is determined
+      // by the renderer status and completed frames, not screenshot transport.
+      evidence.screenshotWarning = screenshotError instanceof Error ? screenshotError.message : String(screenshotError);
+    }
     const reactDepthErrors = evidence.consoleErrors.filter(message =>
       /maximum update depth exceeded|react error #185|error #185/i.test(message));
     if (reactDepthErrors.length) throw new Error(`${name}: React #185 detected: ${reactDepthErrors.join(' | ')}`);
@@ -141,8 +147,15 @@ const cases = [
     }));
     evidence.status = await page.locator('.pc-preview__state').innerText();
     evidence.warmupFrames = Number(await page.locator('[data-warmup-frames]').getAttribute('data-warmup-frames'));
+    evidence.runtimeConstrained = await page.locator('.pc-preview__state').getAttribute('data-runtime-constrained');
+    evidence.renderQuality = await page.locator('.pc-preview__state').getAttribute('data-render-quality');
+    evidence.gpuRenderer = await page.locator('.pc-preview__state').getAttribute('data-gpu-renderer');
+    evidence.targetPixelRatio = Number(await page.locator('.pc-preview__state').getAttribute('data-target-pixel-ratio'));
     evidence.metrics = await page.locator('.pc-preview__metrics').innerText();
     evidence.message = await page.locator('.pc-preview__message').innerText();
+    if (evidence.runtimeConstrained !== 'true' || evidence.targetPixelRatio > 0.61) {
+      throw new Error(`PlayCanvas did not apply its software-renderer ceiling: constrained=${evidence.runtimeConstrained}, targetDpr=${evidence.targetPixelRatio}, gpu=${evidence.gpuRenderer}`);
+    }
     if (evidence.canvas.width < 640 || evidence.canvas.height < 360) {
       throw new Error('PlayCanvas canvas backbuffer is unexpectedly small.');
     }
@@ -155,10 +168,13 @@ const cases = [
     await page.waitForFunction(() => document.querySelector('.game-shell canvas')?.width >= 640, undefined, { timeout: 30000 });
     await page.waitForTimeout(3000);
     await page.locator('.exit-greenhouse-button').click();
-    await page.waitForFunction(() =>
-      document.querySelector('.game-shell')?.getAttribute('data-world-zone') === 'zone_verte',
-    undefined, { timeout: 60000 });
+    await page.waitForFunction(() => {
+      const shell = document.querySelector('.game-shell');
+      return shell?.getAttribute('data-world-zone') === 'zone_verte'
+        && shell.getAttribute('data-scene-warm') === 'true';
+    }, undefined, { timeout: 120000 });
     evidence.zoneTransitionObservedAt = new Date().toISOString();
+    evidence.sceneWarm = await page.locator('.game-shell').getAttribute('data-scene-warm', { timeout: 60000 });
     await page.waitForTimeout(1500);
     evidence.zone = await page.locator('.game-shell').getAttribute('data-world-zone', { timeout: 60000 });
     evidence.canvas = await page.locator('.game-shell canvas').first().evaluate(canvas => ({

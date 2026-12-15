@@ -66,7 +66,7 @@ export function PlayCanvasMigrationPreview() {
           <span><b>GANJA DYNASTY</b><small>ENGINE MIGRATION LAB · BUILD {GAME_VERSION.toUpperCase()}</small></span>
         </a>
         <div className="pc-preview__top-actions">
-          <span className={`pc-preview__state pc-preview__state--${status.phase}`}>{status.phase.replace('-', ' ')}</span>
+          <span className={`pc-preview__state pc-preview__state--${status.phase}`} data-runtime-constrained={status.runtimeConstrained ? "true" : "false"} data-render-quality={status.quality ?? "unknown"} data-gpu-renderer={status.gpu ?? "unknown"} data-target-pixel-ratio={status.targetPixelRatio?.toFixed(2) ?? "unknown"}>{status.phase.replace('-', ' ')}</span>
           <button type="button" className="pc-preview__button" onClick={() => setShowInfo(value => !value)}>{showInfo ? 'MASQUER' : 'DIAGNOSTIC'}</button>
           <a className="pc-preview__button" href={window.location.pathname}>ANCIEN MOTEUR</a>
         </div>

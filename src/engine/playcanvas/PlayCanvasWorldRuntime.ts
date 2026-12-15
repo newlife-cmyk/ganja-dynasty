@@ -4,7 +4,7 @@ import type {
   StandardMaterial as PcStandardMaterial,
   Texture as PcTexture,
 } from 'playcanvas';
-import { requiresLowTierProfile } from './deviceInfo';
+import { isSoftwareRenderer, requiresLowTierProfile, resolvePlayCanvasPixelRatio } from './deviceInfo';
 
 export type RenderQuality = 'low' | 'balanced' | 'high';
 export type RendererStatus = {
@@ -26,6 +26,7 @@ export type RendererStatus = {
   loadedAssets?: number;
   totalAssets?: number;
   warmupFrames?: number;
+  runtimeConstrained?: boolean;
 };
 
 export type PlayCanvasWorldHandle = {
@@ -455,6 +456,7 @@ export async function createPlayCanvasWorld(
   // Software devices (SwiftShader/llvmpipe) must use the low-cost profile.
   // They otherwise look like an unknown desktop GPU and receive Balanced's
   // 2×2048 shadow cascades + SSAO, which can starve the browser render loop.
+  let runtimeConstrained = isSoftwareRenderer(gpu);
   let quality: RenderQuality = requiresLowTierProfile(gpu) ? 'low' : 'balanced';
 
   const options = new pc.AppOptions();
@@ -477,7 +479,7 @@ export async function createPlayCanvasWorld(
   // AppBase initialization applies its own default canvas settings. Set the
   // adaptive DPR only after init, then resize the back buffer so the first
   // rendered frame cannot inherit the browser's uncapped devicePixelRatio.
-  device.maxPixelRatio = Math.min(window.devicePixelRatio || 1, QUALITY[quality].pixelRatio);
+  device.maxPixelRatio = resolvePlayCanvasPixelRatio(window.devicePixelRatio || 1, QUALITY[quality].pixelRatio, runtimeConstrained);
   // Static batching is split spatially (128 m cells) and by material/shadow
   // state. This keeps the static settlement cheap without merging the whole
   // region into one uncullable megamesh.
@@ -583,10 +585,10 @@ export async function createPlayCanvasWorld(
     const applyQuality = (next: RenderQuality) => {
       quality = next;
       const preset = QUALITY[next];
-      device.maxPixelRatio = Math.min(window.devicePixelRatio || 1, preset.pixelRatio);
+      device.maxPixelRatio = resolvePlayCanvasPixelRatio(window.devicePixelRatio || 1, preset.pixelRatio, runtimeConstrained);
       app.setCanvasResolution(pc.RESOLUTION_AUTO);
       app.resizeCanvas();
-      qualityLight.castShadows = true;
+      qualityLight.castShadows = !runtimeConstrained;
       qualityLight.shadowResolution = preset.shadowResolution;
       qualityLight.shadowDistance = preset.shadowDistance;
       qualityLight.numCascades = preset.cascades;
@@ -594,15 +596,17 @@ export async function createPlayCanvasWorld(
       if (dynamicSky) {
         dynamicSky.cloudType = preset.volumetricClouds ? pc.CLOUDTYPE_VOLUMETRIC : pc.CLOUDTYPE_FLAT;
         dynamicSky.cloudResolution = preset.volumetricClouds ? 0.45 : 0.25;
-        dynamicSky.cloudQuality = next === 'high' ? 0.62 : next === 'balanced' ? 0.42 : 0.28;
-        dynamicSky.atlasSize = next === 'high' ? 512 : next === 'balanced' ? 384 : 256;
+        dynamicSky.cloudQuality = runtimeConstrained ? 0.12 : next === 'high' ? 0.62 : next === 'balanced' ? 0.42 : 0.28;
+        dynamicSky.atlasSize = runtimeConstrained ? 64 : next === 'high' ? 512 : next === 'balanced' ? 384 : 256;
         // PlayCanvas recommends generating sky lighting well above atlas size.
-        dynamicSky.lightingResolution = next === 'high' ? 1024 : next === 'balanced' ? 768 : 512;
+        dynamicSky.lightingResolution = runtimeConstrained ? 64 : next === 'high' ? 1024 : next === 'balanced' ? 768 : 512;
+        dynamicSky.lighting = !runtimeConstrained;
+        dynamicSky.haze = !runtimeConstrained;
       }
-      cameraFrame!.rendering.renderTargetScale = preset.renderScale;
+      cameraFrame!.rendering.renderTargetScale = runtimeConstrained ? 0.42 : preset.renderScale;
       cameraFrame!.rendering.samples = 1;
       cameraFrame!.rendering.sharpness = next === 'low' ? 0.22 : 0.12;
-      cameraFrame!.taa.enabled = preset.taa;
+      cameraFrame!.taa.enabled = preset.taa && !runtimeConstrained;
       // SsaoEffect is controlled by its type, not an `enabled` boolean.
       // COMBINE applies AO to the linear HDR scene before tone mapping.
       cameraFrame!.ssao.type = preset.ssao ? pc.SSAOTYPE_COMBINE : pc.SSAOTYPE_NONE;
@@ -610,13 +614,13 @@ export async function createPlayCanvasWorld(
       cameraFrame!.ssao.samples = preset.ssaoSamples;
       cameraFrame!.ssao.intensity = preset.ssaoIntensity;
       cameraFrame!.ssao.radius = next === 'high' ? 22 : 14;
-      cameraFrame!.bloom.intensity = preset.bloom;
+      cameraFrame!.bloom.intensity = runtimeConstrained ? 0 : preset.bloom;
       cameraFrame!.bloom.threshold = 1.2;
       cameraFrame!.vignette.intensity = next === 'low' ? 0.025 : 0.045;
       cameraFrame!.update();
       onStatus({
         phase: 'warming-up',
-        message: `Profil ${next.toUpperCase()} appliqué · DPR cible ${preset.pixelRatio.toFixed(2)} · ombres solaires conservées.`,
+        message: `Profil ${next.toUpperCase()}${runtimeConstrained ? ' · compatibilité logicielle' : ''} appliqué · DPR cible ${device.maxPixelRatio.toFixed(2)} · ${runtimeConstrained ? 'ombres et post-effets lourds désactivés' : 'ombres solaires conservées'}.`,
         backend,
         gpu,
         quality: next,
@@ -624,6 +628,7 @@ export async function createPlayCanvasWorld(
         targetPixelRatio: device.maxPixelRatio,
         loadedAssets,
         totalAssets,
+        runtimeConstrained,
       });
     };
     applyQuality(quality);
@@ -642,6 +647,7 @@ export async function createPlayCanvasWorld(
     const frameSamplesMs: number[] = [];
     let warmupFrames = 0;
     let warmupComplete = false;
+    let slowFrameWindows = 0;
     // frameend is emitted after the application has completed its render.
     // Counting update() callbacks would unlock the game even if the canvas had
     // not produced a single visible frame (e.g. background tab / lost context).
@@ -663,6 +669,16 @@ export async function createPlayCanvasWorld(
       frameSamplesMs.length = 0;
       renderedFramesInWindow = 0;
       frameWindowStart = now;
+      // Some browsers hide the unmaskedRenderer string. Measure the actual
+      // frame budget instead of assuming an unknown device is a desktop GPU.
+      if (!runtimeConstrained && warmupFrames >= 8) {
+        const slowWindow = fps <= 10 && (frameP95Ms ?? 1000 / Math.max(1, fps)) >= 80;
+        slowFrameWindows = slowWindow ? slowFrameWindows + 1 : 0;
+        if (slowFrameWindows >= 2) {
+          runtimeConstrained = true;
+          applyQuality('low');
+        }
+      }
       warmupComplete = warmupFrames >= 45;
       const actualPixelRatio = canvas.clientWidth > 0 ? device.width / canvas.clientWidth : device.maxPixelRatio;
       const stats = app.stats;
@@ -670,7 +686,7 @@ export async function createPlayCanvasWorld(
       onStatus({
         phase: warmupComplete ? 'ready' : 'warming-up',
         message: warmupComplete
-          ? `Monde prêt · ${loadedAssets}/${totalAssets} ressources · ${stats.drawCallCount} draw calls · ciel IBL PBR et ombres actives.`
+          ? `Monde prêt · ${loadedAssets}/${totalAssets} ressources · ${stats.drawCallCount} draw calls · ${runtimeConstrained ? 'profil de compatibilité logicielle' : 'ciel IBL PBR et ombres actives'}.`
           : `Préchauffage GPU · ${warmupFrames}/45 images réellement terminées.`,
         backend,
         gpu,
@@ -688,6 +704,7 @@ export async function createPlayCanvasWorld(
         loadedAssets,
         totalAssets,
         warmupFrames,
+        runtimeConstrained,
       });
     };
     app.on('frameend', onFrameEnd);
@@ -768,6 +785,7 @@ export async function createPlayCanvasWorld(
       targetPixelRatio: device.maxPixelRatio,
       loadedAssets,
       totalAssets,
+      runtimeConstrained,
     });
 
     return {

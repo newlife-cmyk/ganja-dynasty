@@ -98,8 +98,7 @@ function StartupRenderReady({ onReady }: { onReady: () => void }) {
 }
 
 function GameRuntime() {
-  const [sceneWarm, setSceneWarm] = useState(false);
-  const markSceneWarm = useCallback(() => setSceneWarm(true), []);
+  const [sceneWarmZone, setSceneWarmZone] = useState<string | null>(null);
   const graphicsProfile = useMemo(() => selectGraphicsProfile(readBrowserGraphicsHints()), []);
   const [adaptiveDpr, setAdaptiveDpr] = useState(() => initialAdaptivePixelRatio(graphicsProfile));
   const createRenderer = useCallback((defaults: THREE.WebGLRendererParameters) => {
@@ -140,6 +139,8 @@ function GameRuntime() {
   const setDialogue = useGameStore(state => state.setDialogue);
   const meetNpc = useGameStore(state => state.meetNpc);
   const zone = useGameStore(state => state.zone);
+  const sceneWarm = sceneWarmZone === zone;
+  const markSceneWarm = useCallback(() => setSceneWarmZone(zone), [zone]);
   const setZone = useGameStore(state => state.setZone);
   const transitionGate = useRef(createWorldTransitionGate());
   const transitionStartedAt = useRef<number | null>(null);
@@ -347,7 +348,7 @@ function GameRuntime() {
   }, [setDialogue]);
 
   return (
-    <main className="game-shell" data-world-zone={zone}>
+    <main className="game-shell" data-world-zone={zone} data-scene-warm={sceneWarm ? "true" : "false"}>
       {/* An object enables shadows while explicitly keeping the supported
           PCFShadowMap; the boolean shorthand selects deprecated PCFSoft mode. */}
       <Canvas fallback={<div className="renderer-fallback"><strong>Ganja Dynasty · rendu 3D indisponible</strong><span>Ce navigateur ou ce pilote graphique ne fournit pas WebGL. Essaie Firefox ou active l’accélération matérielle.</span></div>} shadows={{ type: THREE.PCFShadowMap }} camera={{ position: [0, 3.4, -4.8], fov: 48, near: 0.1, far: 180 }} dpr={adaptiveDpr} gl={createRenderer}>
