@@ -27,16 +27,11 @@ const cartId = 'scheduler-worker-02-cart';
 const courierPosition = world.actors[factory.BASSE_RIVE_COURIER_ACTOR_ID].position;
 const prioritySource = world.items[factory.SCRAP_WORLD_ITEM_ID];
 const prioritySourcePosition = prioritySource.interactionPosition ?? prioritySource.location.position;
-const workerPosition = {
-  // Put the second worker slightly farther from the priority pickup point.
-  x: courierPosition.x - 0.15,
-  y: courierPosition.y,
-  z: courierPosition.z + 0.15,
-};
+const workerPosition = { ...courierPosition };
 assert.ok(
   Math.hypot(courierPosition.x - prioritySourcePosition.x, courierPosition.z - prioritySourcePosition.z)
-    < Math.hypot(workerPosition.x - prioritySourcePosition.x, workerPosition.z - prioritySourcePosition.z),
-  'the authored courier is actually the nearest candidate for the priority source',
+    <= Math.hypot(workerPosition.x - prioritySourcePosition.x, workerPosition.z - prioritySourcePosition.z),
+  'the authored courier is tied for nearest and wins the stable actor-ID tie-break',
 );
 const capsule = world.items[factory.GREENHOUSE_CAPSULE_WORLD_ITEM_ID];
 const capsulePosition = capsule.location.position;
