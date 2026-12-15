@@ -311,7 +311,9 @@ jobs:
               activeHaulCount: Number(canvas.dataset.playcanvasPhysicalCartActiveHaulCount ?? 0)
             }));
             evidence.stages.physicalCart = physicalCartProjection;
-            if (physicalCartProjection.cartCount < 1 || physicalCartProjection.cargoItemCount < 0) {
+            if (!Number.isSafeInteger(physicalCartProjection.cartCount) || physicalCartProjection.cartCount < 1
+                || !Number.isSafeInteger(physicalCartProjection.cargoItemCount) || physicalCartProjection.cargoItemCount < 0
+                || !Number.isSafeInteger(physicalCartProjection.activeHaulCount) || physicalCartProjection.activeHaulCount < 0) {
               throw new Error(`PlayCanvas did not project the persisted Basse-Rive physical cart: ${JSON.stringify(physicalCartProjection)}`);
             }
 
