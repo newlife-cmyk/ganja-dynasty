@@ -44,6 +44,43 @@ afterEach(() => {
 });
 
 describe('PlayCanvas physical cart inventory', () => {
+  it('creates a new cart owned by Mireille with explicit Bud access', () => {
+    const world = createBasseRivePhysicalWorld().state;
+    const cart = world.containers[BASSE_RIVE_COURIER_CART_ID];
+    expect(cart).toMatchObject({
+      kind: 'cart',
+      access: { policy: 'owner', ownerId: BASSE_RIVE_COURIER_ACTOR_ID, actorIds: [BUD_ACTOR_ID] },
+    });
+  });
+
+  it('migrates a legacy v14 cart during the real game save hydration path', () => {
+    const source = createBasseRivePhysicalWorld().state;
+    const cart = source.containers[BASSE_RIVE_COURIER_CART_ID];
+    if (!cart) throw new Error('Authored physical cart fixture is missing.');
+    const legacy = {
+      ...source,
+      containers: {
+        ...source.containers,
+        [cart.id]: {
+          ...cart,
+          access: { policy: 'owner' as const, ownerId: BASSE_RIVE_COURIER_ACTOR_ID },
+        },
+      },
+    };
+    expect(legacy.containers[cart.id]?.access).toEqual({
+      policy: 'owner',
+      ownerId: BASSE_RIVE_COURIER_ACTOR_ID,
+    });
+    useGameStore.getState().hydrate({ physicalWorld: legacy });
+    const hydrated = useGameStore.getState().physicalWorld;
+    expect(hydrated.schemaVersion).toBe(source.schemaVersion);
+    expect(hydrated.containers[BASSE_RIVE_COURIER_CART_ID]?.access).toEqual({
+      policy: 'owner',
+      ownerId: BASSE_RIVE_COURIER_ACTOR_ID,
+      actorIds: [BUD_ACTOR_ID],
+    });
+  });
+
   it('adds Bud access to an existing v14 cart through an additive idempotent migration', () => {
     const world = createBasseRivePhysicalWorld().state;
     const cart = world.containers[BASSE_RIVE_COURIER_CART_ID];

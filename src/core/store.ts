@@ -13,7 +13,7 @@ import { executeTransferItem, getReservedItemQuantity, matchesPhysicalRecipeInpu
 import { advancePhysicalWorldWithAutomation } from '../simulation/physicalWorldAutomation';
 import { assignBasseRiveScrapCourier } from '../simulation/physicalWorldHauling';
 import { executeConsumeItem, executePhysicalWorldDomainCommand, executePlaceConstructionBlock } from '../simulation/physicalWorldCommands';
-import { createBasseRivePhysicalWorld, BUD_ACTOR_ID, BUD_BACKPACK_ID, GREENHOUSE_CAPSULE_WORLD_ITEM_ID, REPAIR_BENCH_ID, REPAIR_BENCH_INPUT_ID, REPAIR_BENCH_OUTPUT_ID, REPAIR_RECIPE_ID, REPAIR_RELAY_SOCKET_ID, REPAIR_WORK_ORDER_ID, SCRAP_WORLD_ITEM_ID } from '../simulation/physicalWorldFactory';
+import { createBasseRivePhysicalWorld, ensureBasseRiveCourierInfrastructure, BUD_ACTOR_ID, BUD_BACKPACK_ID, GREENHOUSE_CAPSULE_WORLD_ITEM_ID, REPAIR_BENCH_ID, REPAIR_BENCH_INPUT_ID, REPAIR_BENCH_OUTPUT_ID, REPAIR_RECIPE_ID, REPAIR_RELAY_SOCKET_ID, REPAIR_WORK_ORDER_ID, SCRAP_WORLD_ITEM_ID } from '../simulation/physicalWorldFactory';
 import { applyPhysicalCompostToPlot, harvestPhysicalCrop, HEMP_CULTIVAR_ID, HEMP_FRESH_STALK_DEFINITION_ID, HEMP_PLOT_ID, HEMP_RAW_SEED_DEFINITION_ID, HEMP_CLEANED_SEED_DEFINITION_ID, HEMP_SEED_CHAFF_DEFINITION_ID, HEMP_SEED_DEFINITION_ID, HEMP_SEED_WORLD_ITEM_ID, plantPhysicalCrop } from '../simulation/physicalAgriculture';
 import { PHYSICAL_COMPOST_ITEM_ID } from '../simulation/physicalCompostTypes';
 import { PHYSICAL_COMPOST_EQUIPMENT_CONTAINER_ID, PHYSICAL_COMPOST_GARDEN_TOOL_ID, PHYSICAL_COMPOST_STATION_ID, PHYSICAL_COMPOST_WATER_DRAW_MILLILITRES, PHYSICAL_COMPOST_WATER_ITEM_ID, PHYSICAL_COMPOST_WATER_VESSEL_ID, drawPhysicalCompostWater, hydratePhysicalCompostBatch, turnPhysicalCompostBatch } from '../simulation/physicalOrganicCompost';
@@ -1496,5 +1496,18 @@ export const useGameStore = create<GameState>((set, get) => ({
     }
     else set({ dialogue: null });
   },
-  hydrate: data => set(s => { const economy = data.economy ?? s.economy; const foodReadyWorld = ensurePhysicalHouseholdFoodInfrastructure(data.physicalWorld ?? s.physicalWorld, economy.community.residents); const physicalWorld = ensurePhysicalHouseholdGoodsInfrastructure(foodReadyWorld); return { ...s, ...data, dialogue: null, activeResident:null, activePhysicalPantryId: null, activePhysicalCartId: null, economy, npcBonds: data.npcBonds ?? s.npcBonds, conquest:data.conquest ?? s.conquest, transactionReceipts:data.transactionReceipts ?? s.transactionReceipts, physicalWorld }; }),
+  hydrate: data => set(s => {
+    const economy = data.economy ?? s.economy;
+    const courierReadyWorld = ensureBasseRiveCourierInfrastructure(data.physicalWorld ?? s.physicalWorld);
+    const foodReadyWorld = ensurePhysicalHouseholdFoodInfrastructure(courierReadyWorld, economy.community.residents);
+    const physicalWorld = ensurePhysicalHouseholdGoodsInfrastructure(foodReadyWorld);
+    return {
+      ...s, ...data, dialogue: null, activeResident: null, activePhysicalPantryId: null,
+      activePhysicalCartId: null, economy,
+      npcBonds: data.npcBonds ?? s.npcBonds,
+      conquest: data.conquest ?? s.conquest,
+      transactionReceipts: data.transactionReceipts ?? s.transactionReceipts,
+      physicalWorld,
+    };
+  }),
 }));
