@@ -2943,3 +2943,14 @@ e224f6c618fb39ec6ac471c70e2b3d8e37aa93b6 refs/heads/main
 - Le root du chariot devient une cible PlayCanvas `container`; les meshes cargo restent non-pickables.
 - Tests ajoutés pour ouverture, rejets sans mutation, aller-retour, identité/provenance, quantités réservées et fermeture portée/zone.
 - Résultats CI et statut de PR à compléter après exécution des workflows.
+
+
+## 2026-12-15 — PR #16 cart inventory, CI findings and fixture correction
+
+- Feature commit: `d48389d985ddfa1b5a0aed93c30b3ad87245a637`.
+- Skill receipt / UI cleanup commit: `e2968886bbd00408c8f076bf6615a80a4c9a6bab`.
+- Stable CI on e296: skill/repository contract check PASS; Vitest failed only in `physicalCartInventory.test.ts` (4 failed, 410 passed, 4 skipped). All four failures were in opening the cart because test fixture did not apply the additive Basse-Rive courier infrastructure migration first.
+- Runtime CI on e296: audit, pickup replay, movement/persistence, TypeScript strict and production build PASS; browser step cancelled as branch HEAD advanced.
+- Fixture fix commit: `0b6faa779924f22f23afcca3a299430df1815f26`, calling `ensureBasseRiveCourierInfrastructure(createBasseRivePhysicalWorld().state)` before positioning Bud at the cart interaction point.
+- Documentation commit: NEXT_TASK and MEMORY updated to keep PR #16 active until stable + runtime pass.
+- Latest verification must be performed on current PR HEAD; previous job outcomes do not certify later commits. Do not merge before both workflows are green.
