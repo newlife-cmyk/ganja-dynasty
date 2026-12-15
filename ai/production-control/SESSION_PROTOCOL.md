@@ -38,3 +38,16 @@ Critères joueur/techniques atteints ; preuves adaptées disponibles ; limites/n
 ## Mode autonome
 
 Poursuis les étapes non destructives qui relèvent du dépôt. Arrête-toi pour les permissions absentes, dépenses, action externe irréversible, migration destructive, force-push ou déploiement prod. Ne simule jamais un sous-agent ou un navigateur qui n'existe pas.
+
+
+## Politique de branche et de clôture
+
+Avant `git switch -c` ou création via GitHub :
+1. inventorier les PR ouvertes, leur branche et le HEAD ;
+2. comparer leur objectif avec la tâche active ;
+3. réutiliser la branche existante lorsqu'elle porte déjà le même chantier ;
+4. ne créer qu'une branche courte pour la nouvelle tranche complète si aucune ne correspond.
+
+Un chantier regroupe les changements code, tests, documentation, mémoire et validation nécessaires à une seule fonctionnalité. N'ouvrir aucune branche pour isoler seulement un README ou un test du même chantier.
+
+À la fermeture : faire passer les critères de Done, intégrer après CI verte, mettre à jour MEMORY et NEXT_TASK, revenir sur main et vérifier son nouveau HEAD. Ne commence pas un autre sujet sur une branche restée ouverte. Les branches historiques ne sont pas supprimées automatiquement.

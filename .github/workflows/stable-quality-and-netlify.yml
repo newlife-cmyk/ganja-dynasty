@@ -80,6 +80,7 @@ jobs:
           npm run check:playcanvas-world-layout
           npm run check:playcanvas-player-movement
           npm run check:physical-water-contention
+          npm run assets:validate
 
       - name: Run full unit and regression suite
         run: npm test

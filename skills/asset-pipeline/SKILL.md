@@ -40,3 +40,14 @@ Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/archite
 Conserver la source intacte et consigner son origine, sa licence et son SHA-256. Inspecter le modèle, UV, matériaux, skinning, morph targets et animations avant de le modifier. Les opérations d'optimisation sont exécutées sur une copie avec versions d'outils épinglées ; enregistrer options, extensions, dimensions, tailles avant/après et empreintes.
 
 Utiliser glTF Transform/Khronos Validator seulement si installés et compatibles avec les assets et l'export attendu. Vérifier les extensions réellement supportées par PlayCanvas et configurer les décodeurs correspondants. Ne jamais simplifier un mesh skinné ou des morph targets sans validation de la déformation et des poses. Si l'environnement GPT/GitHub ne peut pas exécuter les outils d'assets, préparer le script/pipeline mais marquer l'inspection et la validation runtime comme non exécutées.
+
+
+## Catalogue et gate CI PlayCanvas
+
+Toute ressource suivie doit être inscrite dans `docs/art/asset-catalog.json` avec un ID stable, chemin, format, taille, empreinte Git blob, générateur/source, URL si disponible, auteur ou statut inconnu, licence ou statut non vérifié, dimensions/résolution, triangles quand applicable, dépendances, usage runtime et validation.
+
+Le document lisible est `docs/art/ASSET_CATALOG.md`. Ajouter tout nouveau modèle/texture/référence au JSON avant de l'utiliser dans la scène. Laisser `runtime=true` uniquement pour les fichiers dont les URL sont effectivement lues par `src/engine/playcanvas/PlayCanvasWorldRuntime.ts`.
+
+La commande `npm run assets:validate` exécute les tests purs `tools/test_playcanvas_asset_validator.py`, puis `tools/validate_playcanvas_assets.py`. Elle contrôle signature/chunks GLB, bufferViews/accessors, matériaux, textures/images embarquées, comptes de triangles attendus, CRC/décompression PNG, RIFF/WebP, tailles, Git blob SHA-1 et exactitude des URL runtime. Le pipeline historique `validate_village_assets.py` est conservé séparément sous `assets:validate:cottage`.
+
+Cette validation est structurelle. Le rendu réel, le décodage GPU, l'apparence, les collisions, les animations, les performances et la licence doivent être prouvés par des contrôles séparés. Aucun PASS visuel ne peut être dérivé du parseur.

@@ -1,70 +1,85 @@
 # Architecture — Monde visuel, bâtiments et pipeline d'assets
 
-**Base observée :** source v0.12.3-preview.15, Three.js 0.186, React Three Fiber 9.4, Drei 10.7, Rapier 2.2. **Statut :** monde 3D et assets existants; extension industrielle et biotech non produite.
+**État observé au 15 décembre 2026 :** `main@5bea3835`, jeu `0.12.3-preview.49`, React 19, TypeScript/Zustand, PlayCanvas Engine 2.24.4 par défaut. Three.js/R3F/Rapier ne restent accessibles que par rollback explicite `?renderer=three-legacy`.
 
-## 1. Cohérence de civilisation
+Ce document décrit l'architecture et les ressources réellement présentes. Les intentions artistiques restent des objectifs, pas des preuves de qualité déjà atteinte.
 
-La progression médiévale → manufacturière → scientifique → cyberpunk botanique doit conserver une identité visuelle reconnaissable. Chaque époque réinterprète les mêmes fonctions (culture, stockage, transformation, vente, recherche) avec des matériaux et des langages architecturaux distincts.
+## 1. Renderer et frontières d'autorité
+
+- `src/engine/playcanvas/PlayCanvasWorldRuntime.ts` construit la scène 3D de production. WebGPU est tenté d'abord ; WebGL2 sert de fallback. Les diagnostics doivent rapporter le backend réellement créé.
+- React possède le HUD et les interactions d'interface. TypeScript/Zustand et les commandes de simulation possèdent les stocks, ItemEntity, travailleurs, jobs, navigation, économie et sauvegardes.
+- PlayCanvas projette les snapshots autoritaires : les meshes, collisions visuelles, animations et LOD ne fabriquent ni objets, ni positions métier, ni production.
+- Le rollback Three garde son code et ses assets tant que la matrice de parité ADR 0004 n'est pas complètement validée.
+
+## 2. État concret des ressources
+
+Le catalogue complet, avec chemins, tailles, empreintes Git, générateurs, usages runtime et statut de licence, est dans [`docs/art/ASSET_CATALOG.md`](../art/ASSET_CATALOG.md) et [`docs/art/asset-catalog.json`](../art/asset-catalog.json).
+
+Inventaire vérifié du dépôt :
+- 4 GLB : cottage, arbre chêne, charrette procédurale et champ de chanvre prototype.
+- 36 PNG : 8 familles de matériaux pour le cottage et 4 surfaces routières, chacune avec cartes appropriées.
+- 2 images WebP de référence Bud, non intégrées au runtime ; provenance/licence à confirmer avant redistribution.
+- aucun fichier source Blender `.blend` ni modèle GLB Bud hero n'a été trouvé dans les fichiers suivis.
+
+Le runtime PlayCanvas charge actuellement :
+- `/models/hemp-village-cottage.glb` pour les maisons ;
+- `/models/engine-preview/oak-tree.glb` pour les arbres instanciés ;
+- `/models/engine-preview/medieval-cart.glb` pour charrettes physiques et convois ;
+- 27 textures PNG PBR pour routes, pierre, bois vieilli, chaume, enduit chanvre et fer.
+
+`hemp-field.glb` existe comme prototype 5 × 7, mais n'est pas chargé par le runtime PlayCanvas courant. Le répertoire `engine-preview/` est un nom historique : le chêne et la charrette y sont, eux, consommés par le runtime de production.
+
+## 3. État de la zone pilote
+
+Basse-Rive est la première verticale régionale PlayCanvas réellement branchée au monde de simulation ; Serre 7 est aussi projetée dans le runtime. L'environnement comporte le cottage, des arbres et charrettes procéduraux, des textures PBR routières et architecturales, des résidents et entités physiques.
+
+Limites constatées :
+- le terrain PlayCanvas est actuellement une surface plane couvrant les limites authorées, pas encore un heightfield réaliste ;
+- le cottage est le seul bâtiment GLB listé dans le catalogue ; d'autres volumes sont assemblés procéduralement ;
+- le modèle de chêne et la charrette restent des prototypes procéduraux ;
+- aucun asset hero Bud GLB/rig complet n'est enregistré ;
+- le catalogue ne revendique pas une validation visuelle AAA. Une compilation, un GLB valide ou des tests Chromium SwiftShader ne prouvent pas une fidélité artistique ou un benchmark GPU matériel.
+
+## 4. Cohérence de civilisation
+
+La progression médiévale → manufacturière → scientifique → cyberpunk botanique doit conserver une identité reconnaissable. Chaque époque réinterprète les mêmes fonctions (culture, stockage, transformation, vente, recherche) avec des matériaux et des langages architecturaux distincts.
 
 - **Médiéval agricole :** pierre, bois, torchis, chaux, fibres, toiles, charrettes, ateliers ouverts et outils réparables.
-- **Proto-industriel :** briques, charpentes, courroies, mécanismes visibles, conduites, entrepôts, fumées et zones de manutention maîtrisées.
+- **Proto-industriel :** briques, charpentes, courroies, mécanismes visibles, conduites, entrepôts et zones de manutention.
 - **Scientifique :** verre, céramique, métal, espaces propres, instrumentation et zones d'échantillonnage.
-- **Cyberpunk botanique :** infrastructures de serre, éclairage horticole stylisé, réseaux de capteurs, bioprocédés abstraits et matériaux composites.
+- **Cyberpunk botanique :** infrastructures de serre, éclairage horticole stylisé, réseaux de capteurs et bioprocédés abstraits.
 
-La technologie doit apparaître dans la silhouette, l'organisation, la signalétique, la lumière et les animations. Ne pas plaquer des néons sur des bâtiments médiévaux pour simuler une progression.
+La technologie apparaît dans la silhouette, l'organisation, la signalétique, la lumière et les animations. Ne pas plaquer des néons sur des bâtiments médiévaux pour simuler une progression.
 
-## 2. Bâtiments à produire par étape
+## 5. Contrat des bâtiments et simulation
 
-Priorité d'abord aux bâtiments qui matérialisent la première transformation : centre de collecte, séchoir, teillage/séparation, stockage de fibres et graines, zone de chargement. Puis seulement filature, tissage, presse, papeterie, construction biosourcée, laboratoires et biotech.
+Chaque bâtiment jouable décrit emprise, fondations, hauteur, ouvertures, entrée/sortie, zone de chargement, capacité, collision, navigation PNJ, points d'interaction, sockets de marchandises et LOD. Un mesh décoratif ne vaut pas une installation de production intégrée.
 
-Chaque bâtiment jouable doit décrire : emprise au sol, fondations, hauteur, ouvertures, entrée/sortie, zone de chargement, capacité, collision, navigation PNJ, points d'interaction, sockets de marchandises et LOD. Un simple mesh décoratif ne vaut pas une installation de production intégrée.
+La simulation est autoritaire. Les piles de sacs, balles de fibres, rouleaux, caisses et produits affichés sont des projections bornées du stock réel. Elles ne créent ni ne déplacent de ressources. Les animations de manutention suivent des jobs existants ; aucune production fictive n'est affichée en l'absence de tâche réelle.
 
-## 3. Règle simulation ↔ visuel
+## 6. Pipeline source → GLB → runtime
 
-La simulation est autoritaire. Les piles de sacs, balles de fibres, rouleaux, caisses et produits affichés sont des projections bornées du stock réel. Ils ne peuvent ni créer ni déplacer des ressources. Le clic sur un bâtiment ouvre le même identifiant métier que celui utilisé par le moteur de simulation.
+1. Conserver la source Blender ou l'outil procédural et l'export runtime séparés.
+2. Documenter unités, axes, pivots, bornes, UV, noms de matériaux, collision et sockets.
+3. Préparer metallic-roughness glTF : base color en sRGB ; normal, roughness, metallic, AO et masks en données linéaires.
+4. Exporter GLB, valider hiérarchie, accessors, matériaux, textures embarquées et extensions.
+5. Pinner générateurs/outils et conserver un manifeste avec ID, source, URL si externe, licence, auteur, date de catalogue, chemin, format, tailles, triangles, dépendances et état de validation.
+6. N'activer Draco, Meshopt ou KTX2/Basis que si le décodeur est configuré sur PlayCanvas 2.24.4 et si un test visuel/mémoire démontre le bénéfice.
+7. Capturer dans le vrai runtime avec caméra, viewport, backend et qualité identiques avant/après.
 
-Les animations de manutention suivent des jobs existants (récolte, transport, réception, production). Si aucune tâche réelle n'a lieu, n'affichez pas un cycle de production fictif qui suggère un stock sortant.
+Le catalogue est validé en CI par `npm run assets:validate` : tests du parseur, structure GLB, référence buffer/accessor, triangles, textures PNG embarquées, fichiers autonomes, empreinte Git et concordance avec les URLs réellement chargées. Ce contrôle structurel ne remplace pas les captures visuelles.
 
-## 4. Budgets et stratégie WebGL
+## 7. Budget et stratégie navigateur
 
-- Mesurer les appels de rendu, triangles, matériaux, textures, mémoire GPU estimée et frame times sur un scénario comparable.
-- Favoriser les géométries/matériaux partagés, `InstancedMesh` pour répétitions nombreuses, culling et LOD pour les assets denses.
-- Éviter les allocations dans `useFrame` et les mises à jour React continues.
-- Garder les colliders gameplay indépendants du niveau de détail visuel.
-- Profils graphiques low/balanced/high : réduire densité décorative, distance et qualité ombres, jamais la simulation ou la lisibilité des états.
-- Les budgets chiffrés seront établis sur les appareils de référence; ne pas inventer un budget GPU avant le profilage.
+- Mesurer draw calls, triangles, matériaux, textures, mémoire GPU estimée et frame times sur un scénario comparable.
+- Favoriser géométries/matériaux partagés, instancing, culling et LOD uniquement quand les mesures le justifient.
+- Éviter allocations dans la boucle frame et mises à jour React continues.
+- Garder colliders gameplay indépendants du LOD visuel.
+- Réduire d'abord densité décorative, distance et qualité des ombres lointaines ; ne pas ralentir la simulation pour améliorer le FPS.
+- Les budgets chiffrés sont définis sur appareils de référence, pas inventés à partir de SwiftShader.
 
-## 5. Textures, atlas et compression
+## 8. Qualité visuelle avant revendication AAA
 
-Un atlas n'est pertinent que si les assets partagent un pipeline UV et un matériau compatibles. Conserver les éléments d'interface, textures de données, masques de transparence et variations qui nécessitent un traitement séparé hors des atlas de couleur. Prévoir padding/dilation pour éviter le bleeding entre îlots et mipmaps.
+Un concept art, une géométrie détaillée ou un GLB valide ne prouvent pas une qualité AAA. Il faut inspection visuelle sur le runtime, captures comparatives reproductibles, cohérence des animations/collisions, tests d'échelle, mesures de performance et stabilité sur profils bas et élevés.
 
-Pipeline recommandé à évaluer :
-
-1. Source haute qualité dans un répertoire source non livré au runtime.
-2. UV/texel density et baking albedo, normal, roughness, AO selon besoin.
-3. Export glTF/GLB avec noms de matériaux stables et pivots corrects.
-4. Compression mesh seulement si elle réduit réellement le coût total et reste décodable au runtime.
-5. KTX2/Basis Universal pour textures lorsque le transcoder Three.js est configuré et testé sur les GPU cibles.
-6. ETC1S pour textures couleur où le ratio de compression prime; UASTC pour les textures exigeant plus de fidélité ou les textures de données, puis mesure visuelle et mémoire.
-7. Vérifier les mipmaps, profils colorimétriques, transparence et rendu sur plusieurs navigateurs.
-
-Ne pas convertir toutes les textures automatiquement. Une texture PBR peut être abîmée par une compression mal choisie. Les albedos utilisent l'espace colorimétrique sRGB; normal/roughness/metalness/AO sont des textures de données sans conversion couleur.
-
-## 6. GLB et lifecycle
-
-- Échelle en mètres, pivots déterministes, axes cohérents et collision documentée.
-- Garder les sources Blender et les exports runtime séparés.
-- Prévoir Meshopt/Draco uniquement avec configuration reproductible des décodeurs.
-- Libérer les ImageBitmap et ressources explicitement lorsque leur propriétaire est connu; ne pas disposer un asset partagé depuis un composant consommateur.
-- Valider la présence, la taille, les matériaux, les textures embarquées et les métadonnées GLB.
-- Tester asset manquant, erreur de chargement, transitions de zone et perte/restauration du contexte WebGL.
-
-## 7. Bud assets et personnages
-
-Le personnage Bud reste un asset autonome et modulaire. Son rig, ses vêtements, ses matériaux, ses animations et ses expressions doivent respecter les conventions de la scène, sans embarquer de logique économique. Les vêtements de PNJ doivent utiliser une classification de rendu stable et des variantes bornées; ne pas instancier un nouveau matériau ou mesh par personnage sans profilage.
-
-## 8. Validation avant de parler de qualité AAA
-
-Une image de concept ou un GLB valide ne prouve pas une qualité AAA. Il faut une inspection visuelle sur le runtime, des captures avant/après reproductibles, une cohérence des animations/collisions, des tests d'échelle, des mesures de performance et une expérience stable sur les profils bas et élevés.
-
-Sources techniques : [`../research/RESEARCH_REFERENCES.md`](../research/RESEARCH_REFERENCES.md).
+Sources : [Bible de production visuelle](../art-direction/visual-production-bible.md), [Catalogue des assets](../art/ASSET_CATALOG.md), [ADR 0004](../adr/0004-playcanvas-renderer-migration.md), [références de recherche](../research/RESEARCH_REFERENCES.md).

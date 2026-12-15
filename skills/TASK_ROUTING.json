@@ -694,6 +694,17 @@
         "quality-engineering-and-release"
       ],
       "sourceModules": []
+    },
+    "playcanvas-asset-production-pipeline": {
+      "description": "Inventorier, documenter, valider et intégrer les modèles/textures du renderer PlayCanvas de production, avec provenance, licence, taille, hashes, dimensions, triangles et concordance des URLs runtime.",
+      "canonicalSkills": [
+        "project-onboarding",
+        "playcanvas-engine-migration",
+        "asset-pipeline",
+        "world-rendering-and-performance",
+        "quality-engineering-and-release"
+      ],
+      "sourceModules": []
     }
   }
 }

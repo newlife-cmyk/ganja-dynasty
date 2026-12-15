@@ -1,0 +1,1295 @@
+{
+  "schemaVersion": 1,
+  "project": "GANJA DYNASTY",
+  "catalogueDate": "2026-12-15",
+  "engine": {
+    "name": "PlayCanvas Engine",
+    "version": "2.24.4",
+    "renderer": "production default; WebGPU requested first, WebGL2 fallback"
+  },
+  "counts": {
+    "trackedAssets": 42,
+    "glb": 4,
+    "png": 36,
+    "webp": 2,
+    "directPlayCanvasRuntime": 30
+  },
+  "runtimeSource": "src/engine/playcanvas/PlayCanvasWorldRuntime.ts",
+  "assets": [
+    {
+      "path": "public/models/engine-preview/hemp-field.glb",
+      "fileBytes": 655292,
+      "gitBlobSha1": "3399bd81428a6db55125c4cdb686dc63f7732cae",
+      "cataloguedAt": "2026-12-15",
+      "id": "model-hemp-field-prototype",
+      "name": "Parcelle de chanvre 5 × 7",
+      "category": "agriculture",
+      "runtime": false,
+      "generator": "tools/generate_playcanvas_preview_assets.py",
+      "expectedTriangles": 31220,
+      "quality": "Test asset; not currently loaded by PlayCanvasWorldRuntime.",
+      "format": "glb",
+      "expectedDimensions": null,
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/generate_playcanvas_preview_assets.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "visual": "not approved by recorded browser capture"
+      }
+    },
+    {
+      "path": "public/models/engine-preview/medieval-cart.glb",
+      "fileBytes": 47488,
+      "gitBlobSha1": "5ec5c67de2fd9b0d9be2a274a9be5dead71c57cd",
+      "cataloguedAt": "2026-12-15",
+      "id": "model-medieval-cart-prototype",
+      "name": "Charrette médiévale procédurale",
+      "category": "vehicle",
+      "runtime": true,
+      "runtimeUrl": "/models/engine-preview/medieval-cart.glb",
+      "generator": "tools/generate_playcanvas_preview_assets.py",
+      "expectedTriangles": 2388,
+      "quality": "Used by the current PlayCanvas runtime for physical carts and shipments; procedural prototype, not a final production vehicle asset.",
+      "format": "glb",
+      "expectedDimensions": null,
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/generate_playcanvas_preview_assets.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "visual": "not approved by recorded browser capture"
+      }
+    },
+    {
+      "path": "public/models/engine-preview/oak-tree.glb",
+      "fileBytes": 121992,
+      "gitBlobSha1": "465243befa02b5b028100d7442c62e5863962c3c",
+      "cataloguedAt": "2026-12-15",
+      "id": "model-oak-tree-prototype",
+      "name": "Chêne procédural",
+      "category": "vegetation",
+      "runtime": true,
+      "runtimeUrl": "/models/engine-preview/oak-tree.glb",
+      "generator": "tools/generate_playcanvas_preview_assets.py",
+      "expectedTriangles": 6452,
+      "quality": "Used by the current PlayCanvas runtime for repeated forest trees; procedural prototype, not a final hero tree asset.",
+      "format": "glb",
+      "expectedDimensions": null,
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/generate_playcanvas_preview_assets.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "visual": "not approved by recorded browser capture"
+      }
+    },
+    {
+      "path": "public/models/hemp-village-cottage.glb",
+      "fileBytes": 3704304,
+      "gitBlobSha1": "b825b02602756c8cc33b7df52a5e0b6f444fb6e9",
+      "cataloguedAt": "2026-12-15",
+      "id": "model-hemp-village-cottage",
+      "name": "Cottage du village de chanvre",
+      "category": "architecture",
+      "runtime": true,
+      "runtimeUrl": "/models/hemp-village-cottage.glb",
+      "generator": "tools/build_village_assets.py",
+      "expectedTriangles": 2418,
+      "dimensionsMetres": [
+        5.7778,
+        4.19,
+        5.925
+      ],
+      "quality": "Current PlayCanvas runtime building asset; structural metadata exists; browser visual approval not recorded.",
+      "format": "glb",
+      "expectedDimensions": null,
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_village_assets.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "visual": "not approved by recorded browser capture"
+      }
+    },
+    {
+      "path": "public/textures/village/dark-wood-normal.png",
+      "fileBytes": 72774,
+      "gitBlobSha1": "9d27878c57cf4b95623926661d6ba4d0bafa251c",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-dark-wood-normal",
+      "name": "dark-wood-normal.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "dark-wood",
+      "mapType": "normal",
+      "expectedDimensions": [
+        256,
+        256
+      ],
+      "runtime": false,
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_village_assets.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "linear data"
+      }
+    },
+    {
+      "path": "public/textures/village/dark-wood-roughness.png",
+      "fileBytes": 15156,
+      "gitBlobSha1": "d1714f39de892e6c67b1e38b29fdee4cd499cf41",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-dark-wood-roughness",
+      "name": "dark-wood-roughness.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "dark-wood",
+      "mapType": "roughness",
+      "expectedDimensions": [
+        256,
+        256
+      ],
+      "runtime": false,
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_village_assets.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "linear data"
+      }
+    },
+    {
+      "path": "public/textures/village/dark-wood.png",
+      "fileBytes": 293843,
+      "gitBlobSha1": "6d8a290cf8ef6f2219584e83d987a7adadd13ec8",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-dark-wood",
+      "name": "dark-wood.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "dark-wood",
+      "mapType": "base-color",
+      "expectedDimensions": [
+        512,
+        512
+      ],
+      "runtime": false,
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_village_assets.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "sRGB"
+      }
+    },
+    {
+      "path": "public/textures/village/glass-normal.png",
+      "fileBytes": 33773,
+      "gitBlobSha1": "a5c66a0f030a6a204c3ce081234e61b50cb11748",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-glass-normal",
+      "name": "glass-normal.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "glass",
+      "mapType": "normal",
+      "expectedDimensions": [
+        256,
+        256
+      ],
+      "runtime": false,
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_village_assets.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "linear data"
+      }
+    },
+    {
+      "path": "public/textures/village/glass-roughness.png",
+      "fileBytes": 809,
+      "gitBlobSha1": "0ca6cb6546bf75a1b8bc1731996f03728bb6da68",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-glass-roughness",
+      "name": "glass-roughness.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "glass",
+      "mapType": "roughness",
+      "expectedDimensions": [
+        256,
+        256
+      ],
+      "runtime": false,
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_village_assets.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "linear data"
+      }
+    },
+    {
+      "path": "public/textures/village/glass.png",
+      "fileBytes": 178124,
+      "gitBlobSha1": "b7ea645fea7a44f8958d515f265b524de10a6b6b",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-glass",
+      "name": "glass.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "glass",
+      "mapType": "base-color",
+      "expectedDimensions": [
+        512,
+        512
+      ],
+      "runtime": false,
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_village_assets.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "sRGB"
+      }
+    },
+    {
+      "path": "public/textures/village/hemp-plaster-normal.png",
+      "fileBytes": 83030,
+      "gitBlobSha1": "d585a2d17c8eb53a33174cf0a2fe1c7cd60f0a98",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-hemp-plaster-normal",
+      "name": "hemp-plaster-normal.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "hemp-plaster",
+      "mapType": "normal",
+      "expectedDimensions": [
+        256,
+        256
+      ],
+      "runtime": true,
+      "runtimeUrl": "/textures/village/hemp-plaster-normal.png",
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_village_assets.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "linear data"
+      }
+    },
+    {
+      "path": "public/textures/village/hemp-plaster-roughness.png",
+      "fileBytes": 19488,
+      "gitBlobSha1": "abf2eb85a6067d0d25ba566bd89369369b9f6c04",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-hemp-plaster-roughness",
+      "name": "hemp-plaster-roughness.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "hemp-plaster",
+      "mapType": "roughness",
+      "expectedDimensions": [
+        256,
+        256
+      ],
+      "runtime": true,
+      "runtimeUrl": "/textures/village/hemp-plaster-roughness.png",
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_village_assets.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "linear data"
+      }
+    },
+    {
+      "path": "public/textures/village/hemp-plaster.png",
+      "fileBytes": 340693,
+      "gitBlobSha1": "3a9c6e7ff2a6ae1aa35669b5ef52018360bc783a",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-hemp-plaster",
+      "name": "hemp-plaster.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "hemp-plaster",
+      "mapType": "base-color",
+      "expectedDimensions": [
+        512,
+        512
+      ],
+      "runtime": true,
+      "runtimeUrl": "/textures/village/hemp-plaster.png",
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_village_assets.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "sRGB"
+      }
+    },
+    {
+      "path": "public/textures/village/iron-normal.png",
+      "fileBytes": 72580,
+      "gitBlobSha1": "c7ee65d182601fc0ce8cbfe0de72284df9fbe92b",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-iron-normal",
+      "name": "iron-normal.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "iron",
+      "mapType": "normal",
+      "expectedDimensions": [
+        256,
+        256
+      ],
+      "runtime": true,
+      "runtimeUrl": "/textures/village/iron-normal.png",
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_village_assets.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "linear data"
+      }
+    },
+    {
+      "path": "public/textures/village/iron-roughness.png",
+      "fileBytes": 25044,
+      "gitBlobSha1": "35b28b7c234644c91c69ca487036c97f9b775ee0",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-iron-roughness",
+      "name": "iron-roughness.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "iron",
+      "mapType": "roughness",
+      "expectedDimensions": [
+        256,
+        256
+      ],
+      "runtime": true,
+      "runtimeUrl": "/textures/village/iron-roughness.png",
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_village_assets.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "linear data"
+      }
+    },
+    {
+      "path": "public/textures/village/iron.png",
+      "fileBytes": 351261,
+      "gitBlobSha1": "960a7ba1eab6e7e8b7f9568adbab9fe9f6d61345",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-iron",
+      "name": "iron.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "iron",
+      "mapType": "base-color",
+      "expectedDimensions": [
+        512,
+        512
+      ],
+      "runtime": true,
+      "runtimeUrl": "/textures/village/iron.png",
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_village_assets.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "sRGB"
+      }
+    },
+    {
+      "path": "public/textures/village/linen-clay-normal.png",
+      "fileBytes": 80439,
+      "gitBlobSha1": "3dcecde4626e75867610b7a2c1a60db2450a4aff",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-linen-clay-normal",
+      "name": "linen-clay-normal.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "linen-clay",
+      "mapType": "normal",
+      "expectedDimensions": [
+        256,
+        256
+      ],
+      "runtime": false,
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_village_assets.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "linear data"
+      }
+    },
+    {
+      "path": "public/textures/village/linen-clay-roughness.png",
+      "fileBytes": 18631,
+      "gitBlobSha1": "c2e96cf93c08684a1c53dd09008df686182a7d42",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-linen-clay-roughness",
+      "name": "linen-clay-roughness.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "linen-clay",
+      "mapType": "roughness",
+      "expectedDimensions": [
+        256,
+        256
+      ],
+      "runtime": false,
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_village_assets.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "linear data"
+      }
+    },
+    {
+      "path": "public/textures/village/linen-clay.png",
+      "fileBytes": 465362,
+      "gitBlobSha1": "34df74dc8772efe93365f0a906a3cb003f78c323",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-linen-clay",
+      "name": "linen-clay.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "linen-clay",
+      "mapType": "base-color",
+      "expectedDimensions": [
+        512,
+        512
+      ],
+      "runtime": false,
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_village_assets.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "sRGB"
+      }
+    },
+    {
+      "path": "public/textures/village/roads/cobble-color.png",
+      "fileBytes": 106809,
+      "gitBlobSha1": "c73fce095f66d7958712b9f9e5dcf9d61dbbbb20",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-roads-cobble-color",
+      "name": "cobble-color.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "cobble",
+      "mapType": "base-color",
+      "expectedDimensions": [
+        1024,
+        1024
+      ],
+      "runtime": true,
+      "runtimeUrl": "/textures/village/roads/cobble-color.png",
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_town_surface_textures.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "sRGB"
+      }
+    },
+    {
+      "path": "public/textures/village/roads/cobble-normal.png",
+      "fileBytes": 713639,
+      "gitBlobSha1": "fbcbb3e032926dadeca0bfd3833b654c58029c3f",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-roads-cobble-normal",
+      "name": "cobble-normal.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "cobble",
+      "mapType": "normal",
+      "expectedDimensions": [
+        1024,
+        1024
+      ],
+      "runtime": true,
+      "runtimeUrl": "/textures/village/roads/cobble-normal.png",
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_town_surface_textures.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "linear data"
+      }
+    },
+    {
+      "path": "public/textures/village/roads/cobble-roughness.png",
+      "fileBytes": 122214,
+      "gitBlobSha1": "ea04106a1e24a78ab652211bc8751009d0bffced",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-roads-cobble-roughness",
+      "name": "cobble-roughness.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "cobble",
+      "mapType": "roughness",
+      "expectedDimensions": [
+        1024,
+        1024
+      ],
+      "runtime": true,
+      "runtimeUrl": "/textures/village/roads/cobble-roughness.png",
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_town_surface_textures.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "linear data"
+      }
+    },
+    {
+      "path": "public/textures/village/roads/gravel-color.png",
+      "fileBytes": 295349,
+      "gitBlobSha1": "9ec178a81471f7ec4cf116457374de642005e439",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-roads-gravel-color",
+      "name": "gravel-color.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "gravel",
+      "mapType": "base-color",
+      "expectedDimensions": [
+        1024,
+        1024
+      ],
+      "runtime": true,
+      "runtimeUrl": "/textures/village/roads/gravel-color.png",
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_town_surface_textures.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "sRGB"
+      }
+    },
+    {
+      "path": "public/textures/village/roads/gravel-normal.png",
+      "fileBytes": 1304028,
+      "gitBlobSha1": "61a78c7009f5abddc2c44aa205d83b4cfdb7e4cc",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-roads-gravel-normal",
+      "name": "gravel-normal.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "gravel",
+      "mapType": "normal",
+      "expectedDimensions": [
+        1024,
+        1024
+      ],
+      "runtime": true,
+      "runtimeUrl": "/textures/village/roads/gravel-normal.png",
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_town_surface_textures.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "linear data"
+      }
+    },
+    {
+      "path": "public/textures/village/roads/gravel-roughness.png",
+      "fileBytes": 92161,
+      "gitBlobSha1": "dc447166dc434dd28a0c33970e2fd2be20e9e322",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-roads-gravel-roughness",
+      "name": "gravel-roughness.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "gravel",
+      "mapType": "roughness",
+      "expectedDimensions": [
+        1024,
+        1024
+      ],
+      "runtime": true,
+      "runtimeUrl": "/textures/village/roads/gravel-roughness.png",
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_town_surface_textures.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "linear data"
+      }
+    },
+    {
+      "path": "public/textures/village/roads/packed-earth-color.png",
+      "fileBytes": 324747,
+      "gitBlobSha1": "2a9054bd163dcf9c5b418ce90b13b797f3937af8",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-roads-packed-earth-color",
+      "name": "packed-earth-color.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "packed",
+      "mapType": "base-color",
+      "expectedDimensions": [
+        1024,
+        1024
+      ],
+      "runtime": true,
+      "runtimeUrl": "/textures/village/roads/packed-earth-color.png",
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_town_surface_textures.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "sRGB"
+      }
+    },
+    {
+      "path": "public/textures/village/roads/packed-earth-normal.png",
+      "fileBytes": 1562566,
+      "gitBlobSha1": "aaeee54227b0e87a6137ecd75e515f93b1c4b2cf",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-roads-packed-earth-normal",
+      "name": "packed-earth-normal.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "packed",
+      "mapType": "normal",
+      "expectedDimensions": [
+        1024,
+        1024
+      ],
+      "runtime": true,
+      "runtimeUrl": "/textures/village/roads/packed-earth-normal.png",
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_town_surface_textures.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "linear data"
+      }
+    },
+    {
+      "path": "public/textures/village/roads/packed-earth-roughness.png",
+      "fileBytes": 215433,
+      "gitBlobSha1": "200b39df371b7a496374c3232d0d3a23897655e6",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-roads-packed-earth-roughness",
+      "name": "packed-earth-roughness.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "packed",
+      "mapType": "roughness",
+      "expectedDimensions": [
+        1024,
+        1024
+      ],
+      "runtime": true,
+      "runtimeUrl": "/textures/village/roads/packed-earth-roughness.png",
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_town_surface_textures.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "linear data"
+      }
+    },
+    {
+      "path": "public/textures/village/roads/service-track-color.png",
+      "fileBytes": 302840,
+      "gitBlobSha1": "eff73c5fee8ca0bc5324a33cf82368c96c95accf",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-roads-service-track-color",
+      "name": "service-track-color.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "service",
+      "mapType": "base-color",
+      "expectedDimensions": [
+        1024,
+        1024
+      ],
+      "runtime": true,
+      "runtimeUrl": "/textures/village/roads/service-track-color.png",
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_town_surface_textures.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "sRGB"
+      }
+    },
+    {
+      "path": "public/textures/village/roads/service-track-normal.png",
+      "fileBytes": 1506571,
+      "gitBlobSha1": "5b2c876585cfb7569bbb352bdd893fffc0bae5f3",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-roads-service-track-normal",
+      "name": "service-track-normal.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "service",
+      "mapType": "normal",
+      "expectedDimensions": [
+        1024,
+        1024
+      ],
+      "runtime": true,
+      "runtimeUrl": "/textures/village/roads/service-track-normal.png",
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_town_surface_textures.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "linear data"
+      }
+    },
+    {
+      "path": "public/textures/village/roads/service-track-roughness.png",
+      "fileBytes": 211358,
+      "gitBlobSha1": "ac6dc54207eb13316d84ab67f3b6c937556f8fb7",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-roads-service-track-roughness",
+      "name": "service-track-roughness.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "service",
+      "mapType": "roughness",
+      "expectedDimensions": [
+        1024,
+        1024
+      ],
+      "runtime": true,
+      "runtimeUrl": "/textures/village/roads/service-track-roughness.png",
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_town_surface_textures.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "linear data"
+      }
+    },
+    {
+      "path": "public/textures/village/stone-normal.png",
+      "fileBytes": 96558,
+      "gitBlobSha1": "b1fb68086cc701c7eb50f409750001712cf818a3",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-stone-normal",
+      "name": "stone-normal.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "stone",
+      "mapType": "normal",
+      "expectedDimensions": [
+        256,
+        256
+      ],
+      "runtime": true,
+      "runtimeUrl": "/textures/village/stone-normal.png",
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_village_assets.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "linear data"
+      }
+    },
+    {
+      "path": "public/textures/village/stone-roughness.png",
+      "fileBytes": 24743,
+      "gitBlobSha1": "7da6d206784d61ce09ab310861797ce57f0dde9f",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-stone-roughness",
+      "name": "stone-roughness.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "stone",
+      "mapType": "roughness",
+      "expectedDimensions": [
+        256,
+        256
+      ],
+      "runtime": true,
+      "runtimeUrl": "/textures/village/stone-roughness.png",
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_village_assets.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "linear data"
+      }
+    },
+    {
+      "path": "public/textures/village/stone.png",
+      "fileBytes": 342248,
+      "gitBlobSha1": "0f2fc64f00393c33acedf4536f881c315a6aefd5",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-stone",
+      "name": "stone.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "stone",
+      "mapType": "base-color",
+      "expectedDimensions": [
+        512,
+        512
+      ],
+      "runtime": true,
+      "runtimeUrl": "/textures/village/stone.png",
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_village_assets.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "sRGB"
+      }
+    },
+    {
+      "path": "public/textures/village/thatch-normal.png",
+      "fileBytes": 95453,
+      "gitBlobSha1": "beebdae1570644b8a16792b4bd7d64d4e7b842cc",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-thatch-normal",
+      "name": "thatch-normal.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "thatch",
+      "mapType": "normal",
+      "expectedDimensions": [
+        256,
+        256
+      ],
+      "runtime": true,
+      "runtimeUrl": "/textures/village/thatch-normal.png",
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_village_assets.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "linear data"
+      }
+    },
+    {
+      "path": "public/textures/village/thatch-roughness.png",
+      "fileBytes": 22285,
+      "gitBlobSha1": "8a7d29d35dfa354c8bbdcec706b51205152c47e9",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-thatch-roughness",
+      "name": "thatch-roughness.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "thatch",
+      "mapType": "roughness",
+      "expectedDimensions": [
+        256,
+        256
+      ],
+      "runtime": true,
+      "runtimeUrl": "/textures/village/thatch-roughness.png",
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_village_assets.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "linear data"
+      }
+    },
+    {
+      "path": "public/textures/village/thatch.png",
+      "fileBytes": 470474,
+      "gitBlobSha1": "81f56c4469cd00718c92d6513528e2afd34045fe",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-thatch",
+      "name": "thatch.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "thatch",
+      "mapType": "base-color",
+      "expectedDimensions": [
+        512,
+        512
+      ],
+      "runtime": true,
+      "runtimeUrl": "/textures/village/thatch.png",
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_village_assets.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "sRGB"
+      }
+    },
+    {
+      "path": "public/textures/village/weathered-wood-normal.png",
+      "fileBytes": 72844,
+      "gitBlobSha1": "a628f0fff73ca4f5ce0c4c773350d95d61461f62",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-weathered-wood-normal",
+      "name": "weathered-wood-normal.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "weathered-wood",
+      "mapType": "normal",
+      "expectedDimensions": [
+        256,
+        256
+      ],
+      "runtime": true,
+      "runtimeUrl": "/textures/village/weathered-wood-normal.png",
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_village_assets.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "linear data"
+      }
+    },
+    {
+      "path": "public/textures/village/weathered-wood-roughness.png",
+      "fileBytes": 15593,
+      "gitBlobSha1": "d346b5b290645fe4c34fc85eefd7d2deae0b39e4",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-weathered-wood-roughness",
+      "name": "weathered-wood-roughness.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "weathered-wood",
+      "mapType": "roughness",
+      "expectedDimensions": [
+        256,
+        256
+      ],
+      "runtime": true,
+      "runtimeUrl": "/textures/village/weathered-wood-roughness.png",
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_village_assets.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "linear data"
+      }
+    },
+    {
+      "path": "public/textures/village/weathered-wood.png",
+      "fileBytes": 304692,
+      "gitBlobSha1": "ef52cae7c1b1077d6ddeafec6e71a790b687519b",
+      "cataloguedAt": "2026-12-15",
+      "id": "texture-weathered-wood",
+      "name": "weathered-wood.png",
+      "category": "pbr-texture",
+      "format": "png",
+      "material": "weathered-wood",
+      "mapType": "base-color",
+      "expectedDimensions": [
+        512,
+        512
+      ],
+      "runtime": true,
+      "runtimeUrl": "/textures/village/weathered-wood.png",
+      "source": {
+        "kind": "repository-generated",
+        "generator": "tools/build_village_assets.py",
+        "externalUrl": null
+      },
+      "author": "GANJA DYNASTY repository generator; individual contributor record not present in this catalogue",
+      "licence": {
+        "status": "project-generated; no third-party source/licence recorded; review contributor provenance before redistribution outside this project"
+      },
+      "validation": {
+        "structural": "pending automated CI validation",
+        "colorSpace": "sRGB"
+      }
+    },
+    {
+      "path": "references/character/bud-closeup.webp",
+      "fileBytes": 257398,
+      "gitBlobSha1": "22ce39160c63ab83bf575e21c56f1556db9e826a",
+      "cataloguedAt": "2026-12-15",
+      "id": "reference-bud-closeup",
+      "name": "bud-closeup.webp",
+      "category": "character-reference",
+      "format": "webp",
+      "runtime": false,
+      "usage": "reference-only; not a shipped game asset",
+      "source": {
+        "kind": "tracked reference image; original source URL/author not recorded",
+        "externalUrl": null
+      },
+      "author": "unknown",
+      "licence": {
+        "status": "unknown; do not redistribute or package as runtime content until rights and authorship are verified"
+      },
+      "validation": {
+        "structural": "pending automated signature validation",
+        "visual": "reference only"
+      }
+    },
+    {
+      "path": "references/character/bud-full-body.webp",
+      "fileBytes": 247656,
+      "gitBlobSha1": "e23dd007eed38e2000a92dfccf3669e24c1c042f",
+      "cataloguedAt": "2026-12-15",
+      "id": "reference-bud-full-body",
+      "name": "bud-full-body.webp",
+      "category": "character-reference",
+      "format": "webp",
+      "runtime": false,
+      "usage": "reference-only; not a shipped game asset",
+      "source": {
+        "kind": "tracked reference image; original source URL/author not recorded",
+        "externalUrl": null
+      },
+      "author": "unknown",
+      "licence": {
+        "status": "unknown; do not redistribute or package as runtime content until rights and authorship are verified"
+      },
+      "validation": {
+        "structural": "pending automated signature validation",
+        "visual": "reference only"
+      }
+    }
+  ]
+}

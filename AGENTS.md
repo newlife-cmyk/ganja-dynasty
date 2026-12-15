@@ -104,3 +104,13 @@ Un Projet ChatGPT ne garantit pas la découverte automatique de `.agents/skills/
 
 
 Pour chaque Skill PlayCanvas officiel chargé, lire aussi la section projet homonyme dans `docs/ai/PLAYCANVAS_PROJECT_ADAPTATIONS.md`. La source upstream reste intacte ; la section projet porte seulement les contraintes BUD, monde, assets, rendu et runtime propres au jeu.
+
+
+## Règle anti-dispersion Git — obligatoire
+
+- Une branche de travail par **tranche de production cohérente**, pas une branche par sous-problème, fichier, correctif documentaire ou test.
+- Avant de créer une branche, inspecter les PR ouvertes et les branches existantes. Si une PR ouverte ou une branche active couvre déjà le même objectif, la reprendre et y ajouter les changements cohérents.
+- Quand une tranche est intégrée, revenir sur `main`, récupérer son HEAD réel et seulement ensuite démarrer la suivante. Ne pas conserver plusieurs branches actives concurrentes pour une même feature.
+- Ne pas supprimer les branches historiques automatiquement. Vérifier qu'elles sont déjà intégrées, qu'aucun commit unique ne subsiste et qu'aucune PR/worktree ne les utilise ; sans preuve, les conserver.
+- `NEXT_TASK.md` décrit la prochaine tranche non commencée. Les sous-étapes de la tranche active restent dans `skills/ACTIVE_TASK.json` et la PR ; ne pas réécrire NEXT_TASK avec une tâche déjà terminée ou une étape déjà en cours.
+- Si un travail est trop large, réduire le périmètre de la tranche ; ne pas créer une série de branches jetables pour le faire paraître plus petit.

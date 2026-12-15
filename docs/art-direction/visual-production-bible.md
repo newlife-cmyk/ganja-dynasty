@@ -1,6 +1,6 @@
 # Bible de production visuelle — Ganja Dynasty
 
-**Référence moteur :** PlayCanvas 2.24.4 en laboratoire isolé; le renderer de production reste Three.js/R3F.
+**Référence moteur :** PlayCanvas Engine 2.24.4 est le renderer de production par défaut. WebGPU est tenté en premier puis WebGL2 fallback. Three.js/R3F/Rapier n'est accessible que par rollback explicite `?renderer=three-legacy`.
 **Intention :** monde médiéval rural crédible, chaleureux et dense, avec une identité chanvre/CBD/fibres/graines/matériaux propre à Ganja Dynasty.
 
 Ce document définit un langage visuel et un pipeline vérifiable. Il ne prétend pas que les assets actuels atteignent déjà la fidélité de Medieval Dynasty ou Bellwright.
@@ -23,11 +23,9 @@ Ce document définit un langage visuel et un pipeline vérifiable. Il ne préten
 - Exposition et tone mapping doivent préserver simultanément les détails du ciel, des façades et des zones d'ombre. Éviter un bloom permanent fort et une profondeur de champ permanente en gameplay.
 - Tester explicitement l'aube, midi, coucher, nuit, brouillard et pluie; ne jamais conclure sur une seule capture de midi.
 
-### Fondations atmosphériques — première passe Three.js
+### Fondations atmosphériques — historique du rollback Three.js (non cible de production)
 
-Le ciel plat en dôme a été remplacé dans la branche de remise à niveau par une texture équirectangulaire 1024×512 déterministe, avec gradient vertical, nuages diffus et voile chaud à l'horizon. Le même environnement nourrit les reflets PBR à faible intensité; la lumière solaire reste directionnelle et le fill secondaire ne projette pas d'ombres. Cette passe retire aussi le mesh de ciel qui ajoutait un draw call.
-
-La texture est générée à l'initialisation, sans asset externe ni shader custom. Le rendu doit être vérifié sur capture de scène réelle, y compris les matériaux bois/pierre/métal, et profiler frame P50/P95, temps de démarrage et mémoire texture avant/après. Cette implémentation n'est pas un système météo ni un cycle jour/nuit : l'étape future reliera lumière/ciel à un snapshot déterministe.
+Cette passe concerne uniquement le renderer de rollback Three.js et ne décrit pas le runtime de production. Elle est conservée pour compatibilité, sans nouvel investissement fonctionnel. Le ciel PlayCanvas courant est géré par `DynamicSkyEffect` et son IBL ; toute évolution doit être mesurée et vérifiée sur le moteur réellement chargé. Ce système n'est pas, à lui seul, une météo ou un cycle jour/nuit complet.
 
 ## 3. Matériaux et textures PBR
 
@@ -40,7 +38,7 @@ La texture est générée à l'initialisation, sans asset externe ni shader cust
 
 ## 4. Terrain, végétation et champs
 
-- Remplacer le plan plat de laboratoire par un terrain réel tuilé : heightfield, matériaux par pente/altitude/humidité, raccords invisibles, fossés et bordures.
+- **Limite actuelle :** le runtime PlayCanvas utilise encore une surface plane couvrant les limites authorées. La cible de production est un terrain réel tuilé : heightfield, matériaux par pente/altitude/humidité, raccords invisibles, fossés et bordures. Ne pas présenter ce chantier comme déjà livré.
 - Utiliser des cellules spatiales pour culling, streaming, collisions et LOD; ne jamais fusionner toute la région en un mesh unique non cullable.
 - Arbres, haies et végétation répétée : instancing par espèce/matériau, variation de scale/rotation/teinte, LOD et HLOD par distance.
 - Herbe : patches et densité contrôlée; désactiver les ombres d'herbe lointaine avant de diminuer les ombres principales.
@@ -98,10 +96,12 @@ Profils de départ, à mesurer sur scène identique :
 5. **Atmosphère :** cycle jour/nuit, nuages, météo, eau, sons spatiaux, VFX saisonniers.
 6. **Production :** filière fibres/graines/huile/papier/matériaux/CBD avec états visuels connectés aux lots métier et à la conformité territoriale.
 
-## 10. Limites explicites du prototype PlayCanvas
+## 10. État réel du runtime PlayCanvas et dette visuelle
 
-- PlayCanvas est un candidat de moteur, pas encore le runtime de production.
-- La scène `PlayCanvasWorldRuntime` est un laboratoire de rendu et de matériaux, pas encore la carte gameplay réelle.
-- Seul le cottage GLB est un asset de production haute fidélité intégré; chêne, champ de chanvre et charrette du laboratoire sont des prototypes procéduraux.
-- Aucun build Vite/TS complet, test Vitest complet, déploiement Netlify ou benchmark navigateur PlayCanvas n'a été exécuté dans cette session.
-- Aucune équivalence graphique ou de performance avec Medieval Dynasty/Bellwright n'est revendiquée avant création d'assets finaux et captures mesurées.
+- PlayCanvas est le renderer de production par défaut depuis le cutover intégré sur `main`. La scène `PlayCanvasWorldRuntime` projette le monde régional et ses snapshots autoritaires ; ce n'est plus un laboratoire isolé.
+- Le runtime charge le GLB cottage, le chêne procédural et la charrette procédurale, ainsi que 27 textures PBR externes. Le GLB de champ de chanvre reste un prototype non chargé.
+- Le terrain rendu est encore un plan plat : le heightfield/relief reste une priorité de production.
+- Le cottage est le seul bâtiment GLB du catalogue actuel. Les autres volumes sont majoritairement procéduraux ; la variété architecturale et l'usure nécessitent encore une vraie passe d'assets.
+- Les deux images Bud actuellement suivies sont des références WebP sans source/licence renseignée ; aucun GLB/Blend hero Bud n'a été trouvé dans le dépôt. Ne pas les redistribuer comme assets runtime avant clarification des droits.
+- Les tests et builds GitHub attestent les étapes exécutées sur leur SHA, pas la qualité artistique. Chromium CI utilise WebGL2/SwiftShader ; pas de benchmark matériel ni de preuve d'activation WebGPU.
+- Aucune équivalence visuelle ou de performance avec Medieval Dynasty/Bellwright n'est revendiquée. Une telle conclusion exige de vrais assets, captures déterministes et mesures comparables.

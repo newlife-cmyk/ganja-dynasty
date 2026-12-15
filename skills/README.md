@@ -48,7 +48,7 @@ Index des **41 Skills métier canoniques** : 39 Skills issues de la fusion des 6
 
 ## Règles
 
-- La sélection est pilotée par `TASK_ROUTING.json`; les 60 Skills source sont fusionnées thématiquement dans 39 Skills canoniques historiques ; une Skill moteur dédiée au projet complète le registre à 40. Le pack original reste archivé sans perte sous `../references/skills-rpg-ganja-cbd/`.
+- La sélection est pilotée par `TASK_ROUTING.json`; les 60 Skills source sont fusionnées thématiquement dans 39 Skills canoniques historiques ; une Skill moteur dédiée au projet et une Skill shader PlayCanvas complètent le registre à 41. Le pack original reste archivé sans perte sous `../references/skills-rpg-ganja-cbd/`.
 - Charger les skills communs obligatoires et **tous** les domaines touchés. Aucun plafond arbitraire à un seul skill métier.
 - Enregistrer les fichiers lus dans `ACTIVE_TASK.json`. `npm run check:skills` valide l'intégrité du pack, la fusion et le profil actif.
 - Le code et les tests priment sur les documents anciens. Les skills définissent la méthode; ils ne prouvent pas qu’une fonctionnalité existe.
@@ -69,9 +69,9 @@ Pour tout changement d'item, inventaire, collecte, interaction, outil, bâtiment
 - Profils de sélection : [`TASK_ROUTING.json`](./TASK_ROUTING.json).
 - Profil actif et reçu de lecture : [`ACTIVE_TASK.json`](./ACTIVE_TASK.json).
 
-## Point d’entrée code (prototype isolé)
+## Point d’entrée code — noyau physique intégré
 
-`../src/simulation/physicalWorldCore.ts` est le premier noyau TypeScript pur pour les transferts d’objets/conteneurs ; le test obligatoire est `npm run check:physical-world-core`. Il ne remplace pas encore le runtime legacy ni le save v14.
+`../src/simulation/physicalWorldCore.ts` et `physicalWorldCommands.ts` portent les commandes pures pour les transferts ItemEntity/ContainerEntity. La verticale Basse-Rive est reliée au store et au save v14, et les interactions PlayCanvas se projettent depuis les snapshots. Ce n'est pas encore un gateway universel : les domaines historiques restent progressivement migrés. Tests : `npm run check:physical-world-core` et les contrôles de domaine concernés.
 
 ## Validation
 
@@ -94,3 +94,11 @@ Elles pilotent les Skills canoniques mais ne remplacent pas le routeur ni les pr
 - 15 Skills projet du ZIP fusionnées dans le registre canonique ; pas de doublon `.agents/skills/` pour les mêmes domaines.
 - Le README source du ZIP indique « 10 » compétences spécifiques, mais son manifeste et son index détaillé en contiennent 15.
 - Carte de fusion, mode d'utilisation et instructions ChatGPT : [GPT_SKILLS_PACK_INTEGRATION.md](../docs/ai/GPT_SKILLS_PACK_INTEGRATION.md), [GPT_SKILLS_KNOWLEDGE.md](../docs/ai/GPT_SKILLS_KNOWLEDGE.md), [GPT_PROJECT_INSTRUCTIONS.md](../docs/ai/GPT_PROJECT_INSTRUCTIONS.md).
+
+
+## Catalogue et validation des ressources PlayCanvas
+
+- Inventaire exact : [`docs/art/ASSET_CATALOG.md`](../docs/art/ASSET_CATALOG.md).
+- Manifeste avec IDs, provenance, licences/statuts, tailles, hashes et usage : [`docs/art/asset-catalog.json`](../docs/art/asset-catalog.json).
+- `npm run assets:validate` teste et valide les GLB, PNG, WebP et les URL effectivement chargées par PlayCanvas.
+- Les parseurs utilisent uniquement Python standard. La validation structurale ne vaut pas revue visuelle, GPU ou de licence.
