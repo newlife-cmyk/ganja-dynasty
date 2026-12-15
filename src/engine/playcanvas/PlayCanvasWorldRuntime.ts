@@ -1802,7 +1802,7 @@ export async function createPlayCanvasWorld(
         const bob = moving ? Math.abs(Math.sin(animationTime * gaitRate * 2)) * 0.018 : working ? Math.sin(animationTime * 2.2) * 0.008 : 0;
         entity.setLocalPosition(
           current.x + (pose.x - current.x) * smoothing,
-          WORLD_SURFACE_Y + bob,
+          WORLD_SURFACE_Y,
           current.z + (pose.z - current.z) * smoothing,
         );
         const yawDelta = shortestAngleDelta(
