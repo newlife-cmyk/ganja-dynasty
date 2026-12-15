@@ -1316,6 +1316,10 @@ export async function createPlayCanvasWorld(
     canvas.dataset.playcanvasPhysicalCartActiveHaulCount = String(carts.filter(cart => !!cart.haulingJob).length);
     canvas.dataset.playcanvasPhysicalCartCollisionCount = String([...physicalCartNodes.values()]
       .filter(visual => !!visual.root.collision && visual.root.rigidbody?.type === 'kinematic').length);
+    canvas.dataset.playcanvasPhysicalCartScultaVisualCount = String([...physicalCartNodes.values()]
+      .filter(visual => visual.usesSculta).length);
+    canvas.dataset.playcanvasPhysicalCartFallbackVisualCount = String([...physicalCartNodes.values()]
+      .filter(visual => !visual.usesSculta).length);
     canvas.dataset.playcanvasPhysicalCartVisualProfile = activeScultaModel ? 'sculta-courier-handcart-v1' : 'legacy-cart-fallback';
   };
 
