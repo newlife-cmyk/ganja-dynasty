@@ -1786,7 +1786,7 @@ export async function createPlayCanvasWorld(
       const body = playerEntity.rigidbody;
       if (!body) return;
       const residentDelta = Number.isFinite(deltaSeconds) ? Math.max(0, Math.min(0.1, deltaSeconds)) : 0;
-      const animationTime = performance.now() / 1000;
+      const residentAnimationTime = performance.now() / 1000;
       let walkingResidents = 0;
       let carryingResidents = 0;
       let workingResidents = 0;
@@ -1812,8 +1812,8 @@ export async function createPlayCanvasWorld(
         else idleResidents += 1;
         const gaitRate = moving ? 9.2 : working ? 3.2 : carrying ? 2.4 : 1.7;
         const gaitAmplitude = moving ? 0.48 : working ? 0.18 : carrying ? 0.12 : 0.035;
-        const gait = Math.sin(animationTime * gaitRate) * gaitAmplitude;
-        const bob = moving ? Math.abs(Math.sin(animationTime * gaitRate * 2)) * 0.018 : working ? Math.sin(animationTime * 2.2) * 0.008 : 0;
+        const gait = Math.sin(residentAnimationTime * gaitRate) * gaitAmplitude;
+        const bob = moving ? Math.abs(Math.sin(residentAnimationTime * gaitRate * 2)) * 0.018 : working ? Math.sin(residentAnimationTime * 2.2) * 0.008 : 0;
         entity.setLocalPosition(
           current.x + (pose.x - current.x) * smoothing,
           WORLD_SURFACE_Y,
