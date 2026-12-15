@@ -47,7 +47,7 @@
     "status": "in_progress",
     "branch": "work/playcanvas-cart-cargo",
     "baseHeads": {
-      "main": "main"
+      "main": "4cd4eafbc48146180f5ad81ba621b633fb825660"
     },
     "changesInProgress": [
       "Migration additive idempotente: ContainerEntity kind=cart, propriétaire resident:mireille, capacité et transform persistés",
