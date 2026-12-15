@@ -109,7 +109,7 @@ Consulter obligatoirement [`world-item-automation-matrix.md`](../../docs/archite
 
 ## Transport physique PNJ — pattern obligatoire
 
-Le pattern implémenté est documenté dans [`physical-hauling-jobs.md`](../../docs/architecture/physical-hauling-jobs.md). Un transport a un `PhysicalHaulingJob` persisté : worker, panier possédé, itemId/quantité réservée, reservationId, buffer destination, chemins A* et phase. Le dispatcher réserve avant départ ; le pickup et le dépôt utilisent `executeTransferItem` avec `haulingJobId`. Un split crée un child ID et le job suit cet ID, le reliquat demeurant à la source. La livraison est un événement historique vérifiable, pas un verrou permanent sur le conteneur destination : l'item livré peut être ensuite transformé ou consommé.
+Le pattern implémenté est documenté dans [`physical-hauling-jobs.md`](../../docs/architecture/physical-hauling-jobs.md). Un transport a un `PhysicalHaulingJob` persisté : worker, chariot possédé (préféré; panier comme fallback), itemId/quantité réservée, reservationId, buffer destination, chemins A* et phase. Le dispatcher réserve avant départ ; le pickup et le dépôt utilisent `executeTransferItem` avec `haulingJobId`. Un split crée un child ID et le job suit cet ID, le reliquat demeurant à la source. La livraison est un événement historique vérifiable, pas un verrou permanent sur le conteneur destination : l'item livré peut être ensuite transformé ou consommé.
 
 Ne pas appeler cette verticale un système global de logistique : seul Mireille → établi de Basse-Rive est branché. Les capacités concurrentes de destination, replanification d'obstacles dynamiques, retours et file multi-workers restent à développer.
 
@@ -123,7 +123,7 @@ Charger aussi [`autonomous-physical-logistics`](../autonomous-physical-logistics
 
 ## Dépôts physiques et points d'approche — source de transport
 
-- Un `PhysicalHaulingJob` peut commencer au sol ou dans un vrai stockage (`sourceContainerId`). Le pickup enlève la référence du conteneur source et entre le même ItemEntity dans le panier du worker ; la livraison le transfère ensuite au vrai buffer destination.
+- Un `PhysicalHaulingJob` peut commencer au sol ou dans un vrai stockage (`sourceContainerId`). Le pickup enlève la référence du conteneur source et entre le même ItemEntity dans le chariot du worker (ou le panier fallback) ; la livraison le transfère ensuite au vrai buffer destination.
 - `ItemEntity.interactionPosition` et `ContainerEntity.interactionPosition` sont des points d'accès sûrs, distincts du centre du mesh. Portée, A*, LOS et interactions doivent viser ce point lorsqu'il est défini.
 - Une source rangée doit référencer l'item dans `itemIds`, avoir une position de monde, autoriser le worker et passer les règles de propriété/permission. Un item ne peut pas rester référencé dans le coffre après prélèvement.
 - Les piles fractionnées suivent le child ID dans le job ; le reliquat reste à la source. Le validateur d'invariants doit vérifier l'emplacement précis d'une course `to-source` et du cargo `to-destination`.
