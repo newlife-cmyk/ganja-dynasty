@@ -639,6 +639,8 @@ jobs:
                 cameraDistance: Number(canvas.dataset.playcanvasCameraDistance ?? Number.NaN),
                 desiredYaw: expectedAim.yaw,
                 desiredPitch: expectedAim.pitch,
+                activeWorldItemCount: Number(canvas.dataset.playcanvasActiveWorldItemCount ?? -1),
+                projectionDiagnostics: JSON.parse(canvas.dataset.playcanvasProjectionDiagnostics ?? '[]'),
                 projectedTargets: JSON.parse(canvas.dataset.playcanvasProjectedWorldItems ?? '[]'),
                 selectedTargetId: canvas.dataset.playcanvasPickTargetId ?? '',
                 worldItemCount: Number(document.querySelector('[data-testid="playcanvas-preview"]')?.getAttribute('data-world-item-count') ?? 0)
