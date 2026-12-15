@@ -7,7 +7,39 @@ on:
   pull_request:
     branches:
       - main
+    paths:
+      - 'src/engine/playcanvas/**'
+      - 'src/ui/styles.css'
+      - 'src/core/store.ts'
+      - 'src/tests/playCanvasWorldInteraction.test.ts'
+      - 'src/tests/playCanvasPlayerMovement.test.ts'
+      - 'src/tests/playCanvasPlayerPosition.test.ts'
+      - 'src/tests/playCanvasCameraOrientation.test.ts'
+      - 'src/entities/player/**'
+      - 'src/systems/input/**'
+      - 'src/systems/assets/scaleContract.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/playcanvas-player-runtime.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'src/engine/playcanvas/**'
+      - 'src/ui/styles.css'
+      - 'src/core/store.ts'
+      - 'src/tests/playCanvasWorldInteraction.test.ts'
+      - 'src/tests/playCanvasPlayerMovement.test.ts'
+      - 'src/tests/playCanvasPlayerPosition.test.ts'
+      - 'src/tests/playCanvasCameraOrientation.test.ts'
+      - 'src/entities/player/**'
+      - 'src/systems/input/**'
+      - 'src/systems/assets/scaleContract.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/playcanvas-player-runtime.yml'
   workflow_dispatch:
+
 permissions:
   contents: read
 
@@ -20,7 +52,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - name: Checkout PR head or current main
+      - name: Checkout migration branch
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.ref }}

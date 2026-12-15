@@ -81,18 +81,21 @@
     "job_system_et_priorites",
     "sauvegarde",
     "persistance_monde",
+    "animation_et_feedback",
     "simulation_stocks_et_entrepots",
     "git_et_versioning",
     "ci_cd",
     "documentation",
-    "release_qa_et_telemetrie"
+    "release_qa_et_telemetrie",
+    "securite_privacy_et_supply_chain",
+    "audio_et_ui"
   ],
   "selectionRationale": {
     "route": "Le profil playcanvas-production-migration est le périmètre commun actif; open-world-rendering est conservé comme profil de l'ancien renderer et du rollback visuel.",
     "ownership": "TypeScript/Zustand et les commandes métier possèdent état, transactions, identité ItemEntity, réservations, emploi, économie, A* et sauvegarde. PlayCanvas ne projette que des snapshots et émet des intentions qui reviennent aux commandes.",
     "git": "main est l'unique tronc stable; toute tranche suivante est une PR courte work/* ou fix/* vers main, jamais une branche durable par preview ou moteur."
   },
-  "readReceipt": "Lecture courante: AGENTS.md, README, MEMORY/NEXT_TASK/CHECKS/GIT_HISTORY du socle PlayCanvas, ADR 0004/0005, package.json et lockfile. Chargement des 21 Skills canoniques du profil PlayCanvas. Inspection du PlayCanvasWorldRuntime, deviceInfo, Preview React, world snapshot/layout, mouvement Ammo/Bud, picking/collectWorldItem, commandes physiques, ItemEntity/ContainerEntity, A*, navigation piétonne, simulation villages/npc, saveGame v14, validators, workflows migration/runtime et scripts Netlify. Inspection des correctifs preview48: useShallow resident selectors/React #185, graphiques GPU software, ciel Three, terrain, canopées et tests. Contrôle de divergence main/PC/preview : 28 commits spécifiques à main; seuls deux fichiers mouvement étaient différents, et le comportement de saut temporisé plus complet de la branche PC est conservé. Aucun résultat de build du nouvel arbre intégré n'est présumé avant sa CI.",
+  "readReceipt": "Lecture courante: AGENTS.md, README, MEMORY/NEXT_TASK/CHECKS/GIT_HISTORY du socle PlayCanvas, ADR 0004/0005, package.json et lockfile. Chargement des 21 Skills canoniques du profil PlayCanvas. Inspection du PlayCanvasWorldRuntime, deviceInfo, Preview React, world snapshot/layout, mouvement Ammo/Bud, picking/collectWorldItem, commandes physiques, ItemEntity/ContainerEntity, A*, navigation piétonne, simulation villages/npc, saveGame v14, validators, workflows migration/runtime et scripts Netlify. Inspection des correctifs preview48: useShallow resident selectors/React #185, graphiques GPU software, ciel Three, terrain, canopées et tests. Contrôle de divergence main/PC/preview : 28 commits spécifiques à main; seuls deux fichiers mouvement étaient différents, et le comportement de saut temporisé plus complet de la branche PC est conservé. Aucun résultat de build du nouvel arbre intégré n'est présumé avant sa CI. Audit initial intégré : le contrôle `audit:agent-skills` a détecté trois modules sélectionnés mais non cochés comme chargés; le reçu est maintenant aligné exactement avec `selectedSourceModules` et `selectedCanonicalSkills`.",
   "currentSlice": {
     "task": "Consolider PlayCanvas production + correctifs preview48 dans un arbre stable commun",
     "status": "in_progress",
